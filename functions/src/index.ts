@@ -4,6 +4,8 @@ import { runTradingCycle } from "./trading-engine";
 import {
   loadState,
   saveState,
+  saveRisk,
+  saveSignalsAndScanned,
   deleteAllTrades,
   deleteAllPositions,
   deleteAllAlerts,
@@ -91,6 +93,17 @@ export const commandHandler = onCall(
         await deleteAllTrades();
         await deleteAllPositions();
         await deleteAllAlerts();
+        await saveRisk({
+          dailyNetRealizedPnl: 0,
+          dailyLossUsed: 0,
+          dailyLossLimit: config.risk.dailyLossLimit,
+          openPositions: 0,
+          maxOpenPositions: config.risk.maxOpenPositions,
+          capitalDeployed: 0,
+          totalCapitalLimit: config.risk.totalCapitalLimit,
+          paperBalance: state.paperBalance,
+        });
+        await saveSignalsAndScanned([], []);
         return { success: true, message: "Paper state reset" };
 
       case "toggle_strategy":
