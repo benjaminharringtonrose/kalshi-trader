@@ -94,6 +94,8 @@ type Config = {
     minListingVolume: number;
     alwaysOpenFavorite: boolean;
     favoriteRetryCooldownMs: number;
+    /** 0 = off. Only enter if market closes within this many minutes (after open delay). */
+    maxMinutesToClose: number;
   };
   scanIntervalMs: number;
   settlementCheckIntervalMs: number;
@@ -111,6 +113,8 @@ type Config = {
     cryptoIntradayOnly: boolean;
     crypto15mOnly: boolean;
     cryptoTickerChunkSize: number;
+    /** e.g. KXETH — drop tickers/events starting with these (see analyze-trades buckets). */
+    cryptoExcludeTickerPrefixes: string[];
   };
 };
 
@@ -170,7 +174,7 @@ function buildConfig(): Config {
       minPriceMove: optionalNum("MOMENTUM_MIN_PRICE_MOVE", 0.001),
       minEdgePct: optionalNum("MOMENTUM_MIN_EDGE_PCT", 2.5),
       maxEntryImpliedAsk: optionalNum("MOMENTUM_MAX_ENTRY_IMPLIED_ASK", 0.88),
-      minEntryImpliedAsk: optionalNum("MOMENTUM_MIN_ENTRY_IMPLIED_ASK", 0.07),
+      minEntryImpliedAsk: optionalNum("MOMENTUM_MIN_ENTRY_IMPLIED_ASK", 0.42),
       minCounterpartyDepth: optionalNum("MOMENTUM_MIN_COUNTERPARTY_DEPTH", 12),
       openingSnipeEnabled: optionalBool("MOMENTUM_OPENING_SNIPE_ENABLED", true),
       openingMinDominance: optionalNum("MOMENTUM_OPENING_MIN_DOMINANCE", 0.02),
@@ -178,6 +182,7 @@ function buildConfig(): Config {
       minListingVolume: optionalNum("MOMENTUM_MIN_LISTING_VOLUME", 0),
       alwaysOpenFavorite: optionalBool("MOMENTUM_ALWAYS_OPEN_FAVORITE", false),
       favoriteRetryCooldownMs: optionalNum("MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS", 8_000),
+      maxMinutesToClose: optionalNum("MOMENTUM_MAX_MINUTES_TO_CLOSE", 10),
     },
 
     scanIntervalMs: optionalNum("SCAN_INTERVAL_MS", 10_000),
@@ -202,6 +207,10 @@ function buildConfig(): Config {
       cryptoIntradayOnly: optionalBool("CRYPTO_INTRADAY_ONLY", true),
       crypto15mOnly: optionalBool("CRYPTO_15M_ONLY", true),
       cryptoTickerChunkSize: optionalNum("CRYPTO_TICKER_CHUNK_SIZE", 80),
+      cryptoExcludeTickerPrefixes: optionalCommaList(
+        "CRYPTO_EXCLUDE_TICKER_PREFIXES",
+        [],
+      ),
     },
   };
 }

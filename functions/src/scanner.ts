@@ -77,6 +77,13 @@ export function marketMatchesCryptoFilter(market: Market): boolean {
     return false;
   }
   if (
+    config.markets.cryptoExcludeTickerPrefixes.some(
+      (prefix) => eventTicker.startsWith(prefix) || ticker.startsWith(prefix),
+    )
+  ) {
+    return false;
+  }
+  if (
     !config.markets.cryptoEventPrefixes.some(
       (prefix) => eventTicker.startsWith(prefix) || ticker.startsWith(prefix),
     )
