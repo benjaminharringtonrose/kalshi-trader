@@ -7,7 +7,8 @@ import { takerFeePerContract } from "./types";
 import { impliedYesTrendStrength } from "./momentum-trend";
 import { createLogger } from "../logger";
 
-const log = createLogger("strategy:momentum");
+const log = createLogger("strategy:custom");
+const STRATEGY_ID = "custom" as const;
 
 const lastFavoriteSignalAt = new Map<string, number>();
 
@@ -40,14 +41,14 @@ function buildDirectionalSignal(
     : market.ticker;
   const volume = marketContractVolume(market);
 
-  log.info(`Momentum signal (${reason})`, {
+  log.info(`Custom signal (${reason})`, {
     ticker: market.ticker,
     side,
     edgePct: edgePct.toFixed(2),
   });
 
   return {
-    strategy: "momentum",
+    strategy: STRATEGY_ID,
     tradeMode: "directional",
     side,
     ticker: market.ticker,
@@ -68,11 +69,11 @@ function buildDirectionalSignal(
   };
 }
 
-export const momentum: Strategy = {
-  id: "momentum",
-  name: "Momentum",
+export const custom: Strategy = {
+  id: STRATEGY_ID,
+  name: "Custom",
   description:
-    "Open the book favorite per market until filled; exits manage risk",
+    "Directional book signals (tunable); exits manage risk. Not pure momentum.",
 
   evaluate(
     candidates: MarketCandidate[],

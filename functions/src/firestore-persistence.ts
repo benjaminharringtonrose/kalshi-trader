@@ -33,7 +33,7 @@ const DEFAULT_STATE: PersistedState = {
   dailyNetRealizedPnl: 0,
   lastResetDate: new Date().toISOString().slice(0, 10),
   paperBalance: null,
-  enabledStrategies: ["momentum"],
+  enabledStrategies: ["custom"],
   scanCount: 0,
   lastScanAt: null,
   startedAt: new Date().toISOString(),

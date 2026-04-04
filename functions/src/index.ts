@@ -97,18 +97,19 @@ export const commandHandler = onCall(
         if (!strategyId) {
           throw new HttpsError("invalid-argument", "strategyId is required");
         }
-        const strategies = state.enabledStrategies ?? ["momentum"];
-        const idx = strategies.indexOf(strategyId);
+        const sid = strategyId === "momentum" ? "custom" : strategyId;
+        const strategies = state.enabledStrategies ?? ["custom"];
+        const idx = strategies.indexOf(sid);
         if (idx >= 0) {
           strategies.splice(idx, 1);
         } else {
-          strategies.push(strategyId);
+          strategies.push(sid);
         }
         state.enabledStrategies = strategies;
         await saveState(state);
         return {
           success: true,
-          message: `Strategy ${strategyId} ${idx >= 0 ? "disabled" : "enabled"}`,
+          message: `Strategy ${sid} ${idx >= 0 ? "disabled" : "enabled"}`,
         };
 
       default:

@@ -135,7 +135,7 @@ function buildConfig(): Config {
     },
 
     signal: {
-      minEdgePct: optionalNum("MIN_EDGE_PCT", 2.5),
+      minEdgePct: optionalNum("MIN_EDGE_PCT", 3.5),
       minVolume: optionalNum("MIN_VOLUME", 25_000),
       minVolume15m: envDefined("MIN_VOLUME_15M")
         ? optionalNum("MIN_VOLUME_15M", 0)
@@ -168,15 +168,15 @@ function buildConfig(): Config {
       minSnapshots: optionalNum("MOMENTUM_MIN_SNAPSHOTS", 5),
       minTrendStrength: optionalNum("MOMENTUM_MIN_TREND_STRENGTH", 0.6),
       minPriceMove: optionalNum("MOMENTUM_MIN_PRICE_MOVE", 0.001),
-      minEdgePct: optionalNum("MOMENTUM_MIN_EDGE_PCT", 1.0),
-      maxEntryImpliedAsk: optionalNum("MOMENTUM_MAX_ENTRY_IMPLIED_ASK", 0.93),
+      minEdgePct: optionalNum("MOMENTUM_MIN_EDGE_PCT", 2.5),
+      maxEntryImpliedAsk: optionalNum("MOMENTUM_MAX_ENTRY_IMPLIED_ASK", 0.88),
       minEntryImpliedAsk: optionalNum("MOMENTUM_MIN_ENTRY_IMPLIED_ASK", 0.07),
       minCounterpartyDepth: optionalNum("MOMENTUM_MIN_COUNTERPARTY_DEPTH", 12),
       openingSnipeEnabled: optionalBool("MOMENTUM_OPENING_SNIPE_ENABLED", true),
       openingMinDominance: optionalNum("MOMENTUM_OPENING_MIN_DOMINANCE", 0.02),
       useLooseListingFilter: optionalBool("MOMENTUM_LOOSE_LISTING_FILTER", true),
       minListingVolume: optionalNum("MOMENTUM_MIN_LISTING_VOLUME", 0),
-      alwaysOpenFavorite: optionalBool("MOMENTUM_ALWAYS_OPEN_FAVORITE", true),
+      alwaysOpenFavorite: optionalBool("MOMENTUM_ALWAYS_OPEN_FAVORITE", false),
       favoriteRetryCooldownMs: optionalNum("MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS", 8_000),
     },
 

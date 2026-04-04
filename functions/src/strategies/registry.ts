@@ -1,7 +1,7 @@
 import type { MarketCandidate } from "../scanner";
 import type { OpenPosition, PriceSnapshot } from "../types";
 import type { Strategy, StrategySignal } from "./types";
-import { momentum } from "./momentum";
+import { custom } from "./momentum";
 import { createLogger } from "../logger";
 
 const log = createLogger("strategy-registry");
@@ -13,8 +13,8 @@ export interface StrategyInfo {
   enabled: boolean;
 }
 
-const ALL_STRATEGIES: Strategy[] = [momentum];
-const DEFAULT_ENABLED = ["momentum"];
+const ALL_STRATEGIES: Strategy[] = [custom];
+const DEFAULT_ENABLED = ["custom"];
 const VALID_IDS = new Set(ALL_STRATEGIES.map((s) => s.id));
 
 export class StrategyRegistry {

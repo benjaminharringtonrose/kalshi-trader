@@ -40,6 +40,12 @@ import { createLogger } from "./logger";
 
 const log = createLogger("trading-engine");
 
+/** Firestore may still list legacy `momentum` after strategy rename. */
+function normalizeEnabledStrategies(ids: string[] | undefined): string[] {
+  const base = ids?.length ? ids : ["custom"];
+  return base.map((id) => (id === "momentum" ? "custom" : id));
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -144,7 +150,9 @@ export async function runTradingCycle(): Promise<void> {
     return;
   }
 
-  const strategyRegistry = new StrategyRegistry(state.enabledStrategies);
+  const strategyRegistry = new StrategyRegistry(
+    normalizeEnabledStrategies(state.enabledStrategies),
+  );
 
   let allMarkets;
   try {
