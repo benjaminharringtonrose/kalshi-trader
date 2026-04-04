@@ -1,0 +1,243 @@
+import { v4 as uuidv4 } from "uuid";
+import { config } from "./config";
+import { getMarketApi } from "./kalshi-client";
+import { validateGetMarketResponse } from "./kalshi-response-validation";
+import {
+  fetchOpenMarkets,
+  tradeableMarketsForActiveStrategies,
+  fetchOrderbooksForMarkets,
+  type MarketCandidate,
+} from "./scanner";
+import { evaluateCandidate } from "./evaluator";
+import { executeTrade } from "./executor";
+import { checkExits } from "./exit-monitor";
+import { RiskManager } from "./risk";
+import { StrategyRegistry } from "./strategies/registry";
+import type {
+  PersistedState,
+  OpenPosition,
+  TradeRecord,
+  Alert,
+  Signal,
+  ScannedMarket,
+  PriceSnapshot,
+} from "./types";
+import {
+  loadState,
+  saveState,
+  loadPositions,
+  loadTrades,
+  deletePosition,
+  updateTrade,
+  saveRisk,
+  saveConfig,
+  saveSignalsAndScanned,
+  addAlerts,
+  loadPriceHistory,
+  savePriceHistory,
+} from "./firestore-persistence";
+import { createLogger } from "./logger";
+
+const log = createLogger("trading-engine");
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function buildPriceHistoryMap(
+  candidates: MarketCandidate[],
+): Promise<Map<string, PriceSnapshot[]>> {
+  const map = new Map<string, PriceSnapshot[]>();
+  const now = Date.now();
+
+  for (const { market, orderbook } of candidates) {
+    const { bestYesBid, bestNoBid } = orderbook;
+    if (!bestYesBid || !bestNoBid) continue;
+
+    const existing = await loadPriceHistory(market.ticker);
+    const snapshot: PriceSnapshot = {
+      bestYesBid: bestYesBid.price,
+      bestNoBid: bestNoBid.price,
+      impliedYesAsk: 1.0 - bestNoBid.price,
+      impliedNoAsk: 1.0 - bestYesBid.price,
+      timestamp: now,
+    };
+
+    existing.push(snapshot);
+    await savePriceHistory(market.ticker, existing);
+    map.set(market.ticker, existing);
+  }
+
+  return map;
+}
+
+async function checkSettlements(
+  riskManager: RiskManager,
+): Promise<{ alerts: Alert[] }> {
+  const positions = await loadPositions();
+  const trades = await loadTrades();
+  const alerts: Alert[] = [];
+
+  for (const pos of positions) {
+    try {
+      const resp = await getMarketApi().getMarket(pos.ticker);
+      const { market } = validateGetMarketResponse(resp.data);
+
+      const isSettled =
+        market.status === "finalized" ||
+        market.status === "determined" ||
+        (market.result !== undefined && market.result !== "");
+
+      if (!isSettled) continue;
+
+      const result = market.result;
+      let pnl: number;
+
+      if (result === "yes") {
+        pnl = pos.yesContracts * 1.0 - pos.totalCost;
+      } else if (result === "no") {
+        pnl = pos.noContracts * 1.0 - pos.totalCost;
+      } else {
+        continue;
+      }
+
+      log.info("Position settled", { ticker: pos.ticker, result, pnl: pnl.toFixed(2) });
+
+      const trade = trades.find((t) => t.ticker === pos.ticker && t.status === "open");
+      if (trade) {
+        await updateTrade(trade.id, {
+          status: "settled",
+          pnl,
+          settledAt: new Date().toISOString(),
+        });
+      }
+
+      await deletePosition(pos.ticker);
+      await riskManager.recordSettlement(pnl, pos.totalCost);
+      riskManager.removePosition(pos.ticker);
+
+      alerts.push({
+        id: uuidv4(),
+        severity: pnl >= 0 ? "success" : "warning",
+        message: `Position settled: ${pos.ticker} → ${result.toUpperCase()} | P&L: $${pnl.toFixed(2)}`,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err) {
+      log.warn("Failed to check settlement", {
+        ticker: pos.ticker,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  return { alerts };
+}
+
+export async function runTradingCycle(): Promise<void> {
+  const state: PersistedState = await loadState();
+  const positions = await loadPositions();
+  const riskManager = new RiskManager(state, positions);
+
+  if (riskManager.isPaused()) {
+    log.info("Bot is paused, skipping cycle");
+    await writeStatusDocs(state, riskManager, [], []);
+    return;
+  }
+
+  const strategyRegistry = new StrategyRegistry(state.enabledStrategies);
+
+  let allMarkets;
+  try {
+    allMarkets = await fetchOpenMarkets();
+  } catch (err) {
+    log.error("Failed to fetch open markets", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return;
+  }
+
+  const filtered = tradeableMarketsForActiveStrategies(allMarkets);
+  const candidates = await fetchOrderbooksForMarkets(filtered);
+
+  if (candidates.length === 0) {
+    log.info("No candidates with orderbooks");
+    await writeStatusDocs(state, riskManager, [], []);
+    return;
+  }
+
+  const priceHistoryMap = await buildPriceHistoryMap(candidates);
+
+  const scannedMarkets: ScannedMarket[] = [];
+  const currentPositions = riskManager.getPositions();
+  for (const candidate of candidates) {
+    const { scanned } = evaluateCandidate(candidate, currentPositions);
+    scannedMarkets.push(scanned);
+  }
+
+  const signals: Signal[] = strategyRegistry.evaluate(candidates, currentPositions, priceHistoryMap);
+
+  const allAlerts: Alert[] = [];
+
+  for (const signal of signals) {
+    if (riskManager.isPaused()) break;
+    const result = await executeTrade(signal, riskManager);
+    allAlerts.push(...result.alerts);
+    if (result.shouldPause) {
+      await riskManager.setPaused(true);
+      break;
+    }
+  }
+
+  if (config.exit.enabled && !riskManager.isPaused()) {
+    const exitResult = await checkExits(riskManager, priceHistoryMap);
+    allAlerts.push(...exitResult.alerts);
+  }
+
+  const settlementResult = await checkSettlements(riskManager);
+  allAlerts.push(...settlementResult.alerts);
+
+  state.scanCount = (state.scanCount ?? 0) + 1;
+  state.lastScanAt = new Date().toISOString();
+  state.enabledStrategies = strategyRegistry.getEnabledIds();
+  await saveState(state);
+
+  await writeStatusDocs(state, riskManager, signals, scannedMarkets);
+
+  if (allAlerts.length > 0) {
+    await addAlerts(allAlerts);
+  }
+
+  log.info("Trading cycle complete", {
+    scanCount: state.scanCount,
+    candidates: candidates.length,
+    signals: signals.length,
+    alerts: allAlerts.length,
+  });
+}
+
+async function writeStatusDocs(
+  state: PersistedState,
+  riskManager: RiskManager,
+  signals: Signal[],
+  scannedMarkets: ScannedMarket[],
+): Promise<void> {
+  await saveRisk(riskManager.getStatus());
+
+  await saveConfig({
+    scanIntervalMs: config.scanIntervalMs,
+    settlementCheckIntervalMs: config.settlementCheckIntervalMs,
+    minEdgePct: config.signal.minEdgePct,
+    minVolume: config.signal.minVolume,
+    minCloseHours: config.signal.minCloseHours,
+    shortTermOnly: config.signal.shortTermOnly,
+    shortTermMaxCloseHours: config.signal.shortTermMaxCloseHours,
+    shortTermMinCloseMinutes: config.signal.shortTermMinCloseMinutes,
+    coinFlipMaxMidDeviation: config.signal.coinFlipMaxMidDeviation,
+    maxPositionSize: config.risk.maxPositionSize,
+    maxOpenPositions: config.risk.maxOpenPositions,
+    dailyLossLimit: config.risk.dailyLossLimit,
+    totalCapitalLimit: config.risk.totalCapitalLimit,
+  });
+
+  await saveSignalsAndScanned(signals, scannedMarkets);
+}

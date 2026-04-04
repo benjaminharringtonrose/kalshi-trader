@@ -1,0 +1,30 @@
+import type { Signal, OpenPosition, PriceSnapshot } from "../types";
+import type { MarketCandidate } from "../scanner";
+
+export type TradeMode = "arb" | "directional";
+export type TradeSide = "yes" | "no" | "both";
+
+export interface StrategySignal extends Signal {
+  strategy: string;
+  tradeMode: TradeMode;
+  side: TradeSide;
+}
+
+export interface Strategy {
+  id: string;
+  name: string;
+  description: string;
+  evaluate(
+    candidates: MarketCandidate[],
+    openPositions: OpenPosition[],
+    priceHistoryMap: Map<string, PriceSnapshot[]>,
+  ): StrategySignal[];
+}
+
+const TAKER_FEE_RATE = 0.07;
+
+export function takerFeePerContract(priceDollars: number): number {
+  return (
+    Math.ceil(TAKER_FEE_RATE * priceDollars * (1 - priceDollars) * 100) / 100
+  );
+}

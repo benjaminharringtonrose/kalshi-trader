@@ -1,0 +1,115 @@
+import { useEffect } from "react";
+import { useDispatch } from "react-redux";
+import {
+  doc,
+  collection,
+  onSnapshot,
+  query,
+  orderBy,
+  limit,
+} from "firebase/firestore";
+import { firestore } from "../lib/firebase";
+import type {
+  BotStatus,
+  RiskStatus,
+  RuntimeConfig,
+  TradeRecord,
+  OpenPosition,
+  Signal,
+  ScannedMarket,
+  Alert,
+} from "../lib/types";
+import { setStatus, setRisk, setConfig, setConnected } from "../store/botSlice";
+import { setTrades } from "../store/tradesSlice";
+import { setPositions } from "../store/positionsSlice";
+import { setSignalsAndScanned } from "../store/signalsSlice";
+import { setAlerts } from "../store/alertsSlice";
+
+export function useFirestoreSync() {
+  const dispatch = useDispatch();
+
+  useEffect(() => {
+    const unsubscribers: (() => void)[] = [];
+
+    const stateRef = doc(firestore, "bot", "state");
+    unsubscribers.push(
+      onSnapshot(stateRef, (snap) => {
+        if (snap.exists()) {
+          dispatch(setStatus(snap.data() as BotStatus));
+          dispatch(setConnected(true));
+        }
+      }, () => dispatch(setConnected(false))),
+    );
+
+    const riskRef = doc(firestore, "bot", "risk");
+    unsubscribers.push(
+      onSnapshot(riskRef, (snap) => {
+        if (snap.exists()) {
+          dispatch(setRisk(snap.data() as RiskStatus));
+        }
+      }),
+    );
+
+    const configRef = doc(firestore, "bot", "config");
+    unsubscribers.push(
+      onSnapshot(configRef, (snap) => {
+        if (snap.exists()) {
+          dispatch(setConfig(snap.data() as RuntimeConfig));
+        }
+      }),
+    );
+
+    const tradesQuery = query(
+      collection(firestore, "trades"),
+      orderBy("createdAt", "desc"),
+    );
+    unsubscribers.push(
+      onSnapshot(tradesQuery, (snap) => {
+        const trades = snap.docs.map((d) => d.data() as TradeRecord);
+        dispatch(setTrades(trades));
+      }),
+    );
+
+    const positionsQuery = collection(firestore, "positions");
+    unsubscribers.push(
+      onSnapshot(positionsQuery, (snap) => {
+        const positions = snap.docs.map((d) => d.data() as OpenPosition);
+        dispatch(setPositions(positions));
+      }),
+    );
+
+    const signalsRef = doc(firestore, "bot", "signals");
+    unsubscribers.push(
+      onSnapshot(signalsRef, (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as {
+            signals: Signal[];
+            scannedMarkets: ScannedMarket[];
+          };
+          dispatch(
+            setSignalsAndScanned({
+              signals: data.signals ?? [],
+              scannedMarkets: data.scannedMarkets ?? [],
+            }),
+          );
+        }
+      }),
+    );
+
+    const alertsQuery = query(
+      collection(firestore, "alerts"),
+      orderBy("timestamp", "desc"),
+      limit(200),
+    );
+    unsubscribers.push(
+      onSnapshot(alertsQuery, (snap) => {
+        const alerts = snap.docs.map((d) => d.data() as Alert);
+        dispatch(setAlerts(alerts));
+      }),
+    );
+
+    return () => {
+      unsubscribers.forEach((unsub) => unsub());
+    };
+  }, [dispatch]);
+}

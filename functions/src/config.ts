@@ -1,0 +1,214 @@
+function requireEnv(key: string): string {
+  const val = process.env[key];
+  if (!val) {
+    throw new Error(`Missing required environment variable: ${key}`);
+  }
+  return val;
+}
+
+function optionalEnv(key: string, fallback: string): string {
+  return process.env[key] ?? fallback;
+}
+
+function optionalBool(key: string, fallback: boolean): boolean {
+  const raw = process.env[key];
+  if (!raw) return fallback;
+  return raw.toLowerCase() === "true" || raw === "1";
+}
+
+function optionalNum(key: string, fallback: number): number {
+  const raw = process.env[key];
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  if (Number.isNaN(parsed)) {
+    throw new Error(
+      `Environment variable ${key} must be a number, got: ${raw}`,
+    );
+  }
+  return parsed;
+}
+
+function optionalCommaList(key: string, fallback: string[]): string[] {
+  const raw = process.env[key];
+  if (!raw?.trim()) return fallback;
+  return raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function envDefined(key: string): boolean {
+  return (
+    process.env[key] !== undefined && String(process.env[key]).trim() !== ""
+  );
+}
+
+type Config = {
+  kalshi: {
+    apiKey: string;
+    privateKeyPem: string | undefined;
+    baseUrl: string;
+  };
+  risk: {
+    maxPositionSize: number;
+    maxOpenPositions: number;
+    dailyLossLimit: number;
+    totalCapitalLimit: number;
+  };
+  signal: {
+    minEdgePct: number;
+    minVolume: number;
+    minVolume15m: number | undefined;
+    minCloseHours: number;
+    shortTermOnly: boolean;
+    shortTermMaxCloseHours: number;
+    shortTermMinCloseMinutes: number;
+    minMinutesAfterOpen: number;
+    coinFlipMaxMidDeviation: number;
+  };
+  paperTrade: boolean;
+  paperInitialBalance: number;
+  exit: {
+    minProfitPct: number;
+    takeProfitDecliningSnapshots: number;
+    trailingGivebackProfitPctPoints: number;
+    trailingMinPeakProfitPct: number;
+    closeDeadlineMinutes: number;
+    enabled: boolean;
+    stopLossPct: number;
+    reversalExitEnabled: boolean;
+    reversalMinSnapshots: number;
+    reversalTrendStrength: number;
+  };
+  momentum: {
+    minSnapshots: number;
+    minTrendStrength: number;
+    minPriceMove: number;
+    minEdgePct: number;
+    maxEntryImpliedAsk: number;
+    minEntryImpliedAsk: number;
+    minCounterpartyDepth: number;
+    openingSnipeEnabled: boolean;
+    openingMinDominance: number;
+    useLooseListingFilter: boolean;
+    minListingVolume: number;
+    alwaysOpenFavorite: boolean;
+    favoriteRetryCooldownMs: number;
+  };
+  scanIntervalMs: number;
+  settlementCheckIntervalMs: number;
+  orderbook: {
+    minIntervalMs: number;
+    maxRetries: number;
+    retryBaseMs: number;
+  };
+  markets: {
+    cryptoOnly: boolean;
+    cryptoExcludeEventPrefixes: string[];
+    cryptoEventPrefixes: string[];
+    cryptoUseSeriesMarketFetch: boolean;
+    cryptoSeriesTickers: string[];
+    cryptoIntradayOnly: boolean;
+    crypto15mOnly: boolean;
+    cryptoTickerChunkSize: number;
+  };
+};
+
+let _config: Config | null = null;
+
+function buildConfig(): Config {
+  return {
+    kalshi: {
+      apiKey: requireEnv("KALSHI_API_KEY"),
+      privateKeyPem: process.env["KALSHI_PRIVATE_KEY_PEM"],
+      baseUrl: optionalEnv(
+        "KALSHI_BASE_URL",
+        "https://api.elections.kalshi.com/trade-api/v2",
+      ),
+    },
+
+    risk: {
+      maxPositionSize: optionalNum("MAX_POSITION_SIZE", 50),
+      maxOpenPositions: optionalNum("MAX_OPEN_POSITIONS", 7),
+      dailyLossLimit: optionalNum("DAILY_LOSS_LIMIT", 50),
+      totalCapitalLimit: optionalNum("TOTAL_CAPITAL_LIMIT", 500),
+    },
+
+    signal: {
+      minEdgePct: optionalNum("MIN_EDGE_PCT", 2.5),
+      minVolume: optionalNum("MIN_VOLUME", 25_000),
+      minVolume15m: envDefined("MIN_VOLUME_15M")
+        ? optionalNum("MIN_VOLUME_15M", 0)
+        : undefined,
+      minCloseHours: optionalNum("MIN_CLOSE_HOURS", 24),
+      shortTermOnly: optionalBool("SHORT_TERM_ONLY", true),
+      shortTermMaxCloseHours: optionalNum("SHORT_TERM_MAX_CLOSE_HOURS", 12),
+      shortTermMinCloseMinutes: optionalNum("SHORT_TERM_MIN_CLOSE_MINUTES", 5),
+      minMinutesAfterOpen: optionalNum("MIN_MINUTES_AFTER_OPEN", 3),
+      coinFlipMaxMidDeviation: optionalNum("COIN_FLIP_MAX_MID_DEVIATION", 0),
+    },
+
+    paperTrade: optionalBool("PAPER_TRADE", false),
+    paperInitialBalance: optionalNum("PAPER_INITIAL_BALANCE", 1000),
+
+    exit: {
+      minProfitPct: optionalNum("EXIT_MIN_PROFIT_PCT", 1.5),
+      takeProfitDecliningSnapshots: optionalNum("EXIT_TP_DECLINING_SNAPSHOTS", 10),
+      trailingGivebackProfitPctPoints: optionalNum("EXIT_TRAIL_GIVEBACK_PCT_POINTS", 5),
+      trailingMinPeakProfitPct: optionalNum("EXIT_TRAIL_MIN_PEAK_PROFIT_PCT", 2),
+      closeDeadlineMinutes: optionalNum("EXIT_CLOSE_DEADLINE_MINUTES", 3),
+      enabled: optionalBool("EXIT_MONITOR_ENABLED", true),
+      stopLossPct: optionalNum("EXIT_STOP_LOSS_PCT", 18),
+      reversalExitEnabled: optionalBool("EXIT_REVERSAL_EXIT_ENABLED", true),
+      reversalMinSnapshots: optionalNum("EXIT_REVERSAL_MIN_SNAPSHOTS", 5),
+      reversalTrendStrength: optionalNum("EXIT_REVERSAL_TREND_STRENGTH", 0.62),
+    },
+
+    momentum: {
+      minSnapshots: optionalNum("MOMENTUM_MIN_SNAPSHOTS", 5),
+      minTrendStrength: optionalNum("MOMENTUM_MIN_TREND_STRENGTH", 0.6),
+      minPriceMove: optionalNum("MOMENTUM_MIN_PRICE_MOVE", 0.001),
+      minEdgePct: optionalNum("MOMENTUM_MIN_EDGE_PCT", 1.0),
+      maxEntryImpliedAsk: optionalNum("MOMENTUM_MAX_ENTRY_IMPLIED_ASK", 0.93),
+      minEntryImpliedAsk: optionalNum("MOMENTUM_MIN_ENTRY_IMPLIED_ASK", 0.07),
+      minCounterpartyDepth: optionalNum("MOMENTUM_MIN_COUNTERPARTY_DEPTH", 12),
+      openingSnipeEnabled: optionalBool("MOMENTUM_OPENING_SNIPE_ENABLED", true),
+      openingMinDominance: optionalNum("MOMENTUM_OPENING_MIN_DOMINANCE", 0.02),
+      useLooseListingFilter: optionalBool("MOMENTUM_LOOSE_LISTING_FILTER", true),
+      minListingVolume: optionalNum("MOMENTUM_MIN_LISTING_VOLUME", 0),
+      alwaysOpenFavorite: optionalBool("MOMENTUM_ALWAYS_OPEN_FAVORITE", true),
+      favoriteRetryCooldownMs: optionalNum("MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS", 8_000),
+    },
+
+    scanIntervalMs: optionalNum("SCAN_INTERVAL_MS", 10_000),
+    settlementCheckIntervalMs: optionalNum("SETTLEMENT_CHECK_INTERVAL_MS", 60_000),
+
+    orderbook: {
+      minIntervalMs: optionalNum("ORDERBOOK_MIN_INTERVAL_MS", 120),
+      maxRetries: optionalNum("ORDERBOOK_MAX_RETRIES", 12),
+      retryBaseMs: optionalNum("ORDERBOOK_RETRY_BASE_MS", 500),
+    },
+
+    markets: {
+      cryptoOnly: optionalBool("CRYPTO_ONLY", true),
+      cryptoExcludeEventPrefixes: optionalCommaList("CRYPTO_EXCLUDE_EVENT_PREFIXES", ["KXSOLAR"]),
+      cryptoEventPrefixes: optionalCommaList("CRYPTO_EVENT_PREFIXES", [
+        "KXBTC", "KXETH", "KXSOL", "KXXRP", "KXBNB", "KXHYPE",
+        "KXDOGE", "KXLTC", "KXBCH", "KXADA", "KXLINK", "KXCRYPTO",
+        "KXAVAX", "KXDOT", "KXSHIB", "KXTON", "KXTRX",
+      ]),
+      cryptoUseSeriesMarketFetch: optionalBool("CRYPTO_USE_SERIES_MARKET_FETCH", true),
+      cryptoSeriesTickers: optionalCommaList("CRYPTO_SERIES_TICKERS", []),
+      cryptoIntradayOnly: optionalBool("CRYPTO_INTRADAY_ONLY", true),
+      crypto15mOnly: optionalBool("CRYPTO_15M_ONLY", true),
+      cryptoTickerChunkSize: optionalNum("CRYPTO_TICKER_CHUNK_SIZE", 80),
+    },
+  };
+}
+
+export const config: Config = new Proxy({} as Config, {
+  get(_target, prop, receiver) {
+    if (!_config) _config = buildConfig();
+    return Reflect.get(_config, prop, receiver);
+  },
+});

@@ -1,0 +1,111 @@
+import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { runTradingCycle } from "./trading-engine";
+import {
+  loadState,
+  saveState,
+  deleteAllTrades,
+  deleteAllPositions,
+  deleteAllAlerts,
+} from "./firestore-persistence";
+import { createLogger } from "./logger";
+
+const log = createLogger("index");
+
+const iterationsPerRun = 5;
+const iterationIntervalMs = 10_000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export const tradingEngine = onSchedule(
+  {
+    schedule: "every 1 minutes",
+    timeoutSeconds: 120,
+    memory: "512MiB",
+  },
+  async () => {
+    log.info("Trading engine scheduled function started");
+
+    for (let i = 0; i < iterationsPerRun; i++) {
+      const start = Date.now();
+      try {
+        await runTradingCycle();
+      } catch (err) {
+        log.error("Trading cycle error", {
+          iteration: i,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+
+      if (i < iterationsPerRun - 1) {
+        const elapsed = Date.now() - start;
+        const remaining = Math.max(0, iterationIntervalMs - elapsed);
+        if (remaining > 0) await sleep(remaining);
+      }
+    }
+
+    log.info("Trading engine scheduled function completed");
+  },
+);
+
+export const commandHandler = onCall(
+  { memory: "256MiB" },
+  async (request) => {
+    const { command, strategyId } = request.data as {
+      command: string;
+      strategyId?: string;
+    };
+
+    log.info("Command received", { command, strategyId });
+
+    const state = await loadState();
+
+    switch (command) {
+      case "pause":
+        state.paused = true;
+        await saveState(state);
+        return { success: true, message: "Bot paused" };
+
+      case "resume":
+        state.paused = false;
+        await saveState(state);
+        return { success: true, message: "Bot resumed" };
+
+      case "reset_paper":
+        state.paperBalance = 1000;
+        state.dailyNetRealizedPnl = 0;
+        state.paused = false;
+        state.scanCount = 0;
+        state.lastScanAt = null;
+        state.lastResetDate = new Date().toISOString().slice(0, 10);
+        await saveState(state);
+        await deleteAllTrades();
+        await deleteAllPositions();
+        await deleteAllAlerts();
+        return { success: true, message: "Paper state reset" };
+
+      case "toggle_strategy":
+        if (!strategyId) {
+          throw new HttpsError("invalid-argument", "strategyId is required");
+        }
+        const strategies = state.enabledStrategies ?? ["momentum"];
+        const idx = strategies.indexOf(strategyId);
+        if (idx >= 0) {
+          strategies.splice(idx, 1);
+        } else {
+          strategies.push(strategyId);
+        }
+        state.enabledStrategies = strategies;
+        await saveState(state);
+        return {
+          success: true,
+          message: `Strategy ${strategyId} ${idx >= 0 ? "disabled" : "enabled"}`,
+        };
+
+      default:
+        throw new HttpsError("invalid-argument", `Unknown command: ${command}`);
+    }
+  },
+);

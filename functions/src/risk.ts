@@ -1,0 +1,177 @@
+import { config } from "./config";
+import { saveState } from "./firestore-persistence";
+import type { PersistedState, RiskStatus, OpenPosition } from "./types";
+import { createLogger } from "./logger";
+
+const log = createLogger("risk");
+
+function lossBudgetUsed(net: number): number {
+  return Math.max(0, -net);
+}
+
+export class RiskManager {
+  private state: PersistedState;
+  private openPositions: OpenPosition[];
+
+  constructor(state: PersistedState, positions: OpenPosition[]) {
+    this.state = state;
+    this.openPositions = positions;
+    if (config.paperTrade && this.state.paperBalance === null) {
+      this.state.paperBalance = config.paperInitialBalance;
+      log.info("Paper balance initialized", { balance: this.state.paperBalance });
+    }
+    this.maybeResetDailyLoss();
+  }
+
+  getPositions(): OpenPosition[] {
+    return this.openPositions;
+  }
+
+  setPositions(positions: OpenPosition[]): void {
+    this.openPositions = positions;
+  }
+
+  addPosition(pos: OpenPosition): void {
+    this.openPositions.push(pos);
+  }
+
+  removePosition(ticker: string): void {
+    this.openPositions = this.openPositions.filter((p) => p.ticker !== ticker);
+  }
+
+  private maybeResetDailyLoss(): void {
+    const today = new Date().toISOString().slice(0, 10);
+    if (this.state.lastResetDate !== today) {
+      log.info("Resetting daily P&L counter", {
+        previousDate: this.state.lastResetDate,
+        previousNetPnl: this.state.dailyNetRealizedPnl,
+      });
+      this.state.dailyNetRealizedPnl = 0;
+      this.state.lastResetDate = today;
+    }
+  }
+
+  canTrade(
+    cost: number,
+    opts?: { dualLegArb?: boolean },
+  ): { allowed: boolean; reason?: string } {
+    this.maybeResetDailyLoss();
+
+    if (this.state.paused) {
+      return { allowed: false, reason: "Bot is paused" };
+    }
+
+    if (this.openPositions.length >= config.risk.maxOpenPositions) {
+      return {
+        allowed: false,
+        reason: `Max open positions reached (${this.openPositions.length}/${config.risk.maxOpenPositions})`,
+      };
+    }
+
+    const perLeg = config.risk.maxPositionSize;
+    const maxTradeCost = opts?.dualLegArb ? perLeg * 2 + 25 : perLeg + 10;
+    if (cost > maxTradeCost) {
+      return {
+        allowed: false,
+        reason: `Position cost $${cost.toFixed(2)} exceeds max $${maxTradeCost}`,
+      };
+    }
+
+    const deployed = this.getCapitalDeployed();
+    if (deployed + cost > config.risk.totalCapitalLimit) {
+      return {
+        allowed: false,
+        reason: `Would exceed capital limit`,
+      };
+    }
+
+    const used = lossBudgetUsed(this.state.dailyNetRealizedPnl);
+    if (used >= config.risk.dailyLossLimit) {
+      return {
+        allowed: false,
+        reason: `Daily loss limit hit`,
+      };
+    }
+
+    if (
+      config.paperTrade &&
+      this.state.paperBalance !== null &&
+      cost > this.state.paperBalance
+    ) {
+      return {
+        allowed: false,
+        reason: `Insufficient paper balance`,
+      };
+    }
+
+    return { allowed: true };
+  }
+
+  async recordTrade(cost: number): Promise<void> {
+    if (config.paperTrade && this.state.paperBalance !== null) {
+      this.state.paperBalance -= cost;
+    }
+    await saveState(this.state);
+  }
+
+  async recordSettlement(pnl: number, positionCost?: number): Promise<void> {
+    this.maybeResetDailyLoss();
+    this.state.dailyNetRealizedPnl += pnl;
+
+    const used = lossBudgetUsed(this.state.dailyNetRealizedPnl);
+    if (used >= config.risk.dailyLossLimit) {
+      log.error("Daily loss limit hit — pausing bot");
+      this.state.paused = true;
+    }
+
+    if (
+      config.paperTrade &&
+      this.state.paperBalance !== null &&
+      positionCost !== undefined
+    ) {
+      const payout = positionCost + pnl;
+      this.state.paperBalance += payout;
+    }
+    await saveState(this.state);
+  }
+
+  getCapitalDeployed(): number {
+    return this.openPositions.reduce((sum, p) => sum + p.totalCost, 0);
+  }
+
+  getStatus(): RiskStatus {
+    this.maybeResetDailyLoss();
+    const net = this.state.dailyNetRealizedPnl;
+    return {
+      dailyNetRealizedPnl: net,
+      dailyLossUsed: lossBudgetUsed(net),
+      dailyLossLimit: config.risk.dailyLossLimit,
+      openPositions: this.openPositions.length,
+      maxOpenPositions: config.risk.maxOpenPositions,
+      capitalDeployed: this.getCapitalDeployed(),
+      totalCapitalLimit: config.risk.totalCapitalLimit,
+      paperBalance: this.state.paperBalance,
+    };
+  }
+
+  isPaused(): boolean {
+    return this.state.paused;
+  }
+
+  async setPaused(paused: boolean): Promise<void> {
+    this.state.paused = paused;
+    await saveState(this.state);
+  }
+
+  async resetPaperState(): Promise<void> {
+    this.state.paperBalance = config.paperInitialBalance;
+    this.state.dailyNetRealizedPnl = 0;
+    this.state.paused = false;
+    this.state.lastResetDate = new Date().toISOString().slice(0, 10);
+    await saveState(this.state);
+  }
+
+  getState(): PersistedState {
+    return this.state;
+  }
+}

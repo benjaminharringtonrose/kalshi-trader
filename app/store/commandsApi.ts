@@ -1,0 +1,41 @@
+import { createApi, fakeBaseQuery } from "@reduxjs/toolkit/query/react";
+import { httpsCallable } from "firebase/functions";
+import { functions } from "../lib/firebase";
+
+interface CommandPayload {
+  command: "pause" | "resume" | "reset_paper" | "toggle_strategy";
+  strategyId?: string;
+}
+
+interface CommandResponse {
+  success: boolean;
+  message: string;
+}
+
+export const commandsApi = createApi({
+  reducerPath: "commandsApi",
+  baseQuery: fakeBaseQuery(),
+  endpoints: (builder) => ({
+    sendCommand: builder.mutation<CommandResponse, CommandPayload>({
+      queryFn: async (cmd) => {
+        try {
+          const fn = httpsCallable<CommandPayload, CommandResponse>(
+            functions,
+            "commandHandler",
+          );
+          const result = await fn(cmd);
+          return { data: result.data };
+        } catch (error) {
+          return {
+            error: {
+              status: "CUSTOM_ERROR",
+              error: error instanceof Error ? error.message : String(error),
+            },
+          };
+        }
+      },
+    }),
+  }),
+});
+
+export const { useSendCommandMutation } = commandsApi;

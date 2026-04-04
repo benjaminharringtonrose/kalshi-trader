@@ -1,0 +1,485 @@
+import { v4 as uuidv4 } from "uuid";
+import { getOrdersApi } from "./kalshi-client";
+import { config } from "./config";
+import type { RiskManager } from "./risk";
+import type { Signal, TradeRecord, OpenPosition, Alert, TradeSide } from "./types";
+import { savePosition, saveTrade } from "./firestore-persistence";
+import { createLogger } from "./logger";
+
+const log = createLogger("executor");
+
+export interface ExecutionResult {
+  trade: TradeRecord | null;
+  position: OpenPosition | null;
+  alerts: Alert[];
+  shouldPause: boolean;
+}
+
+function priceToCents(priceDollars: number): number {
+  return Math.round(priceDollars * 100);
+}
+
+export async function executeTrade(
+  signal: Signal,
+  riskManager: RiskManager,
+): Promise<ExecutionResult> {
+  const tradeMode = (signal as { tradeMode?: string }).tradeMode ?? "arb";
+  const side = (signal as { side?: TradeSide }).side ?? "both";
+
+  if (tradeMode === "directional" && side !== "both") {
+    return executeDirectional(signal, riskManager, side);
+  }
+  return executeArb(signal, riskManager);
+}
+
+async function executeArb(
+  signal: Signal,
+  riskManager: RiskManager,
+): Promise<ExecutionResult> {
+  const alerts: Alert[] = [];
+  const posSize = config.risk.maxPositionSize;
+
+  const yesContracts = Math.floor(posSize / signal.impliedYesAsk);
+  const noContracts = Math.floor(posSize / signal.impliedNoAsk);
+  const totalCost =
+    yesContracts * signal.impliedYesAsk +
+    noContracts * signal.impliedNoAsk +
+    yesContracts * signal.takerFeeYes +
+    noContracts * signal.takerFeeNo;
+
+  const riskCheck = riskManager.canTrade(totalCost, { dualLegArb: true });
+  if (!riskCheck.allowed) {
+    alerts.push({
+      id: uuidv4(),
+      severity: "warning",
+      message: `Risk check failed for ${signal.ticker}: ${riskCheck.reason}`,
+      timestamp: new Date().toISOString(),
+    });
+    return { trade: null, position: null, alerts, shouldPause: false };
+  }
+
+  const yesClientId = uuidv4();
+  const noClientId = uuidv4();
+
+  if (config.paperTrade) {
+    return executePaper(signal, riskManager, yesContracts, noContracts, totalCost, yesClientId, noClientId, alerts);
+  }
+
+  return executeLive(signal, riskManager, yesContracts, noContracts, totalCost, yesClientId, noClientId, alerts);
+}
+
+async function executeDirectional(
+  signal: Signal,
+  riskManager: RiskManager,
+  side: "yes" | "no",
+): Promise<ExecutionResult> {
+  const alerts: Alert[] = [];
+  const positions = riskManager.getPositions();
+  if (positions.some((p) => p.ticker === signal.ticker)) {
+    return { trade: null, position: null, alerts, shouldPause: false };
+  }
+
+  const posSize = config.risk.maxPositionSize;
+  const buyPrice = side === "yes" ? signal.impliedYesAsk : signal.impliedNoAsk;
+  const fee = side === "yes" ? signal.takerFeeYes : signal.takerFeeNo;
+  const contracts = Math.floor(posSize / buyPrice);
+  const totalCost = contracts * buyPrice + contracts * fee;
+
+  const riskCheck = riskManager.canTrade(totalCost);
+  if (!riskCheck.allowed) {
+    alerts.push({
+      id: uuidv4(),
+      severity: "warning",
+      message: `Risk check failed for ${signal.ticker}: ${riskCheck.reason}`,
+      timestamp: new Date().toISOString(),
+    });
+    return { trade: null, position: null, alerts, shouldPause: false };
+  }
+
+  const clientId = uuidv4();
+
+  if (config.paperTrade) {
+    return executeDirectionalPaper(signal, riskManager, side, contracts, buyPrice, fee, totalCost, clientId, alerts);
+  }
+  return executeDirectionalLive(signal, riskManager, side, contracts, buyPrice, fee, totalCost, clientId, alerts);
+}
+
+async function executeDirectionalPaper(
+  signal: Signal,
+  riskManager: RiskManager,
+  side: "yes" | "no",
+  contracts: number,
+  buyPrice: number,
+  fee: number,
+  totalCost: number,
+  clientId: string,
+  alerts: Alert[],
+): Promise<ExecutionResult> {
+  const orderId = `paper-${uuidv4()}`;
+  const totalFees = contracts * fee;
+
+  const trade: TradeRecord = {
+    id: uuidv4(),
+    ticker: signal.ticker,
+    title: signal.title,
+    strategy: signal.strategy,
+    yesOrderId: side === "yes" ? orderId : "",
+    noOrderId: side === "no" ? orderId : "",
+    yesPrice: side === "yes" ? buyPrice : 0,
+    noPrice: side === "no" ? buyPrice : 0,
+    yesContracts: side === "yes" ? contracts : 0,
+    noContracts: side === "no" ? contracts : 0,
+    totalCost,
+    totalFees,
+    edgePct: signal.edgePct,
+    status: "open",
+    pnl: null,
+    settledAt: null,
+    marketCloseAt: signal.marketCloseAt ?? null,
+    createdAt: new Date().toISOString(),
+  };
+
+  const position: OpenPosition = {
+    ticker: signal.ticker,
+    title: signal.title,
+    yesOrderId: side === "yes" ? orderId : "",
+    noOrderId: side === "no" ? orderId : "",
+    yesClientOrderId: side === "yes" ? clientId : "",
+    noClientOrderId: side === "no" ? clientId : "",
+    yesPrice: side === "yes" ? buyPrice : 0,
+    noPrice: side === "no" ? buyPrice : 0,
+    yesContracts: side === "yes" ? contracts : 0,
+    noContracts: side === "no" ? contracts : 0,
+    totalCost,
+    openedAt: new Date().toISOString(),
+  };
+
+  await saveTrade(trade);
+  await savePosition(position);
+  riskManager.addPosition(position);
+  await riskManager.recordTrade(totalCost);
+
+  log.info(`[PAPER] Directional ${side.toUpperCase()} trade simulated`, {
+    ticker: signal.ticker,
+    contracts,
+    totalCost: totalCost.toFixed(2),
+  });
+
+  alerts.push({
+    id: uuidv4(),
+    severity: "success",
+    message: `[PAPER] ${signal.strategy ?? "directional"}: ${signal.ticker} — ${contracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
+    timestamp: new Date().toISOString(),
+  });
+
+  return { trade, position, alerts, shouldPause: false };
+}
+
+async function executeDirectionalLive(
+  signal: Signal,
+  riskManager: RiskManager,
+  side: "yes" | "no",
+  contracts: number,
+  buyPrice: number,
+  _fee: number,
+  totalCost: number,
+  clientId: string,
+  alerts: Alert[],
+): Promise<ExecutionResult> {
+  const priceCents = priceToCents(buyPrice);
+
+  try {
+    const result = await getOrdersApi().createOrder({
+      ticker: signal.ticker,
+      side: side as "yes" | "no",
+      action: "buy" as const,
+      count: contracts,
+      client_order_id: clientId,
+      time_in_force: "fill_or_kill" as const,
+      ...(side === "yes" ? { yes_price: priceCents } : { no_price: priceCents }),
+    });
+
+    if (result.data.order.status !== "executed") {
+      alerts.push({
+        id: uuidv4(),
+        severity: "warning",
+        message: `Directional order not filled for ${signal.ticker}: ${result.data.order.status}`,
+        timestamp: new Date().toISOString(),
+      });
+      return { trade: null, position: null, alerts, shouldPause: false };
+    }
+
+    const order = result.data.order;
+    const totalFees = parseFloat(order.taker_fees_dollars);
+
+    const trade: TradeRecord = {
+      id: uuidv4(),
+      ticker: signal.ticker,
+      title: signal.title,
+      strategy: signal.strategy,
+      yesOrderId: side === "yes" ? order.order_id : "",
+      noOrderId: side === "no" ? order.order_id : "",
+      yesPrice: side === "yes" ? buyPrice : 0,
+      noPrice: side === "no" ? buyPrice : 0,
+      yesContracts: side === "yes" ? contracts : 0,
+      noContracts: side === "no" ? contracts : 0,
+      totalCost,
+      totalFees,
+      edgePct: signal.edgePct,
+      status: "open",
+      pnl: null,
+      settledAt: null,
+      marketCloseAt: signal.marketCloseAt ?? null,
+      createdAt: new Date().toISOString(),
+    };
+
+    const position: OpenPosition = {
+      ticker: signal.ticker,
+      title: signal.title,
+      yesOrderId: side === "yes" ? order.order_id : "",
+      noOrderId: side === "no" ? order.order_id : "",
+      yesClientOrderId: side === "yes" ? clientId : "",
+      noClientOrderId: side === "no" ? clientId : "",
+      yesPrice: side === "yes" ? buyPrice : 0,
+      noPrice: side === "no" ? buyPrice : 0,
+      yesContracts: side === "yes" ? contracts : 0,
+      noContracts: side === "no" ? contracts : 0,
+      totalCost,
+      openedAt: new Date().toISOString(),
+    };
+
+    await saveTrade(trade);
+    await savePosition(position);
+    riskManager.addPosition(position);
+    await riskManager.recordTrade(totalCost);
+
+    alerts.push({
+      id: uuidv4(),
+      severity: "success",
+      message: `${signal.strategy ?? "directional"}: ${signal.ticker} — ${contracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
+      timestamp: new Date().toISOString(),
+    });
+
+    return { trade, position, alerts, shouldPause: false };
+  } catch (err) {
+    alerts.push({
+      id: uuidv4(),
+      severity: "warning",
+      message: `Directional order failed for ${signal.ticker}: ${err instanceof Error ? err.message : String(err)}`,
+      timestamp: new Date().toISOString(),
+    });
+    return { trade: null, position: null, alerts, shouldPause: false };
+  }
+}
+
+async function executePaper(
+  signal: Signal,
+  riskManager: RiskManager,
+  yesContracts: number,
+  noContracts: number,
+  totalCost: number,
+  yesClientId: string,
+  noClientId: string,
+  alerts: Alert[],
+): Promise<ExecutionResult> {
+  const totalFees = yesContracts * signal.takerFeeYes + noContracts * signal.takerFeeNo;
+  const yesOrderId = `paper-${uuidv4()}`;
+  const noOrderId = `paper-${uuidv4()}`;
+
+  const trade: TradeRecord = {
+    id: uuidv4(),
+    ticker: signal.ticker,
+    title: signal.title,
+    strategy: signal.strategy,
+    yesOrderId,
+    noOrderId,
+    yesPrice: signal.impliedYesAsk,
+    noPrice: signal.impliedNoAsk,
+    yesContracts,
+    noContracts,
+    totalCost,
+    totalFees,
+    edgePct: signal.edgePct,
+    status: "open",
+    pnl: null,
+    settledAt: null,
+    marketCloseAt: signal.marketCloseAt ?? null,
+    createdAt: new Date().toISOString(),
+  };
+
+  const position: OpenPosition = {
+    ticker: signal.ticker,
+    title: signal.title,
+    yesOrderId,
+    noOrderId,
+    yesClientOrderId: yesClientId,
+    noClientOrderId: noClientId,
+    yesPrice: signal.impliedYesAsk,
+    noPrice: signal.impliedNoAsk,
+    yesContracts,
+    noContracts,
+    totalCost,
+    openedAt: new Date().toISOString(),
+  };
+
+  await saveTrade(trade);
+  await savePosition(position);
+  riskManager.addPosition(position);
+  await riskManager.recordTrade(totalCost);
+
+  alerts.push({
+    id: uuidv4(),
+    severity: "success",
+    message: `[PAPER] ${signal.strategy ?? "arb"}: ${signal.ticker} — ${yesContracts} YES @ $${signal.impliedYesAsk.toFixed(2)} + ${noContracts} NO @ $${signal.impliedNoAsk.toFixed(2)}`,
+    timestamp: new Date().toISOString(),
+  });
+
+  return { trade, position, alerts, shouldPause: false };
+}
+
+async function executeLive(
+  signal: Signal,
+  riskManager: RiskManager,
+  yesContracts: number,
+  noContracts: number,
+  totalCost: number,
+  yesClientId: string,
+  noClientId: string,
+  alerts: Alert[],
+): Promise<ExecutionResult> {
+  const yesPriceCents = priceToCents(signal.impliedYesAsk);
+  const noPriceCents = priceToCents(signal.impliedNoAsk);
+
+  const [yesResult, noResult] = await Promise.allSettled([
+    getOrdersApi().createOrder({
+      ticker: signal.ticker,
+      side: "yes",
+      action: "buy",
+      count: yesContracts,
+      yes_price: yesPriceCents,
+      client_order_id: yesClientId,
+      time_in_force: "fill_or_kill",
+    }),
+    getOrdersApi().createOrder({
+      ticker: signal.ticker,
+      side: "no",
+      action: "buy",
+      count: noContracts,
+      no_price: noPriceCents,
+      client_order_id: noClientId,
+      time_in_force: "fill_or_kill",
+    }),
+  ]);
+
+  const yesOk = yesResult.status === "fulfilled" && yesResult.value.data.order.status === "executed";
+  const noOk = noResult.status === "fulfilled" && noResult.value.data.order.status === "executed";
+
+  if (yesOk && noOk) {
+    const yesOrder = yesResult.value.data.order;
+    const noOrder = noResult.value.data.order;
+
+    const trade: TradeRecord = {
+      id: uuidv4(),
+      ticker: signal.ticker,
+      title: signal.title,
+      strategy: signal.strategy,
+      yesOrderId: yesOrder.order_id,
+      noOrderId: noOrder.order_id,
+      yesPrice: signal.impliedYesAsk,
+      noPrice: signal.impliedNoAsk,
+      yesContracts,
+      noContracts,
+      totalCost,
+      totalFees: parseFloat(yesOrder.taker_fees_dollars) + parseFloat(noOrder.taker_fees_dollars),
+      edgePct: signal.edgePct,
+      status: "open",
+      pnl: null,
+      settledAt: null,
+      marketCloseAt: signal.marketCloseAt ?? null,
+      createdAt: new Date().toISOString(),
+    };
+
+    const position: OpenPosition = {
+      ticker: signal.ticker,
+      title: signal.title,
+      yesOrderId: yesOrder.order_id,
+      noOrderId: noOrder.order_id,
+      yesClientOrderId: yesClientId,
+      noClientOrderId: noClientId,
+      yesPrice: signal.impliedYesAsk,
+      noPrice: signal.impliedNoAsk,
+      yesContracts,
+      noContracts,
+      totalCost,
+      openedAt: new Date().toISOString(),
+    };
+
+    await saveTrade(trade);
+    await savePosition(position);
+    riskManager.addPosition(position);
+    await riskManager.recordTrade(totalCost);
+
+    alerts.push({
+      id: uuidv4(),
+      severity: "success",
+      message: `Trade executed: ${signal.ticker}`,
+      timestamp: new Date().toISOString(),
+    });
+
+    return { trade, position, alerts, shouldPause: false };
+  }
+
+  let shouldPause = false;
+
+  if (yesOk && !noOk) {
+    const yesOrderId = yesResult.value.data.order.order_id;
+    try {
+      await getOrdersApi().cancelOrder(yesOrderId);
+    } catch {
+      shouldPause = true;
+      alerts.push({
+        id: uuidv4(),
+        severity: "error",
+        message: `CRITICAL: Cannot cancel surviving YES order ${yesOrderId}. BOT PAUSED.`,
+        timestamp: new Date().toISOString(),
+      });
+    }
+  } else if (noOk && !yesOk) {
+    const noOrderId = noResult.value.data.order.order_id;
+    try {
+      await getOrdersApi().cancelOrder(noOrderId);
+    } catch {
+      shouldPause = true;
+      alerts.push({
+        id: uuidv4(),
+        severity: "error",
+        message: `CRITICAL: Cannot cancel surviving NO order ${noOrderId}. BOT PAUSED.`,
+        timestamp: new Date().toISOString(),
+      });
+    }
+  }
+
+  const failedTrade: TradeRecord = {
+    id: uuidv4(),
+    ticker: signal.ticker,
+    title: signal.title,
+    strategy: signal.strategy,
+    yesOrderId: yesOk ? yesResult.value.data.order.order_id : "",
+    noOrderId: noOk ? noResult.value.data.order.order_id : "",
+    yesPrice: signal.impliedYesAsk,
+    noPrice: signal.impliedNoAsk,
+    yesContracts,
+    noContracts,
+    totalCost: 0,
+    totalFees: 0,
+    edgePct: signal.edgePct,
+    status: shouldPause ? "partial" : "failed",
+    pnl: null,
+    settledAt: null,
+    marketCloseAt: signal.marketCloseAt ?? null,
+    createdAt: new Date().toISOString(),
+  };
+
+  await saveTrade(failedTrade);
+  return { trade: failedTrade, position: null, alerts, shouldPause };
+}
