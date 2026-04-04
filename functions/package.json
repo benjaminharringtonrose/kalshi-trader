@@ -8,7 +8,8 @@
     "serve": "npm run build && firebase emulators:start --only functions",
     "shell": "npm run build && firebase functions:shell",
     "deploy": "firebase deploy --only functions",
-    "logs": "firebase functions:log"
+    "logs": "firebase functions:log",
+    "analyze:trades": "npm run build && node lib/scripts/analyze-trades.js"
   },
   "engines": {
     "node": "20"

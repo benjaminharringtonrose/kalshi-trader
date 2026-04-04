@@ -1,6 +1,7 @@
 node_modules/
 functions/lib/
 functions/.env
+functions/service-account.json
 app/dist/
 .expo/
 *.local
