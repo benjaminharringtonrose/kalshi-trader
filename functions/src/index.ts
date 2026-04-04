@@ -56,6 +56,8 @@ export const commandHandler = onCall(
     memory: "256MiB",
     region: "us-central1",
     cors: true,
+    /** Required for web/Expo: Cloud Run must allow unauthenticated invoke; SDK sends no user IAM token. */
+    invoker: "public",
   },
   async (request) => {
     const { command, strategyId } = request.data as {
