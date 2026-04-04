@@ -1,5 +1,12 @@
 import React from "react";
-import { View, Text, Pressable, StyleSheet, Alert as RNAlert } from "react-native";
+import {
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  Alert as RNAlert,
+  Platform,
+} from "react-native";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import { useSendCommandMutation } from "../store/commandsApi";
@@ -14,6 +21,11 @@ export default function StatusBar() {
   const isPaused = status?.paused ?? false;
   const botState = !connected ? "DISCONNECTED" : isPaused ? "PAUSED" : "RUNNING";
 
+  const paperBalance =
+    status?.paperBalance ?? risk?.paperBalance ?? null;
+  const showPaperUi =
+    paperBalance !== null && paperBalance !== undefined;
+
   const stateColor =
     botState === "RUNNING"
       ? "#10b981"
@@ -26,9 +38,15 @@ export default function StatusBar() {
   };
 
   const handleReset = () => {
-    RNAlert.alert("Reset Paper", "Reset all paper trades, positions, and balance?", [
+    const runReset = () => sendCommand({ command: "reset_paper" });
+    const msg = "Reset all paper trades, positions, and balance?";
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined" && window.confirm(msg)) runReset();
+      return;
+    }
+    RNAlert.alert("Reset Paper", msg, [
       { text: "Cancel", style: "cancel" },
-      { text: "Reset", style: "destructive", onPress: () => sendCommand({ command: "reset_paper" }) },
+      { text: "Reset", style: "destructive", onPress: runReset },
     ]);
   };
 
@@ -38,9 +56,11 @@ export default function StatusBar() {
         <View style={styles.statusRow}>
           <View style={[styles.dot, { backgroundColor: stateColor }]} />
           <Text style={[styles.stateText, { color: stateColor }]}>{botState}</Text>
-          {status?.paperBalance !== null && status?.paperBalance !== undefined && (
+          {showPaperUi && (
             <View style={styles.paperBadge}>
-              <Text style={styles.paperText}>PAPER ${status.paperBalance.toFixed(0)}</Text>
+              <Text style={styles.paperText}>
+                PAPER ${Number(paperBalance).toFixed(0)}
+              </Text>
             </View>
           )}
         </View>
@@ -48,7 +68,7 @@ export default function StatusBar() {
           <Pressable style={styles.btn} onPress={handlePauseResume}>
             <Text style={styles.btnText}>{isPaused ? "RESUME" : "PAUSE"}</Text>
           </Pressable>
-          {status?.paperBalance !== null && status?.paperBalance !== undefined && (
+          {showPaperUi && (
             <Pressable style={[styles.btn, styles.resetBtn]} onPress={handleReset}>
               <Text style={styles.btnText}>RESET</Text>
             </Pressable>
