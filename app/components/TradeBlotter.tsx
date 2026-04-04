@@ -8,6 +8,40 @@ function isOpenTrade(t: TradeRecord): boolean {
   return t.status === "open" || t.status === "partial";
 }
 
+function formatShortTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatClose(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString([], {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/** Fixed column widths so header cells line up with row cells. */
+const col = {
+  opened: 44,
+  ticker: 108,
+  title: 120,
+  close: 72,
+  yes: 58,
+  no: 58,
+  edge: 36,
+  cost: 50,
+  fees: 42,
+  pnl: 52,
+  status: 54,
+} as const;
+
 function StatusBadge({ status }: { status: string }) {
   const color =
     status === "open"
@@ -27,59 +61,109 @@ function StatusBadge({ status }: { status: string }) {
 function ColumnHeaders() {
   return (
     <View style={[styles.tradeRow, styles.headerRow]}>
-      <View style={styles.tradeLeft}>
-        <Text style={styles.headerLabel}>Ticker</Text>
-      </View>
-      <Text style={[styles.headerLabel, { width: 30 }]}>Side</Text>
-      <Text style={[styles.headerLabel, { width: 50 }]}>Qty</Text>
-      <Text style={[styles.headerLabel, { width: 55, textAlign: "right" }]}>Cost</Text>
-      <Text style={[styles.headerLabel, { width: 55, textAlign: "right" }]}>P&amp;L</Text>
-      <View style={styles.statusBadge}>
-        <Text style={[styles.headerLabel, { minWidth: 45, textAlign: "center" }]}>Status</Text>
+      <Text style={[styles.headerLabel, { width: col.opened }]}>Open</Text>
+      <Text style={[styles.headerLabel, { width: col.ticker }]}>Ticker</Text>
+      <Text style={[styles.headerLabel, { width: col.title }]}>Market</Text>
+      <Text style={[styles.headerLabel, { width: col.close }]}>Closes</Text>
+      <Text style={[styles.headerLabel, { width: col.yes, textAlign: "right" }]}>
+        YES
+      </Text>
+      <Text style={[styles.headerLabel, { width: col.no, textAlign: "right" }]}>
+        NO
+      </Text>
+      <Text style={[styles.headerLabel, { width: col.edge, textAlign: "right" }]}>
+        Edge
+      </Text>
+      <Text style={[styles.headerLabel, { width: col.cost, textAlign: "right" }]}>
+        Cost
+      </Text>
+      <Text style={[styles.headerLabel, { width: col.fees, textAlign: "right" }]}>
+        Fee
+      </Text>
+      <Text style={[styles.headerLabel, { width: col.pnl, textAlign: "right" }]}>
+        P&amp;L
+      </Text>
+      <View style={{ width: col.status, alignItems: "flex-end" }}>
+        <Text style={styles.headerLabel}>Status</Text>
       </View>
     </View>
   );
 }
 
 function TradeRow({ trade }: { trade: TradeRecord }) {
-  const side =
-    trade.yesContracts > 0 && trade.noContracts > 0
-      ? "ARB"
-      : trade.yesContracts > 0
-        ? "YES"
-        : "NO";
-
-  const contracts =
-    side === "ARB"
-      ? `${trade.yesContracts}Y + ${trade.noContracts}N`
-      : `${Math.max(trade.yesContracts, trade.noContracts)}`;
+  const yesLeg =
+    trade.yesContracts > 0
+      ? `${trade.yesContracts}@${trade.yesPrice.toFixed(2)}`
+      : "—";
+  const noLeg =
+    trade.noContracts > 0
+      ? `${trade.noContracts}@${trade.noPrice.toFixed(2)}`
+      : "—";
 
   return (
     <View style={styles.tradeRow}>
-      <View style={styles.tradeLeft}>
-        {trade.strategy && (
+      <Text style={[styles.cellMuted, { width: col.opened }]}>
+        {formatShortTime(trade.createdAt)}
+      </Text>
+      <View style={{ width: col.ticker, flexDirection: "row", alignItems: "center", gap: 3 }}>
+        {trade.strategy ? (
           <View style={styles.stratBadge}>
-            <Text style={styles.stratText}>{trade.strategy}</Text>
+            <Text
+              style={styles.stratText}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {trade.strategy}
+            </Text>
           </View>
-        )}
-        <Text style={styles.tradeTicker} numberOfLines={1}>
+        ) : null}
+        <Text style={styles.tradeTicker} numberOfLines={2}>
           {trade.ticker}
         </Text>
       </View>
-      <Text style={styles.tradeSide}>{side}</Text>
-      <Text style={styles.tradeContracts}>{contracts}</Text>
-      <Text style={styles.tradeCost}>${trade.totalCost.toFixed(2)}</Text>
+      <Text style={[styles.cellTitle, { width: col.title }]} numberOfLines={2}>
+        {trade.title || "—"}
+      </Text>
+      <Text style={[styles.cellMuted, { width: col.close }]} numberOfLines={2}>
+        {formatClose(trade.marketCloseAt)}
+      </Text>
+      <Text style={[styles.cellNum, { width: col.yes }]} numberOfLines={1}>
+        {yesLeg}
+      </Text>
+      <Text style={[styles.cellNum, { width: col.no }]} numberOfLines={1}>
+        {noLeg}
+      </Text>
       <Text
         style={[
+          styles.cellEdge,
+          { width: col.edge },
+          trade.edgePct < 0 ? { color: "#f87171" } : {},
+        ]}
+      >
+        {trade.edgePct >= 0 ? "+" : ""}
+        {trade.edgePct.toFixed(1)}%
+      </Text>
+      <Text style={[styles.cellNum, { width: col.cost }]}>
+        ${trade.totalCost.toFixed(2)}
+      </Text>
+      <Text style={[styles.cellNum, { width: col.fees }]}>
+        ${trade.totalFees.toFixed(2)}
+      </Text>
+      <Text
+        style={[
+          styles.cellNum,
           styles.tradePnl,
+          { width: col.pnl },
           trade.pnl !== null
             ? { color: trade.pnl >= 0 ? "#10b981" : "#ef4444" }
             : {},
         ]}
       >
-        {trade.pnl !== null ? `$${trade.pnl.toFixed(2)}` : "--"}
+        {trade.pnl !== null ? `$${trade.pnl.toFixed(2)}` : "—"}
       </Text>
-      <StatusBadge status={trade.status} />
+      <View style={{ width: col.status, alignItems: "flex-end" }}>
+        <StatusBadge status={trade.status} />
+      </View>
     </View>
   );
 }
@@ -90,6 +174,20 @@ export default function TradeBlotter() {
   const openTrades = trades.filter(isOpenTrade);
   const closedTrades = trades.filter((t) => !isOpenTrade(t));
 
+  const tableMinWidth =
+    col.opened +
+    col.ticker +
+    col.title +
+    col.close +
+    col.yes +
+    col.no +
+    col.edge +
+    col.cost +
+    col.fees +
+    col.pnl +
+    col.status +
+    6 * 11;
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>TRADE BLOTTER</Text>
@@ -99,10 +197,14 @@ export default function TradeBlotter() {
           <Text style={styles.sectionTitle}>
             OPEN ({openTrades.length})
           </Text>
-          <ColumnHeaders />
-          {openTrades.map((t) => (
-            <TradeRow key={t.id} trade={t} />
-          ))}
+          <ScrollView horizontal showsHorizontalScrollIndicator>
+            <View style={{ minWidth: tableMinWidth }}>
+              <ColumnHeaders />
+              {openTrades.map((t) => (
+                <TradeRow key={t.id} trade={t} />
+              ))}
+            </View>
+          </ScrollView>
         </>
       )}
 
@@ -110,11 +212,16 @@ export default function TradeBlotter() {
         CLOSED ({closedTrades.length})
       </Text>
       <ScrollView style={styles.scrollArea}>
-        {closedTrades.length > 0 && <ColumnHeaders />}
-        {closedTrades.map((t) => (
-          <TradeRow key={t.id} trade={t} />
-        ))}
-        {closedTrades.length === 0 && (
+        {closedTrades.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator>
+            <View style={{ minWidth: tableMinWidth }}>
+              <ColumnHeaders />
+              {closedTrades.map((t) => (
+                <TradeRow key={t.id} trade={t} />
+              ))}
+            </View>
+          </ScrollView>
+        ) : (
           <Text style={styles.empty}>No closed trades</Text>
         )}
       </ScrollView>
@@ -145,7 +252,7 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
   },
   scrollArea: {
-    maxHeight: 300,
+    maxHeight: 320,
   },
   headerRow: {
     borderBottomColor: "#374151",
@@ -153,78 +260,71 @@ const styles = StyleSheet.create({
   },
   headerLabel: {
     color: "#6b7280",
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: "600",
     fontFamily: "monospace",
   },
   tradeRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderBottomWidth: 1,
     borderBottomColor: "#1f2937",
     gap: 6,
   },
-  tradeLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    flex: 1,
-  },
   stratBadge: {
     backgroundColor: "#1e3a5f",
-    paddingHorizontal: 4,
+    paddingHorizontal: 3,
     paddingVertical: 1,
     borderRadius: 3,
+    maxWidth: 64,
+    flexShrink: 0,
   },
   stratText: {
     color: "#60a5fa",
-    fontSize: 9,
+    fontSize: 8,
     fontWeight: "600",
     fontFamily: "monospace",
   },
   tradeTicker: {
     color: "#d1d5db",
-    fontSize: 11,
+    fontSize: 9,
     flex: 1,
     fontFamily: "monospace",
   },
-  tradeSide: {
+  cellTitle: {
     color: "#9ca3af",
-    fontSize: 10,
-    width: 30,
+    fontSize: 9,
     fontFamily: "monospace",
   },
-  tradeContracts: {
-    color: "#9ca3af",
-    fontSize: 10,
-    width: 50,
+  cellMuted: {
+    color: "#6b7280",
+    fontSize: 9,
     fontFamily: "monospace",
   },
-  tradeCost: {
+  cellNum: {
     color: "#9ca3af",
-    fontSize: 10,
-    width: 55,
+    fontSize: 9,
+    textAlign: "right",
+    fontFamily: "monospace",
+  },
+  cellEdge: {
+    color: "#34d399",
+    fontSize: 9,
     textAlign: "right",
     fontFamily: "monospace",
   },
   tradePnl: {
-    color: "#6b7280",
-    fontSize: 10,
-    width: 55,
-    textAlign: "right",
     fontWeight: "600",
-    fontFamily: "monospace",
   },
   statusBadge: {
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 3,
-    minWidth: 45,
     alignItems: "center",
   },
   statusText: {
-    fontSize: 9,
+    fontSize: 8,
     fontWeight: "600",
     fontFamily: "monospace",
   },
