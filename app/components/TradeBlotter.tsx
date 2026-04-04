@@ -24,6 +24,23 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function ColumnHeaders() {
+  return (
+    <View style={[styles.tradeRow, styles.headerRow]}>
+      <View style={styles.tradeLeft}>
+        <Text style={styles.headerLabel}>Ticker</Text>
+      </View>
+      <Text style={[styles.headerLabel, { width: 30 }]}>Side</Text>
+      <Text style={[styles.headerLabel, { width: 50 }]}>Qty</Text>
+      <Text style={[styles.headerLabel, { width: 55, textAlign: "right" }]}>Cost</Text>
+      <Text style={[styles.headerLabel, { width: 55, textAlign: "right" }]}>P&amp;L</Text>
+      <View style={styles.statusBadge}>
+        <Text style={[styles.headerLabel, { minWidth: 45, textAlign: "center" }]}>Status</Text>
+      </View>
+    </View>
+  );
+}
+
 function TradeRow({ trade }: { trade: TradeRecord }) {
   const side =
     trade.yesContracts > 0 && trade.noContracts > 0
@@ -82,6 +99,7 @@ export default function TradeBlotter() {
           <Text style={styles.sectionTitle}>
             OPEN ({openTrades.length})
           </Text>
+          <ColumnHeaders />
           {openTrades.map((t) => (
             <TradeRow key={t.id} trade={t} />
           ))}
@@ -92,6 +110,7 @@ export default function TradeBlotter() {
         CLOSED ({closedTrades.length})
       </Text>
       <ScrollView style={styles.scrollArea}>
+        {closedTrades.length > 0 && <ColumnHeaders />}
         {closedTrades.map((t) => (
           <TradeRow key={t.id} trade={t} />
         ))}
@@ -127,6 +146,16 @@ const styles = StyleSheet.create({
   },
   scrollArea: {
     maxHeight: 300,
+  },
+  headerRow: {
+    borderBottomColor: "#374151",
+    paddingVertical: 6,
+  },
+  headerLabel: {
+    color: "#6b7280",
+    fontSize: 10,
+    fontWeight: "600",
+    fontFamily: "monospace",
   },
   tradeRow: {
     flexDirection: "row",

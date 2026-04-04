@@ -9,6 +9,7 @@ import {
   deleteAllAlerts,
 } from "./firestore-persistence";
 import { createLogger } from "./logger";
+import { config } from "./config";
 
 const log = createLogger("index");
 
@@ -51,7 +52,11 @@ export const tradingEngine = onSchedule(
 );
 
 export const commandHandler = onCall(
-  { memory: "256MiB" },
+  {
+    memory: "256MiB",
+    region: "us-central1",
+    cors: true,
+  },
   async (request) => {
     const { command, strategyId } = request.data as {
       command: string;
@@ -74,7 +79,7 @@ export const commandHandler = onCall(
         return { success: true, message: "Bot resumed" };
 
       case "reset_paper":
-        state.paperBalance = 1000;
+        state.paperBalance = config.paperInitialBalance;
         state.dailyNetRealizedPnl = 0;
         state.paused = false;
         state.scanCount = 0;

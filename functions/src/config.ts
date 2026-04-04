@@ -130,8 +130,8 @@ function buildConfig(): Config {
     risk: {
       maxPositionSize: optionalNum("MAX_POSITION_SIZE", 50),
       maxOpenPositions: optionalNum("MAX_OPEN_POSITIONS", 7),
-      dailyLossLimit: optionalNum("DAILY_LOSS_LIMIT", 50),
-      totalCapitalLimit: optionalNum("TOTAL_CAPITAL_LIMIT", 500),
+      dailyLossLimit: optionalNum("DAILY_LOSS_LIMIT", 10_000),
+      totalCapitalLimit: optionalNum("TOTAL_CAPITAL_LIMIT", 10_000),
     },
 
     signal: {
@@ -149,7 +149,7 @@ function buildConfig(): Config {
     },
 
     paperTrade: optionalBool("PAPER_TRADE", false),
-    paperInitialBalance: optionalNum("PAPER_INITIAL_BALANCE", 1000),
+    paperInitialBalance: optionalNum("PAPER_INITIAL_BALANCE", 10_000),
 
     exit: {
       minProfitPct: optionalNum("EXIT_MIN_PROFIT_PCT", 1.5),

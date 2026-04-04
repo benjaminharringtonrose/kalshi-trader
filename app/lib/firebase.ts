@@ -15,4 +15,5 @@ const app =
   getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]!;
 
 export const firestore = getFirestore(app);
-export const functions = getFunctions(app);
+/** Must match the region where `commandHandler` is deployed (v2 defaults to us-central1). */
+export const functions = getFunctions(app, "us-central1");
