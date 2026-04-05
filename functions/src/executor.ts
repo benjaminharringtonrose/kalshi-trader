@@ -4,6 +4,7 @@ import { config } from "./config";
 import type { RiskManager } from "./risk";
 import type { Signal, TradeRecord, OpenPosition, Alert, TradeSide } from "./types";
 import { savePosition, saveTrade } from "./firestore-persistence";
+import { recordActivity, riskContext, signalContext } from "./activity-log";
 import { createLogger } from "./logger";
 
 const log = createLogger("executor");
@@ -160,6 +161,28 @@ async function executeDirectionalPaper(
   riskManager.addPosition(position);
   await riskManager.recordTrade(totalCost);
 
+  await recordActivity({
+    kind: "entry",
+    ticker: signal.ticker,
+    title: signal.title,
+    tradeId: trade.id,
+    strategy: signal.strategy,
+    reason: signal.entryReason ?? `Directional ${side.toUpperCase()} entry`,
+    side,
+    contracts,
+    price: buyPrice,
+    totalCost,
+    totalFees,
+    edgePct: signal.edgePct,
+    marketCloseAt: signal.marketCloseAt ?? null,
+    context: {
+      ...signalContext(signal),
+      ...riskContext(riskManager),
+      feePerContract: fee,
+      mode: "paper",
+    },
+  });
+
   log.info(`[PAPER] Directional ${side.toUpperCase()} trade simulated`, {
     ticker: signal.ticker,
     contracts,
@@ -255,6 +278,29 @@ async function executeDirectionalLive(
     riskManager.addPosition(position);
     await riskManager.recordTrade(totalCost);
 
+    await recordActivity({
+      kind: "entry",
+      ticker: signal.ticker,
+      title: signal.title,
+      tradeId: trade.id,
+      strategy: signal.strategy,
+      reason: signal.entryReason ?? `Directional ${side.toUpperCase()} entry`,
+      side,
+      contracts,
+      price: buyPrice,
+      totalCost,
+      totalFees,
+      edgePct: signal.edgePct,
+      marketCloseAt: signal.marketCloseAt ?? null,
+      context: {
+        ...signalContext(signal),
+        ...riskContext(riskManager),
+        feePerContract: totalFees / contracts,
+        mode: "live",
+        orderId: side === "yes" ? trade.yesOrderId : trade.noOrderId,
+      },
+    });
+
     alerts.push({
       id: uuidv4(),
       severity: "success",
@@ -328,6 +374,29 @@ async function executePaper(
   await savePosition(position);
   riskManager.addPosition(position);
   await riskManager.recordTrade(totalCost);
+
+  await recordActivity({
+    kind: "arb_entry",
+    ticker: signal.ticker,
+    title: signal.title,
+    tradeId: trade.id,
+    strategy: signal.strategy,
+    reason: signal.entryReason ?? "Arb dual-leg entry",
+    side: "both",
+    yesContracts,
+    noContracts,
+    yesPrice: signal.impliedYesAsk,
+    noPrice: signal.impliedNoAsk,
+    totalCost,
+    totalFees,
+    edgePct: signal.edgePct,
+    marketCloseAt: signal.marketCloseAt ?? null,
+    context: {
+      ...signalContext(signal),
+      ...riskContext(riskManager),
+      mode: "paper",
+    },
+  });
 
   alerts.push({
     id: uuidv4(),
@@ -421,6 +490,31 @@ async function executeLive(
     riskManager.addPosition(position);
     await riskManager.recordTrade(totalCost);
 
+    await recordActivity({
+      kind: "arb_entry",
+      ticker: signal.ticker,
+      title: signal.title,
+      tradeId: trade.id,
+      strategy: signal.strategy,
+      reason: signal.entryReason ?? "Arb dual-leg entry",
+      side: "both",
+      yesContracts,
+      noContracts,
+      yesPrice: signal.impliedYesAsk,
+      noPrice: signal.impliedNoAsk,
+      totalCost,
+      totalFees: parseFloat(yesOrder.taker_fees_dollars) + parseFloat(noOrder.taker_fees_dollars),
+      edgePct: signal.edgePct,
+      marketCloseAt: signal.marketCloseAt ?? null,
+      context: {
+        ...signalContext(signal),
+        ...riskContext(riskManager),
+        mode: "live",
+        yesOrderId: yesOrder.order_id,
+        noOrderId: noOrder.order_id,
+      },
+    });
+
     alerts.push({
       id: uuidv4(),
       severity: "success",
@@ -483,5 +577,29 @@ async function executeLive(
   };
 
   await saveTrade(failedTrade);
+
+  await recordActivity({
+    kind: "arb_failed",
+    ticker: signal.ticker,
+    title: signal.title,
+    tradeId: failedTrade.id,
+    strategy: signal.strategy,
+    reason: `Arb incomplete: yes=${yesOk} no=${noOk}${shouldPause ? " (pause)" : ""}`,
+    side: "both",
+    yesContracts,
+    noContracts,
+    yesPrice: signal.impliedYesAsk,
+    noPrice: signal.impliedNoAsk,
+    edgePct: signal.edgePct,
+    marketCloseAt: signal.marketCloseAt ?? null,
+    context: {
+      ...signalContext(signal),
+      ...riskContext(riskManager),
+      yesOk,
+      noOk,
+      shouldPause,
+    },
+  });
+
   return { trade: failedTrade, position: null, alerts, shouldPause };
 }

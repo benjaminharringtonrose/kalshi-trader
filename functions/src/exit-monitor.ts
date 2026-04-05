@@ -16,6 +16,7 @@ import {
 import type { RiskManager } from "./risk";
 import type { OpenPosition, TradeRecord, Alert, ParsedOrderbook, PriceSnapshot } from "./types";
 import { impliedYesTrendStrength } from "./strategies/momentum-trend";
+import { recordActivity, riskContext } from "./activity-log";
 import { createLogger } from "./logger";
 
 const log = createLogger("exit-monitor");
@@ -133,7 +134,13 @@ export async function checkExits(
               !isHedgedPosition(pos)
             ) {
               const hedgeResult = await executeHedge(
-                pos, holdingSide, ob, riskManager, alerts,
+                pos,
+                holdingSide,
+                ob,
+                riskManager,
+                alerts,
+                openTrade?.entryReason,
+                netProfitPct,
               );
               if (hedgeResult) {
                 log.info("Hedge placed — holding both sides to settlement", {
@@ -195,6 +202,34 @@ export async function checkExits(
       await riskManager.recordSettlement(exitPnl, pos.totalCost);
       riskManager.removePosition(pos.ticker);
       exitedPositions.push(pos);
+
+      const exitFees = sellFeePerContract * contracts;
+      await recordActivity({
+        kind: "exit",
+        ticker: pos.ticker,
+        title: pos.title,
+        tradeId: openTrade?.id,
+        strategy: openTrade?.strategy,
+        reason: `exit:${exitReason}`,
+        side: holdingSide,
+        contracts,
+        price: sellPrice,
+        pnl: exitPnl,
+        totalCost: pos.totalCost,
+        totalFees: exitFees,
+        edgePct: openTrade?.edgePct,
+        marketCloseAt: openTrade?.marketCloseAt ?? null,
+        context: {
+          exitReason,
+          netProfitPct,
+          peakRoi,
+          totalNetProfit,
+          sellProceedsPerContract,
+          costPerContract,
+          entryReason: openTrade?.entryReason,
+          ...riskContext(riskManager),
+        },
+      });
 
       const reasonTag = exitReason.replace("_", "-");
       alerts.push({
@@ -293,6 +328,8 @@ async function executeHedge(
   ob: ParsedOrderbook,
   riskManager: RiskManager,
   alerts: Alert[],
+  originalEntryReason: string | undefined,
+  netProfitPctBefore: number,
 ): Promise<{ contracts: number; cost: number } | null> {
   const hedgeSide: "yes" | "no" = holdingSide === "yes" ? "no" : "yes";
   const hedgeBestBid = hedgeSide === "yes" ? ob.bestNoBid : ob.bestYesBid;
@@ -311,6 +348,7 @@ async function executeHedge(
   if (targetContracts <= 0) return null;
 
   const hedgeTotalCost = targetContracts * costPerHedge;
+  const priorTotalCost = pos.totalCost;
 
   const riskCheck = riskManager.canTrade(hedgeTotalCost);
   if (!riskCheck.allowed) {
@@ -419,6 +457,41 @@ async function executeHedge(
   };
 
   await saveTrade(hedgeTrade);
+
+  const impliedYesAsk =
+    ob.bestNoBid && ob.bestNoBid.price > 0
+      ? 1.0 - ob.bestNoBid.price
+      : undefined;
+  const impliedNoAsk =
+    ob.bestYesBid && ob.bestYesBid.price > 0
+      ? 1.0 - ob.bestYesBid.price
+      : undefined;
+
+  await recordActivity({
+    kind: "hedge",
+    ticker: pos.ticker,
+    title: pos.title,
+    tradeId: hedgeTrade.id,
+    strategy: "hedge",
+    reason: hedgeTrade.entryReason ?? "hedge",
+    side: hedgeSide,
+    contracts: targetContracts,
+    price: hedgeBuyPrice,
+    totalCost: hedgeTotalCost,
+    totalFees: targetContracts * hedgeFee,
+    context: {
+      originalSide: holdingSide,
+      priorTotalCost,
+      newTotalCost: priorTotalCost + hedgeTotalCost,
+      netProfitPctBefore,
+      originalEntryReason: originalEntryReason ?? null,
+      hedgeSizeMultiplier: config.exit.hedgeSizeMultiplier,
+      impliedYesAsk,
+      impliedNoAsk,
+      breakEvenContracts,
+      ...riskContext(riskManager),
+    },
+  });
 
   alerts.push({
     id: uuidv4(),

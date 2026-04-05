@@ -69,10 +69,11 @@ commandHandler  (HTTPS callable from frontend)
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/config.ts`                     | Typed env-backed configuration with lazy `Proxy` singleton. Single source of truth for all env variable names and defaults.                                          |
 | `src/types.ts`                      | Shared DTOs: `Signal`, `TradeRecord`, `OpenPosition`, `RiskStatus`, `RuntimeConfig`, `BotStatus`, `Alert`, `PriceSnapshot`, `ScannedMarket`, `ParsedOrderbook`, etc. |
-| `src/firestore-persistence.ts`      | All Firestore CRUD: bot state, risk, config, signals, trades, positions, alerts, price history, peak ROI.                                                            |
+| `src/firestore-persistence.ts`      | All Firestore CRUD: bot state, risk, config, signals, trades, positions, alerts, price history, activity logs, peak ROI.                                             |
 | `src/kalshi-client.ts`              | Singleton Kalshi SDK configuration (`MarketApi`, `OrdersApi`, `PortfolioApi`).                                                                                       |
 | `src/coinbase-service.ts`           | Optional Coinbase Advanced Trade REST: spot bid/ask, 1m candles, ATR and momentum per Kalshi asset prefix (`trading-engine` → `spotDataMap`).                        |
 | `src/kalshi-response-validation.ts` | Runtime guards on Kalshi JSON responses — validates market, orderbook, and list responses.                                                                           |
+| `src/activity-log.ts`               | `recordActivity`, `riskContext`, `signalContext` — append-only `activityLogs` for trade analytics (write failures are logged, not thrown).                            |
 | `src/logger.ts`                     | Thin wrapper around `firebase-functions/logger` with component prefix.                                                                                               |
 
 ---
@@ -89,6 +90,7 @@ commandHandler  (HTTPS callable from frontend)
 | `positions`    | `{ticker}` | `OpenPosition`                | One doc per open market ticker                                                                                                                                                            |
 | `alerts`       | `{uuid}`   | `Alert`                       | Severity-tagged messages                                                                                                                                                                  |
 | `priceHistory` | `{ticker}` | `{ snapshots[] }`             | Last 20 price snapshots; also stores `peakRoiPct` for trailing exits                                                                                                                      |
+| `activityLogs` | `{uuid}`   | `ActivityLogEntry`            | One row per meaningful event: entries, exits, hedges, settlements, arb outcomes. `context` holds risk snapshot + book metrics for analysis. Cleared on `reset_paper`.                    |
 
 ---
 

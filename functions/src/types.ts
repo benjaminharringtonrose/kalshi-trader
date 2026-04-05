@@ -167,3 +167,43 @@ export interface SpotSnapshot {
   spotMomentumPct: number;
   fetchedAt: number;
 }
+
+/** Analytics / audit trail for profitability research (Firestore `activityLogs`). */
+export type ActivityLogKind =
+  | "entry"
+  | "exit"
+  | "hedge"
+  | "settlement"
+  | "arb_entry"
+  | "arb_failed";
+
+export interface ActivityLogEntry {
+  id: string;
+  createdAt: string;
+  paperTrade: boolean;
+  kind: ActivityLogKind;
+  ticker: string;
+  title?: string;
+  /** Firestore `trades` document id when applicable */
+  tradeId?: string;
+  strategy?: string;
+  /**
+   * Human-readable primary reason: strategy `entryReason`, `exit:take_profit`, etc.
+   */
+  reason: string;
+  side?: TradeSide;
+  yesContracts?: number;
+  noContracts?: number;
+  yesPrice?: number;
+  noPrice?: number;
+  /** Single-leg shorthand (directional / hedge leg) */
+  contracts?: number;
+  price?: number;
+  totalCost?: number;
+  totalFees?: number;
+  edgePct?: number;
+  pnl?: number | null;
+  marketCloseAt?: string | null;
+  /** Extra structured fields for analysis (risk snapshot, book, exit metrics, …) */
+  context?: Record<string, unknown>;
+}

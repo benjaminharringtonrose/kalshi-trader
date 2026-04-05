@@ -133,5 +133,5 @@ snapshots. `savePriceHistory` uses merge writes so routine updates do not wipe
 Handles frontend commands via RTK Query:
 
 - `pause` / `resume` — toggle bot
-- `reset_paper` — clear all trades, positions, reset paper balance
+- `reset_paper` — clear trades, positions, alerts, **activity logs**, reset paper balance
 - `toggle_strategy` — enable/disable a strategy

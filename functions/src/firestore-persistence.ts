@@ -9,6 +9,7 @@ import type {
   ScannedMarket,
   PriceSnapshot,
   RuntimeConfig,
+  ActivityLogEntry,
 } from "./types";
 
 if (!admin.apps.length) {
@@ -27,6 +28,7 @@ const tradesCol = () => db.collection("trades");
 const positionsCol = () => db.collection("positions");
 const alertsCol = () => db.collection("alerts");
 const priceHistoryCol = () => db.collection("priceHistory");
+const activityLogsCol = () => db.collection("activityLogs");
 
 const DEFAULT_STATE: PersistedState = {
   paused: false,
@@ -142,6 +144,25 @@ export async function deleteAllAlerts(): Promise<void> {
   const batch = db.batch();
   snap.docs.forEach((d) => batch.delete(d.ref));
   await batch.commit();
+}
+
+// ── Activity logs (analytics) ──
+
+export async function saveActivityLog(entry: ActivityLogEntry): Promise<void> {
+  await activityLogsCol().doc(entry.id).set(entry);
+}
+
+export async function deleteAllActivityLogs(): Promise<void> {
+  const snap = await activityLogsCol().get();
+  const docs = snap.docs;
+  const chunk = 450;
+  for (let i = 0; i < docs.length; i += chunk) {
+    const batch = db.batch();
+    for (const d of docs.slice(i, i + chunk)) {
+      batch.delete(d.ref);
+    }
+    await batch.commit();
+  }
 }
 
 // ── Price History ──

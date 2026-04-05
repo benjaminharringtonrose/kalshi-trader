@@ -9,6 +9,7 @@ import {
   deleteAllTrades,
   deleteAllPositions,
   deleteAllAlerts,
+  deleteAllActivityLogs,
   prunePriceHistoryToEasternToday,
 } from "./firestore-persistence";
 import { createLogger } from "./logger";
@@ -115,6 +116,7 @@ export const commandHandler = onCall(
         await deleteAllTrades();
         await deleteAllPositions();
         await deleteAllAlerts();
+        await deleteAllActivityLogs();
         await saveRisk({
           dailyNetRealizedPnl: 0,
           dailyLossUsed: 0,
