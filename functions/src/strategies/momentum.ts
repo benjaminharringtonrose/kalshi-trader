@@ -91,17 +91,14 @@ export const custom: Strategy = {
       if (openPositions.some((p) => p.ticker === ticker)) continue;
       if (!marketEligibleForTrading(market, Date.now())) continue;
 
-      const mmc = mc.maxMinutesToClose;
-      if (mmc > 0) {
+      {
         const closeMs = new Date(market.close_time).getTime();
         const minsUntil = (closeMs - Date.now()) / 60_000;
-        if (
-          !Number.isFinite(minsUntil) ||
-          minsUntil <= 0 ||
-          minsUntil > mmc
-        ) {
-          continue;
-        }
+        if (!Number.isFinite(minsUntil) || minsUntil <= 0) continue;
+        const minB = config.signal.minMinutesBeforeClose;
+        if (minB > 0 && minsUntil < minB) continue;
+        const maxC = config.signal.maxMinutesToClose;
+        if (maxC > 0 && minsUntil > maxC) continue;
       }
 
       const history = priceHistoryMap.get(ticker) ?? [];

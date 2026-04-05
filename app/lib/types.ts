@@ -17,6 +17,9 @@ export interface RuntimeConfig {
   shortTermMaxCloseHours: number;
   shortTermMinCloseMinutes: number;
   coinFlipMaxMidDeviation: number;
+  minMinutesBeforeClose: number;
+  maxMinutesToClose: number;
+  minLegImpliedAsk: number;
   maxPositionSize: number;
   maxOpenPositions: number;
   dailyLossLimit: number;

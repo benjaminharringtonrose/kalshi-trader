@@ -53,9 +53,30 @@ export function evaluateCandidate(
   }
   if (bestYesBid.price <= 0 || bestNoBid.price <= 0) return noSignal("Zero-price bid");
 
+  const closeMs = new Date(market.close_time).getTime();
+  const minsUntil = (closeMs - Date.now()) / 60_000;
+  if (Number.isFinite(minsUntil) && minsUntil > 0) {
+    const minB = config.signal.minMinutesBeforeClose;
+    if (minB > 0 && minsUntil < minB) {
+      return noSignal(`Fewer than ${minB}m to close`);
+    }
+    const maxC = config.signal.maxMinutesToClose;
+    if (maxC > 0 && minsUntil > maxC) {
+      return noSignal(`More than ${maxC}m to close`);
+    }
+  }
+
   const impliedYesAsk = 1.0 - bestNoBid.price;
   const impliedNoAsk = 1.0 - bestYesBid.price;
   if (impliedYesAsk <= 0 || impliedNoAsk <= 0) return noSignal("Invalid implied ask");
+
+  const minLeg = config.signal.minLegImpliedAsk;
+  if (
+    minLeg > 0 &&
+    (impliedYesAsk < minLeg || impliedNoAsk < minLeg)
+  ) {
+    return noSignal(`Leg implied ask below ${minLeg}`);
+  }
 
   const rawCost = impliedYesAsk + impliedNoAsk;
   const feeYes = takerFeePerContract(impliedYesAsk);
