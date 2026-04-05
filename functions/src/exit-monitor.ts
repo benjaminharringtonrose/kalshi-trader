@@ -91,6 +91,16 @@ function spotConfirmsPosition(
   return spot.spotPrice < strike;
 }
 
+function spotNearStrike(
+  spot: SpotSnapshot,
+  strike: number,
+  thresholdPct: number,
+): boolean {
+  if (thresholdPct <= 0) return false;
+  const distance = Math.abs(spot.spotPrice - strike) / strike;
+  return distance <= thresholdPct / 100;
+}
+
 export async function checkExits(
   riskManager: RiskManager,
   priceHistoryMap: Map<string, PriceSnapshot[]>,
@@ -220,16 +230,23 @@ export async function checkExits(
       }
 
       if (!exitReason && stopLossPct > 0 && netProfitPct <= -stopLossPct) {
-        let spotOnOurSide = false;
+        let suppressStopLoss = false;
+        let suppressReason = "";
         if (spotDataMap) {
           const spot = spotDataMap.get(assetPrefix(pos.ticker));
           const strike = parseStrikePrice(pos.title);
           if (spot && strike !== null) {
-            spotOnOurSide = spotConfirmsPosition(spot, strike, holdingSide);
+            if (spotConfirmsPosition(spot, strike, holdingSide)) {
+              suppressStopLoss = true;
+              suppressReason = "spot confirms position";
+            } else if (spotNearStrike(spot, strike, config.exit.stopLossSpotProximityPct)) {
+              suppressStopLoss = true;
+              suppressReason = `spot within ${config.exit.stopLossSpotProximityPct}% of strike`;
+            }
           }
         }
-        if (spotOnOurSide) {
-          log.info("Stop-loss suppressed — spot price confirms position", {
+        if (suppressStopLoss) {
+          log.info(`Stop-loss suppressed — ${suppressReason}`, {
             ticker: pos.ticker,
             side: holdingSide,
             netProfitPct: netProfitPct.toFixed(2),

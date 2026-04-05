@@ -82,6 +82,8 @@ type Config = {
     closeDeadlineMinutes: number;
     enabled: boolean;
     stopLossPct: number;
+    /** Suppress stop-loss when spot is within this % of the strike price (too close to call). 0 = off. */
+    stopLossSpotProximityPct: number;
     reversalExitEnabled: boolean;
     reversalMinSnapshots: number;
     reversalTrendStrength: number;
@@ -240,6 +242,7 @@ function buildConfig(): Config {
       closeDeadlineMinutes: optionalNum("EXIT_CLOSE_DEADLINE_MINUTES", 3),
       enabled: optionalBool("EXIT_MONITOR_ENABLED", true),
       stopLossPct: optionalNum("EXIT_STOP_LOSS_PCT", 18),
+      stopLossSpotProximityPct: optionalNum("EXIT_STOP_LOSS_SPOT_PROXIMITY_PCT", 0.5),
       reversalExitEnabled: optionalBool("EXIT_REVERSAL_EXIT_ENABLED", true),
       reversalMinSnapshots: optionalNum("EXIT_REVERSAL_MIN_SNAPSHOTS", 8),
       reversalTrendStrength: optionalNum("EXIT_REVERSAL_TREND_STRENGTH", 0.72),
