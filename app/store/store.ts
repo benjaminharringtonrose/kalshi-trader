@@ -4,6 +4,7 @@ import tradesReducer from "./tradesSlice";
 import positionsReducer from "./positionsSlice";
 import signalsReducer from "./signalsSlice";
 import alertsReducer from "./alertsSlice";
+import cryptoPricesReducer from "./cryptoPricesSlice";
 import { commandsApi } from "./commandsApi";
 
 export const store = configureStore({
@@ -13,6 +14,7 @@ export const store = configureStore({
     positions: positionsReducer,
     signals: signalsReducer,
     alerts: alertsReducer,
+    cryptoPrices: cryptoPricesReducer,
     [commandsApi.reducerPath]: commandsApi.reducer,
   },
   middleware: (getDefaultMiddleware) =>

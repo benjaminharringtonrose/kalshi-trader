@@ -2,7 +2,9 @@ import React from "react";
 import { ScrollView, View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFirestoreSync } from "../hooks/useFirestoreSync";
+import { useCoinbaseTicker } from "../hooks/useCoinbaseTicker";
 import StatusBar from "../components/StatusBar";
+import CryptoPrices from "../components/CryptoPrices";
 import StrategyPanel from "../components/StrategyPanel";
 import PnlChart from "../components/PnlChart";
 import RiskGauge from "../components/RiskGauge";
@@ -12,6 +14,7 @@ import TradeBlotter from "../components/TradeBlotter";
 
 export default function Dashboard() {
   useFirestoreSync();
+  useCoinbaseTicker();
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
 
@@ -21,6 +24,9 @@ export default function Dashboard() {
         <Text style={styles.header}>KALSHI TRADER</Text>
 
         <StatusBar />
+
+        <View style={styles.gap} />
+        <CryptoPrices />
 
         <View style={styles.gap} />
         <StrategyPanel />

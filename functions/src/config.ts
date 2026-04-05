@@ -135,6 +135,12 @@ type Config = {
     atrMaxSkipMultiple: number;
     /** When true, require Coinbase spot direction to agree with Kalshi trend. */
     spotConfirmationRequired: boolean;
+    /** Skip entries when RSI is past this extreme on the entry side (0 = off). YES blocked when RSI > this; NO blocked when RSI < 100−this. */
+    rsiExhaustionMaxEntry: number;
+    /** Skip entries when volume trend (recent/prior ratio) is below this (0 = off). */
+    volumeMinTrendForEntry: number;
+    /** When true, require EMA5/EMA9 cross to agree with trade direction. */
+    emaCrossConfirmEnabled: boolean;
     /** Weight: (Polymarket YES mid − Kalshi YES mid) shifts `adjustedProb`. */
     polymarketSpreadWeight: number;
     /** Skip if |Poly YES mid − Kalshi YES mid| exceeds this (0 = off). */
@@ -207,7 +213,7 @@ function buildConfig(): Config {
       shortTermOnly: optionalBool("SHORT_TERM_ONLY", true),
       shortTermMaxCloseHours: optionalNum("SHORT_TERM_MAX_CLOSE_HOURS", 12),
       shortTermMinCloseMinutes: optionalNum("SHORT_TERM_MIN_CLOSE_MINUTES", 5),
-      minMinutesAfterOpen: optionalNum("MIN_MINUTES_AFTER_OPEN", 4), // changed from 3 to 5
+      minMinutesAfterOpen: optionalNum("MIN_MINUTES_AFTER_OPEN", 0),
       coinFlipMaxMidDeviation: optionalNum("COIN_FLIP_MAX_MID_DEVIATION", 0),
       minMinutesBeforeClose: optionalNum("MIN_MINUTES_BEFORE_CLOSE", 2), // changed from 7 to 2
       maxMinutesToClose: optionalNum("MAX_MINUTES_TO_CLOSE", 15),
@@ -218,7 +224,7 @@ function buildConfig(): Config {
     paperInitialBalance: optionalNum("PAPER_INITIAL_BALANCE", 10_000),
 
     exit: {
-      minProfitPct: optionalNum("EXIT_MIN_PROFIT_PCT", 1.5),
+      minProfitPct: optionalNum("EXIT_MIN_PROFIT_PCT", 0),
       takeProfitDecliningSnapshots: optionalNum(
         "EXIT_TP_DECLINING_SNAPSHOTS",
         4,
@@ -258,9 +264,9 @@ function buildConfig(): Config {
       minCounterpartyDepth: optionalNum("MOMENTUM_MIN_COUNTERPARTY_DEPTH", 8),
       openingSnipeEnabled: optionalBool(
         "MOMENTUM_OPENING_SNIPE_ENABLED",
-        false,
+        true,
       ),
-      openingMinDominance: optionalNum("MOMENTUM_OPENING_MIN_DOMINANCE", 0.02),
+      openingMinDominance: optionalNum("MOMENTUM_OPENING_MIN_DOMINANCE", 0.05),
       useLooseListingFilter: optionalBool(
         "MOMENTUM_LOOSE_LISTING_FILTER",
         true,
@@ -287,6 +293,9 @@ function buildConfig(): Config {
         "MOMENTUM_SPOT_CONFIRMATION_REQUIRED",
         false,
       ),
+      rsiExhaustionMaxEntry: optionalNum("MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY", 78),
+      volumeMinTrendForEntry: optionalNum("MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY", 0.6),
+      emaCrossConfirmEnabled: optionalBool("MOMENTUM_EMA_CROSS_CONFIRM_ENABLED", true),
       polymarketSpreadWeight: optionalNum("MOMENTUM_POLY_SPREAD_WEIGHT", 0.12),
       polymarketMaxDisagreement: optionalNum(
         "MOMENTUM_POLY_MAX_DISAGREEMENT",

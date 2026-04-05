@@ -64,6 +64,73 @@ function spotMomentumPct(candles: CandleRow[]): number {
   return ((last - first) / first) * 100;
 }
 
+function computeRSI(candles: CandleRow[], period: number = 14): number {
+  if (candles.length < period + 1) return 50;
+  const changes: number[] = [];
+  for (let i = 1; i < candles.length; i++) {
+    changes.push(candles[i]!.close - candles[i - 1]!.close);
+  }
+  const recent = changes.slice(-period);
+  let avgGain = 0;
+  let avgLoss = 0;
+  for (const c of recent) {
+    if (c > 0) avgGain += c;
+    else avgLoss += Math.abs(c);
+  }
+  avgGain /= period;
+  avgLoss /= period;
+  if (avgLoss === 0) return 100;
+  const rs = avgGain / avgLoss;
+  return 100 - 100 / (1 + rs);
+}
+
+function computeEMA(candles: CandleRow[], period: number): number {
+  if (candles.length === 0) return 0;
+  const k = 2 / (period + 1);
+  let ema = candles[0]!.close;
+  for (let i = 1; i < candles.length; i++) {
+    ema = (candles[i]!.close - ema) * k + ema;
+  }
+  return ema;
+}
+
+function computeVWAP(candles: CandleRow[]): number {
+  let sumPV = 0;
+  let sumV = 0;
+  for (const c of candles) {
+    const tp = (c.high + c.low + c.close) / 3;
+    sumPV += tp * c.volume;
+    sumV += c.volume;
+  }
+  return sumV > 0 ? sumPV / sumV : 0;
+}
+
+function computeVolumeTrend(candles: CandleRow[]): number {
+  if (candles.length < 6) return 1.0;
+  const recent = candles.slice(-3);
+  const prior = candles.slice(-6, -3);
+  const recentVol = recent.reduce((s, c) => s + c.volume, 0);
+  const priorVol = prior.reduce((s, c) => s + c.volume, 0);
+  return priorVol > 0 ? recentVol / priorVol : 1.0;
+}
+
+/** Like spotMomentumPct but each candle's return is weighted by its volume share. */
+function computeVolumeWeightedMomentum(candles: CandleRow[]): number {
+  if (candles.length < 2) return 0;
+  let sumWeightedReturn = 0;
+  let sumVolume = 0;
+  for (let i = 1; i < candles.length; i++) {
+    const prev = candles[i - 1]!;
+    const curr = candles[i]!;
+    if (prev.close === 0) continue;
+    const ret = (curr.close - prev.close) / prev.close;
+    sumWeightedReturn += ret * curr.volume;
+    sumVolume += curr.volume;
+  }
+  if (sumVolume === 0) return 0;
+  return (sumWeightedReturn / sumVolume) * (candles.length - 1) * 100;
+}
+
 export class CoinbaseService {
   private client: CBAdvancedTradeClient;
 
@@ -180,14 +247,27 @@ export class CoinbaseService {
       const spot = spotPrices.get(productId);
       if (spot === undefined) continue;
 
-      const candles = await this.getRecentCandles(productId, 15);
+      const candles = await this.getRecentCandles(productId, 20);
       const atr = computeATR(candles);
       const momentum = spotMomentumPct(candles);
+      const rsi = computeRSI(candles);
+      const ema5 = computeEMA(candles, 5);
+      const ema9 = computeEMA(candles, 9);
+      const vwap = computeVWAP(candles);
+      const volumeTrend = computeVolumeTrend(candles);
+      const vwMomentum = computeVolumeWeightedMomentum(candles);
 
       out.set(prefix, {
         spotPrice: spot,
         atr,
         spotMomentumPct: momentum,
+        rsi,
+        ema5,
+        ema9,
+        emaCrossUp: ema5 > ema9,
+        vwap,
+        volumeTrend,
+        volumeWeightedMomentumPct: vwMomentum,
         fetchedAt: Date.now(),
       });
     }

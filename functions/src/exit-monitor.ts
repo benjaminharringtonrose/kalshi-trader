@@ -211,7 +211,7 @@ export async function checkExits(
         exitReason = "trailing_stop";
       }
 
-      if (!exitReason && netProfitPct >= minProfitPct) {
+      if (!exitReason && minProfitPct > 0 && netProfitPct >= minProfitPct) {
         const hist = priceHistoryMap.get(pos.ticker) ?? [];
         if (tpDecliningN < 2 || impliedHeldLegStrictlyDecliningLastN(hist, holdingSide, tpDecliningN)) {
           exitReason = "take_profit";

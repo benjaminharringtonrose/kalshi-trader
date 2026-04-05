@@ -88,9 +88,10 @@ function computeEvEdge(
     const distAdj = normalizedDist * mc.spotDistanceWeight;
     spotAdj += side === "yes" ? distAdj : -distAdj;
 
-    const spotDir = spot.spotMomentumPct > 0 ? "yes" : spot.spotMomentumPct < 0 ? "no" : null;
+    const vwm = spot.volumeWeightedMomentumPct;
+    const spotDir = vwm > 0 ? "yes" : vwm < 0 ? "no" : null;
     if (spotDir === side) {
-      spotAdj += Math.abs(spot.spotMomentumPct / 100) * mc.spotMomentumWeight;
+      spotAdj += Math.abs(vwm / 100) * mc.spotMomentumWeight;
     }
 
     const kalshiMoveImplied = Math.abs(impliedYesAsk - 0.5);
@@ -237,6 +238,9 @@ export const custom: Strategy = {
       atrSkip: 0,
       polyDisagree: 0,
       polyConfirm: 0,
+      rsiExhaustion: 0,
+      volumeDecline: 0,
+      emaCrossFail: 0,
     };
     let evaluated = 0;
 
@@ -299,6 +303,14 @@ export const custom: Strategy = {
           impliedYesAsk >= impliedNoAsk ? "yes" : "no";
         if (lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)) {
           skipped.cooldown++;
+          return false;
+        }
+        if (spot && mc.rsiExhaustionMaxEntry > 0) {
+          if (side === "yes" && spot.rsi > mc.rsiExhaustionMaxEntry) { skipped.rsiExhaustion++; return false; }
+          if (side === "no" && spot.rsi < 100 - mc.rsiExhaustionMaxEntry) { skipped.rsiExhaustion++; return false; }
+        }
+        if (spot && mc.volumeMinTrendForEntry > 0 && spot.volumeTrend < mc.volumeMinTrendForEntry) {
+          skipped.volumeDecline++;
           return false;
         }
         if (mc.polymarketConfirmationRequired && poly) {
@@ -392,6 +404,23 @@ export const custom: Strategy = {
           log.debug(`${ticker} spot confirmation failed: Kalshi=${side}, spot=${spotDir}`, {
             spotMomentum: spot.spotMomentumPct.toFixed(3),
           });
+          continue;
+        }
+      }
+
+      if (spot && mc.rsiExhaustionMaxEntry > 0) {
+        if (side === "yes" && spot.rsi > mc.rsiExhaustionMaxEntry) { skipped.rsiExhaustion++; continue; }
+        if (side === "no" && spot.rsi < 100 - mc.rsiExhaustionMaxEntry) { skipped.rsiExhaustion++; continue; }
+      }
+
+      if (spot && mc.volumeMinTrendForEntry > 0 && spot.volumeTrend < mc.volumeMinTrendForEntry) {
+        skipped.volumeDecline++;
+        continue;
+      }
+
+      if (spot && mc.emaCrossConfirmEnabled) {
+        if ((side === "yes" && !spot.emaCrossUp) || (side === "no" && spot.emaCrossUp)) {
+          skipped.emaCrossFail++;
           continue;
         }
       }
