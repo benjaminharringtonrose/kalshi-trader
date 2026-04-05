@@ -209,22 +209,26 @@ All config is via environment variables in `functions/.env`. Key settings:
 | `KALSHI_API_KEY` | (required) | Kalshi API key ID |
 | `KALSHI_PRIVATE_KEY_PEM` | (required) | RSA private key PEM |
 | `PAPER_TRADE` | `false` | Paper trading mode |
-| `PAPER_INITIAL_BALANCE` | `1000` | Starting paper balance |
+| `PAPER_INITIAL_BALANCE` | `10000` | Starting paper balance |
 | `MAX_POSITION_SIZE` | `50` | Max $ per position leg |
 | `MAX_OPEN_POSITIONS` | `7` | Max concurrent positions |
-| `DAILY_LOSS_LIMIT` | `50` | Daily loss limit ($) |
-| `TOTAL_CAPITAL_LIMIT` | `500` | Total capital limit ($) |
+| `DAILY_LOSS_LIMIT` | `10000` | Daily loss limit ($) |
+| `TOTAL_CAPITAL_LIMIT` | `10000` | Total capital limit ($) |
+| `MIN_EDGE_PCT` | `10` | Minimum arb/scan edge % |
+| `MIN_MINUTES_BEFORE_CLOSE` | `7` | Do not enter if fewer than N min to close |
+| `MAX_MINUTES_TO_CLOSE` | `15` | Do not enter if more than N min to close (0 = off) |
+| `MIN_LEG_IMPLIED_ASK` | `0.55` | Both legs must be ≥ this implied ask |
+| `MOMENTUM_MIN_EDGE_PCT` | `10` | Minimum edge for momentum signals |
+| `MOMENTUM_MIN_ENTRY_IMPLIED_ASK` | `0.55` | Minimum entry price for directional trades |
+| `MOMENTUM_MAX_ENTRY_IMPLIED_ASK` | `0.88` | Maximum entry price for directional trades |
 | `EXIT_STOP_LOSS_PCT` | `18` | Stop-loss threshold (%) |
 | `EXIT_TRAIL_GIVEBACK_PCT_POINTS` | `5` | Trailing stop giveback (pp) |
 | `EXIT_TRAIL_MIN_PEAK_PROFIT_PCT` | `2` | Min peak to arm trailing (%) |
 | `EXIT_CLOSE_DEADLINE_MINUTES` | `3` | Exit before market close (min) |
 | `EXIT_MIN_PROFIT_PCT` | `1.5` | Take-profit threshold (%) |
-| `MIN_MINUTES_AFTER_OPEN` | `3` | Wait after market open (min) |
-| `CRYPTO_ONLY` | `true` | Only trade crypto markets |
-| `CRYPTO_15M_ONLY` | `true` | Only 15-minute crypto markets |
-| `MOMENTUM_ALWAYS_OPEN_FAVORITE` | `true` | Always buy the book favorite |
+| `CRYPTO_EXCLUDE_TICKER_PREFIXES` | `KXHYPE` | Comma-separated tickers to skip |
 
-See `functions/src/config.ts` for the full list with descriptions.
+See `docs/BACKEND.md` for the full configuration reference, or `functions/src/config.ts` for all defaults.
 
 ---
 
