@@ -207,7 +207,7 @@ function buildConfig(): Config {
       shortTermOnly: optionalBool("SHORT_TERM_ONLY", true),
       shortTermMaxCloseHours: optionalNum("SHORT_TERM_MAX_CLOSE_HOURS", 12),
       shortTermMinCloseMinutes: optionalNum("SHORT_TERM_MIN_CLOSE_MINUTES", 5),
-      minMinutesAfterOpen: optionalNum("MIN_MINUTES_AFTER_OPEN", 5), // changed from 3 to 5
+      minMinutesAfterOpen: optionalNum("MIN_MINUTES_AFTER_OPEN", 4), // changed from 3 to 5
       coinFlipMaxMidDeviation: optionalNum("COIN_FLIP_MAX_MID_DEVIATION", 0),
       minMinutesBeforeClose: optionalNum("MIN_MINUTES_BEFORE_CLOSE", 2), // changed from 7 to 2
       maxMinutesToClose: optionalNum("MAX_MINUTES_TO_CLOSE", 15),
@@ -249,13 +249,13 @@ function buildConfig(): Config {
     },
 
     momentum: {
-      minSnapshots: optionalNum("MOMENTUM_MIN_SNAPSHOTS", 5),
+      minSnapshots: optionalNum("MOMENTUM_MIN_SNAPSHOTS", 4),
       minTrendStrength: optionalNum("MOMENTUM_MIN_TREND_STRENGTH", 0.6),
       minPriceMove: optionalNum("MOMENTUM_MIN_PRICE_MOVE", 0.001),
       minEdgePct: optionalNum("MOMENTUM_MIN_EDGE_PCT", 3),
       maxEntryImpliedAsk: optionalNum("MOMENTUM_MAX_ENTRY_IMPLIED_ASK", 0.88),
       minEntryImpliedAsk: optionalNum("MOMENTUM_MIN_ENTRY_IMPLIED_ASK", 0.55),
-      minCounterpartyDepth: optionalNum("MOMENTUM_MIN_COUNTERPARTY_DEPTH", 12),
+      minCounterpartyDepth: optionalNum("MOMENTUM_MIN_COUNTERPARTY_DEPTH", 8),
       openingSnipeEnabled: optionalBool(
         "MOMENTUM_OPENING_SNIPE_ENABLED",
         false,
