@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
@@ -23,8 +23,17 @@ function formatPrice(price: number, symbol?: string): string {
   return price.toFixed(6);
 }
 
-function PriceCard({ symbol, ticker }: { symbol: string; ticker: TickerData | undefined }) {
-  const up = ticker ? ticker.changePct >= 0 : true;
+function parseStrike(title: string): number | null {
+  const m = title.match(/\$([\d,]+\.?\d*)/);
+  if (!m) return null;
+  const val = parseFloat(m[1].replace(/,/g, ""));
+  return Number.isFinite(val) && val > 0 ? val : null;
+}
+
+function PriceCard({ symbol, ticker, strike }: { symbol: string; ticker: TickerData | undefined; strike: number | null }) {
+  const hasStrike = ticker && strike !== null;
+  const distPct = hasStrike ? ((ticker.price - strike) / strike) * 100 : null;
+  const up = distPct !== null ? distPct >= 0 : (ticker ? ticker.changePct >= 0 : true);
   const changeColor = up ? "#10b981" : "#ef4444";
 
   return (
@@ -35,16 +44,24 @@ function PriceCard({ symbol, ticker }: { symbol: string; ticker: TickerData | un
         <>
           <Text style={styles.price}>${formatPrice(ticker.price, symbol)}</Text>
           <Text style={[styles.change, { color: changeColor }]}>
-            {up ? "+" : ""}
-            {ticker.changePct.toFixed(2)}%
+            {distPct !== null
+              ? `${distPct >= 0 ? "+" : ""}${distPct.toFixed(2)}% from strike`
+              : `${ticker.changePct >= 0 ? "+" : ""}${ticker.changePct.toFixed(2)}% 24h`}
           </Text>
-          <View style={styles.rangeRow}>
-            <Text style={styles.rangeLabel}>L</Text>
-            <Text style={styles.rangeValue}>${formatPrice(ticker.low24h, symbol)}</Text>
-            <Text style={styles.rangeSep}>/</Text>
-            <Text style={styles.rangeLabel}>H</Text>
-            <Text style={styles.rangeValue}>${formatPrice(ticker.high24h, symbol)}</Text>
-          </View>
+          {strike !== null ? (
+            <View style={styles.rangeRow}>
+              <Text style={styles.rangeLabel}>STRIKE</Text>
+              <Text style={styles.rangeValue}> ${formatPrice(strike, symbol)}</Text>
+            </View>
+          ) : (
+            <View style={styles.rangeRow}>
+              <Text style={styles.rangeLabel}>L</Text>
+              <Text style={styles.rangeValue}>${formatPrice(ticker.low24h, symbol)}</Text>
+              <Text style={styles.rangeSep}>/</Text>
+              <Text style={styles.rangeLabel}>H</Text>
+              <Text style={styles.rangeValue}>${formatPrice(ticker.high24h, symbol)}</Text>
+            </View>
+          )}
         </>
       ) : (
         <Text style={styles.waiting}>--</Text>
@@ -57,8 +74,25 @@ export default function CryptoPrices() {
   const { tickers, connected } = useSelector(
     (s: RootState) => s.cryptoPrices,
   );
+  const trades = useSelector((s: RootState) => s.trades.trades);
   const { width } = useWindowDimensions();
   const columns = width >= 900 ? 3 : 2;
+
+  const strikeBySymbol = useMemo(() => {
+    const map: Record<string, number> = {};
+    const openTrades = trades
+      .filter((t) => t.status === "open" || t.status === "partial")
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    for (const p of PRODUCTS) {
+      const prefix = `KX${p.symbol}`;
+      const trade = openTrades.find((t) => t.ticker.startsWith(prefix));
+      if (trade) {
+        const strike = parseStrike(trade.title);
+        if (strike !== null) map[p.symbol] = strike;
+      }
+    }
+    return map;
+  }, [trades]);
 
   const rows: (typeof PRODUCTS)[] = [];
   for (let i = 0; i < PRODUCTS.length; i += columns) {
@@ -86,7 +120,7 @@ export default function CryptoPrices() {
         <View key={ri} style={styles.row}>
           {row.map((p) => (
             <View key={p.id} style={styles.cell}>
-              <PriceCard symbol={p.symbol} ticker={tickers[p.id]} />
+              <PriceCard symbol={p.symbol} ticker={tickers[p.id]} strike={strikeBySymbol[p.symbol] ?? null} />
             </View>
           ))}
           {row.length < columns &&
