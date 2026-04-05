@@ -140,14 +140,29 @@ interface LineSegment {
   color: string;
 }
 
-/** Green while ≥ $0, red while &lt; $0; splits segments that cross the x-axis. */
+/** Catmull–Rom segment pStart→pEnd as one SVG cubic (pPrev/pNext are neighbors for tangents). */
+function catmullRomToCubicD(
+  pPrev: { x: number; y: number },
+  pStart: { x: number; y: number },
+  pEnd: { x: number; y: number },
+  pNext: { x: number; y: number },
+): string {
+  const cp1x = pStart.x + (pEnd.x - pPrev.x) / 6;
+  const cp1y = pStart.y + (pEnd.y - pPrev.y) / 6;
+  const cp2x = pEnd.x - (pNext.x - pStart.x) / 6;
+  const cp2y = pEnd.y - (pNext.y - pStart.y) / 6;
+  return `C ${cp1x} ${cp1y} ${cp2x} ${cp2y} ${pEnd.x} ${pEnd.y}`;
+}
+
+/** Green while ≥ $0, red while &lt; $0; smooth curves when sign is constant; linear split at $0. */
 function buildSignedLineSegments(
   data: DataPoint[],
   linePts: { x: number; y: number }[],
   zeroY: number,
 ): LineSegment[] {
+  const n = data.length;
   const segs: LineSegment[] = [];
-  for (let i = 0; i < data.length - 1; i++) {
+  for (let i = 0; i < n - 1; i++) {
     const v0 = data[i]!.cumulativePnl;
     const v1 = data[i + 1]!.cumulativePnl;
     const p0 = linePts[i]!;
@@ -156,8 +171,11 @@ function buildSignedLineSegments(
     const neg1 = v1 < 0;
 
     if (neg0 === neg1) {
+      const pPrev = linePts[Math.max(0, i - 1)]!;
+      const pNext = linePts[Math.min(n - 1, i + 2)]!;
+      const d = `M ${p0.x},${p0.y} ${catmullRomToCubicD(pPrev, p0, p1, pNext)}`;
       segs.push({
-        d: `M ${p0.x},${p0.y} L ${p1.x},${p1.y}`,
+        d,
         color: neg0 ? NEGATIVE_COLOR : POSITIVE_COLOR,
       });
       continue;
@@ -180,12 +198,13 @@ interface AreaPatch {
   fill: string;
 }
 
-/** Trapezoids from each line segment down to y = $0; green above, red below. */
+/** Closed path: smooth top edge (curve) then down to y = $0. */
 function buildSignedAreaPatches(
   data: DataPoint[],
   linePts: { x: number; y: number }[],
   zeroY: number,
 ): AreaPatch[] {
+  const n = data.length;
   const patches: AreaPatch[] = [];
 
   const trap = (
@@ -201,7 +220,7 @@ function buildSignedAreaPatches(
     });
   };
 
-  for (let i = 0; i < data.length - 1; i++) {
+  for (let i = 0; i < n - 1; i++) {
     const v0 = data[i]!.cumulativePnl;
     const v1 = data[i + 1]!.cumulativePnl;
     const p0 = linePts[i]!;
@@ -210,7 +229,14 @@ function buildSignedAreaPatches(
     const neg1 = v1 < 0;
 
     if (neg0 === neg1) {
-      trap(p0.x, p0.y, p1.x, p1.y, neg0 ? AREA_FILL_NEGATIVE : AREA_FILL_POSITIVE);
+      const pPrev = linePts[Math.max(0, i - 1)]!;
+      const pNext = linePts[Math.min(n - 1, i + 2)]!;
+      const curve = catmullRomToCubicD(pPrev, p0, p1, pNext);
+      const fill = neg0 ? AREA_FILL_NEGATIVE : AREA_FILL_POSITIVE;
+      patches.push({
+        d: `M ${p0.x},${p0.y} ${curve} L ${p1.x},${zeroY} L ${p0.x},${zeroY} Z`,
+        fill,
+      });
       continue;
     }
 
