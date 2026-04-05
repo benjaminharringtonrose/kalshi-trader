@@ -201,7 +201,13 @@ export async function checkExits(
         exitReason = "stop_loss";
       }
 
-      if (!exitReason && trailGiveback > 0 && peakRoi >= trailMinPeak && peakRoi - netProfitPct >= trailGiveback) {
+      if (
+        !exitReason &&
+        trailGiveback > 0 &&
+        netProfitPct > 0 &&
+        peakRoi >= trailMinPeak &&
+        peakRoi - netProfitPct >= trailGiveback
+      ) {
         exitReason = "trailing_stop";
       }
 
