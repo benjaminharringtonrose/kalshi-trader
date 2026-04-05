@@ -153,8 +153,15 @@ export async function loadPriceHistory(
 ): Promise<PriceSnapshot[]> {
   const snap = await priceHistoryCol().doc(ticker).get();
   if (!snap.exists) return [];
-  const data = snap.data() as { snapshots: PriceSnapshot[] };
-  return data.snapshots ?? [];
+  const data = snap.data() as { snapshots?: unknown[] };
+  const raw = Array.isArray(data.snapshots) ? data.snapshots : [];
+  const out: PriceSnapshot[] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== "object") continue;
+    const n = normalizeSnapshotRow(row as Record<string, unknown>);
+    if (n) out.push(n);
+  }
+  return out;
 }
 
 export async function savePriceHistory(
@@ -165,7 +172,9 @@ export async function savePriceHistory(
     snapshots.length > MAX_SNAPSHOTS
       ? snapshots.slice(snapshots.length - MAX_SNAPSHOTS)
       : snapshots;
-  await priceHistoryCol().doc(ticker).set({ snapshots: trimmed });
+  await priceHistoryCol()
+    .doc(ticker)
+    .set({ snapshots: trimmed }, { merge: true });
 }
 
 export async function loadPeakRoi(ticker: string): Promise<number | null> {
@@ -191,6 +200,63 @@ export async function deletePeakRoi(ticker: string): Promise<void> {
 }
 
 const EASTERN_TZ = "America/New_York";
+
+/**
+ * Normalize snapshot `timestamp` from Firestore (number ms, ISO string, or Timestamp-like).
+ */
+export function snapshotTimestampMs(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return raw;
+  }
+  if (typeof raw === "string") {
+    const ms = Date.parse(raw);
+    return Number.isFinite(ms) ? ms : null;
+  }
+  if (raw && typeof raw === "object") {
+    const o = raw as Record<string, unknown>;
+    if (typeof o.toMillis === "function") {
+      const ms = (o.toMillis as () => number)();
+      return Number.isFinite(ms) ? ms : null;
+    }
+    if (typeof o.seconds === "number") {
+      const nanos = typeof o.nanoseconds === "number" ? o.nanoseconds : 0;
+      return o.seconds * 1000 + Math.floor(nanos / 1e6);
+    }
+    if (typeof o._seconds === "number") {
+      const nanos =
+        typeof o._nanoseconds === "number" ? o._nanoseconds : 0;
+      return o._seconds * 1000 + Math.floor(nanos / 1e6);
+    }
+  }
+  return null;
+}
+
+/** Coerce loaded snapshot row to numeric `timestamp` for strategy code. */
+function normalizeSnapshotRow(
+  row: Record<string, unknown>,
+): PriceSnapshot | null {
+  const ms = snapshotTimestampMs(row["timestamp"]);
+  if (ms === null) return null;
+  const bestYesBid = row["bestYesBid"];
+  const bestNoBid = row["bestNoBid"];
+  const impliedYesAsk = row["impliedYesAsk"];
+  const impliedNoAsk = row["impliedNoAsk"];
+  if (
+    typeof bestYesBid !== "number" ||
+    typeof bestNoBid !== "number" ||
+    typeof impliedYesAsk !== "number" ||
+    typeof impliedNoAsk !== "number"
+  ) {
+    return null;
+  }
+  return {
+    bestYesBid,
+    bestNoBid,
+    impliedYesAsk,
+    impliedNoAsk,
+    timestamp: ms,
+  };
+}
 
 function easternCalendarParts(ms: number): {
   year: number;
@@ -264,12 +330,15 @@ function easternDayBoundsMs(nowMs: number): { start: number; end: number } {
 }
 
 /**
- * Drops snapshot rows whose `timestamp` is not on the current America/New_York calendar day.
- * Other fields on the same doc (e.g. `peakRoiPct`) are preserved via merge writes.
+ * Drops snapshot rows whose time is not on the current America/New_York calendar day.
+ * Accepts `timestamp` as number (ms), ISO string, or Firestore Timestamp.
+ * Deletes the document when no snapshots remain (clears stale tickers like settled markets).
+ * Rows are rewritten with numeric `timestamp` for consistency.
  */
 export async function prunePriceHistoryToEasternToday(): Promise<{
   documentsProcessed: number;
   documentsUpdated: number;
+  documentsDeleted: number;
   snapshotsRemoved: number;
 }> {
   const { start, end } = easternDayBoundsMs(Date.now());
@@ -277,6 +346,7 @@ export async function prunePriceHistoryToEasternToday(): Promise<{
 
   let documentsProcessed = 0;
   let documentsUpdated = 0;
+  let documentsDeleted = 0;
   let snapshotsRemoved = 0;
 
   let batch = db.batch();
@@ -291,17 +361,62 @@ export async function prunePriceHistoryToEasternToday(): Promise<{
 
   for (const doc of snap.docs) {
     documentsProcessed++;
-    const data = doc.data() as { snapshots?: PriceSnapshot[] };
+    const data = doc.data() as { snapshots?: unknown[] };
     const snapshots = Array.isArray(data.snapshots) ? data.snapshots : [];
-    const kept = snapshots.filter(
-      (s) =>
-        typeof s.timestamp === "number" &&
-        s.timestamp >= start &&
-        s.timestamp < end,
-    );
-    if (kept.length === snapshots.length) continue;
 
-    snapshotsRemoved += snapshots.length - kept.length;
+    const kept: PriceSnapshot[] = [];
+    for (const row of snapshots) {
+      if (!row || typeof row !== "object") {
+        snapshotsRemoved++;
+        continue;
+      }
+      const normalized = normalizeSnapshotRow(row as Record<string, unknown>);
+      if (normalized === null) {
+        snapshotsRemoved++;
+        continue;
+      }
+      if (normalized.timestamp >= start && normalized.timestamp < end) {
+        kept.push(normalized);
+      } else {
+        snapshotsRemoved++;
+      }
+    }
+
+    if (kept.length === snapshots.length && kept.length > 0) {
+      const same =
+        kept.length === 0 ||
+        snapshots.every((row, i) => {
+          if (!row || typeof row !== "object") return false;
+          const prev = snapshotTimestampMs(
+            (row as Record<string, unknown>)["timestamp"],
+          );
+          const next = kept[i]?.timestamp;
+          return prev === next;
+        });
+      if (same && kept.length === snapshots.length) continue;
+    }
+
+    if (kept.length === snapshots.length && snapshots.length > 0) {
+      const allInRange = kept.every(
+        (s) => s.timestamp >= start && s.timestamp < end,
+      );
+      const allNumeric = snapshots.every(
+        (row) =>
+          row &&
+          typeof row === "object" &&
+          typeof (row as PriceSnapshot).timestamp === "number",
+      );
+      if (allInRange && allNumeric) continue;
+    }
+
+    if (kept.length === 0) {
+      documentsDeleted++;
+      batch.delete(doc.ref);
+      batchOps++;
+      if (batchOps >= 500) await commitBatch();
+      continue;
+    }
+
     documentsUpdated++;
     batch.set(doc.ref, { snapshots: kept }, { merge: true });
     batchOps++;
@@ -310,5 +425,10 @@ export async function prunePriceHistoryToEasternToday(): Promise<{
 
   await commitBatch();
 
-  return { documentsProcessed, documentsUpdated, snapshotsRemoved };
+  return {
+    documentsProcessed,
+    documentsUpdated,
+    documentsDeleted,
+    snapshotsRemoved,
+  };
 }
