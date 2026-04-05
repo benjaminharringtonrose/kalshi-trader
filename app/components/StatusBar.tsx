@@ -56,10 +56,16 @@ export default function StatusBar() {
         <View style={styles.statusRow}>
           <View style={[styles.dot, { backgroundColor: stateColor }]} />
           <Text style={[styles.stateText, { color: stateColor }]}>{botState}</Text>
-          {showPaperUi && (
+          {showPaperUi ? (
             <View style={styles.paperBadge}>
               <Text style={styles.paperText}>
                 PAPER ${Number(paperBalance).toFixed(0)}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.liveBadge}>
+              <Text style={styles.liveText}>
+                LIVE{cfg ? ` $${cfg.totalCapitalLimit}` : ""}
               </Text>
             </View>
           )}
@@ -133,6 +139,19 @@ const styles = StyleSheet.create({
   },
   paperText: {
     color: "#60a5fa",
+    fontSize: 11,
+    fontWeight: "600",
+    fontFamily: "monospace",
+  },
+  liveBadge: {
+    backgroundColor: "#14532d",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    marginLeft: 8,
+  },
+  liveText: {
+    color: "#4ade80",
     fontSize: 11,
     fontWeight: "600",
     fontFamily: "monospace",
