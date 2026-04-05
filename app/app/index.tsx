@@ -26,9 +26,6 @@ export default function Dashboard() {
         <StatusBar />
 
         <View style={styles.gap} />
-        <CryptoPrices />
-
-        <View style={styles.gap} />
         <StrategyPanel />
 
         <View style={styles.gap} />
@@ -43,6 +40,12 @@ export default function Dashboard() {
         </View>
 
         <View style={styles.gap} />
+        <CryptoPrices />
+
+        <View style={styles.gap} />
+        <TradeBlotter />
+
+        <View style={styles.gap} />
         <View style={isWide ? styles.row : undefined}>
           <View style={isWide ? styles.flex1 : undefined}>
             <SignalFeed />
@@ -52,9 +55,6 @@ export default function Dashboard() {
             <AlertFeed />
           </View>
         </View>
-
-        <View style={styles.gap} />
-        <TradeBlotter />
 
         <View style={styles.bottomPad} />
       </ScrollView>
