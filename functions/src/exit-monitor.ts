@@ -149,7 +149,25 @@ export async function checkExits(
 
       const nearClose = isWithinCloseDeadline(openTrade?.marketCloseAt, closeDeadlineMin);
       if (nearClose && netProfitPct < 0) {
-        exitReason = "time_exit";
+        let spotSavesPosition = false;
+        if (spotDataMap) {
+          const spot = spotDataMap.get(assetPrefix(pos.ticker));
+          const strike = parseStrikePrice(pos.title);
+          if (spot && strike !== null) {
+            spotSavesPosition =
+              spotConfirmsPosition(spot, strike, holdingSide) ||
+              spotNearStrike(spot, strike, config.exit.stopLossSpotProximityPct);
+          }
+        }
+        if (spotSavesPosition) {
+          log.info("Time-exit suppressed — spot price confirms position near close", {
+            ticker: pos.ticker,
+            side: holdingSide,
+            netProfitPct: netProfitPct.toFixed(2),
+          });
+        } else {
+          exitReason = "time_exit";
+        }
       }
 
       if (nearClose && !exitReason) {
