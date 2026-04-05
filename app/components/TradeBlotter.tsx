@@ -109,7 +109,7 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
         {trade.ticker.replace(/^KX/, "").replace(/\d.*$/, "")}
       </Text>
       <Text style={[styles.cellTitle, { flex: col.title }]} numberOfLines={2}>
-        {(trade.title || "—").replace(/\s*\/\s*[Tt]arget [Pp]rice:\s*TBD/g, "").replace(/[Tt]arget [Pp]rice:\s*/g, "↑")}
+        {(trade.title || "—").replace(/\s*\/\s*[Tt]arget [Pp]rice:\s*TBD/g, "").replace(/[Tt]arget [Pp]rice:\s*/g, "Above ").replace(/(\$[\d,]+\.?\d*)$/, "$1?")}
       </Text>
       <Text style={[styles.cellMuted, { flex: col.close }]} numberOfLines={2}>
         {formatClose(trade.marketCloseAt)}
