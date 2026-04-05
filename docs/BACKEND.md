@@ -178,7 +178,7 @@ the normal **reversal** sell path runs.
 | Reason            | Condition                                                                                      |
 | ----------------- | ---------------------------------------------------------------------------------------------- |
 | **Time**          | Market closes within `closeDeadlineMinutes`                                                    |
-| **Reversal**      | Trend flips against held side (after hedge attempt if applicable)                              |
+| **Reversal**      | Adverse trend over a longer window, min hold time, net displacement + strength thresholds (after hedge attempt if applicable); see `EXIT_REVERSAL_*` |
 | **Stop-loss**     | Unrealized loss exceeds `stopLossPct`                                                          |
 | **Trailing stop** | ROI drops `trailingGivebackProfitPctPoints` from peak (armed after `trailingMinPeakProfitPct`) |
 | **Take-profit**   | ROI exceeds `minProfitPct` (optionally with declining snapshots confirmation)                  |
