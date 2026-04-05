@@ -1,7 +1,7 @@
 import type { Market } from "kalshi-typescript";
 import { marketContractVolume, marketEligibleForTrading, type MarketCandidate } from "../scanner";
 import { config } from "../config";
-import type { OpenPosition, ParsedOrderbook, PriceSnapshot, TradeRecord } from "../types";
+import type { OpenPosition, ParsedOrderbook, PriceSnapshot, TradeRecord, SpotSnapshot } from "../types";
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { takerFeePerContract } from "./types";
 import { impliedYesTrendStrength } from "./momentum-trend";
@@ -39,6 +39,11 @@ function recentLossCooldownActive(
   return false;
 }
 
+interface SpotEdgeInputs {
+  spot: SpotSnapshot;
+  strikePrice: number;
+}
+
 function computeEvEdge(
   side: "yes" | "no",
   impliedYesAsk: number,
@@ -47,9 +52,9 @@ function computeEvEdge(
   noDepth: number,
   trendStrength: number,
   mc: typeof config.momentum,
+  spotInputs?: SpotEdgeInputs,
 ): { edgePct: number; adjustedProb: number } {
   const yesBid = 1.0 - impliedNoAsk;
-  const noBid = 1.0 - impliedYesAsk;
   const mid = (impliedYesAsk + yesBid) / 2;
 
   const totalDepth = yesDepth + noDepth;
@@ -59,7 +64,29 @@ function computeEvEdge(
   const momentumAdj = trendStrength * mc.probBoostPerStrength;
   const directedMomentum = side === "yes" ? momentumAdj : -momentumAdj;
 
-  const adjustedProb = Math.max(0.01, Math.min(0.99, mid + depthAdj + directedMomentum));
+  let spotAdj = 0;
+  if (spotInputs && spotInputs.spot.atr > 0) {
+    const { spot, strikePrice } = spotInputs;
+    const rawDist = (spot.spotPrice - strikePrice) / strikePrice;
+    const atrScale = spot.atr > 0 ? spot.atr * 3 : 1;
+    const normalizedDist = Math.max(-1, Math.min(1, (spot.spotPrice - strikePrice) / atrScale));
+
+    const distAdj = normalizedDist * mc.spotDistanceWeight;
+    spotAdj += side === "yes" ? distAdj : -distAdj;
+
+    const spotDir = spot.spotMomentumPct > 0 ? "yes" : spot.spotMomentumPct < 0 ? "no" : null;
+    if (spotDir === side) {
+      spotAdj += Math.abs(spot.spotMomentumPct / 100) * mc.spotMomentumWeight;
+    }
+
+    const kalshiMoveImplied = Math.abs(impliedYesAsk - 0.5);
+    const spotMovePct = Math.abs(rawDist);
+    if (spotMovePct > 0.002 && kalshiMoveImplied < spotMovePct * 0.5) {
+      spotAdj += 0.02;
+    }
+  }
+
+  const adjustedProb = Math.max(0.01, Math.min(0.99, mid + depthAdj + directedMomentum + spotAdj));
 
   const buyPrice = side === "yes" ? impliedYesAsk : impliedNoAsk;
   const fee = takerFeePerContract(buyPrice);
@@ -76,9 +103,23 @@ function computeConvictionSize(
   minEdge: number,
   minSize: number,
   maxSize: number,
+  atrFactor?: number,
 ): number {
   const scale = Math.min(1, Math.max(0, (edgePct - minEdge) / 20));
-  return Math.round(minSize + scale * (maxSize - minSize));
+  let size = minSize + scale * (maxSize - minSize);
+  if (atrFactor !== undefined && atrFactor > 0) {
+    size *= Math.max(0.3, 1.0 / (1.0 + atrFactor));
+  }
+  return Math.round(size);
+}
+
+function getStrikePrice(market: Market): number | null {
+  const m = market as unknown as { floor_strike?: number | null };
+  const strike = m.floor_strike;
+  if (typeof strike === "number" && Number.isFinite(strike) && strike > 0) {
+    return strike;
+  }
+  return null;
 }
 
 function buildDirectionalSignal(
@@ -149,16 +190,16 @@ export const custom: Strategy = {
   id: STRATEGY_ID,
   name: "Custom",
   description:
-    "EV-based directional signals with spread, depth, and displacement filters. Conviction-scaled sizing.",
+    "EV-based directional signals with spread, depth, displacement, and Coinbase spot data. Conviction-scaled sizing.",
 
   evaluate(ctx: StrategyContext): StrategySignal[] {
-    const { candidates, openPositions, priceHistoryMap, recentTrades } = ctx;
+    const { candidates, openPositions, priceHistoryMap, recentTrades, spotDataMap } = ctx;
     const signals: StrategySignal[] = [];
     const mc = config.momentum;
 
     const skipped = { noBook: 0, open: 0, ineligible: 0, ttc: 0, cooldown: 0,
       spread: 0, noTrend: 0, lowDisp: 0, noDirection: 0, dirDispMismatch: 0,
-      lowEdge: 0, buildFail: 0 };
+      lowEdge: 0, buildFail: 0, spotConfirm: 0, atrSkip: 0 };
     let evaluated = 0;
 
     for (const { market, orderbook } of candidates) {
@@ -187,13 +228,27 @@ export const custom: Strategy = {
       const impliedYesAsk = 1.0 - bestNoBid.price;
       const impliedNoAsk = 1.0 - bestYesBid.price;
 
-      const spread = impliedYesAsk + impliedNoAsk - 1.0;
-      if (mc.maxSpread > 0 && spread > mc.maxSpread) { skipped.spread++; continue; }
+      const spreadVal = impliedYesAsk + impliedNoAsk - 1.0;
+      if (mc.maxSpread > 0 && spreadVal > mc.maxSpread) { skipped.spread++; continue; }
 
       const history = priceHistoryMap.get(ticker) ?? [];
       const dominance = Math.abs(impliedYesAsk - impliedNoAsk);
       const yesDepth = bestNoBid.count;
       const noDepth = bestYesBid.count;
+
+      const prefix = assetPrefix(ticker);
+      const spot = spotDataMap.get(prefix);
+      const strikePrice = getStrikePrice(market);
+      const spotInputs: SpotEdgeInputs | undefined =
+        spot && strikePrice ? { spot, strikePrice } : undefined;
+
+      if (spot && mc.atrMaxSkipMultiple > 0 && spot.atr > 0) {
+        const buyEst = Math.min(impliedYesAsk, impliedNoAsk);
+        if (buyEst > 0 && spot.atr / spot.spotPrice > mc.atrMaxSkipMultiple * buyEst) {
+          skipped.atrSkip++;
+          continue;
+        }
+      }
 
       const tryFavorite = (reason: string): boolean => {
         if (dominance < mc.openingMinDominance) return false;
@@ -201,11 +256,12 @@ export const custom: Strategy = {
           impliedYesAsk >= impliedNoAsk ? "yes" : "no";
         const strength = dominance / Math.max(impliedYesAsk, impliedNoAsk);
         const { edgePct } = computeEvEdge(
-          side, impliedYesAsk, impliedNoAsk, yesDepth, noDepth, strength, mc,
+          side, impliedYesAsk, impliedNoAsk, yesDepth, noDepth, strength, mc, spotInputs,
         );
         if (edgePct < mc.minEdgePct) return false;
+        const atrFactor = spot ? spot.atr / spot.spotPrice : undefined;
         const posSize = computeConvictionSize(
-          edgePct, mc.minEdgePct, mc.minPositionSize, config.risk.maxPositionSize,
+          edgePct, mc.minEdgePct, mc.minPositionSize, config.risk.maxPositionSize, atrFactor,
         );
         const sig = buildDirectionalSignal(market, orderbook, side, edgePct, reason, posSize);
         if (sig) {
@@ -259,30 +315,46 @@ export const custom: Strategy = {
         continue;
       }
 
+      if (mc.spotConfirmationRequired && spot) {
+        const spotDir = spot.spotMomentumPct > 0 ? "yes" : spot.spotMomentumPct < 0 ? "no" : null;
+        if (spotDir !== null && spotDir !== side) {
+          skipped.spotConfirm++;
+          log.debug(`${ticker} spot confirmation failed: Kalshi=${side}, spot=${spotDir}`, {
+            spotMomentum: spot.spotMomentumPct.toFixed(3),
+          });
+          continue;
+        }
+      }
+
       if (impliedYesAsk <= 0 || impliedNoAsk <= 0) continue;
 
       const strength = side === "yes" ? trend.upStrength : trend.downStrength;
       const { edgePct } = computeEvEdge(
-        side, impliedYesAsk, impliedNoAsk, yesDepth, noDepth, strength, mc,
+        side, impliedYesAsk, impliedNoAsk, yesDepth, noDepth, strength, mc, spotInputs,
       );
       if (edgePct < mc.minEdgePct) {
         skipped.lowEdge++;
         log.debug(`${ticker} edge too low: ${edgePct.toFixed(2)}% < ${mc.minEdgePct}%`, {
-          side, spread: spread.toFixed(3),
+          side, spread: spreadVal.toFixed(3),
           displacement: trend.displacement.toFixed(3),
           strength: strength.toFixed(2),
+          hasSpot: !!spotInputs,
         });
         continue;
       }
 
+      const atrFactor = spot ? spot.atr / spot.spotPrice : undefined;
       const posSize = computeConvictionSize(
-        edgePct, mc.minEdgePct, mc.minPositionSize, config.risk.maxPositionSize,
+        edgePct, mc.minEdgePct, mc.minPositionSize, config.risk.maxPositionSize, atrFactor,
       );
 
+      const spotTag = spotInputs
+        ? ` spot=${spotInputs.spot.spotPrice.toFixed(0)} strike=${spotInputs.strikePrice.toFixed(0)}`
+        : "";
       const trendLabel =
         side === "yes"
-          ? `trend up=${trend.upStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}`
-          : `trend dn=${trend.downStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}`;
+          ? `trend up=${trend.upStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}`
+          : `trend dn=${trend.downStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}`;
       const sig = buildDirectionalSignal(market, orderbook, side, edgePct, trendLabel, posSize);
       if (sig) signals.push(sig);
       else skipped.buildFail++;

@@ -161,3 +161,10 @@ export interface PriceSnapshot {
   impliedNoAsk: number;
   timestamp: number;
 }
+
+export interface SpotSnapshot {
+  spotPrice: number;
+  atr: number;
+  spotMomentumPct: number;
+  fetchedAt: number;
+}

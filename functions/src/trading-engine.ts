@@ -36,9 +36,24 @@ import {
   loadPriceHistory,
   savePriceHistory,
 } from "./firestore-persistence";
+import { CoinbaseService } from "./coinbase-service";
+import type { SpotSnapshot } from "./types";
 import { createLogger } from "./logger";
 
 const log = createLogger("trading-engine");
+
+let coinbaseService: CoinbaseService | null = null;
+
+function getCoinbaseService(): CoinbaseService | null {
+  if (!config.coinbase.enabled) return null;
+  if (!coinbaseService) coinbaseService = new CoinbaseService();
+  return coinbaseService;
+}
+
+function assetPrefixFromTicker(ticker: string): string {
+  const first = ticker.split("-")[0] ?? ticker;
+  return first.replace(/\d+[Mm]$/, "") || first;
+}
 
 /** Firestore may still list legacy `momentum` after strategy rename. */
 function normalizeEnabledStrategies(ids: string[] | undefined): string[] {
@@ -182,8 +197,23 @@ export async function runTradingCycle(): Promise<void> {
     scannedMarkets.push(scanned);
   }
 
+  let spotDataMap: Map<string, SpotSnapshot> | undefined;
+  const cb = getCoinbaseService();
+  if (cb) {
+    try {
+      const prefixes = [
+        ...new Set(candidates.map((c) => assetPrefixFromTicker(c.market.ticker))),
+      ];
+      spotDataMap = await cb.buildSpotDataMap(prefixes);
+    } catch (err) {
+      log.warn("Coinbase spot data fetch failed, continuing without", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
   const recentTrades = await loadTrades();
-  const signals: Signal[] = strategyRegistry.evaluate(candidates, currentPositions, priceHistoryMap, recentTrades);
+  const signals: Signal[] = strategyRegistry.evaluate(candidates, currentPositions, priceHistoryMap, recentTrades, spotDataMap);
 
   const allAlerts: Alert[] = [];
 

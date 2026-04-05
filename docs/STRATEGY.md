@@ -1,0 +1,272 @@
+# Trading Strategy Reference
+
+This document describes the complete decision pipeline — from market discovery through trade entry and exit — including the Coinbase spot-data layer that augments the Kalshi-only EV model.
+
+---
+
+## 0. End-to-end flow
+
+```mermaid
+flowchart TD
+    Scan[Kalshi: open markets] --> Filter[Scanner filters + orderbooks]
+    Filter --> History[Append price snapshots to Firestore]
+    Filter --> Coinbase[Optional: CoinbaseService.buildSpotDataMap]
+    Coinbase --> Registry[StrategyRegistry.evaluate]
+    History --> Registry
+    Registry --> Exec[executeTrade FOK]
+    Exec --> Exits[checkExits directional]
+    Exits --> Settle[checkSettlements]
+```
+
+- **Cycle interval**: `SCAN_INTERVAL_MS` (default 10,000 ms).
+- **Strategy context** (`strategies/types.ts`): each strategy receives `candidates`, `openPositions`, `priceHistoryMap`, `recentTrades`, and `spotDataMap` (empty map when Coinbase is off or fetch failed).
+
+---
+
+## 1. Entry Pipeline (How We Buy)
+
+Every scan cycle, each candidate market must pass the gates below. The custom strategy lives in `strategies/momentum.ts`.
+
+### 1.1 Market Discovery (`scanner.ts`)
+
+| Gate | Config | Default | Rule |
+|------|--------|---------|------|
+| Crypto filter | `CRYPTO_ONLY`, `CRYPTO_EVENT_PREFIXES` | `true`, `[KXBTC, KXETH, ...]` | Ticker or event must match an allowed prefix |
+| Exclude prefixes | `CRYPTO_EXCLUDE_TICKER_PREFIXES` | `[KXHYPE]` | Drop tickers starting with these |
+| Intraday/15M only | `CRYPTO_INTRADAY_ONLY`, `CRYPTO_15M_ONLY` | `true`, `true` | Skip daily-resolution crypto markets |
+| Close-time window | `SHORT_TERM_MIN_CLOSE_MINUTES`, `SHORT_TERM_MAX_CLOSE_HOURS` | `5 min`, `12 h` | Market must close between 5 min and 12 h from now |
+| Binary + volume | `MIN_VOLUME` or `MIN_VOLUME_15M` | `25000` | `market_type === "binary"` and contract volume above threshold |
+| Loose listing mode | `MOMENTUM_LOOSE_LISTING_FILTER` | `true` | When enabled, skips strict volume check (binary only + optional `MOMENTUM_MIN_LISTING_VOLUME`) |
+
+Orderbooks are fetched with throttling (`ORDERBOOK_MIN_INTERVAL_MS`, default 120 ms).
+
+### 1.2 Coinbase prefetch (`trading-engine.ts`, `coinbase-service.ts`)
+
+When `COINBASE_ENABLED` is true (defaults to true only if both `COINBASE_API_KEY` and `COINBASE_API_SECRET` are set):
+
+1. Unique **asset prefixes** are derived from candidate tickers (first segment before `-`, with trailing `\d+[Mm]` stripped — e.g. `KXBTC15M-...` → `KXBTC`).
+2. `CoinbaseService.buildSpotDataMap(prefixes)`:
+   - One `getBestBidAsk` batch for all mapped Coinbase product IDs.
+   - Per prefix: `getProductCandles` with `ONE_MINUTE` granularity (~15 minutes of history).
+3. Each prefix gets a `SpotSnapshot` in `types.ts`:
+
+```typescript
+{ spotPrice, atr, spotMomentumPct, fetchedAt }
+```
+
+- **ATR**: average true range over consecutive 1m candles (classic TR: max of range, |high−prevClose|, |low−prevClose|).
+- **spotMomentumPct**: percent change from first candle open to last candle close in that window.
+
+**Kalshi → Coinbase mapping** (`KALSHI_PREFIX_TO_COINBASE` in `coinbase-service.ts`): e.g. `KXBTC` → `BTC-USD`, `KXETH` → `ETH-USD`, `KXSOL` → `SOL-USD`, plus XRP, DOGE, LTC, ADA, LINK, AVAX, DOT, SHIB, BNB, TON, TRX, BCH. Prefixes not in the map get no spot row.
+
+If Coinbase is disabled or errors, `spotDataMap` is empty; strategy behavior matches the pre-Coinbase Kalshi-only path.
+
+### 1.3 Strategy evaluation (`strategies/momentum.ts`)
+
+Each candidate with a valid two-sided orderbook enters the loop.
+
+#### Pre-trend filters
+
+| Gate | Config | Default | Log counter |
+|------|--------|---------|-------------|
+| Missing book | — | — | `skipped.noBook` |
+| Already open | — | — | `skipped.open` |
+| Eligible for trading | `MIN_MINUTES_AFTER_OPEN` | `3` | `skipped.ineligible` |
+| Time-to-close | `MIN_MINUTES_BEFORE_CLOSE`, `MAX_MINUTES_TO_CLOSE` | `7`, `15` | `skipped.ttc` |
+| Loss cooldown | `MOMENTUM_LOSS_COOLDOWN_MS` | `120000` | `skipped.cooldown` |
+| Spread | `MOMENTUM_MAX_SPREAD` | `0.06` | `skipped.spread` |
+
+#### Optional ATR skip
+
+If `MOMENTUM_ATR_MAX_SKIP_MULTIPLE` > 0 and Coinbase data exists for the prefix, skip when:
+
+```
+(spot.atr / spot.spotPrice) > MOMENTUM_ATR_MAX_SKIP_MULTIPLE * min(impliedYesAsk, impliedNoAsk)
+```
+
+Counter: `skipped.atrSkip`. Default multiple is `0` (disabled).
+
+#### Alternate entry paths (skip full trend stack)
+
+- **`MOMENTUM_ALWAYS_OPEN_FAVORITE`**: each cooldown window (`MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS`), try the **favorite** path only (dominant side by implied ask), then `continue` (no trend path for that ticker this cycle).
+- **`MOMENTUM_OPENING_SNIPE_ENABLED`**: if price history has exactly one snapshot, try **opening favorite** once.
+
+**Favorite path** (`tryFavorite`): requires `|impliedYesAsk − impliedNoAsk| >= MOMENTUM_OPENING_MIN_DOMINANCE`; side is the higher implied ask; trend strength for EV is `dominance / max(impliedYesAsk, impliedNoAsk)`.
+
+#### Main trend path
+
+Counters: `evaluated` increments for candidates that reach the trend logic.
+
+| Gate | Config | Default | Counter |
+|------|--------|---------|---------|
+| Enough history | `MOMENTUM_MIN_SNAPSHOTS` | `5` | `skipped.noTrend` |
+| Displacement | `MOMENTUM_MIN_DISPLACEMENT` | `0.01` | `skipped.lowDisp` |
+| Direction strength | `MOMENTUM_MIN_TREND_STRENGTH` | `0.6` | `skipped.noDirection` |
+| Displacement agrees with side | — | — | `skipped.dirDispMismatch` |
+| Spot vs Kalshi (optional) | `MOMENTUM_SPOT_CONFIRMATION_REQUIRED` | `false` | `skipped.spotConfirm` |
+
+Spot confirmation: when enabled and `spotMomentumPct ≠ 0`, require `sign(spotMomentum)` to match the chosen side (YES if momentum > 0, NO if < 0).
+
+#### EV-based edge calculation
+
+Base (Kalshi orderbook):
+
+```
+yesBid           = 1 − impliedNoAsk
+mid              = (impliedYesAsk + yesBid) / 2
+depthRatio       = yesDepth / (yesDepth + noDepth)   // or 0.5 if zero total
+depthAdj         = (depthRatio − 0.5) * MOMENTUM_DEPTH_WEIGHT
+momentumAdj      = trendStrength * MOMENTUM_PROB_BOOST_PER_STRENGTH
+directedMomentum = +momentumAdj if side YES else −momentumAdj
+```
+
+**Spot augmentation** (only when `spotInputs` is set **and** `spot.atr > 0`, and Kalshi `floor_strike` parses as a positive number):
+
+```
+rawDist          = (spotPrice − strike) / strike
+atrScale         = spot.atr * 3
+normalizedDist   = clamp((spotPrice − strike) / atrScale, −1, 1)
+distAdj          = normalizedDist * MOMENTUM_SPOT_DISTANCE_WEIGHT
+spotAdj         += (side YES ? distAdj : −distAdj)
+
+If spot momentum direction matches side:
+  spotAdj += |spotMomentumPct / 100| * MOMENTUM_SPOT_MOMENTUM_WEIGHT
+
+Lag hint (spot moved vs Kalshi mid still near 0.5):
+  kalshiMoveImplied = |impliedYesAsk − 0.5|
+  if |rawDist| > 0.002 and kalshiMoveImplied < |rawDist| * 0.5:
+    spotAdj += 0.02
+```
+
+Then:
+
+```
+adjustedProb = clamp(mid + depthAdj + directedMomentum + spotAdj, 0.01, 0.99)
+buyPrice     = implied ask on chosen side
+fee          = ceil(0.07 * buyPrice * (1 − buyPrice) * 100) / 100
+cost         = buyPrice + fee
+winProb      = adjustedProb if YES else 1 − adjustedProb
+EV           = winProb * (1 − cost) − (1 − winProb) * cost
+edgePct      = (EV / cost) * 100
+```
+
+Minimum edge: `MOMENTUM_MIN_EDGE_PCT` (default 3). Failures increment `skipped.lowEdge`.
+
+#### Final build filters (`buildDirectionalSignal`)
+
+| Check | Config | Default |
+|-------|--------|---------|
+| Buy price range | `MOMENTUM_MIN_ENTRY_IMPLIED_ASK`, `MOMENTUM_MAX_ENTRY_IMPLIED_ASK` | `0.55`, `0.88` |
+| Counterparty depth | `MOMENTUM_MIN_COUNTERPARTY_DEPTH` | `12` |
+| Spread | `MOMENTUM_MAX_SPREAD` | `0.06` |
+
+Failures increment `skipped.buildFail`.
+
+#### Position sizing
+
+```
+scale = clamp((edgePct − minEdgePct) / 20, 0, 1)
+size  = MOMENTUM_MIN_POSITION_SIZE + scale * (MAX_POSITION_SIZE − MOMENTUM_MIN_POSITION_SIZE)
+```
+
+If Coinbase spot exists for the prefix, **ATR scaling**:
+
+```
+atrFactor = spot.atr / spot.spotPrice
+size *= max(0.3, 1 / (1 + atrFactor))
+```
+
+Then `round(size)` → `suggestedPositionSize` on the signal.
+
+### 1.4 Execution (`executor.ts`)
+
+Directional trades use `suggestedPositionSize ?? MAX_POSITION_SIZE`, FOK:
+
+```
+contracts = floor(positionSize / buyPrice)
+totalCost = contracts * (buyPrice + fee)
+```
+
+Risk checks (`risk.ts`): max open positions, capital limit, daily loss limit, paper balance.
+
+### 1.5 Diagnostics
+
+Each cycle logs: `Evaluated X/Y candidates → N signals` plus the `skipped` object (all counters above). Entry reasons on trades include trend stats and, when spot is used, `spot=… strike=…` in the reason string.
+
+---
+
+## 2. Exit Logic (How We Sell)
+
+Controlled by `EXIT_MONITOR_ENABLED` (default `true`). Only **directional** positions (YES xor NO) are monitored (`exit-monitor.ts`).
+
+### 2.1 ROI calculation
+
+```
+sellFeePerContract      = ceil(0.07 * sellPrice * (1 − sellPrice) * 100) / 100
+sellProceedsPerContract = sellPrice − sellFeePerContract
+costPerContract         = totalCost / contracts
+netProfitPerContract    = sellProceedsPerContract − costPerContract
+netProfitPct            = (netProfitPerContract / costPerContract) * 100
+```
+
+Peak ROI per ticker is stored in Firestore (`priceHistory` doc merge) and updated each check.
+
+### 2.2 Exit conditions (priority order)
+
+| Priority | Condition | Config | Default |
+|----------|-----------|--------|---------|
+| 1 | **Time exit** | `EXIT_CLOSE_DEADLINE_MINUTES` | `3` |
+| 2 | **Reversal** (optional) | `EXIT_REVERSAL_TREND_STRENGTH`, `EXIT_REVERSAL_MIN_SNAPSHOTS` | `0.62`, `5` |
+| 3 | **Stop loss** | `EXIT_STOP_LOSS_PCT` | `18` |
+| 4 | **Trailing stop** | `EXIT_TRAIL_MIN_PEAK_PROFIT_PCT`, `EXIT_TRAIL_GIVEBACK_PCT_POINTS` | `2`, `5` |
+| 5 | **Take profit** | `EXIT_MIN_PROFIT_PCT`, `EXIT_TP_DECLINING_SNAPSHOTS` | `1.5`, `4` |
+
+Reversal uses the same `impliedYesTrendStrength` helper as entries, with `MOMENTUM_MIN_PRICE_MOVE` for step detection.
+
+---
+
+## 3. Limitations and residual risks
+
+### 3.1 Mitigated by Coinbase (when enabled and `floor_strike` present)
+
+- Independent spot price vs Kalshi book.
+- Strike distance and short-horizon spot momentum feed `adjustedProb`.
+- ATR scales down position size in volatile regimes.
+- Optional hard filter: spot direction must agree with Kalshi trend.
+
+### 3.2 Still important limitations
+
+- **Strike data**: Spot edge terms apply only when Kalshi returns a usable `floor_strike`. Markets without it run Kalshi-only EV (aside from ATR sizing if spot exists).
+- **Short Kalshi window**: Five snapshots (~50 s) remains noisy; Coinbase adds a separate 1m window but does not replace the need for longer Kalshi history if you want smoother filters.
+- **No regime classifier**: Still trend-following only; no explicit ranging vs trending mode.
+- **Thin Kalshi books**: Depth thresholds are binary; very wide spreads or low liquidity can still dominate outcomes.
+- **Mapping gaps**: `KXCRYPTO` and other bundled series are not in `KALSHI_PREFIX_TO_COINBASE` unless extended.
+
+---
+
+## 4. Coinbase configuration reference
+
+| Env / config | Role | Default |
+|--------------|------|---------|
+| `COINBASE_API_KEY`, `COINBASE_API_SECRET` | Advanced Trade REST auth | empty |
+| `COINBASE_ENABLED` | Master switch | `true` if both keys set, else `false` |
+| `MOMENTUM_SPOT_DISTANCE_WEIGHT` | Weight on strike-normalized distance | `0.10` |
+| `MOMENTUM_SPOT_MOMENTUM_WEIGHT` | Weight when spot momentum aligns with side | `0.05` |
+| `MOMENTUM_ATR_MAX_SKIP_MULTIPLE` | Skip if relative ATR too high vs min ask | `0` (off) |
+| `MOMENTUM_SPOT_CONFIRMATION_REQUIRED` | Require spot momentum sign = side | `false` |
+
+See `functions/.env.example` for commented templates.
+
+---
+
+## 5. Improving win probability (beyond current code)
+
+Ideas aligned with the architecture above:
+
+- **Extend prefix mapping** for every Kalshi crypto series you actually trade; verify `floor_strike` units match Coinbase spot (USD).
+- **WebSocket spot feed** (`coinbase-api` `WebsocketClient`, `advTradeMarketData` topics `ticker` / `candles`) to reduce REST latency and rate-limit risk.
+- **Cross-venue checks**: Polymarket or other prediction markets for the same event; large disagreements flag edge or arb.
+- **Volatility regime**: Use longer Coinbase candles (5m/15m) for ATR or realized vol to gate entries when the 15m window is chaotic.
+- **News / funding**: Optional APIs (e.g. CryptoPanic, perp funding) to pause or bias during high-impact windows — not wired today.
+
+For operational tuning without new code: widen `MAX_MINUTES_TO_CLOSE`, lower `MOMENTUM_MIN_TREND_STRENGTH` or `MOMENTUM_MIN_EDGE_PCT` slightly, or disable `MOMENTUM_SPOT_CONFIRMATION_REQUIRED` if it filters too aggressively.

@@ -112,6 +112,19 @@ type Config = {
     minPositionSize: number;
     /** Per-asset-prefix cooldown (ms) after a loss before re-entering. */
     lossCooldownMs: number;
+    /** How much strike-distance from Coinbase spot shifts probability (0–1). */
+    spotDistanceWeight: number;
+    /** How much Coinbase spot momentum shifts probability (0–1). */
+    spotMomentumWeight: number;
+    /** Skip entries when ATR exceeds this multiple of buy price (0 = disabled). */
+    atrMaxSkipMultiple: number;
+    /** When true, require Coinbase spot direction to agree with Kalshi trend. */
+    spotConfirmationRequired: boolean;
+  };
+  coinbase: {
+    enabled: boolean;
+    apiKey: string;
+    apiSecret: string;
   };
   scanIntervalMs: number;
   settlementCheckIntervalMs: number;
@@ -176,9 +189,18 @@ function buildConfig(): Config {
 
     exit: {
       minProfitPct: optionalNum("EXIT_MIN_PROFIT_PCT", 1.5),
-      takeProfitDecliningSnapshots: optionalNum("EXIT_TP_DECLINING_SNAPSHOTS", 4),
-      trailingGivebackProfitPctPoints: optionalNum("EXIT_TRAIL_GIVEBACK_PCT_POINTS", 5),
-      trailingMinPeakProfitPct: optionalNum("EXIT_TRAIL_MIN_PEAK_PROFIT_PCT", 2),
+      takeProfitDecliningSnapshots: optionalNum(
+        "EXIT_TP_DECLINING_SNAPSHOTS",
+        4,
+      ),
+      trailingGivebackProfitPctPoints: optionalNum(
+        "EXIT_TRAIL_GIVEBACK_PCT_POINTS",
+        5,
+      ),
+      trailingMinPeakProfitPct: optionalNum(
+        "EXIT_TRAIL_MIN_PEAK_PROFIT_PCT",
+        2,
+      ),
       closeDeadlineMinutes: optionalNum("EXIT_CLOSE_DEADLINE_MINUTES", 3),
       enabled: optionalBool("EXIT_MONITOR_ENABLED", true),
       stopLossPct: optionalNum("EXIT_STOP_LOSS_PCT", 18),
@@ -195,22 +217,53 @@ function buildConfig(): Config {
       maxEntryImpliedAsk: optionalNum("MOMENTUM_MAX_ENTRY_IMPLIED_ASK", 0.88),
       minEntryImpliedAsk: optionalNum("MOMENTUM_MIN_ENTRY_IMPLIED_ASK", 0.55),
       minCounterpartyDepth: optionalNum("MOMENTUM_MIN_COUNTERPARTY_DEPTH", 12),
-      openingSnipeEnabled: optionalBool("MOMENTUM_OPENING_SNIPE_ENABLED", false),
+      openingSnipeEnabled: optionalBool(
+        "MOMENTUM_OPENING_SNIPE_ENABLED",
+        false,
+      ),
       openingMinDominance: optionalNum("MOMENTUM_OPENING_MIN_DOMINANCE", 0.02),
-      useLooseListingFilter: optionalBool("MOMENTUM_LOOSE_LISTING_FILTER", true),
+      useLooseListingFilter: optionalBool(
+        "MOMENTUM_LOOSE_LISTING_FILTER",
+        true,
+      ),
       minListingVolume: optionalNum("MOMENTUM_MIN_LISTING_VOLUME", 0),
       alwaysOpenFavorite: optionalBool("MOMENTUM_ALWAYS_OPEN_FAVORITE", false),
-      favoriteRetryCooldownMs: optionalNum("MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS", 8_000),
+      favoriteRetryCooldownMs: optionalNum(
+        "MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS",
+        8_000,
+      ),
       maxSpread: optionalNum("MOMENTUM_MAX_SPREAD", 0.06),
       depthWeight: optionalNum("MOMENTUM_DEPTH_WEIGHT", 0.05),
       minDisplacement: optionalNum("MOMENTUM_MIN_DISPLACEMENT", 0.01),
-      probBoostPerStrength: optionalNum("MOMENTUM_PROB_BOOST_PER_STRENGTH", 0.15),
+      probBoostPerStrength: optionalNum(
+        "MOMENTUM_PROB_BOOST_PER_STRENGTH",
+        0.15,
+      ),
       minPositionSize: optionalNum("MOMENTUM_MIN_POSITION_SIZE", 20),
       lossCooldownMs: optionalNum("MOMENTUM_LOSS_COOLDOWN_MS", 120_000),
+      spotDistanceWeight: optionalNum("MOMENTUM_SPOT_DISTANCE_WEIGHT", 0.1),
+      spotMomentumWeight: optionalNum("MOMENTUM_SPOT_MOMENTUM_WEIGHT", 0.05),
+      atrMaxSkipMultiple: optionalNum("MOMENTUM_ATR_MAX_SKIP_MULTIPLE", 0),
+      spotConfirmationRequired: optionalBool(
+        "MOMENTUM_SPOT_CONFIRMATION_REQUIRED",
+        false,
+      ),
+    },
+
+    coinbase: {
+      enabled: optionalBool(
+        "COINBASE_ENABLED",
+        envDefined("COINBASE_API_KEY") && envDefined("COINBASE_API_SECRET"),
+      ),
+      apiKey: optionalEnv("COINBASE_API_KEY", ""),
+      apiSecret: optionalEnv("COINBASE_API_SECRET", ""),
     },
 
     scanIntervalMs: optionalNum("SCAN_INTERVAL_MS", 10_000),
-    settlementCheckIntervalMs: optionalNum("SETTLEMENT_CHECK_INTERVAL_MS", 60_000),
+    settlementCheckIntervalMs: optionalNum(
+      "SETTLEMENT_CHECK_INTERVAL_MS",
+      60_000,
+    ),
 
     orderbook: {
       minIntervalMs: optionalNum("ORDERBOOK_MIN_INTERVAL_MS", 120),
@@ -220,13 +273,33 @@ function buildConfig(): Config {
 
     markets: {
       cryptoOnly: optionalBool("CRYPTO_ONLY", true),
-      cryptoExcludeEventPrefixes: optionalCommaList("CRYPTO_EXCLUDE_EVENT_PREFIXES", ["KXSOLAR"]),
+      cryptoExcludeEventPrefixes: optionalCommaList(
+        "CRYPTO_EXCLUDE_EVENT_PREFIXES",
+        ["KXSOLAR"],
+      ),
       cryptoEventPrefixes: optionalCommaList("CRYPTO_EVENT_PREFIXES", [
-        "KXBTC", "KXETH", "KXSOL", "KXXRP", "KXBNB", "KXHYPE",
-        "KXDOGE", "KXLTC", "KXBCH", "KXADA", "KXLINK", "KXCRYPTO",
-        "KXAVAX", "KXDOT", "KXSHIB", "KXTON", "KXTRX",
+        "KXBTC",
+        "KXETH",
+        "KXSOL",
+        "KXXRP",
+        "KXBNB",
+        "KXHYPE",
+        "KXDOGE",
+        "KXLTC",
+        "KXBCH",
+        "KXADA",
+        "KXLINK",
+        "KXCRYPTO",
+        "KXAVAX",
+        "KXDOT",
+        "KXSHIB",
+        "KXTON",
+        "KXTRX",
       ]),
-      cryptoUseSeriesMarketFetch: optionalBool("CRYPTO_USE_SERIES_MARKET_FETCH", true),
+      cryptoUseSeriesMarketFetch: optionalBool(
+        "CRYPTO_USE_SERIES_MARKET_FETCH",
+        true,
+      ),
       cryptoSeriesTickers: optionalCommaList("CRYPTO_SERIES_TICKERS", []),
       cryptoIntradayOnly: optionalBool("CRYPTO_INTRADAY_ONLY", true),
       crypto15mOnly: optionalBool("CRYPTO_15M_ONLY", true),
