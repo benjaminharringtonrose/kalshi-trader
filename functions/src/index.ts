@@ -16,7 +16,6 @@ import { config } from "./config";
 const log = createLogger("index");
 
 const iterationsPerRun = 5;
-const iterationIntervalMs = 10_000;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -44,7 +43,7 @@ export const tradingEngine = onSchedule(
 
       if (i < iterationsPerRun - 1) {
         const elapsed = Date.now() - start;
-        const remaining = Math.max(0, iterationIntervalMs - elapsed);
+        const remaining = Math.max(0, config.scanIntervalMs - elapsed);
         if (remaining > 0) await sleep(remaining);
       }
     }

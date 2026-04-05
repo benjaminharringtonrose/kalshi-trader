@@ -127,7 +127,6 @@ type Config = {
     apiSecret: string;
   };
   scanIntervalMs: number;
-  settlementCheckIntervalMs: number;
   orderbook: {
     minIntervalMs: number;
     maxRetries: number;
@@ -141,7 +140,6 @@ type Config = {
     cryptoSeriesTickers: string[];
     cryptoIntradayOnly: boolean;
     crypto15mOnly: boolean;
-    cryptoTickerChunkSize: number;
     /** e.g. KXETH — drop tickers/events starting with these (see analyze-trades buckets). */
     cryptoExcludeTickerPrefixes: string[];
   };
@@ -260,10 +258,6 @@ function buildConfig(): Config {
     },
 
     scanIntervalMs: optionalNum("SCAN_INTERVAL_MS", 10_000),
-    settlementCheckIntervalMs: optionalNum(
-      "SETTLEMENT_CHECK_INTERVAL_MS",
-      60_000,
-    ),
 
     orderbook: {
       minIntervalMs: optionalNum("ORDERBOOK_MIN_INTERVAL_MS", 120),
@@ -303,7 +297,6 @@ function buildConfig(): Config {
       cryptoSeriesTickers: optionalCommaList("CRYPTO_SERIES_TICKERS", []),
       cryptoIntradayOnly: optionalBool("CRYPTO_INTRADAY_ONLY", true),
       crypto15mOnly: optionalBool("CRYPTO_15M_ONLY", true),
-      cryptoTickerChunkSize: optionalNum("CRYPTO_TICKER_CHUNK_SIZE", 80),
       cryptoExcludeTickerPrefixes: optionalCommaList(
         "CRYPTO_EXCLUDE_TICKER_PREFIXES",
         ["KXHYPE"],

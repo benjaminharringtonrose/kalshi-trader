@@ -287,7 +287,6 @@ are defined in `src/config.ts`.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `SCAN_INTERVAL_MS` | `10000` | Delay between inner cycle iterations (ms) |
-| `SETTLEMENT_CHECK_INTERVAL_MS` | `60000` | Settlement check interval (ms) |
 | `ORDERBOOK_MIN_INTERVAL_MS` | `120` | Minimum ms between orderbook API calls |
 | `ORDERBOOK_MAX_RETRIES` | `12` | Max retries on 429 |
 | `ORDERBOOK_RETRY_BASE_MS` | `500` | Base delay for exponential backoff |

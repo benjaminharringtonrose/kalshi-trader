@@ -264,7 +264,6 @@ async function writeStatusDocs(
 
   await saveConfig({
     scanIntervalMs: config.scanIntervalMs,
-    settlementCheckIntervalMs: config.settlementCheckIntervalMs,
     minEdgePct: config.signal.minEdgePct,
     minVolume: config.signal.minVolume,
     minCloseHours: config.signal.minCloseHours,

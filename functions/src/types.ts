@@ -9,7 +9,6 @@ export interface StrategyInfo {
 
 export interface RuntimeConfig {
   scanIntervalMs: number;
-  settlementCheckIntervalMs: number;
   minEdgePct: number;
   minVolume: number;
   minCloseHours: number;
