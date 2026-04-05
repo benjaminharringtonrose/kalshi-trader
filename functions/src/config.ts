@@ -365,7 +365,7 @@ function buildConfig(): Config {
       crypto15mOnly: optionalBool("CRYPTO_15M_ONLY", true),
       cryptoExcludeTickerPrefixes: optionalCommaList(
         "CRYPTO_EXCLUDE_TICKER_PREFIXES",
-        ["KXHYPE"],
+        ["KXHYPE", "KXDOGE"],
       ),
     },
   };
