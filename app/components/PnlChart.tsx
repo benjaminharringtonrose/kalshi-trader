@@ -45,8 +45,14 @@ function buildTodayPnlSeries(
 
   if (settled.length === 0) return [];
 
+  const firstIso = settled[0]!.settledAt!;
+  const firstHms =
+    firstIso.length >= 19
+      ? firstIso.slice(11, 19)
+      : new Date(firstIso).toISOString().slice(11, 19);
+
   const points: DataPoint[] = [
-    { time: "00:00:00Z", cumulativePnl: 0 },
+    { time: `${firstHms}Z`, cumulativePnl: 0 },
   ];
   let cumulative = 0;
   for (const t of settled) {
@@ -110,6 +116,13 @@ function thinYTicksByPixelGap(
     }
   }
   return out.length > 0 ? out : [unique[0]!];
+}
+
+function formatTimeLocal(utcTimeStr: string): string {
+  const today = currentUtcDatePrefix();
+  const d = new Date(`${today}T${utcTimeStr.replace("Z", "")}Z`);
+  if (Number.isNaN(d.getTime())) return utcTimeStr;
+  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
 const LABEL_COLOR = "#6b7280";
@@ -373,7 +386,7 @@ export default function PnlChart() {
     }
     const yTicks = thinYTicksByPixelGap(yTicksRaw, toY, Y_LABEL_MIN_PX);
 
-    const maxXLabels = Math.floor(chartW / 56);
+    const maxXLabels = Math.floor(chartW / 72);
     const xLabelStep = Math.max(1, Math.ceil(data.length / maxXLabels));
 
     return {
@@ -433,7 +446,7 @@ export default function PnlChart() {
     return (
       <View style={styles.container}>
         <View style={styles.headerRow}>
-          <Text style={styles.title}>P&amp;L TODAY (UTC)</Text>
+          <Text style={styles.title}>P&amp;L TODAY</Text>
           <Text style={[styles.totalValue, { color: LABEL_COLOR }]}>$0.00</Text>
         </View>
         <Text style={styles.subtitle}>
@@ -441,7 +454,7 @@ export default function PnlChart() {
         </Text>
         <View style={styles.emptyBox}>
           <Text style={styles.placeholder}>
-            No settlements yet today (UTC)
+            No settlements yet today
           </Text>
         </View>
       </View>
@@ -454,7 +467,7 @@ export default function PnlChart() {
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>P&amp;L TODAY (UTC)</Text>
+        <Text style={styles.title}>P&amp;L TODAY</Text>
         <Text
           style={[
             styles.totalValue,
@@ -535,8 +548,13 @@ export default function PnlChart() {
           </SvgText>
         ))}
 
-        {data.map((d, i) =>
-          i % xLabelStep === 0 || i === data.length - 1 ? (
+        {data.map((d, i) => {
+          const isStep = i % xLabelStep === 0;
+          const isLast = i === data.length - 1;
+          if (!isStep && !isLast) return null;
+          const prevStepIdx = Math.floor((data.length - 1) / xLabelStep) * xLabelStep;
+          if (isLast && !isStep && data.length - prevStepIdx < xLabelStep * 0.6) return null;
+          return (
             <SvgText
               key={`xlab-${i}`}
               x={layout.toX(i)}
@@ -546,10 +564,10 @@ export default function PnlChart() {
               fill={LABEL_COLOR}
               fontFamily="monospace"
             >
-              {d.time}
+              {formatTimeLocal(d.time)}
             </SvgText>
-          ) : null,
-        )}
+          );
+        })}
 
         {areaPatches.map((patch, idx) => (
           <Path key={`area-${idx}`} d={patch.d} fill={patch.fill} />
@@ -627,7 +645,7 @@ export default function PnlChart() {
             >
               {hint.pnl >= 0 ? "+" : ""}${hint.pnl.toFixed(2)}
             </Text>
-            <Text style={styles.hintTime}>{hint.timeHint}</Text>
+            <Text style={styles.hintTime}>{formatTimeLocal(hint.timeHint)}</Text>
           </View>
         ) : null}
       </View>
