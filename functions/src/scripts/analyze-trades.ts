@@ -1,14 +1,10 @@
 /**
- * Fetch trades from Firestore and print a summary report.
+ * Fetch trades from Firestore, print a summary, and write analysis JSON.
  *
- * Auth (first match wins):
- *   1. GOOGLE_APPLICATION_CREDENTIALS env (path to JSON key)
- *   2. functions/service-account.json next to package.json (this repo layout)
- *   3. gcloud application-default credentials
+ * Auth: GOOGLE_APPLICATION_CREDENTIALS, or functions/service-account.json, or ADC.
+ * Output: functions/reports/trade-analysis.json (override with TRADE_ANALYSIS_OUT)
  *
- * Project: from key JSON `project_id`, or GCLOUD_PROJECT / GOOGLE_CLOUD_PROJECT / default.
- *
- * Run: cd functions && npm run analyze-trades
+ * Run: cd functions && npm run analyze:trades
  */
 
 import * as fs from "fs";
@@ -20,8 +16,96 @@ const DEFAULT_PROJECT = "kalshi-trader-1476b";
 
 type Settled = TradeRecord & { pnl: number };
 
+interface BucketRow {
+  bucket: string;
+  count: number;
+  wins: number;
+  winRate: number;
+  totalPnl: number;
+  avgPnl: number;
+  avgEdgePct: number;
+}
+
+interface TradeHighlight {
+  id: string;
+  ticker: string;
+  pnl: number;
+  edgePct: number;
+  totalFees: number;
+  effectiveEntryPrice: number | null;
+}
+
+interface TradeAnalysisReport {
+  generatedAt: string;
+  projectId: string;
+  outputPath: string;
+  summary: {
+    totalDocuments: number;
+    byStatus: Record<string, number>;
+  };
+  settled: null | {
+    count: number;
+    wins: number;
+    losses: number;
+    flat: number;
+    winRate: number;
+    totalPnl: number;
+    avgPnl: number;
+    totalFees: number;
+    totalCost: number;
+    feeToCostRatio: number;
+    avgEdgePct: number;
+    avgWin: number;
+    avgLoss: number;
+    avgEdgeWinners: number | null;
+    avgEdgeLosers: number | null;
+    worst5: TradeHighlight[];
+    best5: TradeHighlight[];
+  };
+  buckets: {
+    byReportedEdgePct: BucketRow[];
+    byEffectiveEntryPrice: BucketRow[];
+    byTimeToCloseAtEntry: BucketRow[];
+    byEntryHourUtc: BucketRow[];
+  };
+  edgeHighLowNote: string | null;
+  edgeDeciles: null | Array<{
+    decile: number;
+    edgeMin: number;
+    edgeMax: number;
+    count: number;
+    winRate: number;
+    totalPnl: number;
+  }>;
+  byAssetPrefix: Array<{
+    prefix: string;
+    count: number;
+    winRate: number;
+    totalPnl: number;
+  }>;
+  byStrategy: Array<{
+    strategy: string;
+    totalTrades: number;
+    settledCount: number;
+    totalPnl: number;
+  }>;
+  open: {
+    count: number;
+    totalCost: number;
+    totalFees: number;
+  };
+  failedCount: number;
+  interpretation: string[];
+}
+
 function defaultServiceAccountPath(): string {
   return path.resolve(__dirname, "..", "..", "service-account.json");
+}
+
+function defaultReportPath(): string {
+  const override = process.env.TRADE_ANALYSIS_OUT?.trim();
+  if (override) return path.isAbsolute(override) ? override : path.resolve(process.cwd(), override);
+  return path.resolve(__dirname, "..", "..", "reports", "trade-analysis.json");
 }
 
 function initAdmin(): void {
@@ -84,15 +168,6 @@ function asTrade(id: string, data: admin.firestore.DocumentData): TradeRecord {
   };
 }
 
-function fmtMoney(n: number): string {
-  return n >= 0 ? `$${n.toFixed(2)}` : `-$${Math.abs(n).toFixed(2)}`;
-}
-
-function pct(x: number): string {
-  return `${(x * 100).toFixed(1)}%`;
-}
-
-/** Best-effort entry price for the dominant leg (directional or blended if both). */
 function effectiveEntryPrice(t: TradeRecord): number | null {
   if (t.yesContracts > 0 && t.noContracts === 0) return t.yesPrice;
   if (t.noContracts > 0 && t.yesContracts === 0) return t.noPrice;
@@ -104,7 +179,6 @@ function effectiveEntryPrice(t: TradeRecord): number | null {
   return null;
 }
 
-/** e.g. KXSOL15M-26APR... → KXSOL */
 function assetPrefix(ticker: string): string {
   const first = ticker.split("-")[0] ?? ticker;
   const stripped = first.replace(/\d+[Mm]$/, "");
@@ -161,16 +235,30 @@ function hourBlock(h: number | null): string {
   return "UTC 18–23";
 }
 
-function summarizeLine(label: string, list: Settled[]): void {
-  if (list.length === 0) return;
+function rowFromList(bucket: string, list: Settled[]): BucketRow {
+  const n = list.length;
+  if (n === 0) {
+    return {
+      bucket,
+      count: 0,
+      wins: 0,
+      winRate: 0,
+      totalPnl: 0,
+      avgPnl: 0,
+      avgEdgePct: 0,
+    };
+  }
   const wins = list.filter((t) => t.pnl > 0).length;
-  const pnl = list.reduce((a, t) => a + t.pnl, 0);
-  const avgPnl = pnl / list.length;
-  const avgEdge = list.reduce((a, t) => a + t.edgePct, 0) / list.length;
-  const wr = wins / list.length;
-  console.log(
-    `  ${label.padEnd(22)} n=${String(list.length).padStart(3)}  win ${pct(wr).padStart(6)}  total ${fmtMoney(pnl).padStart(10)}  avg ${fmtMoney(avgPnl).padStart(9)}  avgEdge ${avgEdge.toFixed(1)}%`,
-  );
+  const totalPnl = list.reduce((a, t) => a + t.pnl, 0);
+  return {
+    bucket,
+    count: n,
+    wins,
+    winRate: wins / n,
+    totalPnl,
+    avgPnl: totalPnl / n,
+    avgEdgePct: list.reduce((a, t) => a + t.edgePct, 0) / n,
+  };
 }
 
 function bucketBy<T extends string>(
@@ -186,77 +274,7 @@ function bucketBy<T extends string>(
   return m;
 }
 
-type BucketKind = "edge" | "entry" | "ttc" | "hour";
-
-function printBucketSection(
-  title: string,
-  list: Settled[],
-  order: string[],
-  kind: BucketKind,
-): void {
-  console.log(`\n--- ${title} ---`);
-  for (const key of order) {
-    const sub = list.filter((t) => {
-      if (kind === "edge") return edgeBucket(t.edgePct) === key;
-      if (kind === "entry") {
-        const p = effectiveEntryPrice(t);
-        return p !== null && priceBucket(p) === key;
-      }
-      if (kind === "ttc") return ttcBucket(minutesToClose(t)) === key;
-      return hourBlock(hourUtc(t.createdAt)) === key;
-    });
-    summarizeLine(key, sub);
-  }
-  if (kind === "entry") {
-    const unmatched = list.filter((t) => effectiveEntryPrice(t) === null);
-    if (unmatched.length) summarizeLine("no entry price", unmatched);
-  }
-}
-
-function edgeDeciles(list: Settled[]): void {
-  console.log("\n--- Edge deciles (settled, D1 = lowest edge) ---");
-  if (list.length < 10) {
-    console.log("  Need at least 10 settled trades for deciles.");
-    return;
-  }
-  const sorted = [...list].sort((a, b) => a.edgePct - b.edgePct);
-  const n = sorted.length;
-  for (let d = 0; d < 10; d++) {
-    const start = Math.floor((d * n) / 10);
-    const end = Math.floor(((d + 1) * n) / 10);
-    const chunk = sorted.slice(start, end);
-    if (chunk.length === 0) continue;
-    const edges = chunk.map((t) => t.edgePct);
-    const eMin = Math.min(...edges);
-    const eMax = Math.max(...edges);
-    const wins = chunk.filter((t) => t.pnl > 0).length;
-    const pnl = chunk.reduce((a, t) => a + t.pnl, 0);
-    console.log(
-      `  D${d + 1}  edge ${eMin.toFixed(1)}–${eMax.toFixed(1)}%  n=${chunk.length}  win ${pct(wins / chunk.length)}  total ${fmtMoney(pnl)}`,
-    );
-  }
-}
-
-function printAssetPrefixes(list: Settled[]): void {
-  console.log("\n--- By asset prefix (settled) ---");
-  const m = bucketBy(list, (t) => assetPrefix(t.ticker));
-  const rows = [...m.entries()]
-    .filter(([, arr]) => arr.length > 0)
-    .map(([prefix, arr]) => ({
-      prefix,
-      n: arr.length,
-      pnl: arr.reduce((a, t) => a + t.pnl, 0),
-      wr: arr.filter((t) => t.pnl > 0).length / arr.length,
-    }))
-    .sort((a, b) => a.pnl - b.pnl);
-  for (const r of rows) {
-    console.log(
-      `  ${r.prefix.padEnd(12)} n=${String(r.n).padStart(3)}  win ${pct(r.wr).padStart(6)}  P&L ${fmtMoney(r.pnl)}`,
-    );
-  }
-}
-
-function interpretBuckets(edgeLists: Map<string, Settled[]>): void {
+function edgeHighLowNote(edgeMap: Map<string, Settled[]>): string | null {
   const hiKeys = ["[15, 20)%", "[20+,)%"] as const;
   const loKeys = ["[0, 5)%", "[5, 10)%"] as const;
   let hiPnl = 0;
@@ -264,59 +282,230 @@ function interpretBuckets(edgeLists: Map<string, Settled[]>): void {
   let loPnl = 0;
   let loN = 0;
   for (const k of hiKeys) {
-    const arr = edgeLists.get(k);
+    const arr = edgeMap.get(k);
     if (arr) {
       hiN += arr.length;
       hiPnl += arr.reduce((a, t) => a + t.pnl, 0);
     }
   }
   for (const k of loKeys) {
-    const arr = edgeLists.get(k);
+    const arr = edgeMap.get(k);
     if (arr) {
       loN += arr.length;
       loPnl += arr.reduce((a, t) => a + t.pnl, 0);
     }
   }
   if (hiN >= 5 && loN >= 5 && hiPnl < loPnl) {
-    console.log(
-      "\n  Note: High edge buckets (15%+) underperform low buckets (0–10%) on total P&L — reported edge may not predict settlement.",
-    );
+    return "High edge buckets (15%+) underperform low buckets (0–10%) on total P&L — reported edge may not predict settlement.";
   }
+  return null;
 }
 
-async function main(): Promise<void> {
-  initAdmin();
-  const db = admin.firestore();
-  const snap = await db.collection("trades").orderBy("createdAt", "desc").get();
+function buildEdgeDeciles(list: Settled[]): TradeAnalysisReport["edgeDeciles"] {
+  if (list.length < 10) return null;
+  const sorted = [...list].sort((a, b) => a.edgePct - b.edgePct);
+  const n = sorted.length;
+  const out: NonNullable<TradeAnalysisReport["edgeDeciles"]> = [];
+  for (let d = 0; d < 10; d++) {
+    const start = Math.floor((d * n) / 10);
+    const end = Math.floor(((d + 1) * n) / 10);
+    const chunk = sorted.slice(start, end);
+    if (chunk.length === 0) continue;
+    const edges = chunk.map((t) => t.edgePct);
+    const wins = chunk.filter((t) => t.pnl > 0).length;
+    const pnl = chunk.reduce((a, t) => a + t.pnl, 0);
+    out.push({
+      decile: d + 1,
+      edgeMin: Math.min(...edges),
+      edgeMax: Math.max(...edges),
+      count: chunk.length,
+      winRate: wins / chunk.length,
+      totalPnl: pnl,
+    });
+  }
+  return out;
+}
 
-  const trades: TradeRecord[] = snap.docs.map((d) => asTrade(d.id, d.data()));
+function toHighlight(t: Settled): TradeHighlight {
+  return {
+    id: t.id,
+    ticker: t.ticker,
+    pnl: t.pnl,
+    edgePct: t.edgePct,
+    totalFees: t.totalFees,
+    effectiveEntryPrice: effectiveEntryPrice(t),
+  };
+}
 
+function fmtMoney(n: number): string {
+  return n >= 0 ? `$${n.toFixed(2)}` : `-$${Math.abs(n).toFixed(2)}`;
+}
+
+function pct(x: number): string {
+  return `${(x * 100).toFixed(1)}%`;
+}
+
+function printReport(report: TradeAnalysisReport): void {
   console.log("\n=== KALSHI TRADER — TRADE ANALYSIS ===\n");
-  console.log(`Project: ${process.env.GCLOUD_PROJECT ?? process.env.GOOGLE_CLOUD_PROJECT ?? DEFAULT_PROJECT}`);
-  console.log(`Documents: ${trades.length}\n`);
+  console.log(`Project: ${report.projectId}`);
+  console.log(`Documents: ${report.summary.totalDocuments}\n`);
 
-  if (trades.length === 0) {
-    console.log("No trades in collection `trades`.");
-    process.exit(0);
-  }
-
-  const byStatus = new Map<string, number>();
-  for (const t of trades) {
-    byStatus.set(t.status, (byStatus.get(t.status) ?? 0) + 1);
-  }
   console.log("--- By status ---");
-  for (const [k, v] of [...byStatus.entries()].sort((a, b) => b[1] - a[1])) {
+  for (const [k, v] of Object.entries(report.summary.byStatus).sort((a, b) => b[1] - a[1])) {
     console.log(`  ${k}: ${v}`);
+  }
+
+  const s = report.settled;
+  console.log("\n--- Settled performance ---");
+  if (!s) {
+    console.log("  No settled trades with P&L.");
+  } else {
+    console.log(`  Count: ${s.count}`);
+    console.log(`  Wins / losses / flat: ${s.wins} / ${s.losses} / ${s.flat}`);
+    console.log(`  Win rate: ${pct(s.winRate)}`);
+    console.log(`  Total P&L: ${fmtMoney(s.totalPnl)}`);
+    console.log(`  Avg P&L / trade: ${fmtMoney(s.avgPnl)}`);
+    console.log(`  Total fees (settled): ${fmtMoney(s.totalFees)}`);
+    console.log(`  Fees ÷ gross cost (settled): ${pct(s.feeToCostRatio)}`);
+    console.log(`  Avg entry edge % (reported): ${s.avgEdgePct.toFixed(2)}%`);
+    console.log(`  Avg win: ${fmtMoney(s.avgWin)}  |  Avg loss: ${fmtMoney(s.avgLoss)}`);
+    if (s.avgEdgeWinners !== null) {
+      console.log(`  Avg edge % (winners only): ${s.avgEdgeWinners.toFixed(2)}%`);
+    }
+    if (s.avgEdgeLosers !== null) {
+      console.log(`  Avg edge % (losers only): ${s.avgEdgeLosers.toFixed(2)}%`);
+    }
+    console.log("\n  Worst 5 (settled):");
+    for (const t of s.worst5) {
+      const ep = t.effectiveEntryPrice;
+      const epStr = ep !== null ? ` entry~${ep.toFixed(2)}` : "";
+      console.log(
+        `    ${fmtMoney(t.pnl)}  edge ${t.edgePct.toFixed(1)}%${epStr}  fee ${fmtMoney(t.totalFees)}  ${t.ticker.slice(0, 40)}`,
+      );
+    }
+    console.log("\n  Best 5 (settled):");
+    for (const t of s.best5) {
+      const ep = t.effectiveEntryPrice;
+      const epStr = ep !== null ? ` entry~${ep.toFixed(2)}` : "";
+      console.log(
+        `    ${fmtMoney(t.pnl)}  edge ${t.edgePct.toFixed(1)}%${epStr}  fee ${fmtMoney(t.totalFees)}  ${t.ticker.slice(0, 40)}`,
+      );
+    }
+  }
+
+  const printBuckets = (title: string, rows: BucketRow[]) => {
+    console.log(`\n--- ${title} ---`);
+    for (const r of rows) {
+      if (r.count === 0) continue;
+      console.log(
+        `  ${r.bucket.padEnd(22)} n=${String(r.count).padStart(3)}  win ${pct(r.winRate).padStart(6)}  total ${fmtMoney(r.totalPnl).padStart(10)}  avg ${fmtMoney(r.avgPnl).padStart(9)}  avgEdge ${r.avgEdgePct.toFixed(1)}%`,
+      );
+    }
+  };
+
+  if (s) {
+    printBuckets("By reported edge % (settled)", report.buckets.byReportedEdgePct);
+    if (report.edgeHighLowNote) console.log(`\n  Note: ${report.edgeHighLowNote}`);
+
+    printBuckets("By effective entry price (settled)", report.buckets.byEffectiveEntryPrice);
+    printBuckets("By time to market close at entry (settled)", report.buckets.byTimeToCloseAtEntry);
+    printBuckets("By entry hour (settled)", report.buckets.byEntryHourUtc);
+
+    console.log("\n--- Edge deciles (settled, D1 = lowest edge) ---");
+    if (!report.edgeDeciles) {
+      console.log("  Need at least 10 settled trades for deciles.");
+    } else {
+      for (const d of report.edgeDeciles) {
+        console.log(
+          `  D${d.decile}  edge ${d.edgeMin.toFixed(1)}–${d.edgeMax.toFixed(1)}%  n=${d.count}  win ${pct(d.winRate)}  total ${fmtMoney(d.totalPnl)}`,
+        );
+      }
+    }
+
+    console.log("\n--- By asset prefix (settled) ---");
+    for (const r of report.byAssetPrefix) {
+      console.log(
+        `  ${r.prefix.padEnd(12)} n=${String(r.count).padStart(3)}  win ${pct(r.winRate).padStart(6)}  P&L ${fmtMoney(r.totalPnl)}`,
+      );
+    }
+  }
+
+  console.log("\n--- By strategy (all trades) ---");
+  for (const r of report.byStrategy) {
+    console.log(
+      `  ${r.strategy}: ${r.totalTrades} trades, ${r.settledCount} settled, P&L ${fmtMoney(r.totalPnl)}`,
+    );
+  }
+
+  console.log("\n--- Open / working ---");
+  console.log(`  Open + partial: ${report.open.count}`);
+  if (report.open.count) {
+    console.log(
+      `  Notional (totalCost): ${fmtMoney(report.open.totalCost)}  fees: ${fmtMoney(report.open.totalFees)}`,
+    );
+  }
+  if (report.failedCount) console.log(`\n  Failed: ${report.failedCount}`);
+
+  console.log("\n--- Interpretation ---");
+  for (const line of report.interpretation) {
+    console.log(`  ${line}`);
+  }
+  console.log("");
+}
+
+function buildReport(
+  trades: TradeRecord[],
+  projectId: string,
+  outputPath: string,
+): TradeAnalysisReport {
+  const byStatus: Record<string, number> = {};
+  for (const t of trades) {
+    byStatus[t.status] = (byStatus[t.status] ?? 0) + 1;
   }
 
   const settled = trades.filter((t): t is Settled => t.status === "settled" && t.pnl !== null);
   const open = trades.filter((t) => t.status === "open" || t.status === "partial");
   const failed = trades.filter((t) => t.status === "failed");
 
-  console.log("\n--- Settled performance ---");
-  if (settled.length === 0) {
-    console.log("  No settled trades with P&L.");
-  } else {
+  const EDGE_ORDER = ["[0, 5)%", "[5, 10)%", "[10, 15)%", "[15, 20)%", "[20+,)%"];
+  const PRICE_ORDER = [
+    "[0, 0.55)",
+    "[0.55, 0.65)",
+    "[0.65, 0.75)",
+    "[0.75, 0.82)",
+    "[0.82, 0.88)",
+    "[0.88, 0.95)",
+    "[0.95, 1]",
+  ];
+  const TTC_ORDER = ["<3m", "3–7m", "7–15m", "15–30m", "30–60m", "60m+", "unknown"];
+  const HOUR_ORDER = ["UTC 00–05", "UTC 06–11", "UTC 12–17", "UTC 18–23", "unknown"];
+
+  const edgeMap = bucketBy(settled, (t) => edgeBucket(t.edgePct));
+  const byReportedEdgePct = EDGE_ORDER.map((b) =>
+    rowFromList(b, settled.filter((t) => edgeBucket(t.edgePct) === b)),
+  );
+
+  const entryRows: BucketRow[] = PRICE_ORDER.map((b) =>
+    rowFromList(
+      b,
+      settled.filter((t) => {
+        const p = effectiveEntryPrice(t);
+        return p !== null && priceBucket(p) === b;
+      }),
+    ),
+  );
+  const noEntry = settled.filter((t) => effectiveEntryPrice(t) === null);
+  if (noEntry.length) entryRows.push(rowFromList("no entry price", noEntry));
+
+  const byTimeToCloseAtEntry = TTC_ORDER.map((b) =>
+    rowFromList(b, settled.filter((t) => ttcBucket(minutesToClose(t)) === b)),
+  );
+  const byEntryHourUtc = HOUR_ORDER.map((b) =>
+    rowFromList(b, settled.filter((t) => hourBlock(hourUtc(t.createdAt)) === b)),
+  );
+
+  let settledBlock: TradeAnalysisReport["settled"] = null;
+  if (settled.length > 0) {
     const pnls = settled.map((t) => t.pnl);
     const wins = pnls.filter((p) => p > 0);
     const losses = pnls.filter((p) => p < 0);
@@ -324,129 +513,133 @@ async function main(): Promise<void> {
     const totalPnl = pnls.reduce((a, b) => a + b, 0);
     const totalFees = settled.reduce((a, t) => a + t.totalFees, 0);
     const totalCost = settled.reduce((a, t) => a + t.totalCost, 0);
-    const avgEdge = settled.reduce((a, t) => a + t.edgePct, 0) / settled.length;
-
-    console.log(`  Count: ${settled.length}`);
-    console.log(`  Wins / losses / flat: ${wins.length} / ${losses.length} / ${breakeven.length}`);
-    console.log(`  Win rate: ${pct(wins.length / settled.length)}`);
-    console.log(`  Total P&L: ${fmtMoney(totalPnl)}`);
-    console.log(`  Avg P&L / trade: ${fmtMoney(totalPnl / settled.length)}`);
-    console.log(`  Total fees (settled): ${fmtMoney(totalFees)}`);
-    console.log(`  Fees ÷ gross cost (settled): ${pct(totalCost > 0 ? totalFees / totalCost : 0)}`);
-    console.log(`  Avg entry edge % (reported): ${avgEdge.toFixed(2)}%`);
-
-    const avgWin = wins.length ? wins.reduce((a, b) => a + b, 0) / wins.length : 0;
-    const avgLoss = losses.length ? losses.reduce((a, b) => a + b, 0) / losses.length : 0;
-    console.log(`  Avg win: ${fmtMoney(avgWin)}  |  Avg loss: ${fmtMoney(avgLoss)}`);
-
     const winEdges = settled.filter((t) => t.pnl > 0).map((t) => t.edgePct);
     const lossEdges = settled.filter((t) => t.pnl < 0).map((t) => t.edgePct);
-    if (winEdges.length) {
-      console.log(
-        `  Avg edge % (winners only): ${(winEdges.reduce((a, b) => a + b, 0) / winEdges.length).toFixed(2)}%`,
-      );
-    }
-    if (lossEdges.length) {
-      console.log(
-        `  Avg edge % (losers only): ${(lossEdges.reduce((a, b) => a + b, 0) / lossEdges.length).toFixed(2)}%`,
-      );
-    }
-
     const sortedByPnl = [...settled].sort((a, b) => a.pnl - b.pnl);
-    const worst = sortedByPnl.slice(0, 5);
-    const best = sortedByPnl.slice(-5).reverse();
-    console.log("\n  Worst 5 (settled):");
-    for (const t of worst) {
-      const ep = effectiveEntryPrice(t);
-      const epStr = ep !== null ? ` entry~${ep.toFixed(2)}` : "";
-      console.log(
-        `    ${fmtMoney(t.pnl)}  edge ${t.edgePct.toFixed(1)}%${epStr}  fee ${fmtMoney(t.totalFees)}  ${t.ticker.slice(0, 40)}`,
-      );
-    }
-    console.log("\n  Best 5 (settled):");
-    for (const t of best) {
-      const ep = effectiveEntryPrice(t);
-      const epStr = ep !== null ? ` entry~${ep.toFixed(2)}` : "";
-      console.log(
-        `    ${fmtMoney(t.pnl)}  edge ${t.edgePct.toFixed(1)}%${epStr}  fee ${fmtMoney(t.totalFees)}  ${t.ticker.slice(0, 40)}`,
-      );
-    }
 
-    const EDGE_ORDER = [
-      "[0, 5)%",
-      "[5, 10)%",
-      "[10, 15)%",
-      "[15, 20)%",
-      "[20+,)%",
-    ];
-    const edgeMap = bucketBy(settled, (t) => edgeBucket(t.edgePct));
-    printBucketSection("By reported edge % (settled)", settled, EDGE_ORDER, "edge");
-    interpretBuckets(edgeMap);
-
-    const PRICE_ORDER = [
-      "[0, 0.55)",
-      "[0.55, 0.65)",
-      "[0.65, 0.75)",
-      "[0.75, 0.82)",
-      "[0.82, 0.88)",
-      "[0.88, 0.95)",
-      "[0.95, 1]",
-    ];
-    printBucketSection("By effective entry price (settled)", settled, PRICE_ORDER, "entry");
-
-    const TTC_ORDER = ["<3m", "3–7m", "7–15m", "15–30m", "30–60m", "60m+", "unknown"];
-    printBucketSection("By time to market close at entry (settled)", settled, TTC_ORDER, "ttc");
-
-    const HOUR_ORDER = ["UTC 00–05", "UTC 06–11", "UTC 12–17", "UTC 18–23", "unknown"];
-    printBucketSection("By entry hour (settled)", settled, HOUR_ORDER, "hour");
-
-    edgeDeciles(settled);
-    printAssetPrefixes(settled);
+    settledBlock = {
+      count: settled.length,
+      wins: wins.length,
+      losses: losses.length,
+      flat: breakeven.length,
+      winRate: wins.length / settled.length,
+      totalPnl,
+      avgPnl: totalPnl / settled.length,
+      totalFees,
+      totalCost,
+      feeToCostRatio: totalCost > 0 ? totalFees / totalCost : 0,
+      avgEdgePct: settled.reduce((a, t) => a + t.edgePct, 0) / settled.length,
+      avgWin: wins.length ? wins.reduce((a, b) => a + b, 0) / wins.length : 0,
+      avgLoss: losses.length ? losses.reduce((a, b) => a + b, 0) / losses.length : 0,
+      avgEdgeWinners: winEdges.length
+        ? winEdges.reduce((a, b) => a + b, 0) / winEdges.length
+        : null,
+      avgEdgeLosers: lossEdges.length
+        ? lossEdges.reduce((a, b) => a + b, 0) / lossEdges.length
+        : null,
+      worst5: sortedByPnl.slice(0, 5).map(toHighlight),
+      best5: sortedByPnl.slice(-5).reverse().map(toHighlight),
+    };
   }
 
-  console.log("\n--- By strategy (all trades) ---");
+  const m = bucketBy(settled, (t) => assetPrefix(t.ticker));
+  const byAssetPrefix = [...m.entries()]
+    .filter(([, arr]) => arr.length > 0)
+    .map(([prefix, arr]) => ({
+      prefix,
+      count: arr.length,
+      winRate: arr.filter((t) => t.pnl > 0).length / arr.length,
+      totalPnl: arr.reduce((a, t) => a + t.pnl, 0),
+    }))
+    .sort((a, b) => a.totalPnl - b.totalPnl);
+
   const byStrat = new Map<string, TradeRecord[]>();
   for (const t of trades) {
     const k = t.strategy ?? "(none)";
     if (!byStrat.has(k)) byStrat.set(k, []);
     byStrat.get(k)!.push(t);
   }
-  for (const [strat, list] of [...byStrat.entries()].sort((a, b) => b[1].length - a[1].length)) {
-    const s = list.filter((t) => t.status === "settled" && t.pnl !== null) as Settled[];
-    const pnlSum = s.reduce((a, t) => a + t.pnl, 0);
-    console.log(`  ${strat}: ${list.length} trades, ${s.length} settled, P&L ${fmtMoney(pnlSum)}`);
-  }
+  const byStrategy = [...byStrat.entries()]
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([strategy, list]) => {
+      const s = list.filter((t) => t.status === "settled" && t.pnl !== null) as Settled[];
+      return {
+        strategy,
+        totalTrades: list.length,
+        settledCount: s.length,
+        totalPnl: s.reduce((a, t) => a + t.pnl, 0),
+      };
+    });
 
-  console.log("\n--- Open / working ---");
-  console.log(`  Open + partial: ${open.length}`);
-  if (open.length) {
-    const openCost = open.reduce((a, t) => a + t.totalCost, 0);
-    const openFees = open.reduce((a, t) => a + t.totalFees, 0);
-    console.log(`  Notional (totalCost): ${fmtMoney(openCost)}  fees: ${fmtMoney(openFees)}`);
-  }
-  if (failed.length) {
-    console.log(`\n  Failed: ${failed.length}`);
-  }
-
-  console.log("\n--- Interpretation ---");
+  const interpretation: string[] = [];
   if (settled.length >= 3) {
     const feeRatio =
       settled.reduce((a, t) => a + t.totalCost, 0) > 0
         ? settled.reduce((a, t) => a + t.totalFees, 0) /
           settled.reduce((a, t) => a + t.totalCost, 0)
         : 0;
-    console.log(
-      `  Fees are ~${(feeRatio * 100).toFixed(2)}% of entry cost; expectancy must clear that plus adverse selection.`,
+    interpretation.push(
+      `Fees are ~${(feeRatio * 100).toFixed(2)}% of entry cost; expectancy must clear that plus adverse selection.`,
     );
     const wr = settled.filter((t) => t.pnl > 0).length / settled.length;
     if (wr < 0.45) {
-      console.log("  Win rate under 45% — review entry filters (edge, max ask, always-favorite off).");
+      interpretation.push(
+        "Win rate under 45% — review entry filters (edge, max ask, always-favorite off).",
+      );
     }
-    console.log(
-      "  Use buckets above to pause or tighten rules for the worst segments (prefix, hour, entry price, TTC).",
+    interpretation.push(
+      "Use buckets in JSON to pause or tighten rules for the worst segments (prefix, hour, entry price, TTC).",
     );
   }
-  console.log("");
+
+  return {
+    generatedAt: new Date().toISOString(),
+    projectId,
+    outputPath,
+    summary: {
+      totalDocuments: trades.length,
+      byStatus,
+    },
+    settled: settledBlock,
+    buckets: {
+      byReportedEdgePct,
+      byEffectiveEntryPrice: entryRows,
+      byTimeToCloseAtEntry,
+      byEntryHourUtc,
+    },
+    edgeHighLowNote: settled.length ? edgeHighLowNote(edgeMap) : null,
+    edgeDeciles: settled.length ? buildEdgeDeciles(settled) : null,
+    byAssetPrefix,
+    byStrategy,
+    open: {
+      count: open.length,
+      totalCost: open.reduce((a, t) => a + t.totalCost, 0),
+      totalFees: open.reduce((a, t) => a + t.totalFees, 0),
+    },
+    failedCount: failed.length,
+    interpretation,
+  };
+}
+
+async function main(): Promise<void> {
+  initAdmin();
+  const projectId =
+    process.env.GCLOUD_PROJECT ??
+    process.env.GOOGLE_CLOUD_PROJECT ??
+    DEFAULT_PROJECT;
+  const outputPath = defaultReportPath();
+
+  const db = admin.firestore();
+  const snap = await db.collection("trades").orderBy("createdAt", "desc").get();
+  const trades: TradeRecord[] = snap.docs.map((d) => asTrade(d.id, d.data()));
+
+  const report = buildReport(trades, projectId, outputPath);
+  printReport(report);
+
+  const dir = path.dirname(outputPath);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(outputPath, JSON.stringify(report, null, 2), "utf8");
+  console.log(`Wrote ${outputPath}\n`);
 }
 
 main().catch((err) => {

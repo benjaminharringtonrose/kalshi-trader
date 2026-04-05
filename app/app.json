@@ -4,6 +4,14 @@
     "slug": "kalshi-trader",
     "version": "1.0.0",
     "scheme": "kalshi-trader",
+    "icon": "./assets/favicon.png",
+    "ios": {
+      "bundleIdentifier": "com.kalshitrader.app",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.kalshitrader.app"
+    },
     "web": {
       "bundler": "metro",
       "output": "single",
