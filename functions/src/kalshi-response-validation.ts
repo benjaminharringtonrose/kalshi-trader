@@ -63,6 +63,7 @@ function requireOrderbookSide(
 export function assertMarketForApi(value: unknown, path: string): Market {
   const m = requireObject(value, path);
   requireString(m.ticker, `${path}.ticker`);
+  requireString(m.event_ticker, `${path}.event_ticker`);
   requireString(m.market_type, `${path}.market_type`);
   requireString(m.close_time, `${path}.close_time`);
   requireString(m.notional_value_dollars, `${path}.notional_value_dollars`);

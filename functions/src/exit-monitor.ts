@@ -393,10 +393,11 @@ async function executeHedge(
     return null;
   }
 
-  const orderId = config.paperTrade ? `paper-hedge-${uuidv4()}` : "";
+  let orderId = "";
   const clientId = uuidv4();
 
   if (config.paperTrade) {
+    orderId = `paper-hedge-${uuidv4()}`;
     log.info("[PAPER] Hedge buy executed", {
       ticker: pos.ticker,
       side: hedgeSide,
@@ -428,6 +429,7 @@ async function executeHedge(
         });
         return null;
       }
+      orderId = result.data.order.order_id;
     } catch (err) {
       alerts.push({
         id: uuidv4(),
@@ -445,13 +447,13 @@ async function executeHedge(
       ? {
           yesContracts: pos.yesContracts + targetContracts,
           yesPrice: hedgeBuyPrice,
-          yesOrderId: config.paperTrade ? orderId : pos.yesOrderId,
+          yesOrderId: orderId,
           yesClientOrderId: clientId,
         }
       : {
           noContracts: pos.noContracts + targetContracts,
           noPrice: hedgeBuyPrice,
-          noOrderId: config.paperTrade ? orderId : pos.noOrderId,
+          noOrderId: orderId,
           noClientOrderId: clientId,
         }),
     totalCost: pos.totalCost + hedgeTotalCost,
@@ -468,8 +470,8 @@ async function executeHedge(
     title: pos.title,
     strategy: "hedge",
     entryReason: `hedge: reversed ${holdingSide} → buy ${hedgeSide} (${targetContracts} @ $${hedgeBuyPrice.toFixed(2)})`,
-    yesOrderId: hedgeSide === "yes" ? (config.paperTrade ? orderId : clientId) : "",
-    noOrderId: hedgeSide === "no" ? (config.paperTrade ? orderId : clientId) : "",
+    yesOrderId: hedgeSide === "yes" ? orderId : "",
+    noOrderId: hedgeSide === "no" ? orderId : "",
     yesPrice: hedgeSide === "yes" ? hedgeBuyPrice : 0,
     noPrice: hedgeSide === "no" ? hedgeBuyPrice : 0,
     yesContracts: hedgeSide === "yes" ? targetContracts : 0,

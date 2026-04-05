@@ -95,8 +95,9 @@ async function buildPriceHistoryMap(
     };
 
     existing.push(snapshot);
-    await savePriceHistory(market.ticker, existing);
-    map.set(market.ticker, existing);
+    const trimmed = existing.length > 20 ? existing.slice(-20) : existing;
+    await savePriceHistory(market.ticker, trimmed);
+    map.set(market.ticker, trimmed);
   }
 
   return map;

@@ -97,9 +97,15 @@ export async function updateTrade(
 
 export async function deleteAllTrades(): Promise<void> {
   const snap = await tradesCol().get();
-  const batch = db.batch();
-  snap.docs.forEach((d) => batch.delete(d.ref));
-  await batch.commit();
+  const docs = snap.docs;
+  const chunk = 450;
+  for (let i = 0; i < docs.length; i += chunk) {
+    const batch = db.batch();
+    for (const d of docs.slice(i, i + chunk)) {
+      batch.delete(d.ref);
+    }
+    await batch.commit();
+  }
 }
 
 // ── Positions ──
@@ -119,9 +125,15 @@ export async function deletePosition(ticker: string): Promise<void> {
 
 export async function deleteAllPositions(): Promise<void> {
   const snap = await positionsCol().get();
-  const batch = db.batch();
-  snap.docs.forEach((d) => batch.delete(d.ref));
-  await batch.commit();
+  const docs = snap.docs;
+  const chunk = 450;
+  for (let i = 0; i < docs.length; i += chunk) {
+    const batch = db.batch();
+    for (const d of docs.slice(i, i + chunk)) {
+      batch.delete(d.ref);
+    }
+    await batch.commit();
+  }
 }
 
 // ── Alerts ──
@@ -141,9 +153,15 @@ export async function addAlerts(alerts: Alert[]): Promise<void> {
 
 export async function deleteAllAlerts(): Promise<void> {
   const snap = await alertsCol().get();
-  const batch = db.batch();
-  snap.docs.forEach((d) => batch.delete(d.ref));
-  await batch.commit();
+  const docs = snap.docs;
+  const chunk = 450;
+  for (let i = 0; i < docs.length; i += chunk) {
+    const batch = db.batch();
+    for (const d of docs.slice(i, i + chunk)) {
+      batch.delete(d.ref);
+    }
+    await batch.commit();
+  }
 }
 
 // ── Activity logs (analytics) ──
@@ -215,9 +233,7 @@ export async function savePeakRoi(
 export async function deletePeakRoi(ticker: string): Promise<void> {
   await priceHistoryCol()
     .doc(ticker)
-    .update({
-      peakRoiPct: admin.firestore.FieldValue.delete(),
-    });
+    .set({ peakRoiPct: admin.firestore.FieldValue.delete() }, { merge: true });
 }
 
 const EASTERN_TZ = "America/New_York";
