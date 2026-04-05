@@ -105,22 +105,9 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
       <Text style={[styles.cellMuted, { width: col.opened }]}>
         {formatShortTime(trade.createdAt)}
       </Text>
-      <View style={{ width: col.ticker, flexDirection: "row", alignItems: "center", gap: 3 }}>
-        {trade.strategy ? (
-          <View style={styles.stratBadge}>
-            <Text
-              style={styles.stratText}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-            >
-              {trade.strategy}
-            </Text>
-          </View>
-        ) : null}
-        <Text style={styles.tradeTicker} numberOfLines={2}>
-          {trade.ticker.replace(/^KX/, "").replace(/\d.*$/, "")}
-        </Text>
-      </View>
+      <Text style={[styles.tradeTicker, { width: col.ticker }]} numberOfLines={2}>
+        {trade.ticker.replace(/^KX/, "").replace(/\d.*$/, "")}
+      </Text>
       <Text style={[styles.cellTitle, { width: col.title }]} numberOfLines={2}>
         {(trade.title || "—").replace(/\s*\/\s*[Tt]arget [Pp]rice:\s*TBD/g, "").replace(/[Tt]arget [Pp]rice:\s*/g, "↑")}
       </Text>

@@ -13,7 +13,10 @@ const PRODUCTS: { id: string; symbol: string }[] = [
   { id: "BNB-USD", symbol: "BNB" },
 ];
 
-function formatPrice(price: number): string {
+const SIX_DECIMAL_SYMBOLS = new Set(["XRP", "DOGE"]);
+
+function formatPrice(price: number, symbol?: string): string {
+  if (symbol && SIX_DECIMAL_SYMBOLS.has(symbol)) return price.toFixed(6);
   if (price >= 100) return price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (price >= 1) return price.toFixed(2);
   if (price >= 0.01) return price.toFixed(4);
@@ -30,17 +33,17 @@ function PriceCard({ symbol, ticker }: { symbol: string; ticker: TickerData | un
 
       {ticker ? (
         <>
-          <Text style={styles.price}>${formatPrice(ticker.price)}</Text>
+          <Text style={styles.price}>${formatPrice(ticker.price, symbol)}</Text>
           <Text style={[styles.change, { color: changeColor }]}>
             {up ? "+" : ""}
             {ticker.changePct.toFixed(2)}%
           </Text>
           <View style={styles.rangeRow}>
             <Text style={styles.rangeLabel}>L</Text>
-            <Text style={styles.rangeValue}>${formatPrice(ticker.low24h)}</Text>
+            <Text style={styles.rangeValue}>${formatPrice(ticker.low24h, symbol)}</Text>
             <Text style={styles.rangeSep}>/</Text>
             <Text style={styles.rangeLabel}>H</Text>
-            <Text style={styles.rangeValue}>${formatPrice(ticker.high24h)}</Text>
+            <Text style={styles.rangeValue}>${formatPrice(ticker.high24h, symbol)}</Text>
           </View>
         </>
       ) : (
