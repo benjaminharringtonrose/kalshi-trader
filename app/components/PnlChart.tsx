@@ -3,8 +3,8 @@ import {
   View,
   Text,
   StyleSheet,
-  useWindowDimensions,
   Pressable,
+  type LayoutChangeEvent,
   type GestureResponderEvent,
   type NativeTouchEvent,
 } from "react-native";
@@ -136,8 +136,7 @@ const GRID_COLOR = "#1f2937";
 const AXIS_COLOR = "#374151";
 
 const PADDING = { top: 16, right: 12, bottom: 28, left: 48 };
-/** Monospace y-labels like +$100.00 need extra gutter on narrow phones. */
-const Y_LABEL_MIN_PX = 17;
+const Y_LABEL_MIN_PX = 22;
 const SVG_HEIGHT = 200;
 const HINT_BUBBLE_W = 118;
 
@@ -321,15 +320,19 @@ export default function PnlChart() {
   const data = useMemo(() => buildTodayPnlSeries(trades), [trades]);
   const allTimeTotal = useMemo(() => sumAllTimeSettledPnl(trades), [trades]);
   const [hint, setHint] = useState<ChartHint | null>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
+
+  const onContainerLayout = useCallback((e: LayoutChangeEvent) => {
+    setContainerWidth(e.nativeEvent.layout.width);
+  }, []);
 
   useEffect(() => {
     setHint(null);
   }, [data]);
 
-  const { width: windowWidth } = useWindowDimensions();
-  const svgWidth = Math.min(windowWidth - 40, 600);
+  const svgWidth = Math.max(containerWidth - 24, 200);
   const padLeft =
-    svgWidth <= 400 ? Math.max(PADDING.left, 58) : PADDING.left;
+    svgWidth <= 360 ? Math.max(PADDING.left, 56) : PADDING.left;
 
   const chartW = svgWidth - padLeft - PADDING.right;
   const chartH = SVG_HEIGHT - PADDING.top - PADDING.bottom;
@@ -442,9 +445,9 @@ export default function PnlChart() {
     [data, chartW, svgWidth, layout, padLeft],
   );
 
-  if (data.length < 2) {
+  if (containerWidth === 0 || data.length < 2) {
     return (
-      <View style={styles.container}>
+      <View style={styles.container} onLayout={onContainerLayout}>
         <View style={styles.headerRow}>
           <Text style={styles.title}>P&amp;L TODAY</Text>
           <Text style={[styles.totalValue, { color: LABEL_COLOR }]}>$0.00</Text>
@@ -465,7 +468,7 @@ export default function PnlChart() {
     layout;
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={onContainerLayout}>
       <View style={styles.headerRow}>
         <Text style={styles.title}>P&amp;L TODAY</Text>
         <Text
