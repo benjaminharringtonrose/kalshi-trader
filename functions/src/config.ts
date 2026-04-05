@@ -135,11 +135,28 @@ type Config = {
     atrMaxSkipMultiple: number;
     /** When true, require Coinbase spot direction to agree with Kalshi trend. */
     spotConfirmationRequired: boolean;
+    /** Weight: (Polymarket YES mid − Kalshi YES mid) shifts `adjustedProb`. */
+    polymarketSpreadWeight: number;
+    /** Skip if |Poly YES mid − Kalshi YES mid| exceeds this (0 = off). */
+    polymarketMaxDisagreement: number;
+    /** Require Polymarket YES mid to agree with directional side vs Kalshi mid. */
+    polymarketConfirmationRequired: boolean;
   };
   coinbase: {
     enabled: boolean;
     apiKey: string;
     apiSecret: string;
+  };
+  /** Polymarket cross-check (Gamma + public CLOB; API key trio reserved for future L2 calls). */
+  polymarket: {
+    enabled: boolean;
+    apiKey: string;
+    apiSecret: string;
+    passphrase: string;
+    gammaMaxMarkets: number;
+    maxCloseDeltaHours: number;
+    minLiquidity: number;
+    preferClobMid: boolean;
   };
   scanIntervalMs: number;
   orderbook: {
@@ -267,6 +284,12 @@ function buildConfig(): Config {
         "MOMENTUM_SPOT_CONFIRMATION_REQUIRED",
         false,
       ),
+      polymarketSpreadWeight: optionalNum("MOMENTUM_POLY_SPREAD_WEIGHT", 0.12),
+      polymarketMaxDisagreement: optionalNum("MOMENTUM_POLY_MAX_DISAGREEMENT", 0),
+      polymarketConfirmationRequired: optionalBool(
+        "MOMENTUM_POLY_CONFIRMATION_REQUIRED",
+        false,
+      ),
     },
 
     coinbase: {
@@ -276,6 +299,22 @@ function buildConfig(): Config {
       ),
       apiKey: optionalEnv("COINBASE_API_KEY", ""),
       apiSecret: optionalEnv("COINBASE_API_SECRET", ""),
+    },
+
+    polymarket: {
+      enabled: optionalBool(
+        "POLY_MARKET_ENABLED",
+        envDefined("POLY_MARKET_API_KEY") &&
+          envDefined("POLY_MARKET_API_SECRET") &&
+          envDefined("POLY_MARKET_PASSPHRASE"),
+      ),
+      apiKey: optionalEnv("POLY_MARKET_API_KEY", ""),
+      apiSecret: optionalEnv("POLY_MARKET_API_SECRET", ""),
+      passphrase: optionalEnv("POLY_MARKET_PASSPHRASE", ""),
+      gammaMaxMarkets: optionalNum("POLY_MARKET_GAMMA_MAX", 400),
+      maxCloseDeltaHours: optionalNum("POLY_MARKET_MAX_CLOSE_DELTA_HOURS", 0),
+      minLiquidity: optionalNum("POLY_MARKET_MIN_LIQUIDITY", 0),
+      preferClobMid: optionalBool("POLY_MARKET_PREFER_CLOB_MID", true),
     },
 
     scanIntervalMs: optionalNum("SCAN_INTERVAL_MS", 10_000),

@@ -1,5 +1,11 @@
 import type { MarketCandidate } from "../scanner";
-import type { OpenPosition, PriceSnapshot, TradeRecord, SpotSnapshot } from "../types";
+import type {
+  OpenPosition,
+  PriceSnapshot,
+  TradeRecord,
+  SpotSnapshot,
+  PolymarketSnapshot,
+} from "../types";
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { custom } from "./momentum";
 import { createLogger } from "../logger";
@@ -40,6 +46,7 @@ export class StrategyRegistry {
     priceHistoryMap: Map<string, PriceSnapshot[]>,
     recentTrades: TradeRecord[],
     spotDataMap?: Map<string, SpotSnapshot>,
+    polymarketMap?: Map<string, PolymarketSnapshot>,
   ): StrategySignal[] {
     const seenTickers = new Set<string>();
     const allSignals: StrategySignal[] = [];
@@ -50,6 +57,7 @@ export class StrategyRegistry {
       priceHistoryMap,
       recentTrades,
       spotDataMap: spotDataMap ?? new Map(),
+      polymarketMap: polymarketMap ?? new Map(),
     };
 
     for (const strategy of this.strategies) {

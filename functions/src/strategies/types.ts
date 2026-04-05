@@ -1,4 +1,11 @@
-import type { Signal, OpenPosition, PriceSnapshot, TradeRecord, SpotSnapshot } from "../types";
+import type {
+  Signal,
+  OpenPosition,
+  PriceSnapshot,
+  TradeRecord,
+  SpotSnapshot,
+  PolymarketSnapshot,
+} from "../types";
 import type { MarketCandidate } from "../scanner";
 
 export type TradeMode = "arb" | "directional";
@@ -18,6 +25,7 @@ export interface StrategyContext {
   priceHistoryMap: Map<string, PriceSnapshot[]>;
   recentTrades: TradeRecord[];
   spotDataMap: Map<string, SpotSnapshot>;
+  polymarketMap: Map<string, PolymarketSnapshot>;
 }
 
 export interface Strategy {

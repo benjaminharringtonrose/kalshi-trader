@@ -1,7 +1,14 @@
 import type { Market } from "kalshi-typescript";
 import { marketContractVolume, marketEligibleForTrading, type MarketCandidate } from "../scanner";
 import { config } from "../config";
-import type { OpenPosition, ParsedOrderbook, PriceSnapshot, TradeRecord, SpotSnapshot } from "../types";
+import type {
+  OpenPosition,
+  ParsedOrderbook,
+  PriceSnapshot,
+  TradeRecord,
+  SpotSnapshot,
+  PolymarketSnapshot,
+} from "../types";
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { takerFeePerContract } from "./types";
 import { impliedYesTrendStrength } from "./momentum-trend";
@@ -53,6 +60,7 @@ function computeEvEdge(
   trendStrength: number,
   mc: typeof config.momentum,
   spotInputs?: SpotEdgeInputs,
+  poly?: PolymarketSnapshot,
 ): { edgePct: number; adjustedProb: number } {
   const yesBid = 1.0 - impliedNoAsk;
   const mid = (impliedYesAsk + yesBid) / 2;
@@ -86,7 +94,15 @@ function computeEvEdge(
     }
   }
 
-  const adjustedProb = Math.max(0.01, Math.min(0.99, mid + depthAdj + directedMomentum + spotAdj));
+  let polyAdj = 0;
+  if (poly && mc.polymarketSpreadWeight !== 0) {
+    polyAdj = (poly.impliedYesMid - mid) * mc.polymarketSpreadWeight;
+  }
+
+  const adjustedProb = Math.max(
+    0.01,
+    Math.min(0.99, mid + depthAdj + directedMomentum + spotAdj + polyAdj),
+  );
 
   const buyPrice = side === "yes" ? impliedYesAsk : impliedNoAsk;
   const fee = takerFeePerContract(buyPrice);
@@ -190,16 +206,32 @@ export const custom: Strategy = {
   id: STRATEGY_ID,
   name: "Custom",
   description:
-    "EV-based directional signals with spread, depth, displacement, and Coinbase spot data. Conviction-scaled sizing.",
+    "EV-based directional signals with spread, depth, displacement, Coinbase spot, and Polymarket cross-check when configured. Conviction-scaled sizing.",
 
   evaluate(ctx: StrategyContext): StrategySignal[] {
-    const { candidates, openPositions, priceHistoryMap, recentTrades, spotDataMap } = ctx;
+    const { candidates, openPositions, priceHistoryMap, recentTrades, spotDataMap, polymarketMap } =
+      ctx;
     const signals: StrategySignal[] = [];
     const mc = config.momentum;
 
-    const skipped = { noBook: 0, open: 0, ineligible: 0, ttc: 0, cooldown: 0,
-      spread: 0, noTrend: 0, lowDisp: 0, noDirection: 0, dirDispMismatch: 0,
-      lowEdge: 0, buildFail: 0, spotConfirm: 0, atrSkip: 0 };
+    const skipped = {
+      noBook: 0,
+      open: 0,
+      ineligible: 0,
+      ttc: 0,
+      cooldown: 0,
+      spread: 0,
+      noTrend: 0,
+      lowDisp: 0,
+      noDirection: 0,
+      dirDispMismatch: 0,
+      lowEdge: 0,
+      buildFail: 0,
+      spotConfirm: 0,
+      atrSkip: 0,
+      polyDisagree: 0,
+      polyConfirm: 0,
+    };
     let evaluated = 0;
 
     for (const { market, orderbook } of candidates) {
@@ -231,6 +263,16 @@ export const custom: Strategy = {
       const spreadVal = impliedYesAsk + impliedNoAsk - 1.0;
       if (mc.maxSpread > 0 && spreadVal > mc.maxSpread) { skipped.spread++; continue; }
 
+      const poly = polymarketMap.get(ticker);
+      const yesBidKalshi = 1.0 - impliedNoAsk;
+      const kalshiYesMid = (impliedYesAsk + yesBidKalshi) / 2;
+      if (poly && mc.polymarketMaxDisagreement > 0) {
+        if (Math.abs(poly.impliedYesMid - kalshiYesMid) > mc.polymarketMaxDisagreement) {
+          skipped.polyDisagree++;
+          continue;
+        }
+      }
+
       const history = priceHistoryMap.get(ticker) ?? [];
       const dominance = Math.abs(impliedYesAsk - impliedNoAsk);
       const yesDepth = bestNoBid.count;
@@ -254,9 +296,27 @@ export const custom: Strategy = {
         if (dominance < mc.openingMinDominance) return false;
         const side: "yes" | "no" =
           impliedYesAsk >= impliedNoAsk ? "yes" : "no";
+        if (mc.polymarketConfirmationRequired && poly) {
+          if (side === "yes" && poly.impliedYesMid < kalshiYesMid) {
+            skipped.polyConfirm++;
+            return false;
+          }
+          if (side === "no" && poly.impliedYesMid > kalshiYesMid) {
+            skipped.polyConfirm++;
+            return false;
+          }
+        }
         const strength = dominance / Math.max(impliedYesAsk, impliedNoAsk);
         const { edgePct } = computeEvEdge(
-          side, impliedYesAsk, impliedNoAsk, yesDepth, noDepth, strength, mc, spotInputs,
+          side,
+          impliedYesAsk,
+          impliedNoAsk,
+          yesDepth,
+          noDepth,
+          strength,
+          mc,
+          spotInputs,
+          poly,
         );
         if (edgePct < mc.minEdgePct) return false;
         const atrFactor = spot ? spot.atr / spot.spotPrice : undefined;
@@ -326,11 +386,30 @@ export const custom: Strategy = {
         }
       }
 
+      if (mc.polymarketConfirmationRequired && poly) {
+        if (side === "yes" && poly.impliedYesMid < kalshiYesMid) {
+          skipped.polyConfirm++;
+          continue;
+        }
+        if (side === "no" && poly.impliedYesMid > kalshiYesMid) {
+          skipped.polyConfirm++;
+          continue;
+        }
+      }
+
       if (impliedYesAsk <= 0 || impliedNoAsk <= 0) continue;
 
       const strength = side === "yes" ? trend.upStrength : trend.downStrength;
       const { edgePct } = computeEvEdge(
-        side, impliedYesAsk, impliedNoAsk, yesDepth, noDepth, strength, mc, spotInputs,
+        side,
+        impliedYesAsk,
+        impliedNoAsk,
+        yesDepth,
+        noDepth,
+        strength,
+        mc,
+        spotInputs,
+        poly,
       );
       if (edgePct < mc.minEdgePct) {
         skipped.lowEdge++;
@@ -351,10 +430,13 @@ export const custom: Strategy = {
       const spotTag = spotInputs
         ? ` spot=${spotInputs.spot.spotPrice.toFixed(0)} strike=${spotInputs.strikePrice.toFixed(0)}`
         : "";
+      const polyTag = poly
+        ? ` polyY=${poly.impliedYesMid.toFixed(2)} kMid=${kalshiYesMid.toFixed(2)}${poly.sourceBook ? " clob" : " gamma"}`
+        : "";
       const trendLabel =
         side === "yes"
-          ? `trend up=${trend.upStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}`
-          : `trend dn=${trend.downStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}`;
+          ? `trend up=${trend.upStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}${polyTag}`
+          : `trend dn=${trend.downStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}${polyTag}`;
       const sig = buildDirectionalSignal(market, orderbook, side, edgePct, trendLabel, posSize);
       if (sig) signals.push(sig);
       else skipped.buildFail++;

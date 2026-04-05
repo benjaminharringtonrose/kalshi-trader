@@ -72,6 +72,7 @@ commandHandler  (HTTPS callable from frontend)
 | `src/firestore-persistence.ts`      | All Firestore CRUD: bot state, risk, config, signals, trades, positions, alerts, price history, activity logs, peak ROI.                                             |
 | `src/kalshi-client.ts`              | Singleton Kalshi SDK configuration (`MarketApi`, `OrdersApi`, `PortfolioApi`).                                                                                       |
 | `src/coinbase-service.ts`           | Optional Coinbase Advanced Trade REST: spot bid/ask, 1m candles, ATR and momentum per Kalshi asset prefix (`trading-engine` → `spotDataMap`).                        |
+| `src/polymarket-service.ts`       | Optional Polymarket Gamma + public CLOB cross-check: heuristic match per Kalshi candidate (`trading-engine` → `polymarketMap`).                                      |
 | `src/kalshi-response-validation.ts` | Runtime guards on Kalshi JSON responses — validates market, orderbook, and list responses.                                                                           |
 | `src/activity-log.ts`               | `recordActivity`, `riskContext`, `signalContext` — append-only `activityLogs` for trade analytics (write failures are logged, not thrown).                            |
 | `src/logger.ts`                     | Thin wrapper around `firebase-functions/logger` with component prefix.                                                                                               |
@@ -319,6 +320,24 @@ are defined in `src/config.ts`.
 | `COINBASE_API_KEY`    | _(empty)_               | Advanced Trade API key    |
 | `COINBASE_API_SECRET` | _(empty)_               | Advanced Trade API secret |
 | `COINBASE_ENABLED`    | `true` if both keys set | Master switch             |
+
+### Polymarket (optional cross-check)
+
+| Variable                     | Default                                      | Description                                                                 |
+| ---------------------------- | -------------------------------------------- | --------------------------------------------------------------------------- |
+| `POLY_MARKET_API_KEY`        | _(empty)_                                    | L2 API key (loaded for future use; current path uses public Gamma + CLOB) |
+| `POLY_MARKET_API_SECRET`     | _(empty)_                                    | L2 API secret                                                               |
+| `POLY_MARKET_PASSPHRASE`     | _(empty)_                                    | L2 passphrase                                                               |
+| `POLY_MARKET_ENABLED`        | `true` if all three set                      | Master switch                                                               |
+| `POLY_MARKET_GAMMA_MAX`      | `400`                                        | Max Gamma markets fetched per cycle                                         |
+| `POLY_MARKET_MAX_CLOSE_DELTA_HOURS` | `0`                                   | Hours between Kalshi close and Poly end; `0` = no filter                    |
+| `POLY_MARKET_MIN_LIQUIDITY`  | `0`                                          | Minimum Gamma liquidity when present                                        |
+| `POLY_MARKET_PREFER_CLOB_MID`| `true`                                       | Prefer CLOB book mid over Gamma outcome prices                              |
+| `MOMENTUM_POLY_SPREAD_WEIGHT`| `0.12`                                       | EV adjustment from Poly vs Kalshi YES mid gap                               |
+| `MOMENTUM_POLY_MAX_DISAGREEMENT` | `0`                                    | Skip if gap exceeds; `0` = off                                              |
+| `MOMENTUM_POLY_CONFIRMATION_REQUIRED` | `false`                             | Require Poly mid aligned with side vs Kalshi mid                            |
+
+Implementation: `functions/src/polymarket-service.ts`, wired in `trading-engine.ts` into `StrategyContext.polymarketMap`. See `docs/STRATEGY.md` §1.3 and §4.2.
 
 ### Market Filters
 

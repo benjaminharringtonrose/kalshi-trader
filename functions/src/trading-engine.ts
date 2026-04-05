@@ -37,7 +37,8 @@ import {
   savePriceHistory,
 } from "./firestore-persistence";
 import { CoinbaseService } from "./coinbase-service";
-import type { SpotSnapshot } from "./types";
+import { PolymarketService } from "./polymarket-service";
+import type { SpotSnapshot, PolymarketSnapshot } from "./types";
 import { recordActivity, riskContext } from "./activity-log";
 import { createLogger } from "./logger";
 
@@ -49,6 +50,14 @@ function getCoinbaseService(): CoinbaseService | null {
   if (!config.coinbase.enabled) return null;
   if (!coinbaseService) coinbaseService = new CoinbaseService();
   return coinbaseService;
+}
+
+let polymarketService: PolymarketService | null = null;
+
+function getPolymarketService(): PolymarketService | null {
+  if (!config.polymarket.enabled) return null;
+  if (!polymarketService) polymarketService = new PolymarketService();
+  return polymarketService;
 }
 
 function assetPrefixFromTicker(ticker: string): string {
@@ -236,8 +245,33 @@ export async function runTradingCycle(): Promise<void> {
     }
   }
 
+  let polymarketMap: Map<string, PolymarketSnapshot> | undefined;
+  const pm = getPolymarketService();
+  if (pm) {
+    log.info("Polymarket cross-check (engine): fetching", {
+      candidateCount: candidates.length,
+    });
+    try {
+      polymarketMap = await pm.buildPolymarketMap(candidates);
+      log.info("Polymarket cross-check (engine): ok", {
+        matchCount: polymarketMap.size,
+      });
+    } catch (err) {
+      log.warn("Polymarket cross-check failed, continuing without", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
   const recentTrades = await loadTrades();
-  const signals: Signal[] = strategyRegistry.evaluate(candidates, currentPositions, priceHistoryMap, recentTrades, spotDataMap);
+  const signals: Signal[] = strategyRegistry.evaluate(
+    candidates,
+    currentPositions,
+    priceHistoryMap,
+    recentTrades,
+    spotDataMap,
+    polymarketMap,
+  );
 
   const allAlerts: Alert[] = [];
 

@@ -1,6 +1,6 @@
 # Trading Strategy Reference
 
-This document describes the complete decision pipeline — from market discovery through trade entry and exit — including the Coinbase spot-data layer that augments the Kalshi-only EV model.
+This document describes the complete decision pipeline — from market discovery through trade entry and exit — including optional **Coinbase** spot data and a **Polymarket** cross-check when L2 API credentials are configured (see [Polymarket quickstart](https://docs.polymarket.com/quickstart)).
 
 ---
 
@@ -11,7 +11,8 @@ flowchart TD
     Scan[Kalshi: open markets] --> Filter[Scanner filters + orderbooks]
     Filter --> History[Append price snapshots to Firestore]
     Filter --> Coinbase[Optional: CoinbaseService.buildSpotDataMap]
-    Coinbase --> Registry[StrategyRegistry.evaluate]
+    Coinbase --> Poly[Optional: PolymarketService.buildPolymarketMap]
+    Poly --> Registry[StrategyRegistry.evaluate]
     History --> Registry
     Registry --> Exec[executeTrade FOK]
     Exec --> Exits[checkExits single-sided → FOK sell or late-game hedge buy]
@@ -23,7 +24,7 @@ Inside **checkExits**, a losing **reversal** near expiry may place a **hedge**
 until **Settle**.
 
 - **Cycle interval**: `SCAN_INTERVAL_MS` (default 10,000 ms).
-- **Strategy context** (`strategies/types.ts`): each strategy receives `candidates`, `openPositions`, `priceHistoryMap`, `recentTrades`, and `spotDataMap` (empty map when Coinbase is off or fetch failed).
+- **Strategy context** (`strategies/types.ts`): each strategy receives `candidates`, `openPositions`, `priceHistoryMap`, `recentTrades`, `spotDataMap` (empty when Coinbase is off or fetch failed), and `polymarketMap` (empty when Polymarket is off or fetch failed).
 
 ---
 
@@ -67,7 +68,19 @@ When `COINBASE_ENABLED` is true (defaults to true only if both `COINBASE_API_KEY
 
 If Coinbase is disabled or errors, `spotDataMap` is empty; strategy behavior matches the pre-Coinbase Kalshi-only path.
 
-### 1.3 Strategy evaluation (`strategies/momentum.ts`)
+### 1.3 Polymarket prefetch (`trading-engine.ts`, `polymarket-service.ts`)
+
+When `POLY_MARKET_ENABLED` is true (defaults to true only if `POLY_MARKET_API_KEY`, `POLY_MARKET_API_SECRET`, and `POLY_MARKET_PASSPHRASE` are all set):
+
+1. After Coinbase, `PolymarketService.buildPolymarketMap(candidates)` loads active markets from the public **Gamma** API (`gamma-api.polymarket.com`), up to `POLY_MARKET_GAMMA_MAX` rows (default `400`).
+2. Each Kalshi candidate is matched **heuristically**: keyword overlap from ticker/title (via `KALSHI_PREFIX_TO_POLY_KEYWORDS` plus tokenized text), optional **close-time alignment** (`POLY_MARKET_MAX_CLOSE_DELTA_HOURS`; default `0` = no time filter, so short Kalshi windows can still pair with longer-dated Polymarket questions), liquidity floor (`POLY_MARKET_MIN_LIQUIDITY`), and Gamma `acceptingOrders` (we do **not** exclude `restricted` markets — Gamma marks most active markets that way, and we only read public prices).
+3. **YES probability**: when `POLY_MARKET_PREFER_CLOB_MID` is true (default), the service reads the public CLOB **order book** for the Yes token (`clobTokenIds[0]`) and uses mid-price; otherwise it falls back to Gamma `outcomePrices`.
+
+The trio of API credentials matches the [TypeScript client setup](https://docs.polymarket.com/quickstart#typescript) for future L2-authenticated calls; **today’s cross-check uses only public Gamma + public CLOB endpoints** (no on-chain signing in this path).
+
+If Polymarket is disabled or the fetch fails, `polymarketMap` is empty and momentum behaves like the pre-Polymarket path for poly-specific gates and EV terms.
+
+### 1.4 Strategy evaluation (`strategies/momentum.ts`)
 
 Each candidate with a valid two-sided orderbook enters the loop.
 
@@ -81,6 +94,10 @@ Each candidate with a valid two-sided orderbook enters the loop.
 | Time-to-close        | `MIN_MINUTES_BEFORE_CLOSE`, `MAX_MINUTES_TO_CLOSE` | `3`, `15` | `skipped.ttc`        |
 | Loss cooldown        | `MOMENTUM_LOSS_COOLDOWN_MS`                        | `120000`  | `skipped.cooldown`   |
 | Spread               | `MOMENTUM_MAX_SPREAD`                              | `0.06`    | `skipped.spread`     |
+| Poly vs Kalshi (optional) | `MOMENTUM_POLY_MAX_DISAGREEMENT`              | `0` (off) | `skipped.polyDisagree` |
+| Poly direction (optional) | `MOMENTUM_POLY_CONFIRMATION_REQUIRED`       | `false`   | `skipped.polyConfirm`  |
+
+When a `PolymarketSnapshot` exists for the ticker and `MOMENTUM_POLY_MAX_DISAGREEMENT` > 0, skip if `|poly.impliedYesMid − kalshiYesMid|` exceeds that threshold. When `MOMENTUM_POLY_CONFIRMATION_REQUIRED` is true, require Polymarket’s YES mid to sit on the same side of `0.5` as the Kalshi YES mid relative to the chosen trade side (see `strategies/momentum.ts`).
 
 #### Optional ATR skip
 
@@ -144,10 +161,18 @@ Lag hint (spot moved vs Kalshi mid still near 0.5):
     spotAdj += 0.02
 ```
 
+**Polymarket augmentation** (when `polymarketMap` has a row for this ticker and `MOMENTUM_POLY_SPREAD_WEIGHT` ≠ 0):
+
+`mid` below is the same Kalshi YES mid as in the base block (`(impliedYesAsk + yesBid) / 2`).
+
+```
+polyAdj = (poly.impliedYesMid − mid) * MOMENTUM_POLY_SPREAD_WEIGHT
+```
+
 Then:
 
 ```
-adjustedProb = clamp(mid + depthAdj + directedMomentum + spotAdj, 0.01, 0.99)
+adjustedProb = clamp(mid + depthAdj + directedMomentum + spotAdj + polyAdj, 0.01, 0.99)
 buyPrice     = implied ask on chosen side
 fee          = ceil(0.07 * buyPrice * (1 − buyPrice) * 100) / 100
 cost         = buyPrice + fee
@@ -184,7 +209,7 @@ size *= max(0.3, 1 / (1 + atrFactor))
 
 Then `round(size)` → `suggestedPositionSize` on the signal.
 
-### 1.4 Execution (`executor.ts`)
+### 1.5 Execution (`executor.ts`)
 
 Directional trades use `suggestedPositionSize ?? MAX_POSITION_SIZE`, FOK:
 
@@ -195,9 +220,9 @@ totalCost = contracts * (buyPrice + fee)
 
 Risk checks (`risk.ts`): max open positions, capital limit, daily loss limit, paper balance.
 
-### 1.5 Diagnostics
+### 1.6 Diagnostics
 
-Each cycle logs: `Evaluated X/Y candidates → N signals` plus the `skipped` object (all counters above). Entry reasons on trades include trend stats and, when spot is used, `spot=… strike=…` in the reason string.
+Each cycle logs: `Evaluated X/Y candidates → N signals` plus the `skipped` object (all counters above). Entry reasons on trades include trend stats and, when spot is used, `spot=… strike=…`; when Polymarket matched, a short `polyY=… kMid=…` tag.
 
 ---
 
@@ -291,7 +316,12 @@ one open trade (original + hedge), aggregate P&L is stored only on the single-tr
 - ATR scales down position size in volatile regimes.
 - Optional hard filter: spot direction must agree with Kalshi trend.
 
-### 3.2 Still important limitations
+### 3.2 Polymarket matching caveats
+
+- **Heuristic match**: Keyword + optional close-time alignment does not guarantee the same economic event as the Kalshi contract; treat disagreement filters and `polyAdj` as soft signals unless you validate mappings.
+- **Resolution timing**: With `POLY_MARKET_MAX_CLOSE_DELTA_HOURS=0` (default), Polymarket questions with distant `endDate` can still match short Kalshi 15m markets sharing the same asset keywords.
+
+### 3.3 Still important limitations
 
 - **Hedge risk**: If the market settles back on your **original** side after you hedged, you pay for both legs and can lose more than an early exit. Hedge also consumes extra capital and is skipped when risk or depth checks fail.
 - **Strike data**: Spot edge terms apply only when Kalshi returns a usable `floor_strike`. Markets without it run Kalshi-only EV (aside from ATR sizing if spot exists).
@@ -302,7 +332,9 @@ one open trade (original + hedge), aggregate P&L is stored only on the single-tr
 
 ---
 
-## 4. Coinbase configuration reference
+## 4. External data configuration
+
+### 4.1 Coinbase (spot)
 
 | Env / config                              | Role                                       | Default                               |
 | ----------------------------------------- | ------------------------------------------ | ------------------------------------- |
@@ -312,6 +344,22 @@ one open trade (original + hedge), aggregate P&L is stored only on the single-tr
 | `MOMENTUM_SPOT_MOMENTUM_WEIGHT`           | Weight when spot momentum aligns with side | `0.05`                                |
 | `MOMENTUM_ATR_MAX_SKIP_MULTIPLE`          | Skip if relative ATR too high vs min ask   | `0` (off)                             |
 | `MOMENTUM_SPOT_CONFIRMATION_REQUIRED`     | Require spot momentum sign = side          | `false`                               |
+
+### 4.2 Polymarket (cross-check)
+
+| Env / config                               | Role                                                        | Default                                      |
+| ------------------------------------------ | ----------------------------------------------------------- | -------------------------------------------- |
+| `POLY_MARKET_API_KEY`                      | L2 API key (reserved; public fetch does not require it)     | empty                                        |
+| `POLY_MARKET_API_SECRET`                   | L2 API secret                                               | empty                                        |
+| `POLY_MARKET_PASSPHRASE`                   | L2 passphrase                                               | empty                                        |
+| `POLY_MARKET_ENABLED`                      | Master switch                                               | `true` if all three set, else `false`        |
+| `POLY_MARKET_GAMMA_MAX`                    | Max Gamma markets to scan per cycle                         | `400`                                        |
+| `POLY_MARKET_MAX_CLOSE_DELTA_HOURS`        | Max \|Kalshi close − Poly end\|; `0` = no time filter       | `0`                                          |
+| `POLY_MARKET_MIN_LIQUIDITY`                | Minimum Gamma `liquidityNum` (if present)                   | `0`                                          |
+| `POLY_MARKET_PREFER_CLOB_MID`              | Use CLOB book mid vs Gamma outcome prices                   | `true`                                       |
+| `MOMENTUM_POLY_SPREAD_WEIGHT`              | Scale `(polyYesMid − kalshiYesMid)` into EV `adjustedProb`  | `0.12`                                       |
+| `MOMENTUM_POLY_MAX_DISAGREEMENT`           | Skip if cross-venue YES mid gap exceeds this; `0` = off     | `0`                                          |
+| `MOMENTUM_POLY_CONFIRMATION_REQUIRED`      | Require Poly YES mid aligned with side vs Kalshi mid        | `false`                                      |
 
 See `functions/.env.example` for commented templates.
 
@@ -333,7 +381,7 @@ Ideas aligned with the architecture above:
 
 - **Extend prefix mapping** for every Kalshi crypto series you actually trade; verify `floor_strike` units match Coinbase spot (USD).
 - **WebSocket spot feed** (`coinbase-api` `WebsocketClient`, `advTradeMarketData` topics `ticker` / `candles`) to reduce REST latency and rate-limit risk.
-- **Cross-venue checks**: Polymarket or other prediction markets for the same event; large disagreements flag edge or arb.
+- **Tighter Polymarket matching**: Slug or event-ID alignment, human-curated maps, or embeddings instead of pure keyword overlap.
 - **Volatility regime**: Use longer Coinbase candles (5m/15m) for ATR or realized vol to gate entries when the 15m window is chaotic.
 - **News / funding**: Optional APIs (e.g. CryptoPanic, perp funding) to pause or bias during high-impact windows — not wired today.
 
