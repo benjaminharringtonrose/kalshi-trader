@@ -189,3 +189,60 @@ export async function deletePeakRoi(ticker: string): Promise<void> {
       peakRoiPct: admin.firestore.FieldValue.delete(),
     });
 }
+
+/** UTC calendar-day bounds for `nowMs`. */
+function utcDayBoundsMs(nowMs: number): { start: number; end: number } {
+  const d = new Date(nowMs);
+  const start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  return { start, end: start + 86_400_000 };
+}
+
+/**
+ * Drops snapshot rows whose `timestamp` is not on the current UTC calendar day.
+ * Other fields on the same doc (e.g. `peakRoiPct`) are preserved via merge writes.
+ */
+export async function prunePriceHistoryToUtcToday(): Promise<{
+  documentsProcessed: number;
+  documentsUpdated: number;
+  snapshotsRemoved: number;
+}> {
+  const { start, end } = utcDayBoundsMs(Date.now());
+  const snap = await priceHistoryCol().get();
+
+  let documentsProcessed = 0;
+  let documentsUpdated = 0;
+  let snapshotsRemoved = 0;
+
+  let batch = db.batch();
+  let batchOps = 0;
+
+  const commitBatch = async (): Promise<void> => {
+    if (batchOps === 0) return;
+    await batch.commit();
+    batch = db.batch();
+    batchOps = 0;
+  };
+
+  for (const doc of snap.docs) {
+    documentsProcessed++;
+    const data = doc.data() as { snapshots?: PriceSnapshot[] };
+    const snapshots = Array.isArray(data.snapshots) ? data.snapshots : [];
+    const kept = snapshots.filter(
+      (s) =>
+        typeof s.timestamp === "number" &&
+        s.timestamp >= start &&
+        s.timestamp < end,
+    );
+    if (kept.length === snapshots.length) continue;
+
+    snapshotsRemoved += snapshots.length - kept.length;
+    documentsUpdated++;
+    batch.set(doc.ref, { snapshots: kept }, { merge: true });
+    batchOps++;
+    if (batchOps >= 500) await commitBatch();
+  }
+
+  await commitBatch();
+
+  return { documentsProcessed, documentsUpdated, snapshotsRemoved };
+}

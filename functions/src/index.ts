@@ -9,6 +9,7 @@ import {
   deleteAllTrades,
   deleteAllPositions,
   deleteAllAlerts,
+  prunePriceHistoryToUtcToday,
 } from "./firestore-persistence";
 import { createLogger } from "./logger";
 import { config } from "./config";
@@ -49,6 +50,28 @@ export const tradingEngine = onSchedule(
     }
 
     log.info("Trading engine scheduled function completed");
+  },
+);
+
+/** Once per day at 1:10 PM Eastern: remove `priceHistory` snapshots not from the current UTC calendar day (preserves `peakRoiPct`). */
+export const prunePriceHistoryDaily = onSchedule(
+  {
+    schedule: "10 13 * * *",
+    timeZone: "America/New_York",
+    timeoutSeconds: 300,
+    memory: "256MiB",
+  },
+  async () => {
+    log.info("Price history prune started");
+    try {
+      const result = await prunePriceHistoryToUtcToday();
+      log.info("Price history prune complete", result);
+    } catch (err) {
+      log.error("Price history prune failed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      throw err;
+    }
   },
 );
 
