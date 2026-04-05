@@ -186,10 +186,34 @@ export async function checkExits(
               }
             }
 
-            const reversed =
+            let reversed =
               adverseDisplacementOk &&
               ((holdingSide === "yes" && trend.downStrength >= strength) ||
                 (holdingSide === "no" && trend.upStrength >= strength));
+
+            if (reversed && spotDataMap) {
+              const spot = spotDataMap.get(assetPrefix(pos.ticker));
+              const strike = parseStrikePrice(pos.title);
+              if (spot && strike !== null) {
+                if (spotConfirmsPosition(spot, strike, holdingSide)) {
+                  log.info("Reversal suppressed — spot price confirms position", {
+                    ticker: pos.ticker,
+                    side: holdingSide,
+                    spotPrice: spot.spotPrice,
+                    strike,
+                  });
+                  reversed = false;
+                } else if (spotNearStrike(spot, strike, config.exit.stopLossSpotProximityPct)) {
+                  log.info("Reversal suppressed — spot price near strike", {
+                    ticker: pos.ticker,
+                    side: holdingSide,
+                    spotPrice: spot.spotPrice,
+                    strike,
+                  });
+                  reversed = false;
+                }
+              }
+            }
 
             if (reversed) {
               const withinHedgeWindow = isWithinCloseDeadline(

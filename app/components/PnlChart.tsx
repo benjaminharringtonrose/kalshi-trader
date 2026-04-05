@@ -330,7 +330,7 @@ export default function PnlChart() {
     setHint(null);
   }, [data]);
 
-  const svgWidth = Math.max(containerWidth - 24, 200);
+  const svgWidth = containerWidth > 0 ? containerWidth - 26 : 300;
   const padLeft =
     svgWidth <= 360 ? Math.max(PADDING.left, 56) : PADDING.left;
 
@@ -445,7 +445,7 @@ export default function PnlChart() {
     [data, chartW, svgWidth, layout, padLeft],
   );
 
-  if (containerWidth === 0 || data.length < 2) {
+  if (data.length < 2) {
     return (
       <View style={styles.container} onLayout={onContainerLayout}>
         <View style={styles.headerRow}>
