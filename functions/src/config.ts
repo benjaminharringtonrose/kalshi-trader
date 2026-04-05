@@ -238,7 +238,10 @@ function buildConfig(): Config {
       reversalMinSnapshots: optionalNum("EXIT_REVERSAL_MIN_SNAPSHOTS", 8),
       reversalTrendStrength: optionalNum("EXIT_REVERSAL_TREND_STRENGTH", 0.72),
       reversalMinHoldMs: optionalNum("EXIT_REVERSAL_MIN_HOLD_MS", 120_000),
-      reversalMinDisplacement: optionalNum("EXIT_REVERSAL_MIN_DISPLACEMENT", 0.012),
+      reversalMinDisplacement: optionalNum(
+        "EXIT_REVERSAL_MIN_DISPLACEMENT",
+        0.012,
+      ),
       reversalMinPriceMove: optionalNum("EXIT_REVERSAL_MIN_PRICE_MOVE", 0.002),
       hedgeEnabled: optionalBool("EXIT_HEDGE_ENABLED", true),
       hedgeMaxMinutesToClose: optionalNum("EXIT_HEDGE_MAX_MINUTES_TO_CLOSE", 5),
@@ -285,7 +288,10 @@ function buildConfig(): Config {
         false,
       ),
       polymarketSpreadWeight: optionalNum("MOMENTUM_POLY_SPREAD_WEIGHT", 0.12),
-      polymarketMaxDisagreement: optionalNum("MOMENTUM_POLY_MAX_DISAGREEMENT", 0),
+      polymarketMaxDisagreement: optionalNum(
+        "MOMENTUM_POLY_MAX_DISAGREEMENT",
+        0,
+      ),
       polymarketConfirmationRequired: optionalBool(
         "MOMENTUM_POLY_CONFIRMATION_REQUIRED",
         false,
