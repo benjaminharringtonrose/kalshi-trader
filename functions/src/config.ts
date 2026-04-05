@@ -85,6 +85,15 @@ type Config = {
     reversalExitEnabled: boolean;
     reversalMinSnapshots: number;
     reversalTrendStrength: number;
+    /** Do not exit on reversal until position has been open this long (ms). 0 = off. */
+    reversalMinHoldMs: number;
+    /**
+     * Minimum net implied-YES move over the reversal window in the adverse direction
+     * (YES held: displacement <= -this; NO held: displacement >= this). 0 = off.
+     */
+    reversalMinDisplacement: number;
+    /** Min step size on implied YES ask to count as up/down (exit-only; stricter than entry). */
+    reversalMinPriceMove: number;
     /** Enable late-game hedge: buy opposite side instead of selling when reversed near close. */
     hedgeEnabled: boolean;
     /** Only hedge when market closes within this many minutes. */
@@ -209,8 +218,11 @@ function buildConfig(): Config {
       enabled: optionalBool("EXIT_MONITOR_ENABLED", true),
       stopLossPct: optionalNum("EXIT_STOP_LOSS_PCT", 18),
       reversalExitEnabled: optionalBool("EXIT_REVERSAL_EXIT_ENABLED", true),
-      reversalMinSnapshots: optionalNum("EXIT_REVERSAL_MIN_SNAPSHOTS", 5),
-      reversalTrendStrength: optionalNum("EXIT_REVERSAL_TREND_STRENGTH", 0.62),
+      reversalMinSnapshots: optionalNum("EXIT_REVERSAL_MIN_SNAPSHOTS", 8),
+      reversalTrendStrength: optionalNum("EXIT_REVERSAL_TREND_STRENGTH", 0.72),
+      reversalMinHoldMs: optionalNum("EXIT_REVERSAL_MIN_HOLD_MS", 120_000),
+      reversalMinDisplacement: optionalNum("EXIT_REVERSAL_MIN_DISPLACEMENT", 0.012),
+      reversalMinPriceMove: optionalNum("EXIT_REVERSAL_MIN_PRICE_MOVE", 0.002),
       hedgeEnabled: optionalBool("EXIT_HEDGE_ENABLED", true),
       hedgeMaxMinutesToClose: optionalNum("EXIT_HEDGE_MAX_MINUTES_TO_CLOSE", 5),
       hedgeSizeMultiplier: optionalNum("EXIT_HEDGE_SIZE_MULTIPLIER", 1.5),

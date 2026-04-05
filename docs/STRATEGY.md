@@ -227,12 +227,22 @@ Each check runs only if no exit reason is set yet (except reversal, which has a 
 | Step | Condition                  | Config                                                                                      | Default             |
 | ---- | -------------------------- | ------------------------------------------------------------------------------------------- | ------------------- |
 | 1    | **Time exit** (force sell) | `EXIT_CLOSE_DEADLINE_MINUTES`                                                               | `3`                 |
-| 2    | **Reversal**               | `EXIT_REVERSAL_EXIT_ENABLED`, `EXIT_REVERSAL_TREND_STRENGTH`, `EXIT_REVERSAL_MIN_SNAPSHOTS` | `true`, `0.62`, `5` |
+| 2    | **Reversal**               | Multiple gates — §2.2.1                                                                      | —                   |
 | 3    | **Stop loss**              | `EXIT_STOP_LOSS_PCT`                                                                        | `18`                |
 | 4    | **Trailing stop**          | `EXIT_TRAIL_MIN_PEAK_PROFIT_PCT`, `EXIT_TRAIL_GIVEBACK_PCT_POINTS`                          | `2`, `5`            |
 | 5    | **Take profit**            | `EXIT_MIN_PROFIT_PCT`, `EXIT_TP_DECLINING_SNAPSHOTS`                                        | `1.5`, `4`          |
 
-Reversal uses the same `impliedYesTrendStrength` helper as entries, with `MOMENTUM_MIN_PRICE_MOVE` for step detection.
+#### 2.2.1 Reversal gates (all must pass)
+
+| Gate | Config | Default | Role |
+|------|--------|---------|------|
+| Min hold | `EXIT_REVERSAL_MIN_HOLD_MS` | `120000` (2 min) | No reversal exit until position age ≥ this (`0` disables). |
+| Window size | `EXIT_REVERSAL_MIN_SNAPSHOTS` | `8` | Price-history points in `impliedYesTrendStrength`. |
+| Step noise | `EXIT_REVERSAL_MIN_PRICE_MOVE` | `0.002` | Larger than entry `MOMENTUM_MIN_PRICE_MOVE` so tiny flicker doesn’t count. |
+| Adverse strength | `EXIT_REVERSAL_TREND_STRENGTH` | `0.72` | Share of steps in the window against your side (up vs down on implied YES). |
+| Net move | `EXIT_REVERSAL_MIN_DISPLACEMENT` | `0.012` | Implied YES must move at least this much **against** you over the window (`0` disables). YES held: `displacement ≤ −min`; NO held: `displacement ≥ +min`. |
+
+Reversal uses `impliedYesTrendStrength` from `strategies/momentum-trend.ts` with the exit-specific `EXIT_REVERSAL_MIN_PRICE_MOVE` and longer snapshot window.
 
 ### 2.3 Late-game hedge (inside reversal branch)
 

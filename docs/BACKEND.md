@@ -303,8 +303,11 @@ are defined in `src/config.ts`.
 | `EXIT_STOP_LOSS_PCT`              | `18`    | Stop-loss threshold (%)                                       |
 | `EXIT_CLOSE_DEADLINE_MINUTES`     | `3`     | Force exit N minutes before market close                      |
 | `EXIT_REVERSAL_EXIT_ENABLED`      | `true`  | Enable trend reversal exits                                   |
-| `EXIT_REVERSAL_MIN_SNAPSHOTS`     | `5`     | Snapshots for reversal detection                              |
-| `EXIT_REVERSAL_TREND_STRENGTH`    | `0.62`  | Reversal trend strength threshold                             |
+| `EXIT_REVERSAL_MIN_SNAPSHOTS`     | `8`     | Snapshots in window for reversal (longer = slower to trigger) |
+| `EXIT_REVERSAL_TREND_STRENGTH`    | `0.72`  | Fraction of steps adverse to held side (higher = stricter)    |
+| `EXIT_REVERSAL_MIN_HOLD_MS`       | `120000`| Min ms position must be open before reversal can fire; `0` = off |
+| `EXIT_REVERSAL_MIN_DISPLACEMENT`  | `0.012` | Min net implied-YES move over window against you (`0` = off)  |
+| `EXIT_REVERSAL_MIN_PRICE_MOVE`    | `0.002` | Min tick on implied YES to count as a step (exit-only)        |
 | `EXIT_HEDGE_ENABLED`              | `true`  | On reversal near close, try opposite-side buy instead of sell |
 | `EXIT_HEDGE_MAX_MINUTES_TO_CLOSE` | `5`     | Hedge only when market closes within this many minutes        |
 | `EXIT_HEDGE_SIZE_MULTIPLIER`      | `1.5`   | Scale hedge size above break-even contracts                   |

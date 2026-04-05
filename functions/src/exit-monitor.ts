@@ -56,6 +56,12 @@ export function isWithinCloseDeadline(
   return closeMs - Date.now() <= deadlineMinutes * 60_000;
 }
 
+function msSincePositionOpen(pos: OpenPosition): number {
+  const t = Date.parse(pos.openedAt);
+  if (Number.isNaN(t)) return Number.POSITIVE_INFINITY;
+  return Date.now() - t;
+}
+
 export interface ExitResult {
   exitedPositions: OpenPosition[];
   alerts: Alert[];
@@ -114,46 +120,68 @@ export async function checkExits(
       }
 
       if (!exitReason && config.exit.reversalExitEnabled) {
-        const history = priceHistoryMap.get(pos.ticker) ?? [];
-        const trend = impliedYesTrendStrength(history, config.exit.reversalMinSnapshots, config.momentum.minPriceMove);
-        if (trend) {
-          const reversed =
-            (holdingSide === "yes" && trend.downStrength >= config.exit.reversalTrendStrength) ||
-            (holdingSide === "no" && trend.upStrength >= config.exit.reversalTrendStrength);
+        const holdOk =
+          config.exit.reversalMinHoldMs <= 0 ||
+          msSincePositionOpen(pos) >= config.exit.reversalMinHoldMs;
 
-          if (reversed) {
-            const withinHedgeWindow = isWithinCloseDeadline(
-              openTrade?.marketCloseAt,
-              config.exit.hedgeMaxMinutesToClose,
-            );
-
-            if (
-              config.exit.hedgeEnabled &&
-              withinHedgeWindow &&
-              netProfitPct < 0 &&
-              !isHedgedPosition(pos)
-            ) {
-              const hedgeResult = await executeHedge(
-                pos,
-                holdingSide,
-                ob,
-                riskManager,
-                alerts,
-                openTrade?.entryReason,
-                netProfitPct,
-              );
-              if (hedgeResult) {
-                log.info("Hedge placed — holding both sides to settlement", {
-                  ticker: pos.ticker,
-                  originalSide: holdingSide,
-                  hedgeSide: holdingSide === "yes" ? "no" : "yes",
-                  hedgeContracts: hedgeResult.contracts,
-                  hedgeCost: hedgeResult.cost.toFixed(2),
-                });
-                continue;
+        if (holdOk) {
+          const history = priceHistoryMap.get(pos.ticker) ?? [];
+          const trend = impliedYesTrendStrength(
+            history,
+            config.exit.reversalMinSnapshots,
+            config.exit.reversalMinPriceMove,
+          );
+          if (trend) {
+            const strength = config.exit.reversalTrendStrength;
+            const minDisp = config.exit.reversalMinDisplacement;
+            let adverseDisplacementOk = true;
+            if (minDisp > 0) {
+              if (holdingSide === "yes") {
+                adverseDisplacementOk = trend.displacement <= -minDisp;
+              } else {
+                adverseDisplacementOk = trend.displacement >= minDisp;
               }
             }
-            exitReason = "reversal";
+
+            const reversed =
+              adverseDisplacementOk &&
+              ((holdingSide === "yes" && trend.downStrength >= strength) ||
+                (holdingSide === "no" && trend.upStrength >= strength));
+
+            if (reversed) {
+              const withinHedgeWindow = isWithinCloseDeadline(
+                openTrade?.marketCloseAt,
+                config.exit.hedgeMaxMinutesToClose,
+              );
+
+              if (
+                config.exit.hedgeEnabled &&
+                withinHedgeWindow &&
+                netProfitPct < 0 &&
+                !isHedgedPosition(pos)
+              ) {
+                const hedgeResult = await executeHedge(
+                  pos,
+                  holdingSide,
+                  ob,
+                  riskManager,
+                  alerts,
+                  openTrade?.entryReason,
+                  netProfitPct,
+                );
+                if (hedgeResult) {
+                  log.info("Hedge placed — holding both sides to settlement", {
+                    ticker: pos.ticker,
+                    originalSide: holdingSide,
+                    hedgeSide: holdingSide === "yes" ? "no" : "yes",
+                    hedgeContracts: hedgeResult.contracts,
+                    hedgeCost: hedgeResult.cost.toFixed(2),
+                  });
+                  continue;
+                }
+              }
+              exitReason = "reversal";
+            }
           }
         }
       }
