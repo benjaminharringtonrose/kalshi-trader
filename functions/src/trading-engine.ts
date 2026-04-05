@@ -182,7 +182,8 @@ export async function runTradingCycle(): Promise<void> {
     scannedMarkets.push(scanned);
   }
 
-  const signals: Signal[] = strategyRegistry.evaluate(candidates, currentPositions, priceHistoryMap);
+  const recentTrades = await loadTrades();
+  const signals: Signal[] = strategyRegistry.evaluate(candidates, currentPositions, priceHistoryMap, recentTrades);
 
   const allAlerts: Alert[] = [];
 

@@ -100,6 +100,18 @@ type Config = {
     minListingVolume: number;
     alwaysOpenFavorite: boolean;
     favoriteRetryCooldownMs: number;
+    /** Skip markets with bid-ask spread above this (e.g. 0.06 = 6¢). */
+    maxSpread: number;
+    /** How much orderbook depth asymmetry shifts the probability estimate (0–1). */
+    depthWeight: number;
+    /** Minimum absolute net price displacement over the trend window. */
+    minDisplacement: number;
+    /** Per unit of trend strength, how much to shift probability estimate. */
+    probBoostPerStrength: number;
+    /** Minimum position size ($) for conviction-based scaling. */
+    minPositionSize: number;
+    /** Per-asset-prefix cooldown (ms) after a loss before re-entering. */
+    lossCooldownMs: number;
   };
   scanIntervalMs: number;
   settlementCheckIntervalMs: number;
@@ -164,7 +176,7 @@ function buildConfig(): Config {
 
     exit: {
       minProfitPct: optionalNum("EXIT_MIN_PROFIT_PCT", 1.5),
-      takeProfitDecliningSnapshots: optionalNum("EXIT_TP_DECLINING_SNAPSHOTS", 10),
+      takeProfitDecliningSnapshots: optionalNum("EXIT_TP_DECLINING_SNAPSHOTS", 4),
       trailingGivebackProfitPctPoints: optionalNum("EXIT_TRAIL_GIVEBACK_PCT_POINTS", 5),
       trailingMinPeakProfitPct: optionalNum("EXIT_TRAIL_MIN_PEAK_PROFIT_PCT", 2),
       closeDeadlineMinutes: optionalNum("EXIT_CLOSE_DEADLINE_MINUTES", 3),
@@ -183,12 +195,18 @@ function buildConfig(): Config {
       maxEntryImpliedAsk: optionalNum("MOMENTUM_MAX_ENTRY_IMPLIED_ASK", 0.88),
       minEntryImpliedAsk: optionalNum("MOMENTUM_MIN_ENTRY_IMPLIED_ASK", 0.55),
       minCounterpartyDepth: optionalNum("MOMENTUM_MIN_COUNTERPARTY_DEPTH", 12),
-      openingSnipeEnabled: optionalBool("MOMENTUM_OPENING_SNIPE_ENABLED", true),
+      openingSnipeEnabled: optionalBool("MOMENTUM_OPENING_SNIPE_ENABLED", false),
       openingMinDominance: optionalNum("MOMENTUM_OPENING_MIN_DOMINANCE", 0.02),
       useLooseListingFilter: optionalBool("MOMENTUM_LOOSE_LISTING_FILTER", true),
       minListingVolume: optionalNum("MOMENTUM_MIN_LISTING_VOLUME", 0),
       alwaysOpenFavorite: optionalBool("MOMENTUM_ALWAYS_OPEN_FAVORITE", false),
       favoriteRetryCooldownMs: optionalNum("MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS", 8_000),
+      maxSpread: optionalNum("MOMENTUM_MAX_SPREAD", 0.06),
+      depthWeight: optionalNum("MOMENTUM_DEPTH_WEIGHT", 0.05),
+      minDisplacement: optionalNum("MOMENTUM_MIN_DISPLACEMENT", 0.02),
+      probBoostPerStrength: optionalNum("MOMENTUM_PROB_BOOST_PER_STRENGTH", 0.08),
+      minPositionSize: optionalNum("MOMENTUM_MIN_POSITION_SIZE", 20),
+      lossCooldownMs: optionalNum("MOMENTUM_LOSS_COOLDOWN_MS", 120_000),
     },
 
     scanIntervalMs: optionalNum("SCAN_INTERVAL_MS", 10_000),

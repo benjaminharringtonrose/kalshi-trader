@@ -82,6 +82,8 @@ export interface Signal {
   marketCloseAt?: string;
   strategy?: string;
   side?: TradeSide;
+  entryReason?: string;
+  suggestedPositionSize?: number;
 }
 
 export interface TradeRecord {
@@ -89,6 +91,7 @@ export interface TradeRecord {
   ticker: string;
   title: string;
   strategy?: string;
+  entryReason?: string;
   yesOrderId: string;
   noOrderId: string;
   yesPrice: number;

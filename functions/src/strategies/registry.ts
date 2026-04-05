@@ -1,6 +1,6 @@
 import type { MarketCandidate } from "../scanner";
-import type { OpenPosition, PriceSnapshot } from "../types";
-import type { Strategy, StrategySignal } from "./types";
+import type { OpenPosition, PriceSnapshot, TradeRecord } from "../types";
+import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { custom } from "./momentum";
 import { createLogger } from "../logger";
 
@@ -38,13 +38,21 @@ export class StrategyRegistry {
     candidates: MarketCandidate[],
     openPositions: OpenPosition[],
     priceHistoryMap: Map<string, PriceSnapshot[]>,
+    recentTrades: TradeRecord[],
   ): StrategySignal[] {
     const seenTickers = new Set<string>();
     const allSignals: StrategySignal[] = [];
 
+    const ctx: StrategyContext = {
+      candidates,
+      openPositions,
+      priceHistoryMap,
+      recentTrades,
+    };
+
     for (const strategy of this.strategies) {
       if (!this.enabledSet.has(strategy.id)) continue;
-      const signals = strategy.evaluate(candidates, openPositions, priceHistoryMap);
+      const signals = strategy.evaluate(ctx);
       for (const signal of signals) {
         if (seenTickers.has(signal.ticker)) continue;
         seenTickers.add(signal.ticker);

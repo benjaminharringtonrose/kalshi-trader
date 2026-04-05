@@ -79,7 +79,7 @@ async function executeDirectional(
     return { trade: null, position: null, alerts, shouldPause: false };
   }
 
-  const posSize = config.risk.maxPositionSize;
+  const posSize = signal.suggestedPositionSize ?? config.risk.maxPositionSize;
   const buyPrice = side === "yes" ? signal.impliedYesAsk : signal.impliedNoAsk;
   const fee = side === "yes" ? signal.takerFeeYes : signal.takerFeeNo;
   const contracts = Math.floor(posSize / buyPrice);
@@ -123,6 +123,7 @@ async function executeDirectionalPaper(
     ticker: signal.ticker,
     title: signal.title,
     strategy: signal.strategy,
+    entryReason: signal.entryReason,
     yesOrderId: side === "yes" ? orderId : "",
     noOrderId: side === "no" ? orderId : "",
     yesPrice: side === "yes" ? buyPrice : 0,
@@ -217,6 +218,7 @@ async function executeDirectionalLive(
       ticker: signal.ticker,
       title: signal.title,
       strategy: signal.strategy,
+      entryReason: signal.entryReason,
       yesOrderId: side === "yes" ? order.order_id : "",
       noOrderId: side === "no" ? order.order_id : "",
       yesPrice: side === "yes" ? buyPrice : 0,

@@ -89,6 +89,12 @@ interface TradeAnalysisReport {
     settledCount: number;
     totalPnl: number;
   }>;
+  byEntryReason: Array<{
+    reason: string;
+    count: number;
+    winRate: number;
+    totalPnl: number;
+  }>;
   open: {
     count: number;
     totalCost: number;
@@ -151,6 +157,7 @@ function asTrade(id: string, data: admin.firestore.DocumentData): TradeRecord {
     ticker: String(data.ticker ?? ""),
     title: String(data.title ?? ""),
     strategy: data.strategy,
+    entryReason: data.entryReason,
     yesOrderId: String(data.yesOrderId ?? ""),
     noOrderId: String(data.noOrderId ?? ""),
     yesPrice: num(data.yesPrice),
@@ -437,6 +444,15 @@ function printReport(report: TradeAnalysisReport): void {
     );
   }
 
+  if (report.byEntryReason.length > 0) {
+    console.log("\n--- By entry reason (settled) ---");
+    for (const r of report.byEntryReason) {
+      console.log(
+        `  ${r.reason.padEnd(50)} n=${String(r.count).padStart(3)}  win ${pct(r.winRate).padStart(6)}  P&L ${fmtMoney(r.totalPnl)}`,
+      );
+    }
+  }
+
   console.log("\n--- Open / working ---");
   console.log(`  Open + partial: ${report.open.count}`);
   if (report.open.count) {
@@ -571,6 +587,19 @@ function buildReport(
       };
     });
 
+  const reasonMap = bucketBy(settled, (t) =>
+    (t as TradeRecord & { entryReason?: string }).entryReason ?? "(none)",
+  );
+  const byEntryReason = [...reasonMap.entries()]
+    .filter(([, arr]) => arr.length > 0)
+    .map(([reason, arr]) => ({
+      reason,
+      count: arr.length,
+      winRate: arr.filter((t) => t.pnl > 0).length / arr.length,
+      totalPnl: arr.reduce((a, t) => a + t.pnl, 0),
+    }))
+    .sort((a, b) => a.totalPnl - b.totalPnl);
+
   const interpretation: string[] = [];
   if (settled.length >= 3) {
     const feeRatio =
@@ -611,6 +640,7 @@ function buildReport(
     edgeDeciles: settled.length ? buildEdgeDeciles(settled) : null,
     byAssetPrefix,
     byStrategy,
+    byEntryReason,
     open: {
       count: open.length,
       totalCost: open.reduce((a, t) => a + t.totalCost, 0),

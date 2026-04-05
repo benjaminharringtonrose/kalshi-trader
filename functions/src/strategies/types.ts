@@ -1,4 +1,4 @@
-import type { Signal, OpenPosition, PriceSnapshot } from "../types";
+import type { Signal, OpenPosition, PriceSnapshot, TradeRecord } from "../types";
 import type { MarketCandidate } from "../scanner";
 
 export type TradeMode = "arb" | "directional";
@@ -8,17 +8,22 @@ export interface StrategySignal extends Signal {
   strategy: string;
   tradeMode: TradeMode;
   side: TradeSide;
+  entryReason: string;
+  suggestedPositionSize?: number;
+}
+
+export interface StrategyContext {
+  candidates: MarketCandidate[];
+  openPositions: OpenPosition[];
+  priceHistoryMap: Map<string, PriceSnapshot[]>;
+  recentTrades: TradeRecord[];
 }
 
 export interface Strategy {
   id: string;
   name: string;
   description: string;
-  evaluate(
-    candidates: MarketCandidate[],
-    openPositions: OpenPosition[],
-    priceHistoryMap: Map<string, PriceSnapshot[]>,
-  ): StrategySignal[];
+  evaluate(ctx: StrategyContext): StrategySignal[];
 }
 
 const TAKER_FEE_RATE = 0.07;

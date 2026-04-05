@@ -1,8 +1,8 @@
 import type { Market } from "kalshi-typescript";
 import { marketContractVolume, marketEligibleForTrading, type MarketCandidate } from "../scanner";
 import { config } from "../config";
-import type { OpenPosition, ParsedOrderbook, PriceSnapshot } from "../types";
-import type { Strategy, StrategySignal } from "./types";
+import type { OpenPosition, ParsedOrderbook, PriceSnapshot, TradeRecord } from "../types";
+import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { takerFeePerContract } from "./types";
 import { impliedYesTrendStrength } from "./momentum-trend";
 import { createLogger } from "../logger";
@@ -12,12 +12,82 @@ const STRATEGY_ID = "custom" as const;
 
 const lastFavoriteSignalAt = new Map<string, number>();
 
+function assetPrefix(ticker: string): string {
+  const first = ticker.split("-")[0] ?? ticker;
+  return first.replace(/\d+[Mm]$/, "") || first;
+}
+
+function recentLossCooldownActive(
+  recentTrades: TradeRecord[],
+  ticker: string,
+  cooldownMs: number,
+): boolean {
+  if (cooldownMs <= 0) return false;
+  const prefix = assetPrefix(ticker);
+  const now = Date.now();
+  for (const t of recentTrades) {
+    if (
+      t.status === "settled" &&
+      t.pnl !== null &&
+      t.pnl < 0 &&
+      assetPrefix(t.ticker) === prefix
+    ) {
+      const settledMs = t.settledAt ? new Date(t.settledAt).getTime() : 0;
+      if (now - settledMs < cooldownMs) return true;
+    }
+  }
+  return false;
+}
+
+function computeEvEdge(
+  side: "yes" | "no",
+  impliedYesAsk: number,
+  impliedNoAsk: number,
+  yesDepth: number,
+  noDepth: number,
+  trendStrength: number,
+  mc: typeof config.momentum,
+): { edgePct: number; adjustedProb: number } {
+  const yesBid = 1.0 - impliedNoAsk;
+  const noBid = 1.0 - impliedYesAsk;
+  const mid = (impliedYesAsk + yesBid) / 2;
+
+  const totalDepth = yesDepth + noDepth;
+  const depthRatio = totalDepth > 0 ? yesDepth / totalDepth : 0.5;
+  const depthAdj = (depthRatio - 0.5) * mc.depthWeight;
+
+  const momentumAdj = trendStrength * mc.probBoostPerStrength;
+  const directedMomentum = side === "yes" ? momentumAdj : -momentumAdj;
+
+  const adjustedProb = Math.max(0.01, Math.min(0.99, mid + depthAdj + directedMomentum));
+
+  const buyPrice = side === "yes" ? impliedYesAsk : impliedNoAsk;
+  const fee = takerFeePerContract(buyPrice);
+  const cost = buyPrice + fee;
+  const winProb = side === "yes" ? adjustedProb : 1.0 - adjustedProb;
+  const ev = winProb * (1.0 - cost) - (1.0 - winProb) * cost;
+  const edgePct = cost > 0 ? (ev / cost) * 100 : 0;
+
+  return { edgePct, adjustedProb };
+}
+
+function computeConvictionSize(
+  edgePct: number,
+  minEdge: number,
+  minSize: number,
+  maxSize: number,
+): number {
+  const scale = Math.min(1, Math.max(0, (edgePct - minEdge) / 20));
+  return Math.round(minSize + scale * (maxSize - minSize));
+}
+
 function buildDirectionalSignal(
   market: Market,
   orderbook: ParsedOrderbook,
   side: "yes" | "no",
   edgePct: number,
   reason: string,
+  suggestedPositionSize?: number,
 ): StrategySignal | null {
   const mc = config.momentum;
   const { bestYesBid, bestNoBid } = orderbook;
@@ -35,6 +105,9 @@ function buildDirectionalSignal(
   const counterDepth = side === "yes" ? bestNoBid.count : bestYesBid.count;
   if (counterDepth < mc.minCounterpartyDepth) return null;
 
+  const spread = impliedYesAsk + impliedNoAsk - 1.0;
+  if (mc.maxSpread > 0 && spread > mc.maxSpread) return null;
+
   const fee = takerFeePerContract(buyPrice);
   const title = market.yes_sub_title
     ? `${market.yes_sub_title} / ${market.no_sub_title}`
@@ -45,6 +118,7 @@ function buildDirectionalSignal(
     ticker: market.ticker,
     side,
     edgePct: edgePct.toFixed(2),
+    spread: spread.toFixed(3),
   });
 
   return {
@@ -66,6 +140,8 @@ function buildDirectionalSignal(
     volume,
     detectedAt: new Date().toISOString(),
     marketCloseAt: market.close_time,
+    entryReason: reason,
+    suggestedPositionSize,
   };
 }
 
@@ -73,13 +149,10 @@ export const custom: Strategy = {
   id: STRATEGY_ID,
   name: "Custom",
   description:
-    "Directional book signals (tunable); exits manage risk. Not pure momentum.",
+    "EV-based directional signals with spread, depth, and displacement filters. Conviction-scaled sizing.",
 
-  evaluate(
-    candidates: MarketCandidate[],
-    openPositions: OpenPosition[],
-    priceHistoryMap: Map<string, PriceSnapshot[]>,
-  ): StrategySignal[] {
+  evaluate(ctx: StrategyContext): StrategySignal[] {
+    const { candidates, openPositions, priceHistoryMap, recentTrades } = ctx;
     const signals: StrategySignal[] = [];
     const mc = config.momentum;
 
@@ -101,18 +174,35 @@ export const custom: Strategy = {
         if (maxC > 0 && minsUntil > maxC) continue;
       }
 
-      const history = priceHistoryMap.get(ticker) ?? [];
+      if (recentLossCooldownActive(recentTrades, ticker, mc.lossCooldownMs)) {
+        log.debug(`Skipping ${ticker}: loss cooldown active for ${assetPrefix(ticker)}`);
+        continue;
+      }
+
       const impliedYesAsk = 1.0 - bestNoBid.price;
       const impliedNoAsk = 1.0 - bestYesBid.price;
+
+      const spread = impliedYesAsk + impliedNoAsk - 1.0;
+      if (mc.maxSpread > 0 && spread > mc.maxSpread) continue;
+
+      const history = priceHistoryMap.get(ticker) ?? [];
       const dominance = Math.abs(impliedYesAsk - impliedNoAsk);
+      const yesDepth = bestNoBid.count;
+      const noDepth = bestYesBid.count;
 
       const tryFavorite = (reason: string): boolean => {
         if (dominance < mc.openingMinDominance) return false;
         const side: "yes" | "no" =
           impliedYesAsk >= impliedNoAsk ? "yes" : "no";
-        const buyPrice = side === "yes" ? impliedYesAsk : impliedNoAsk;
-        const edgePct = (dominance / buyPrice) * 100;
-        const sig = buildDirectionalSignal(market, orderbook, side, edgePct, reason);
+        const strength = dominance / Math.max(impliedYesAsk, impliedNoAsk);
+        const { edgePct } = computeEvEdge(
+          side, impliedYesAsk, impliedNoAsk, yesDepth, noDepth, strength, mc,
+        );
+        if (edgePct < mc.minEdgePct) return false;
+        const posSize = computeConvictionSize(
+          edgePct, mc.minEdgePct, mc.minPositionSize, config.risk.maxPositionSize,
+        );
+        const sig = buildDirectionalSignal(market, orderbook, side, edgePct, reason, posSize);
         if (sig) {
           signals.push(sig);
           return true;
@@ -141,26 +231,42 @@ export const custom: Strategy = {
       );
       if (!trend) continue;
 
+      if (
+        mc.minDisplacement > 0 &&
+        Math.abs(trend.displacement) < mc.minDisplacement
+      ) {
+        continue;
+      }
+
       let side: "yes" | "no" | null = null;
       if (trend.upStrength >= mc.minTrendStrength) side = "yes";
       else if (trend.downStrength >= mc.minTrendStrength) side = "no";
       if (!side) continue;
 
+      if (
+        (side === "yes" && trend.displacement < 0) ||
+        (side === "no" && trend.displacement > 0)
+      ) {
+        continue;
+      }
+
       if (impliedYesAsk <= 0 || impliedNoAsk <= 0) continue;
 
-      const buyPrice = side === "yes" ? impliedYesAsk : impliedNoAsk;
-      const recent = history.slice(-mc.minSnapshots);
-      const priceDelta = Math.abs(
-        recent[recent.length - 1]!.impliedYesAsk - recent[0]!.impliedYesAsk,
+      const strength = side === "yes" ? trend.upStrength : trend.downStrength;
+      const { edgePct } = computeEvEdge(
+        side, impliedYesAsk, impliedNoAsk, yesDepth, noDepth, strength, mc,
       );
-      const edgePct = (priceDelta / buyPrice) * 100;
       if (edgePct < mc.minEdgePct) continue;
+
+      const posSize = computeConvictionSize(
+        edgePct, mc.minEdgePct, mc.minPositionSize, config.risk.maxPositionSize,
+      );
 
       const trendLabel =
         side === "yes"
-          ? `trend up=${trend.upStrength.toFixed(2)}`
-          : `trend dn=${trend.downStrength.toFixed(2)}`;
-      const sig = buildDirectionalSignal(market, orderbook, side, edgePct, trendLabel);
+          ? `trend up=${trend.upStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}`
+          : `trend dn=${trend.downStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}`;
+      const sig = buildDirectionalSignal(market, orderbook, side, edgePct, trendLabel, posSize);
       if (sig) signals.push(sig);
     }
 
