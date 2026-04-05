@@ -84,6 +84,34 @@ function niceStep(range: number, targetTicks: number): number {
   return nice * mag;
 }
 
+/** Drop ticks that would stack on screen (same value or &lt; minGap px apart). */
+function thinYTicksByPixelGap(
+  ticks: number[],
+  toY: (v: number) => number,
+  minGapPx: number,
+): number[] {
+  if (ticks.length === 0) return ticks;
+  const seen = new Set<number>();
+  const unique: number[] = [];
+  for (const v of ticks) {
+    const k = Math.round(v * 100) / 100;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    unique.push(v);
+  }
+  const withY = unique.map((v) => ({ v, y: toY(v) }));
+  withY.sort((a, b) => a.y - b.y);
+  const out: number[] = [];
+  let lastY = -Infinity;
+  for (const { v, y } of withY) {
+    if (out.length === 0 || y - lastY >= minGapPx) {
+      out.push(v);
+      lastY = y;
+    }
+  }
+  return out.length > 0 ? out : [unique[0]!];
+}
+
 const LABEL_COLOR = "#6b7280";
 const POSITIVE_COLOR = "#10b981";
 const NEGATIVE_COLOR = "#ef4444";
@@ -95,6 +123,8 @@ const GRID_COLOR = "#1f2937";
 const AXIS_COLOR = "#374151";
 
 const PADDING = { top: 16, right: 12, bottom: 28, left: 48 };
+/** Monospace y-labels like +$100.00 need extra gutter on narrow phones. */
+const Y_LABEL_MIN_PX = 17;
 const SVG_HEIGHT = 200;
 const HINT_BUBBLE_W = 118;
 
@@ -259,8 +289,10 @@ export default function PnlChart() {
 
   const { width: windowWidth } = useWindowDimensions();
   const svgWidth = Math.min(windowWidth - 40, 600);
+  const padLeft =
+    svgWidth <= 400 ? Math.max(PADDING.left, 58) : PADDING.left;
 
-  const chartW = svgWidth - PADDING.left - PADDING.right;
+  const chartW = svgWidth - padLeft - PADDING.right;
   const chartH = SVG_HEIGHT - PADDING.top - PADDING.bottom;
 
   const lastPnl = data.length > 0 ? data[data.length - 1]!.cumulativePnl : 0;
@@ -269,7 +301,7 @@ export default function PnlChart() {
   const layout = useMemo(() => {
     if (data.length < 2) {
       const noopY = () => PADDING.top + chartH / 2;
-      const noopX = () => PADDING.left;
+      const noopX = () => padLeft;
       return {
         yMin: 0,
         yMax: 1,
@@ -299,19 +331,21 @@ export default function PnlChart() {
     const toY = (v: number) =>
       PADDING.top + ((yMax - v) / yRange) * chartH;
     const toX = (i: number) =>
-      PADDING.left + (i / Math.max(1, data.length - 1)) * chartW;
+      padLeft + (i / Math.max(1, data.length - 1)) * chartW;
 
     const zeroY = toY(0);
     const linePts = data.map((d, i) => ({ x: toX(i), y: toY(d.cumulativePnl) }));
     const lineSegments = buildSignedLineSegments(data, linePts, zeroY);
     const areaPatches = buildSignedAreaPatches(data, linePts, zeroY);
 
-    const step = niceStep(yRange, 5);
+    const targetTicks = Math.max(4, Math.min(6, Math.floor(chartH / 30)));
+    const step = niceStep(yRange, targetTicks);
     const tickStart = Math.ceil(yMin / step) * step;
-    const yTicks: number[] = [];
+    const yTicksRaw: number[] = [];
     for (let v = tickStart; v <= yMax + step * 0.001; v += step) {
-      yTicks.push(Math.round(v * 100) / 100);
+      yTicksRaw.push(Math.round(v * 100) / 100);
     }
+    const yTicks = thinYTicksByPixelGap(yTicksRaw, toY, Y_LABEL_MIN_PX);
 
     const maxXLabels = Math.floor(chartW / 56);
     const xLabelStep = Math.max(1, Math.ceil(data.length / maxXLabels));
@@ -329,7 +363,7 @@ export default function PnlChart() {
       yTicks,
       xLabelStep,
     };
-  }, [data, chartW, chartH]);
+  }, [data, chartW, chartH, padLeft]);
 
   const onChartPress = useCallback(
     (e: GestureResponderEvent) => {
@@ -338,7 +372,7 @@ export default function PnlChart() {
         e.nativeEvent,
         chartHitAreaRef.current,
         (x, y) => {
-          const left = PADDING.left;
+          const left = padLeft;
           const right = svgWidth - PADDING.right;
           const top = PADDING.top;
           const bottom = SVG_HEIGHT - PADDING.bottom;
@@ -366,7 +400,7 @@ export default function PnlChart() {
         },
       );
     },
-    [data, chartW, svgWidth, layout],
+    [data, chartW, svgWidth, layout, padLeft],
   );
 
   if (data.length < 2) {
@@ -422,10 +456,10 @@ export default function PnlChart() {
           height={SVG_HEIGHT}
           style={{ pointerEvents: "none" }}
         >
-        {yTicks.map((v) => (
+        {yTicks.map((v, yi) => (
           <SvgLine
-            key={`grid-${v}`}
-            x1={PADDING.left}
+            key={`grid-${yi}-${v}`}
+            x1={padLeft}
             y1={toY(v)}
             x2={svgWidth - PADDING.right}
             y2={toY(v)}
@@ -435,7 +469,7 @@ export default function PnlChart() {
         ))}
 
         <SvgLine
-          x1={PADDING.left}
+          x1={padLeft}
           y1={zeroY}
           x2={svgWidth - PADDING.right}
           y2={zeroY}
@@ -445,15 +479,15 @@ export default function PnlChart() {
         />
 
         <SvgLine
-          x1={PADDING.left}
+          x1={padLeft}
           y1={PADDING.top}
-          x2={PADDING.left}
+          x2={padLeft}
           y2={SVG_HEIGHT - PADDING.bottom}
           stroke={AXIS_COLOR}
           strokeWidth={1}
         />
         <SvgLine
-          x1={PADDING.left}
+          x1={padLeft}
           y1={SVG_HEIGHT - PADDING.bottom}
           x2={svgWidth - PADDING.right}
           y2={SVG_HEIGHT - PADDING.bottom}
@@ -461,10 +495,10 @@ export default function PnlChart() {
           strokeWidth={1}
         />
 
-        {yTicks.map((v) => (
+        {yTicks.map((v, yi) => (
           <SvgText
-            key={`ylab-${v}`}
-            x={PADDING.left - 6}
+            key={`ylab-${yi}-${v}`}
+            x={padLeft - 8}
             y={toY(v) + 3}
             textAnchor="end"
             fontSize={10}
