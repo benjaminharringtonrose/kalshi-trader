@@ -156,26 +156,31 @@ export const custom: Strategy = {
     const signals: StrategySignal[] = [];
     const mc = config.momentum;
 
+    const skipped = { noBook: 0, open: 0, ineligible: 0, ttc: 0, cooldown: 0,
+      spread: 0, noTrend: 0, lowDisp: 0, noDirection: 0, dirDispMismatch: 0,
+      lowEdge: 0, buildFail: 0 };
+    let evaluated = 0;
+
     for (const { market, orderbook } of candidates) {
       const { bestYesBid, bestNoBid } = orderbook;
-      if (!bestYesBid || !bestNoBid) continue;
+      if (!bestYesBid || !bestNoBid) { skipped.noBook++; continue; }
 
       const ticker = market.ticker;
-      if (openPositions.some((p) => p.ticker === ticker)) continue;
-      if (!marketEligibleForTrading(market, Date.now())) continue;
+      if (openPositions.some((p) => p.ticker === ticker)) { skipped.open++; continue; }
+      if (!marketEligibleForTrading(market, Date.now())) { skipped.ineligible++; continue; }
 
       {
         const closeMs = new Date(market.close_time).getTime();
         const minsUntil = (closeMs - Date.now()) / 60_000;
-        if (!Number.isFinite(minsUntil) || minsUntil <= 0) continue;
+        if (!Number.isFinite(minsUntil) || minsUntil <= 0) { skipped.ttc++; continue; }
         const minB = config.signal.minMinutesBeforeClose;
-        if (minB > 0 && minsUntil < minB) continue;
+        if (minB > 0 && minsUntil < minB) { skipped.ttc++; continue; }
         const maxC = config.signal.maxMinutesToClose;
-        if (maxC > 0 && minsUntil > maxC) continue;
+        if (maxC > 0 && minsUntil > maxC) { skipped.ttc++; continue; }
       }
 
       if (recentLossCooldownActive(recentTrades, ticker, mc.lossCooldownMs)) {
-        log.debug(`Skipping ${ticker}: loss cooldown active for ${assetPrefix(ticker)}`);
+        skipped.cooldown++;
         continue;
       }
 
@@ -183,7 +188,7 @@ export const custom: Strategy = {
       const impliedNoAsk = 1.0 - bestYesBid.price;
 
       const spread = impliedYesAsk + impliedNoAsk - 1.0;
-      if (mc.maxSpread > 0 && spread > mc.maxSpread) continue;
+      if (mc.maxSpread > 0 && spread > mc.maxSpread) { skipped.spread++; continue; }
 
       const history = priceHistoryMap.get(ticker) ?? [];
       const dominance = Math.abs(impliedYesAsk - impliedNoAsk);
@@ -224,29 +229,33 @@ export const custom: Strategy = {
         if (tryFavorite("opening favorite")) continue;
       }
 
+      evaluated++;
+
       const trend = impliedYesTrendStrength(
         history,
         mc.minSnapshots,
         mc.minPriceMove,
       );
-      if (!trend) continue;
+      if (!trend) { skipped.noTrend++; continue; }
 
       if (
         mc.minDisplacement > 0 &&
         Math.abs(trend.displacement) < mc.minDisplacement
       ) {
+        skipped.lowDisp++;
         continue;
       }
 
       let side: "yes" | "no" | null = null;
       if (trend.upStrength >= mc.minTrendStrength) side = "yes";
       else if (trend.downStrength >= mc.minTrendStrength) side = "no";
-      if (!side) continue;
+      if (!side) { skipped.noDirection++; continue; }
 
       if (
         (side === "yes" && trend.displacement < 0) ||
         (side === "no" && trend.displacement > 0)
       ) {
+        skipped.dirDispMismatch++;
         continue;
       }
 
@@ -256,7 +265,15 @@ export const custom: Strategy = {
       const { edgePct } = computeEvEdge(
         side, impliedYesAsk, impliedNoAsk, yesDepth, noDepth, strength, mc,
       );
-      if (edgePct < mc.minEdgePct) continue;
+      if (edgePct < mc.minEdgePct) {
+        skipped.lowEdge++;
+        log.debug(`${ticker} edge too low: ${edgePct.toFixed(2)}% < ${mc.minEdgePct}%`, {
+          side, spread: spread.toFixed(3),
+          displacement: trend.displacement.toFixed(3),
+          strength: strength.toFixed(2),
+        });
+        continue;
+      }
 
       const posSize = computeConvictionSize(
         edgePct, mc.minEdgePct, mc.minPositionSize, config.risk.maxPositionSize,
@@ -268,6 +285,11 @@ export const custom: Strategy = {
           : `trend dn=${trend.downStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}`;
       const sig = buildDirectionalSignal(market, orderbook, side, edgePct, trendLabel, posSize);
       if (sig) signals.push(sig);
+      else skipped.buildFail++;
+    }
+
+    if (candidates.length > 0) {
+      log.info(`Evaluated ${evaluated}/${candidates.length} candidates → ${signals.length} signals`, skipped);
     }
 
     return signals;
