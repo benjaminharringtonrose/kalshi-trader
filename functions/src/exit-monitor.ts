@@ -7,6 +7,8 @@ import {
   deletePosition,
   loadTrades,
   updateTrade,
+  saveTrade,
+  savePosition,
   loadPeakRoi,
   savePeakRoi,
   deletePeakRoi,
@@ -59,7 +61,7 @@ export interface ExitResult {
   updatedTrades: TradeRecord[];
 }
 
-type ExitReason = "take_profit" | "stop_loss" | "reversal" | "trailing_stop" | "time_exit";
+type ExitReason = "take_profit" | "stop_loss" | "reversal" | "trailing_stop" | "time_exit" | "hedge";
 
 export async function checkExits(
   riskManager: RiskManager,
@@ -114,9 +116,36 @@ export async function checkExits(
         const history = priceHistoryMap.get(pos.ticker) ?? [];
         const trend = impliedYesTrendStrength(history, config.exit.reversalMinSnapshots, config.momentum.minPriceMove);
         if (trend) {
-          if (holdingSide === "yes" && trend.downStrength >= config.exit.reversalTrendStrength) {
-            exitReason = "reversal";
-          } else if (holdingSide === "no" && trend.upStrength >= config.exit.reversalTrendStrength) {
+          const reversed =
+            (holdingSide === "yes" && trend.downStrength >= config.exit.reversalTrendStrength) ||
+            (holdingSide === "no" && trend.upStrength >= config.exit.reversalTrendStrength);
+
+          if (reversed) {
+            const withinHedgeWindow = isWithinCloseDeadline(
+              openTrade?.marketCloseAt,
+              config.exit.hedgeMaxMinutesToClose,
+            );
+
+            if (
+              config.exit.hedgeEnabled &&
+              withinHedgeWindow &&
+              netProfitPct < 0 &&
+              !isHedgedPosition(pos)
+            ) {
+              const hedgeResult = await executeHedge(
+                pos, holdingSide, ob, riskManager, alerts,
+              );
+              if (hedgeResult) {
+                log.info("Hedge placed — holding both sides to settlement", {
+                  ticker: pos.ticker,
+                  originalSide: holdingSide,
+                  hedgeSide: holdingSide === "yes" ? "no" : "yes",
+                  hedgeContracts: hedgeResult.contracts,
+                  hedgeCost: hedgeResult.cost.toFixed(2),
+                });
+                continue;
+              }
+            }
             exitReason = "reversal";
           }
         }
@@ -241,4 +270,162 @@ async function executeSell(
     });
     return null;
   }
+}
+
+function isHedgedPosition(pos: OpenPosition): boolean {
+  return pos.yesContracts > 0 && pos.noContracts > 0;
+}
+
+/**
+ * Instead of selling a losing position, buy the opposite side at a larger size.
+ * If the market settles in the hedge direction, the hedge payout covers the original loss.
+ *
+ * Math: we need hedge contracts such that on settlement:
+ *   hedgeContracts * $1 >= originalTotalCost + hedgeTotalCost
+ *   → hedgeContracts >= (originalTotalCost + hedgeContracts * hedgeBuyPrice + hedgeContracts * hedgeFee)
+ *   → hedgeContracts >= originalTotalCost / (1 - hedgeBuyPrice - hedgeFee)
+ *
+ * We then multiply by hedgeSizeMultiplier (default 1.5) to aim for profit, not just break-even.
+ */
+async function executeHedge(
+  pos: OpenPosition,
+  holdingSide: "yes" | "no",
+  ob: ParsedOrderbook,
+  riskManager: RiskManager,
+  alerts: Alert[],
+): Promise<{ contracts: number; cost: number } | null> {
+  const hedgeSide: "yes" | "no" = holdingSide === "yes" ? "no" : "yes";
+  const hedgeBestBid = hedgeSide === "yes" ? ob.bestNoBid : ob.bestYesBid;
+  if (!hedgeBestBid || hedgeBestBid.price <= 0) return null;
+
+  const hedgeBuyPrice = 1.0 - hedgeBestBid.price;
+  if (hedgeBuyPrice <= 0 || hedgeBuyPrice >= 1) return null;
+
+  const hedgeFee = takerFee(hedgeBuyPrice);
+  const costPerHedge = hedgeBuyPrice + hedgeFee;
+  const netPayoutPerHedge = 1.0 - costPerHedge;
+  if (netPayoutPerHedge <= 0) return null;
+
+  const breakEvenContracts = Math.ceil(pos.totalCost / netPayoutPerHedge);
+  const targetContracts = Math.ceil(breakEvenContracts * config.exit.hedgeSizeMultiplier);
+  if (targetContracts <= 0) return null;
+
+  const hedgeTotalCost = targetContracts * costPerHedge;
+
+  const riskCheck = riskManager.canTrade(hedgeTotalCost);
+  if (!riskCheck.allowed) {
+    log.info(`Hedge skipped: ${riskCheck.reason}`, { ticker: pos.ticker });
+    return null;
+  }
+
+  if (hedgeBestBid.count < targetContracts) {
+    log.info("Hedge skipped: insufficient counterparty depth", {
+      ticker: pos.ticker,
+      needed: targetContracts,
+      available: hedgeBestBid.count,
+    });
+    return null;
+  }
+
+  const orderId = config.paperTrade ? `paper-hedge-${uuidv4()}` : "";
+  const clientId = uuidv4();
+
+  if (config.paperTrade) {
+    log.info("[PAPER] Hedge buy executed", {
+      ticker: pos.ticker,
+      side: hedgeSide,
+      contracts: targetContracts,
+      costPerContract: costPerHedge.toFixed(3),
+      totalCost: hedgeTotalCost.toFixed(2),
+    });
+  } else {
+    try {
+      const priceCents = Math.round(hedgeBuyPrice * 100);
+      const result = await getOrdersApi().createOrder({
+        ticker: pos.ticker,
+        side: hedgeSide,
+        action: "buy" as const,
+        count: targetContracts,
+        client_order_id: clientId,
+        time_in_force: "fill_or_kill" as const,
+        ...(hedgeSide === "yes"
+          ? { yes_price: priceCents }
+          : { no_price: priceCents }),
+      });
+
+      if (result.data.order.status !== "executed") {
+        alerts.push({
+          id: uuidv4(),
+          severity: "warning",
+          message: `Hedge buy not filled for ${pos.ticker}: ${result.data.order.status}`,
+          timestamp: new Date().toISOString(),
+        });
+        return null;
+      }
+    } catch (err) {
+      alerts.push({
+        id: uuidv4(),
+        severity: "warning",
+        message: `Hedge buy failed for ${pos.ticker}: ${err instanceof Error ? err.message : String(err)}`,
+        timestamp: new Date().toISOString(),
+      });
+      return null;
+    }
+  }
+
+  const updatedPos: OpenPosition = {
+    ...pos,
+    ...(hedgeSide === "yes"
+      ? {
+          yesContracts: pos.yesContracts + targetContracts,
+          yesPrice: hedgeBuyPrice,
+          yesOrderId: config.paperTrade ? orderId : pos.yesOrderId,
+          yesClientOrderId: clientId,
+        }
+      : {
+          noContracts: pos.noContracts + targetContracts,
+          noPrice: hedgeBuyPrice,
+          noOrderId: config.paperTrade ? orderId : pos.noOrderId,
+          noClientOrderId: clientId,
+        }),
+    totalCost: pos.totalCost + hedgeTotalCost,
+  };
+
+  await savePosition(updatedPos);
+  riskManager.removePosition(pos.ticker);
+  riskManager.addPosition(updatedPos);
+  await riskManager.recordTrade(hedgeTotalCost);
+
+  const hedgeTrade: TradeRecord = {
+    id: uuidv4(),
+    ticker: pos.ticker,
+    title: pos.title,
+    strategy: "hedge",
+    entryReason: `hedge: reversed ${holdingSide} → buy ${hedgeSide} (${targetContracts} @ $${hedgeBuyPrice.toFixed(2)})`,
+    yesOrderId: hedgeSide === "yes" ? (config.paperTrade ? orderId : clientId) : "",
+    noOrderId: hedgeSide === "no" ? (config.paperTrade ? orderId : clientId) : "",
+    yesPrice: hedgeSide === "yes" ? hedgeBuyPrice : 0,
+    noPrice: hedgeSide === "no" ? hedgeBuyPrice : 0,
+    yesContracts: hedgeSide === "yes" ? targetContracts : 0,
+    noContracts: hedgeSide === "no" ? targetContracts : 0,
+    totalCost: hedgeTotalCost,
+    totalFees: targetContracts * hedgeFee,
+    edgePct: 0,
+    status: "open",
+    pnl: null,
+    settledAt: null,
+    marketCloseAt: null,
+    createdAt: new Date().toISOString(),
+  };
+
+  await saveTrade(hedgeTrade);
+
+  alerts.push({
+    id: uuidv4(),
+    severity: "info",
+    message: `Hedge: bought ${targetContracts} ${hedgeSide.toUpperCase()} of ${pos.ticker} @ $${hedgeBuyPrice.toFixed(2)} (cost $${hedgeTotalCost.toFixed(2)}) to offset ${holdingSide.toUpperCase()} loss`,
+    timestamp: new Date().toISOString(),
+  });
+
+  return { contracts: targetContracts, cost: hedgeTotalCost };
 }

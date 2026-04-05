@@ -85,6 +85,12 @@ type Config = {
     reversalExitEnabled: boolean;
     reversalMinSnapshots: number;
     reversalTrendStrength: number;
+    /** Enable late-game hedge: buy opposite side instead of selling when reversed near close. */
+    hedgeEnabled: boolean;
+    /** Only hedge when market closes within this many minutes. */
+    hedgeMaxMinutesToClose: number;
+    /** Multiplier on original position cost for the hedge leg (e.g. 1.5 = 50% more). */
+    hedgeSizeMultiplier: number;
   };
   momentum: {
     minSnapshots: number;
@@ -205,6 +211,9 @@ function buildConfig(): Config {
       reversalExitEnabled: optionalBool("EXIT_REVERSAL_EXIT_ENABLED", true),
       reversalMinSnapshots: optionalNum("EXIT_REVERSAL_MIN_SNAPSHOTS", 5),
       reversalTrendStrength: optionalNum("EXIT_REVERSAL_TREND_STRENGTH", 0.62),
+      hedgeEnabled: optionalBool("EXIT_HEDGE_ENABLED", true),
+      hedgeMaxMinutesToClose: optionalNum("EXIT_HEDGE_MAX_MINUTES_TO_CLOSE", 5),
+      hedgeSizeMultiplier: optionalNum("EXIT_HEDGE_SIZE_MULTIPLIER", 1.5),
     },
 
     momentum: {

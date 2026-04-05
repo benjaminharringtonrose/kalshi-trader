@@ -124,11 +124,12 @@ async function checkSettlements(
 
       log.info("Position settled", { ticker: pos.ticker, result, pnl: pnl.toFixed(2) });
 
-      const trade = trades.find((t) => t.ticker === pos.ticker && t.status === "open");
-      if (trade) {
+      const openTrades = trades.filter((t) => t.ticker === pos.ticker && t.status === "open");
+      for (const trade of openTrades) {
+        const tradePnl = openTrades.length === 1 ? pnl : null;
         await updateTrade(trade.id, {
           status: "settled",
-          pnl,
+          pnl: tradePnl,
           settledAt: new Date().toISOString(),
         });
       }
