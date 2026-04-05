@@ -6,15 +6,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSelector } from "react-redux";
-import Svg, {
-  Line as SvgLine,
-  Path,
-  Circle,
-  Text as SvgText,
-  Defs,
-  LinearGradient,
-  Stop,
-} from "react-native-svg";
+import Svg, { Line as SvgLine, Path, Circle, Text as SvgText } from "react-native-svg";
 import type { RootState } from "../store/store";
 
 interface DataPoint {
@@ -92,12 +84,110 @@ function niceStep(range: number, targetTicks: number): number {
 const LABEL_COLOR = "#6b7280";
 const POSITIVE_COLOR = "#10b981";
 const NEGATIVE_COLOR = "#ef4444";
+/** Area fill under line to $0 — matches line colors, semi-transparent */
+const AREA_FILL_POSITIVE = "rgba(16, 185, 129, 0.22)";
+const AREA_FILL_NEGATIVE = "rgba(239, 68, 68, 0.22)";
 const ZERO_LINE_COLOR = "#4b5563";
 const GRID_COLOR = "#1f2937";
 const AXIS_COLOR = "#374151";
 
 const PADDING = { top: 16, right: 12, bottom: 28, left: 48 };
 const SVG_HEIGHT = 200;
+
+interface LineSegment {
+  d: string;
+  color: string;
+}
+
+/** Green while ≥ $0, red while &lt; $0; splits segments that cross the x-axis. */
+function buildSignedLineSegments(
+  data: DataPoint[],
+  linePts: { x: number; y: number }[],
+  zeroY: number,
+): LineSegment[] {
+  const segs: LineSegment[] = [];
+  for (let i = 0; i < data.length - 1; i++) {
+    const v0 = data[i]!.cumulativePnl;
+    const v1 = data[i + 1]!.cumulativePnl;
+    const p0 = linePts[i]!;
+    const p1 = linePts[i + 1]!;
+    const neg0 = v0 < 0;
+    const neg1 = v1 < 0;
+
+    if (neg0 === neg1) {
+      segs.push({
+        d: `M ${p0.x},${p0.y} L ${p1.x},${p1.y}`,
+        color: neg0 ? NEGATIVE_COLOR : POSITIVE_COLOR,
+      });
+      continue;
+    }
+
+    const denom = v0 - v1;
+    const t =
+      Math.abs(denom) < 1e-12 ? 0.5 : Math.max(0, Math.min(1, v0 / denom));
+    const xc = p0.x + t * (p1.x - p0.x);
+    const c0 = neg0 ? NEGATIVE_COLOR : POSITIVE_COLOR;
+    const c1 = neg1 ? NEGATIVE_COLOR : POSITIVE_COLOR;
+    segs.push({ d: `M ${p0.x},${p0.y} L ${xc},${zeroY}`, color: c0 });
+    segs.push({ d: `M ${xc},${zeroY} L ${p1.x},${p1.y}`, color: c1 });
+  }
+  return segs;
+}
+
+interface AreaPatch {
+  d: string;
+  fill: string;
+}
+
+/** Trapezoids from each line segment down to y = $0; green above, red below. */
+function buildSignedAreaPatches(
+  data: DataPoint[],
+  linePts: { x: number; y: number }[],
+  zeroY: number,
+): AreaPatch[] {
+  const patches: AreaPatch[] = [];
+
+  const trap = (
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    fill: string,
+  ) => {
+    patches.push({
+      d: `M ${x0},${y0} L ${x1},${y1} L ${x1},${zeroY} L ${x0},${zeroY} Z`,
+      fill,
+    });
+  };
+
+  for (let i = 0; i < data.length - 1; i++) {
+    const v0 = data[i]!.cumulativePnl;
+    const v1 = data[i + 1]!.cumulativePnl;
+    const p0 = linePts[i]!;
+    const p1 = linePts[i + 1]!;
+    const neg0 = v0 < 0;
+    const neg1 = v1 < 0;
+
+    if (neg0 === neg1) {
+      trap(p0.x, p0.y, p1.x, p1.y, neg0 ? AREA_FILL_NEGATIVE : AREA_FILL_POSITIVE);
+      continue;
+    }
+
+    const denom = v0 - v1;
+    const t =
+      Math.abs(denom) < 1e-12 ? 0.5 : Math.max(0, Math.min(1, v0 / denom));
+    const xc = p0.x + t * (p1.x - p0.x);
+
+    if (neg0) {
+      trap(p0.x, p0.y, xc, zeroY, AREA_FILL_NEGATIVE);
+      trap(xc, zeroY, p1.x, p1.y, AREA_FILL_POSITIVE);
+    } else {
+      trap(p0.x, p0.y, xc, zeroY, AREA_FILL_POSITIVE);
+      trap(xc, zeroY, p1.x, p1.y, AREA_FILL_NEGATIVE);
+    }
+  }
+  return patches;
+}
 
 export default function PnlChart() {
   const trades = useSelector((s: RootState) => s.trades.trades);
@@ -124,9 +214,9 @@ export default function PnlChart() {
         toY: noopY,
         toX: noopX,
         zeroY: PADDING.top + chartH / 2,
-        lineD: "",
-        areaD: "",
         linePts: [] as { x: number; y: number }[],
+        lineSegments: [] as LineSegment[],
+        areaPatches: [] as AreaPatch[],
         yTicks: [0],
         xLabelStep: 1,
       };
@@ -150,13 +240,8 @@ export default function PnlChart() {
 
     const zeroY = toY(0);
     const linePts = data.map((d, i) => ({ x: toX(i), y: toY(d.cumulativePnl) }));
-    const lineD = linePts
-      .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x},${p.y}`)
-      .join(" ");
-
-    const first = linePts[0]!;
-    const last = linePts[linePts.length - 1]!;
-    const areaD = `${lineD} L ${last.x},${zeroY} L ${first.x},${zeroY} Z`;
+    const lineSegments = buildSignedLineSegments(data, linePts, zeroY);
+    const areaPatches = buildSignedAreaPatches(data, linePts, zeroY);
 
     const step = niceStep(yRange, 5);
     const tickStart = Math.ceil(yMin / step) * step;
@@ -175,9 +260,9 @@ export default function PnlChart() {
       toY,
       toX,
       zeroY,
-      lineD,
-      areaD,
       linePts,
+      lineSegments,
+      areaPatches,
       yTicks,
       xLabelStep,
     };
@@ -202,7 +287,8 @@ export default function PnlChart() {
     );
   }
 
-  const { zeroY, lineD, areaD, linePts, yTicks, xLabelStep, toY } = layout;
+  const { zeroY, linePts, lineSegments, areaPatches, yTicks, xLabelStep, toY } =
+    layout;
 
   return (
     <View style={styles.container}>
@@ -222,13 +308,6 @@ export default function PnlChart() {
       </Text>
 
       <Svg width={svgWidth} height={SVG_HEIGHT}>
-        <Defs>
-          <LinearGradient id="pnlFill" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={lineColor} stopOpacity={0.25} />
-            <Stop offset="1" stopColor={lineColor} stopOpacity={0.04} />
-          </LinearGradient>
-        </Defs>
-
         {yTicks.map((v) => (
           <SvgLine
             key={`grid-${v}`}
@@ -298,15 +377,20 @@ export default function PnlChart() {
           ) : null,
         )}
 
-        <Path d={areaD} fill="url(#pnlFill)" />
-        <Path
-          d={lineD}
-          fill="none"
-          stroke={lineColor}
-          strokeWidth={2}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
+        {areaPatches.map((patch, idx) => (
+          <Path key={`area-${idx}`} d={patch.d} fill={patch.fill} />
+        ))}
+        {lineSegments.map((seg, idx) => (
+          <Path
+            key={`ln-${idx}`}
+            d={seg.d}
+            fill="none"
+            stroke={seg.color}
+            strokeWidth={2}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        ))}
         <Circle
           cx={linePts[linePts.length - 1]!.x}
           cy={linePts[linePts.length - 1]!.y}
