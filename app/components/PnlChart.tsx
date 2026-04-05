@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback, useEffect } from "react";
+import React, { useMemo, useState, useCallback, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   useWindowDimensions,
   Pressable,
   type GestureResponderEvent,
+  type NativeTouchEvent,
 } from "react-native";
 import { useSelector } from "react-redux";
 import Svg, { Line as SvgLine, Path, Circle, Text as SvgText } from "react-native-svg";
@@ -199,7 +200,54 @@ function buildSignedAreaPatches(
   return patches;
 }
 
+/**
+ * Local (x, y) inside `measureTarget` for the pointer. `locationX/Y` on Pressable
+ * is wrong on some platforms (notably web); `pageX/pageY` + measureInWindow matches
+ * the SVG coordinate system when the target view matches the chart size.
+ */
+function resolvePointerToChartLocal(
+  nativeEvent: NativeTouchEvent,
+  measureTarget: React.ElementRef<typeof View> | null,
+  done: (x: number, y: number) => void,
+): void {
+  const pageX = nativeEvent.pageX;
+  const pageY = nativeEvent.pageY;
+
+  const fallback = () => {
+    const lx = nativeEvent.locationX;
+    const ly = nativeEvent.locationY;
+    if (typeof lx === "number" && typeof ly === "number") {
+      done(lx, ly);
+      return;
+    }
+    const d = nativeEvent as unknown as { offsetX?: number; offsetY?: number };
+    if (typeof d.offsetX === "number" && typeof d.offsetY === "number") {
+      done(d.offsetX, d.offsetY);
+    }
+  };
+
+  if (
+    measureTarget != null &&
+    typeof pageX === "number" &&
+    typeof pageY === "number"
+  ) {
+    measureTarget.measureInWindow((wx, wy) => {
+      const x = pageX - wx;
+      const y = pageY - wy;
+      if (Number.isFinite(x) && Number.isFinite(y)) {
+        done(x, y);
+      } else {
+        fallback();
+      }
+    });
+    return;
+  }
+
+  fallback();
+}
+
 export default function PnlChart() {
+  const chartHitAreaRef = useRef<React.ElementRef<typeof View>>(null);
   const trades = useSelector((s: RootState) => s.trades.trades);
   const data = useMemo(() => buildTodayPnlSeries(trades), [trades]);
   const allTimeTotal = useMemo(() => sumAllTimeSettledPnl(trades), [trades]);
@@ -286,33 +334,37 @@ export default function PnlChart() {
   const onChartPress = useCallback(
     (e: GestureResponderEvent) => {
       if (data.length < 2 || chartW <= 0) return;
-      const x = e.nativeEvent.locationX;
-      const y = e.nativeEvent.locationY;
-      const left = PADDING.left;
-      const right = svgWidth - PADDING.right;
-      const top = PADDING.top;
-      const bottom = SVG_HEIGHT - PADDING.bottom;
-      if (x < left || x > right || y < top || y > bottom) {
-        setHint(null);
-        return;
-      }
-      const n = data.length;
-      const t = (x - left) / chartW;
-      let f = t * (n - 1);
-      if (!Number.isFinite(f)) f = 0;
-      f = Math.max(0, Math.min(n - 1, f));
-      const i0 = Math.floor(f);
-      const i1 = Math.min(i0 + 1, n - 1);
-      const p0 = data[i0];
-      const p1 = data[i1];
-      if (p0 == null || p1 == null) return;
-      const frac = f - i0;
-      const pnl =
-        p0.cumulativePnl * (1 - frac) + p1.cumulativePnl * frac;
-      const px = left + (f / Math.max(1, n - 1)) * chartW;
-      const py = layout.toY(pnl);
-      const timeHint = frac < 0.5 ? p0.time : p1.time;
-      setHint({ pnl, timeHint, px, py });
+      resolvePointerToChartLocal(
+        e.nativeEvent,
+        chartHitAreaRef.current,
+        (x, y) => {
+          const left = PADDING.left;
+          const right = svgWidth - PADDING.right;
+          const top = PADDING.top;
+          const bottom = SVG_HEIGHT - PADDING.bottom;
+          if (x < left || x > right || y < top || y > bottom) {
+            setHint(null);
+            return;
+          }
+          const n = data.length;
+          const t = (x - left) / chartW;
+          let f = t * (n - 1);
+          if (!Number.isFinite(f)) f = 0;
+          f = Math.max(0, Math.min(n - 1, f));
+          const i0 = Math.floor(f);
+          const i1 = Math.min(i0 + 1, n - 1);
+          const p0 = data[i0];
+          const p1 = data[i1];
+          if (p0 == null || p1 == null) return;
+          const frac = f - i0;
+          const pnl =
+            p0.cumulativePnl * (1 - frac) + p1.cumulativePnl * frac;
+          const px = left + (f / Math.max(1, n - 1)) * chartW;
+          const py = layout.toY(pnl);
+          const timeHint = frac < 0.5 ? p0.time : p1.time;
+          setHint({ pnl, timeHint, px, py });
+        },
+      );
     },
     [data, chartW, svgWidth, layout],
   );
@@ -357,7 +409,14 @@ export default function PnlChart() {
       </Text>
       <Text style={styles.tapHint}>Tap chart for P&amp;L at a point · tap outside plot to clear</Text>
 
-      <View style={styles.chartWrap}>
+      <View
+        ref={chartHitAreaRef}
+        collapsable={false}
+        style={[
+          styles.chartWrap,
+          { width: svgWidth, height: SVG_HEIGHT },
+        ]}
+      >
         <Svg
           width={svgWidth}
           height={SVG_HEIGHT}
