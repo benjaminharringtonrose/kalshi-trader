@@ -190,23 +190,89 @@ export async function deletePeakRoi(ticker: string): Promise<void> {
     });
 }
 
-/** UTC calendar-day bounds for `nowMs`. */
-function utcDayBoundsMs(nowMs: number): { start: number; end: number } {
-  const d = new Date(nowMs);
-  const start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-  return { start, end: start + 86_400_000 };
+const EASTERN_TZ = "America/New_York";
+
+function easternCalendarParts(ms: number): {
+  year: number;
+  monthIndex: number;
+  day: number;
+} {
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: EASTERN_TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const parts = fmt.formatToParts(new Date(ms));
+  return {
+    year: +parts.find((p) => p.type === "year")!.value,
+    monthIndex: +parts.find((p) => p.type === "month")!.value - 1,
+    day: +parts.find((p) => p.type === "day")!.value,
+  };
+}
+
+/** Start (inclusive) and end (exclusive) of the America/New_York calendar day containing `nowMs`. */
+function easternDayBoundsMs(nowMs: number): { start: number; end: number } {
+  const cal = easternCalendarParts(nowMs);
+  const searchStart = nowMs - 26 * 3600000;
+  const searchEnd = nowMs + 26 * 3600000;
+  let start: number | undefined;
+  for (let t = searchStart; t <= searchEnd; t += 60_000) {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: EASTERN_TZ,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(new Date(t));
+    const y = +parts.find((p) => p.type === "year")!.value;
+    const mo = +parts.find((p) => p.type === "month")!.value - 1;
+    const d = +parts.find((p) => p.type === "day")!.value;
+    const h = +parts.find((p) => p.type === "hour")!.value;
+    const min = +parts.find((p) => p.type === "minute")!.value;
+    if (
+      y === cal.year &&
+      mo === cal.monthIndex &&
+      d === cal.day &&
+      h === 0 &&
+      min === 0
+    ) {
+      start = t;
+      break;
+    }
+  }
+  if (start === undefined) {
+    const d = new Date(nowMs);
+    const s = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    return { start: s, end: s + 86_400_000 };
+  }
+  let end = start;
+  for (;;) {
+    end += 60_000;
+    const p = easternCalendarParts(end);
+    if (
+      p.year !== cal.year ||
+      p.monthIndex !== cal.monthIndex ||
+      p.day !== cal.day
+    ) {
+      break;
+    }
+  }
+  return { start, end };
 }
 
 /**
- * Drops snapshot rows whose `timestamp` is not on the current UTC calendar day.
+ * Drops snapshot rows whose `timestamp` is not on the current America/New_York calendar day.
  * Other fields on the same doc (e.g. `peakRoiPct`) are preserved via merge writes.
  */
-export async function prunePriceHistoryToUtcToday(): Promise<{
+export async function prunePriceHistoryToEasternToday(): Promise<{
   documentsProcessed: number;
   documentsUpdated: number;
   snapshotsRemoved: number;
 }> {
-  const { start, end } = utcDayBoundsMs(Date.now());
+  const { start, end } = easternDayBoundsMs(Date.now());
   const snap = await priceHistoryCol().get();
 
   let documentsProcessed = 0;

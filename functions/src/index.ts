@@ -9,7 +9,7 @@ import {
   deleteAllTrades,
   deleteAllPositions,
   deleteAllAlerts,
-  prunePriceHistoryToUtcToday,
+  prunePriceHistoryToEasternToday,
 } from "./firestore-persistence";
 import { createLogger } from "./logger";
 import { config } from "./config";
@@ -53,7 +53,7 @@ export const tradingEngine = onSchedule(
   },
 );
 
-/** Once per day at 1:10 PM Eastern: remove `priceHistory` snapshots not from the current UTC calendar day (preserves `peakRoiPct`). */
+/** Once per day at 1:10 PM Eastern: trim `priceHistory` snapshots to the current Eastern calendar day (preserves `peakRoiPct`). */
 export const prunePriceHistoryDaily = onSchedule(
   {
     schedule: "10 13 * * *",
@@ -64,7 +64,7 @@ export const prunePriceHistoryDaily = onSchedule(
   async () => {
     log.info("Price history prune started");
     try {
-      const result = await prunePriceHistoryToUtcToday();
+      const result = await prunePriceHistoryToEasternToday();
       log.info("Price history prune complete", result);
     } catch (err) {
       log.error("Price history prune failed", {
