@@ -281,7 +281,7 @@ are defined in `src/config.ts`.
 | `MOMENTUM_MIN_DISPLACEMENT`           | `0.01`   | Min net price displacement over trend window           |
 | `MOMENTUM_PROB_BOOST_PER_STRENGTH`    | `0.15`   | Per-unit trend strength → probability shift            |
 | `MOMENTUM_MIN_POSITION_SIZE`          | `20`     | Floor for conviction-based position sizing ($)         |
-| `MOMENTUM_LOSS_COOLDOWN_MS`           | `120000` | Cooldown after a loss per asset prefix (ms)            |
+| `MOMENTUM_LOSS_COOLDOWN_MS`           | `120000` | After a settled loss, block new buys **same prefix + same side** for this many ms (opposite side OK)            |
 | `MOMENTUM_OPENING_SNIPE_ENABLED`      | `false`  | Opening snipe on first snapshot                        |
 | `MOMENTUM_OPENING_MIN_DOMINANCE`      | `0.02`   | Min price dominance for snipe / favorite path          |
 | `MOMENTUM_ALWAYS_OPEN_FAVORITE`       | `false`  | Always buy the dominant side (with cooldown)           |

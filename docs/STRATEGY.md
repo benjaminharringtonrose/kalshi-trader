@@ -92,7 +92,7 @@ Each candidate with a valid two-sided orderbook enters the loop.
 | Already open         | —                                                  | —         | `skipped.open`       |
 | Eligible for trading | `MIN_MINUTES_AFTER_OPEN`                           | `5`       | `skipped.ineligible` |
 | Time-to-close        | `MIN_MINUTES_BEFORE_CLOSE`, `MAX_MINUTES_TO_CLOSE` | `3`, `15` | `skipped.ttc`        |
-| Loss cooldown        | `MOMENTUM_LOSS_COOLDOWN_MS`                        | `120000`  | `skipped.cooldown`   |
+| Loss cooldown        | `MOMENTUM_LOSS_COOLDOWN_MS`                        | `120000`  | `skipped.cooldown` — blocks re-entry **same asset prefix + same side** after a settled loss (opposite side allowed)   |
 | Spread               | `MOMENTUM_MAX_SPREAD`                              | `0.06`    | `skipped.spread`     |
 | Poly vs Kalshi (optional) | `MOMENTUM_POLY_MAX_DISAGREEMENT`              | `0` (off) | `skipped.polyDisagree` |
 | Poly direction (optional) | `MOMENTUM_POLY_CONFIRMATION_REQUIRED`       | `false`   | `skipped.polyConfirm`  |

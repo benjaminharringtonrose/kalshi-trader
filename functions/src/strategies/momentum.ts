@@ -24,24 +24,30 @@ function assetPrefix(ticker: string): string {
   return first.replace(/\d+[Mm]$/, "") || first;
 }
 
-function recentLossCooldownActive(
+/** Single-sided entry direction; null for dual-leg / ambiguous records (ignored for cooldown). */
+function directionalEntrySide(t: TradeRecord): "yes" | "no" | null {
+  if (t.yesContracts > 0 && t.noContracts === 0) return "yes";
+  if (t.noContracts > 0 && t.yesContracts === 0) return "no";
+  return null;
+}
+
+/** True if we should skip this entry side: recent settled loss on same asset prefix *and* same direction. */
+function lossCooldownBlocksSide(
   recentTrades: TradeRecord[],
   ticker: string,
+  side: "yes" | "no",
   cooldownMs: number,
 ): boolean {
   if (cooldownMs <= 0) return false;
   const prefix = assetPrefix(ticker);
   const now = Date.now();
   for (const t of recentTrades) {
-    if (
-      t.status === "settled" &&
-      t.pnl !== null &&
-      t.pnl < 0 &&
-      assetPrefix(t.ticker) === prefix
-    ) {
-      const settledMs = t.settledAt ? new Date(t.settledAt).getTime() : 0;
-      if (now - settledMs < cooldownMs) return true;
-    }
+    if (t.status !== "settled" || t.pnl === null || t.pnl >= 0) continue;
+    if (assetPrefix(t.ticker) !== prefix) continue;
+    const lostSide = directionalEntrySide(t);
+    if (lostSide === null || lostSide !== side) continue;
+    const settledMs = t.settledAt ? new Date(t.settledAt).getTime() : 0;
+    if (now - settledMs < cooldownMs) return true;
   }
   return false;
 }
@@ -252,11 +258,6 @@ export const custom: Strategy = {
         if (maxC > 0 && minsUntil > maxC) { skipped.ttc++; continue; }
       }
 
-      if (recentLossCooldownActive(recentTrades, ticker, mc.lossCooldownMs)) {
-        skipped.cooldown++;
-        continue;
-      }
-
       const impliedYesAsk = 1.0 - bestNoBid.price;
       const impliedNoAsk = 1.0 - bestYesBid.price;
 
@@ -296,6 +297,10 @@ export const custom: Strategy = {
         if (dominance < mc.openingMinDominance) return false;
         const side: "yes" | "no" =
           impliedYesAsk >= impliedNoAsk ? "yes" : "no";
+        if (lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)) {
+          skipped.cooldown++;
+          return false;
+        }
         if (mc.polymarketConfirmationRequired && poly) {
           if (side === "yes" && poly.impliedYesMid < kalshiYesMid) {
             skipped.polyConfirm++;
@@ -372,6 +377,11 @@ export const custom: Strategy = {
         (side === "no" && trend.displacement > 0)
       ) {
         skipped.dirDispMismatch++;
+        continue;
+      }
+
+      if (lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)) {
+        skipped.cooldown++;
         continue;
       }
 
