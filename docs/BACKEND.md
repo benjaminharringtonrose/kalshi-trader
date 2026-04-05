@@ -9,19 +9,22 @@ Firestore as its persistence layer and real-time bridge to the frontend.
 ## Architecture Overview
 
 ```
-Cloud Scheduler (every 1 min)
-  └─ tradingEngine  (5 inner iterations, ~10s apart, 120s timeout)
-       ├── Load state + positions from Firestore
-       ├── Fetch open markets from Kalshi
-       ├── Filter by crypto prefix / close window / volume
-       ├── Fetch orderbooks (throttled, retry on 429)
-       ├── Build price history snapshots
-       ├── Scan markets (evaluator — arb-style diagnostics)
-       ├── Run strategies (StrategyRegistry → custom)
-       ├── Execute trades (paper or live FOK)
-       ├── Check exits (trail / stop / reversal / time / take-profit)
-       ├── Check settlements (finalized markets → P&L)
-       └── Persist state, risk, config, signals, alerts
+Cloud Scheduler
+  ├─ tradingEngine (every 1 min, 5 inner iterations paced by SCAN_INTERVAL_MS, 120s timeout)
+  │    ├── Load state + positions from Firestore
+  │    ├── Fetch open markets from Kalshi
+  │    ├── Filter by crypto prefix / close window / volume
+  │    ├── Fetch orderbooks (throttled, retry on 429)
+  │    ├── Build price history snapshots
+  │    ├── Scan markets (evaluator — arb-style diagnostics)
+  │    ├── Optional Coinbase spot map for enabled strategies
+  │    ├── Run strategies (StrategyRegistry → custom)
+  │    ├── Execute trades (paper or live FOK)
+  │    ├── Check exits (time / reversal + optional hedge / stop / trail / take-profit)
+  │    ├── Check settlements (finalized markets → P&L)
+  │    └── Persist state, risk, config, signals, alerts
+  │
+  └─ prunePriceHistoryDaily (1:10 PM America/New_York — trim priceHistory to current Eastern day)
 
 commandHandler  (HTTPS callable from frontend)
   ├── pause / resume
@@ -35,56 +38,57 @@ commandHandler  (HTTPS callable from frontend)
 
 ### Entry Points
 
-| File | Purpose |
-|------|---------|
-| `src/index.ts` | Exports `tradingEngine` (scheduled) and `commandHandler` (callable). |
+| File                            | Purpose                                                                                                                |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `src/index.ts`                  | Exports `tradingEngine`, `prunePriceHistoryDaily` (scheduled), and `commandHandler` (callable).                        |
 | `src/scripts/analyze-trades.ts` | Offline CLI (`npm run analyze:trades`) — reads Firestore trades, prints performance report, writes JSON to `reports/`. |
 
 ### Core Engine
 
-| File | Purpose |
-|------|---------|
-| `src/trading-engine.ts` | Orchestrates a full bot cycle: markets → scan → strategies → execute → exits → settlements → persist. |
-| `src/scanner.ts` | Kalshi market discovery, crypto/event filtering, close-time windows, volume/mid filters, orderbook fetch with throttling and 429 retry. |
-| `src/evaluator.ts` | Per-market arb-style diagnostics: taker fee model, edge %, depth checks, time-to-close gates, minimum leg implied ask. Populates `ScannedMarket` for the dashboard. |
-| `src/executor.ts` | Turns signals into paper or live orders. Handles directional (single-leg) and arb (dual-leg) modes. Persists trades and positions. |
-| `src/exit-monitor.ts` | Monitors directional positions for exit conditions: time deadline, trend reversal, stop-loss, trailing stop, take-profit. Executes exit orders. |
-| `src/risk.ts` | `RiskManager` class — enforces max open positions, per-trade cost caps, total capital limits, daily loss budget, paper balance tracking, daily reset. |
+| File                    | Purpose                                                                                                                                                                                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/trading-engine.ts` | Orchestrates a full bot cycle: markets → scan → strategies → execute → exits → settlements → persist.                                                                                                                                                                          |
+| `src/scanner.ts`        | Kalshi market discovery, crypto/event filtering, close-time windows, volume/mid filters, orderbook fetch with throttling and 429 retry.                                                                                                                                        |
+| `src/evaluator.ts`      | Per-market arb-style diagnostics: taker fee model, edge %, depth checks, time-to-close gates, minimum leg implied ask. Populates `ScannedMarket` for the dashboard.                                                                                                            |
+| `src/executor.ts`       | Turns signals into paper or live orders. Handles directional (single-leg) and arb (dual-leg) modes. Persists trades and positions.                                                                                                                                             |
+| `src/exit-monitor.ts`   | Monitors **single-sided** directional positions for exits: time deadline, reversal (with optional **late-game hedge** buy on the opposite leg), stop-loss, trailing stop, take-profit. Positions with contracts on **both** YES and NO ride to settlement (no exit sell loop). |
+| `src/risk.ts`           | `RiskManager` class — enforces max open positions, per-trade cost caps, total capital limits, daily loss budget, paper balance tracking, daily reset.                                                                                                                          |
 
 ### Strategy System
 
-| File | Purpose |
-|------|---------|
-| `src/strategies/registry.ts` | `StrategyRegistry` — registers strategies, filters by enabled IDs, merges signals with ticker deduplication. |
-| `src/strategies/momentum.ts` | `custom` strategy — directional book signals using opening snipe, price-history trends, favorite bias. The only active strategy. |
-| `src/strategies/momentum-trend.ts` | Pure math on `PriceSnapshot[]` — computes `upStrength` / `downStrength` from consecutive implied-yes-ask steps. Used by strategy and exit monitor. |
-| `src/strategies/types.ts` | Strategy plugin contract: `Strategy` interface, `StrategySignal`, `TradeMode`, `TradeSide`, `takerFeePerContract`. |
+| File                               | Purpose                                                                                                                                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/strategies/registry.ts`       | `StrategyRegistry` — registers strategies, builds `StrategyContext` (including `spotDataMap`), merges signals with ticker deduplication.                                                                      |
+| `src/strategies/momentum.ts`       | `custom` strategy — EV-based directional signals from Kalshi book + optional Coinbase spot (ATR, strike distance, momentum). Filters: spread, depth, displacement, edge thresholds. The only active strategy. |
+| `src/strategies/momentum-trend.ts` | Pure math on `PriceSnapshot[]` — computes `upStrength` / `downStrength` from consecutive implied-yes-ask steps. Used by strategy and exit monitor.                                                            |
+| `src/strategies/types.ts`          | Strategy plugin contract: `Strategy` interface, `StrategySignal`, `TradeMode`, `TradeSide`, `takerFeePerContract`.                                                                                            |
 
 ### Infrastructure
 
-| File | Purpose |
-|------|---------|
-| `src/config.ts` | Typed env-backed configuration with lazy `Proxy` singleton. Single source of truth for all env variable names and defaults. |
-| `src/types.ts` | Shared DTOs: `Signal`, `TradeRecord`, `OpenPosition`, `RiskStatus`, `RuntimeConfig`, `BotStatus`, `Alert`, `PriceSnapshot`, `ScannedMarket`, `ParsedOrderbook`, etc. |
-| `src/firestore-persistence.ts` | All Firestore CRUD: bot state, risk, config, signals, trades, positions, alerts, price history, peak ROI. |
-| `src/kalshi-client.ts` | Singleton Kalshi SDK configuration (`MarketApi`, `OrdersApi`, `PortfolioApi`). |
-| `src/kalshi-response-validation.ts` | Runtime guards on Kalshi JSON responses — validates market, orderbook, and list responses. |
-| `src/logger.ts` | Thin wrapper around `firebase-functions/logger` with component prefix. |
+| File                                | Purpose                                                                                                                                                              |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/config.ts`                     | Typed env-backed configuration with lazy `Proxy` singleton. Single source of truth for all env variable names and defaults.                                          |
+| `src/types.ts`                      | Shared DTOs: `Signal`, `TradeRecord`, `OpenPosition`, `RiskStatus`, `RuntimeConfig`, `BotStatus`, `Alert`, `PriceSnapshot`, `ScannedMarket`, `ParsedOrderbook`, etc. |
+| `src/firestore-persistence.ts`      | All Firestore CRUD: bot state, risk, config, signals, trades, positions, alerts, price history, peak ROI.                                                            |
+| `src/kalshi-client.ts`              | Singleton Kalshi SDK configuration (`MarketApi`, `OrdersApi`, `PortfolioApi`).                                                                                       |
+| `src/coinbase-service.ts`           | Optional Coinbase Advanced Trade REST: spot bid/ask, 1m candles, ATR and momentum per Kalshi asset prefix (`trading-engine` → `spotDataMap`).                        |
+| `src/kalshi-response-validation.ts` | Runtime guards on Kalshi JSON responses — validates market, orderbook, and list responses.                                                                           |
+| `src/logger.ts`                     | Thin wrapper around `firebase-functions/logger` with component prefix.                                                                                               |
 
 ---
 
 ## Firestore Data Model
 
-| Collection | Document | Shape | Notes |
-|------------|----------|-------|-------|
-| `bot` | `state` | `PersistedState` | `paused`, `dailyNetRealizedPnl`, `lastResetDate`, `paperBalance`, `enabledStrategies`, `scanCount`, `lastScanAt`, `startedAt` |
-| `bot` | `risk` | `RiskStatus` | Snapshot refreshed each cycle |
-| `bot` | `config` | `RuntimeConfig` | Denormalized tunables for dashboard display |
-| `bot` | `signals` | `{ signals, scannedMarkets }` | Latest cycle's signals and all scanned markets |
-| `trades` | `{uuid}` | `TradeRecord` | One doc per trade; queried `orderBy("createdAt", "desc")` |
-| `positions` | `{ticker}` | `OpenPosition` | One doc per open market ticker |
-| `alerts` | `{uuid}` | `Alert` | Severity-tagged messages |
-| `priceHistory` | `{ticker}` | `{ snapshots[] }` | Last 20 price snapshots; also stores `peakRoiPct` for trailing exits |
+| Collection     | Document   | Shape                         | Notes                                                                                                                                                                                     |
+| -------------- | ---------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bot`          | `state`    | `PersistedState`              | `paused`, `dailyNetRealizedPnl`, `lastResetDate`, `paperBalance`, `enabledStrategies`, `scanCount`, `lastScanAt`, `startedAt`                                                             |
+| `bot`          | `risk`     | `RiskStatus`                  | Snapshot refreshed each cycle                                                                                                                                                             |
+| `bot`          | `config`   | `RuntimeConfig`               | Denormalized tunables for dashboard display                                                                                                                                               |
+| `bot`          | `signals`  | `{ signals, scannedMarkets }` | Latest cycle's signals and all scanned markets                                                                                                                                            |
+| `trades`       | `{uuid}`   | `TradeRecord`                 | One doc per trade; queried `orderBy("createdAt", "desc")`. A **hedge** leg creates a second doc (`strategy: "hedge"`) for the same ticker while one `positions/{ticker}` holds both legs. |
+| `positions`    | `{ticker}` | `OpenPosition`                | One doc per open market ticker                                                                                                                                                            |
+| `alerts`       | `{uuid}`   | `Alert`                       | Severity-tagged messages                                                                                                                                                                  |
+| `priceHistory` | `{ticker}` | `{ snapshots[] }`             | Last 20 price snapshots; also stores `peakRoiPct` for trailing exits                                                                                                                      |
 
 ---
 
@@ -134,17 +138,19 @@ is not used for execution — only the strategy system drives orders.
 ### 6. Strategy Execution
 
 `StrategyRegistry.evaluate()` runs enabled strategies (currently only
-`custom`). The custom strategy generates directional signals based on:
+`custom`). Inputs include `spotDataMap` when Coinbase is enabled (see
+`docs/STRATEGY.md`). The custom strategy:
 
-- **Opening snipe**: On first snapshot, buy the dominant side if price
-  dominance exceeds threshold
-- **Trend following**: After `minSnapshots` of price history, enter if
-  `upStrength` or `downStrength` exceeds `minTrendStrength`
-- **Favorite mode**: Optionally always buy the book favorite with cooldown
+- Applies spread, depth, displacement, time-to-close, and optional spot
+  confirmation filters
+- Computes an **EV-based edge** from adjusted win probability (book mid,
+  depth, trend strength, optional spot/strike terms)
+- Optionally uses **opening snipe** or **always-open-favorite** paths when enabled
+- Emits directional signals with `suggestedPositionSize` (conviction + ATR scaling)
 
 Each signal includes `tradeMode: "directional"`, `side: "yes" | "no"`,
-computed edge %, and entry price validation against `minEntryImpliedAsk`
-/ `maxEntryImpliedAsk`.
+`edgePct`, `entryReason`, and entry price bounds (`minEntryImpliedAsk` /
+`maxEntryImpliedAsk`).
 
 ### 7. Order Execution
 
@@ -158,23 +164,39 @@ Paper mode simulates execution with synthetic order IDs.
 
 ### 8. Exit Monitoring
 
-`checkExits()` evaluates directional positions:
+`checkExits()` evaluates positions that are **directional only** (exactly one
+of YES or NO has contracts). **Late-game hedge**: when a **reversal** would
+trigger, the market is within `hedgeMaxMinutesToClose`, the position is
+losing, and hedging is enabled, the monitor may place a **FOK buy on the
+opposite side** sized to recover sunk cost (scaled by `hedgeSizeMultiplier`)
+instead of selling. On success, the position is updated in Firestore and
+skipped on future exit passes until settlement. If the hedge does not fill,
+the normal **reversal** sell path runs.
 
-| Reason | Condition |
-|--------|-----------|
-| **Time** | Market closes within `closeDeadlineMinutes` |
-| **Reversal** | Trend flips against held side (configurable strength threshold) |
-| **Stop-loss** | Unrealized loss exceeds `stopLossPct` |
+| Reason            | Condition                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| **Time**          | Market closes within `closeDeadlineMinutes`                                                    |
+| **Reversal**      | Trend flips against held side (after hedge attempt if applicable)                              |
+| **Stop-loss**     | Unrealized loss exceeds `stopLossPct`                                                          |
 | **Trailing stop** | ROI drops `trailingGivebackProfitPctPoints` from peak (armed after `trailingMinPeakProfitPct`) |
-| **Take-profit** | ROI exceeds `minProfitPct` (optionally with declining snapshots confirmation) |
+| **Take-profit**   | ROI exceeds `minProfitPct` (optionally with declining snapshots confirmation)                  |
 
 ### 9. Settlement
 
 `checkSettlements()` queries Kalshi for each open position's market status.
 Markets marked `finalized`, `determined`, or with a non-empty `result` are
-treated as settled. P&L is computed from contract counts and entry cost,
-the trade is updated, the position is deleted, and `recordSettlement()`
-adjusts daily P&L and paper balance.
+treated as settled. P&L is **position-level**:
+
+- `yes` result: `yesContracts * $1 - totalCost`
+- `no` result: `noContracts * $1 - totalCost`
+
+`totalCost` includes every leg (original entry plus any hedge buy). **All**
+open `trades` documents for that ticker are marked `settled`; when there is
+only one open trade, its `pnl` field is set to that aggregate P&L. When
+multiple open trades exist (e.g. original + hedge), each is closed but
+`pnl` is left `null` on those rows — the meaningful number is the single
+alert and `recordSettlement()` call using the position P&L. The position
+document is then deleted.
 
 ---
 
@@ -207,101 +229,126 @@ are defined in `src/config.ts`.
 
 ### Credentials
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `KALSHI_API_KEY` | *(required)* | Kalshi API key ID |
-| `KALSHI_PRIVATE_KEY_PEM` | *(optional)* | RSA private key for auth |
-| `KALSHI_BASE_URL` | `https://api.elections.kalshi.com/trade-api/v2` | Kalshi API base URL |
+| Variable                 | Default                                         | Description              |
+| ------------------------ | ----------------------------------------------- | ------------------------ |
+| `KALSHI_API_KEY`         | _(required)_                                    | Kalshi API key ID        |
+| `KALSHI_PRIVATE_KEY_PEM` | _(optional)_                                    | RSA private key for auth |
+| `KALSHI_BASE_URL`        | `https://api.elections.kalshi.com/trade-api/v2` | Kalshi API base URL      |
 
 ### Risk Management
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `MAX_POSITION_SIZE` | `50` | Max $ per position leg |
-| `MAX_OPEN_POSITIONS` | `7` | Max concurrent open positions |
-| `DAILY_LOSS_LIMIT` | `10000` | Daily realized loss limit ($) |
+| Variable              | Default | Description                        |
+| --------------------- | ------- | ---------------------------------- |
+| `MAX_POSITION_SIZE`   | `50`    | Max $ per position leg             |
+| `MAX_OPEN_POSITIONS`  | `7`     | Max concurrent open positions      |
+| `DAILY_LOSS_LIMIT`    | `10000` | Daily realized loss limit ($)      |
 | `TOTAL_CAPITAL_LIMIT` | `10000` | Total capital deployment limit ($) |
 
 ### Paper Trading
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `PAPER_TRADE` | `false` | Enable paper trading mode |
+| Variable                | Default | Description                |
+| ----------------------- | ------- | -------------------------- |
+| `PAPER_TRADE`           | `false` | Enable paper trading mode  |
 | `PAPER_INITIAL_BALANCE` | `10000` | Starting paper balance ($) |
 
 ### Entry Filters
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `MIN_EDGE_PCT` | `10` | Minimum arb/scan edge % (raised from 3.5 based on trade analysis) |
-| `MIN_VOLUME` | `25000` | Minimum market contract volume |
-| `MIN_MINUTES_AFTER_OPEN` | `3` | Wait N minutes after market opens before entering |
-| `MIN_MINUTES_BEFORE_CLOSE` | `7` | Do not enter if fewer than N minutes until close |
-| `MAX_MINUTES_TO_CLOSE` | `15` | Do not enter if more than N minutes until close (0 = no limit) |
-| `MIN_LEG_IMPLIED_ASK` | `0.55` | Both implied asks must be ≥ this (filters cheap-tail risk) |
+| Variable                   | Default | Description                                                       |
+| -------------------------- | ------- | ----------------------------------------------------------------- |
+| `MIN_EDGE_PCT`             | `10`    | Minimum arb/scan edge % (raised from 3.5 based on trade analysis) |
+| `MIN_VOLUME`               | `25000` | Minimum market contract volume                                    |
+| `MIN_MINUTES_AFTER_OPEN`   | `5`     | Wait N minutes after market opens before entering                 |
+| `MIN_MINUTES_BEFORE_CLOSE` | `2`     | Do not enter if fewer than N minutes until close                  |
+| `MAX_MINUTES_TO_CLOSE`     | `15`    | Do not enter if more than N minutes until close (0 = no limit)    |
+| `MIN_LEG_IMPLIED_ASK`      | `0.55`  | Both implied asks must be ≥ this (filters cheap-tail risk)        |
 
 ### Momentum / Custom Strategy
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `MOMENTUM_MIN_EDGE_PCT` | `10` | Minimum edge for momentum signals |
-| `MOMENTUM_MIN_ENTRY_IMPLIED_ASK` | `0.55` | Minimum entry price for directional trades |
-| `MOMENTUM_MAX_ENTRY_IMPLIED_ASK` | `0.88` | Maximum entry price for directional trades |
-| `MOMENTUM_MIN_SNAPSHOTS` | `5` | Snapshots needed before trend signal |
-| `MOMENTUM_MIN_TREND_STRENGTH` | `0.6` | Trend strength threshold (0–1) |
-| `MOMENTUM_MIN_PRICE_MOVE` | `0.001` | Minimum price delta to count as a move |
-| `MOMENTUM_MIN_COUNTERPARTY_DEPTH` | `12` | Minimum contracts on the other side |
-| `MOMENTUM_OPENING_SNIPE_ENABLED` | `true` | Enable opening snipe on first snapshot |
-| `MOMENTUM_OPENING_MIN_DOMINANCE` | `0.02` | Min price dominance for snipe |
-| `MOMENTUM_ALWAYS_OPEN_FAVORITE` | `false` | Always buy the dominant side |
-| `MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS` | `8000` | Cooldown between favorite retries per ticker |
+| Variable                              | Default  | Description                                            |
+| ------------------------------------- | -------- | ------------------------------------------------------ |
+| `MOMENTUM_MIN_EDGE_PCT`               | `3`      | Minimum EV edge % for directional signals              |
+| `MOMENTUM_MIN_ENTRY_IMPLIED_ASK`      | `0.55`   | Minimum entry price for directional trades             |
+| `MOMENTUM_MAX_ENTRY_IMPLIED_ASK`      | `0.88`   | Maximum entry price for directional trades             |
+| `MOMENTUM_MIN_SNAPSHOTS`              | `5`      | Snapshots needed before trend signal                   |
+| `MOMENTUM_MIN_TREND_STRENGTH`         | `0.6`    | Trend strength threshold (0–1)                         |
+| `MOMENTUM_MIN_PRICE_MOVE`             | `0.001`  | Minimum price delta to count as a move                 |
+| `MOMENTUM_MIN_COUNTERPARTY_DEPTH`     | `12`     | Minimum contracts on the other side                    |
+| `MOMENTUM_MAX_SPREAD`                 | `0.06`   | Skip if YES/NO implied spread too wide                 |
+| `MOMENTUM_DEPTH_WEIGHT`               | `0.05`   | Book depth asymmetry weight in EV model                |
+| `MOMENTUM_MIN_DISPLACEMENT`           | `0.01`   | Min net price displacement over trend window           |
+| `MOMENTUM_PROB_BOOST_PER_STRENGTH`    | `0.15`   | Per-unit trend strength → probability shift            |
+| `MOMENTUM_MIN_POSITION_SIZE`          | `20`     | Floor for conviction-based position sizing ($)         |
+| `MOMENTUM_LOSS_COOLDOWN_MS`           | `120000` | Cooldown after a loss per asset prefix (ms)            |
+| `MOMENTUM_OPENING_SNIPE_ENABLED`      | `false`  | Opening snipe on first snapshot                        |
+| `MOMENTUM_OPENING_MIN_DOMINANCE`      | `0.02`   | Min price dominance for snipe / favorite path          |
+| `MOMENTUM_ALWAYS_OPEN_FAVORITE`       | `false`  | Always buy the dominant side (with cooldown)           |
+| `MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS` | `8000`   | Cooldown between favorite retries per ticker           |
+| `MOMENTUM_LOOSE_LISTING_FILTER`       | `true`   | Looser volume gate for listings                        |
+| `MOMENTUM_SPOT_DISTANCE_WEIGHT`       | `0.1`    | Strike-distance term (needs Coinbase + `floor_strike`) |
+| `MOMENTUM_SPOT_MOMENTUM_WEIGHT`       | `0.05`   | Spot momentum alignment term                           |
+| `MOMENTUM_ATR_MAX_SKIP_MULTIPLE`      | `0`      | Skip entry if relative ATR too high (0 = off)          |
+| `MOMENTUM_SPOT_CONFIRMATION_REQUIRED` | `false`  | Require spot momentum sign to match side               |
 
 ### Exit Rules
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `EXIT_MONITOR_ENABLED` | `true` | Enable exit monitoring |
-| `EXIT_MIN_PROFIT_PCT` | `1.5` | Take-profit threshold (%) |
-| `EXIT_TP_DECLINING_SNAPSHOTS` | `10` | Consecutive declining snapshots to confirm take-profit |
-| `EXIT_TRAIL_GIVEBACK_PCT_POINTS` | `5` | Trailing stop giveback from peak (percentage points) |
-| `EXIT_TRAIL_MIN_PEAK_PROFIT_PCT` | `2` | Minimum peak ROI to arm trailing stop (%) |
-| `EXIT_STOP_LOSS_PCT` | `18` | Stop-loss threshold (%) |
-| `EXIT_CLOSE_DEADLINE_MINUTES` | `3` | Force exit N minutes before market close |
-| `EXIT_REVERSAL_EXIT_ENABLED` | `true` | Enable trend reversal exits |
-| `EXIT_REVERSAL_MIN_SNAPSHOTS` | `5` | Snapshots for reversal detection |
-| `EXIT_REVERSAL_TREND_STRENGTH` | `0.62` | Reversal trend strength threshold |
+| Variable                          | Default | Description                                                   |
+| --------------------------------- | ------- | ------------------------------------------------------------- |
+| `EXIT_MONITOR_ENABLED`            | `true`  | Enable exit monitoring                                        |
+| `EXIT_MIN_PROFIT_PCT`             | `1.5`   | Take-profit threshold (%)                                     |
+| `EXIT_TP_DECLINING_SNAPSHOTS`     | `4`     | Consecutive declining snapshots to confirm take-profit        |
+| `EXIT_TRAIL_GIVEBACK_PCT_POINTS`  | `5`     | Trailing stop giveback from peak (percentage points)          |
+| `EXIT_TRAIL_MIN_PEAK_PROFIT_PCT`  | `2`     | Minimum peak ROI to arm trailing stop (%)                     |
+| `EXIT_STOP_LOSS_PCT`              | `18`    | Stop-loss threshold (%)                                       |
+| `EXIT_CLOSE_DEADLINE_MINUTES`     | `3`     | Force exit N minutes before market close                      |
+| `EXIT_REVERSAL_EXIT_ENABLED`      | `true`  | Enable trend reversal exits                                   |
+| `EXIT_REVERSAL_MIN_SNAPSHOTS`     | `5`     | Snapshots for reversal detection                              |
+| `EXIT_REVERSAL_TREND_STRENGTH`    | `0.62`  | Reversal trend strength threshold                             |
+| `EXIT_HEDGE_ENABLED`              | `true`  | On reversal near close, try opposite-side buy instead of sell |
+| `EXIT_HEDGE_MAX_MINUTES_TO_CLOSE` | `5`     | Hedge only when market closes within this many minutes        |
+| `EXIT_HEDGE_SIZE_MULTIPLIER`      | `1.5`   | Scale hedge size above break-even contracts                   |
+
+### Coinbase (optional spot data)
+
+| Variable              | Default                 | Description               |
+| --------------------- | ----------------------- | ------------------------- |
+| `COINBASE_API_KEY`    | _(empty)_               | Advanced Trade API key    |
+| `COINBASE_API_SECRET` | _(empty)_               | Advanced Trade API secret |
+| `COINBASE_ENABLED`    | `true` if both keys set | Master switch             |
 
 ### Market Filters
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `CRYPTO_ONLY` | `true` | Only trade crypto markets |
-| `CRYPTO_15M_ONLY` | `true` | Only 15-minute crypto markets |
-| `CRYPTO_INTRADAY_ONLY` | `true` | Only intraday events |
-| `CRYPTO_EXCLUDE_TICKER_PREFIXES` | `KXHYPE` | Comma-separated ticker prefixes to skip |
-| `CRYPTO_EXCLUDE_EVENT_PREFIXES` | `KXSOLAR` | Comma-separated event prefixes to skip |
-| `CRYPTO_EVENT_PREFIXES` | `KXBTC,KXETH,...` | Allowed crypto event prefixes |
+| Variable                         | Default           | Description                             |
+| -------------------------------- | ----------------- | --------------------------------------- |
+| `CRYPTO_ONLY`                    | `true`            | Only trade crypto markets               |
+| `CRYPTO_15M_ONLY`                | `true`            | Only 15-minute crypto markets           |
+| `CRYPTO_INTRADAY_ONLY`           | `true`            | Only intraday events                    |
+| `CRYPTO_EXCLUDE_TICKER_PREFIXES` | `KXHYPE`          | Comma-separated ticker prefixes to skip |
+| `CRYPTO_EXCLUDE_EVENT_PREFIXES`  | `KXSOLAR`         | Comma-separated event prefixes to skip  |
+| `CRYPTO_EVENT_PREFIXES`          | `KXBTC,KXETH,...` | Allowed crypto event prefixes           |
 
 ### Operational
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `SCAN_INTERVAL_MS` | `10000` | Delay between inner cycle iterations (ms) |
-| `ORDERBOOK_MIN_INTERVAL_MS` | `120` | Minimum ms between orderbook API calls |
-| `ORDERBOOK_MAX_RETRIES` | `12` | Max retries on 429 |
-| `ORDERBOOK_RETRY_BASE_MS` | `500` | Base delay for exponential backoff |
+| Variable                    | Default | Description                               |
+| --------------------------- | ------- | ----------------------------------------- |
+| `SCAN_INTERVAL_MS`          | `10000` | Delay between inner cycle iterations (ms) |
+| `ORDERBOOK_MIN_INTERVAL_MS` | `120`   | Minimum ms between orderbook API calls    |
+| `ORDERBOOK_MAX_RETRIES`     | `12`    | Max retries on 429                        |
+| `ORDERBOOK_RETRY_BASE_MS`   | `500`   | Base delay for exponential backoff        |
+
+`prunePriceHistoryDaily` is not env-configured; schedule is fixed in
+`src/index.ts` (1:10 PM `America/New_York`). See `prunePriceHistoryToEasternToday` in `firestore-persistence.ts`.
 
 ---
 
 ## Scripts
 
-| Command | Description |
-|---------|-------------|
-| `npm run build` | Compile TypeScript (`src/` → `lib/`) |
-| `npm run build:watch` | Watch mode compilation |
-| `npm run serve` | Build + start Firebase emulators (functions only) |
-| `npm run deploy` | Deploy Cloud Functions to Firebase |
-| `npm run logs` | Stream Cloud Functions logs |
+| Command                  | Description                                                                               |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| `npm run build`          | Compile TypeScript (`src/` → `lib/`)                                                      |
+| `npm run build:watch`    | Watch mode compilation                                                                    |
+| `npm run serve`          | Build + start Firebase emulators (functions only)                                         |
+| `npm run deploy`         | Deploy Cloud Functions to Firebase                                                        |
+| `npm run logs`           | Stream Cloud Functions logs                                                               |
 | `npm run analyze:trades` | Build + run trade analysis report (reads Firestore, writes `reports/trade-analysis.json`) |
 
 ---
@@ -322,14 +369,15 @@ calculations and P&L tracking.
 
 ## Adding a New Strategy
 
-1. Create `src/strategies/my-strategy.ts` implementing the `Strategy` interface:
+1. Create `src/strategies/my-strategy.ts` implementing the `Strategy` interface
+   from `strategies/types.ts` (`evaluate(ctx: StrategyContext)`).
    ```typescript
    export const myStrategy: Strategy = {
      id: "my_strategy",
      name: "My Strategy",
      description: "...",
-     evaluate(candidates, openPositions, priceHistoryMap) {
-       // Return StrategySignal[]
+     evaluate(ctx: StrategyContext) {
+       // Return StrategySignal[] — ctx includes spotDataMap, recentTrades, etc.
      },
    };
    ```

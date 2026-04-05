@@ -14,9 +14,13 @@ flowchart TD
     Coinbase --> Registry[StrategyRegistry.evaluate]
     History --> Registry
     Registry --> Exec[executeTrade FOK]
-    Exec --> Exits[checkExits directional]
+    Exec --> Exits[checkExits single-sided → FOK sell or late-game hedge buy]
     Exits --> Settle[checkSettlements]
 ```
+
+Inside **checkExits**, a losing **reversal** near expiry may place a **hedge**
+(opposite-side FOK buy) instead of a sell; the position then holds both legs
+until **Settle**.
 
 - **Cycle interval**: `SCAN_INTERVAL_MS` (default 10,000 ms).
 - **Strategy context** (`strategies/types.ts`): each strategy receives `candidates`, `openPositions`, `priceHistoryMap`, `recentTrades`, and `spotDataMap` (empty map when Coinbase is off or fetch failed).
@@ -29,14 +33,14 @@ Every scan cycle, each candidate market must pass the gates below. The custom st
 
 ### 1.1 Market Discovery (`scanner.ts`)
 
-| Gate | Config | Default | Rule |
-|------|--------|---------|------|
-| Crypto filter | `CRYPTO_ONLY`, `CRYPTO_EVENT_PREFIXES` | `true`, `[KXBTC, KXETH, ...]` | Ticker or event must match an allowed prefix |
-| Exclude prefixes | `CRYPTO_EXCLUDE_TICKER_PREFIXES` | `[KXHYPE]` | Drop tickers starting with these |
-| Intraday/15M only | `CRYPTO_INTRADAY_ONLY`, `CRYPTO_15M_ONLY` | `true`, `true` | Skip daily-resolution crypto markets |
-| Close-time window | `SHORT_TERM_MIN_CLOSE_MINUTES`, `SHORT_TERM_MAX_CLOSE_HOURS` | `5 min`, `12 h` | Market must close between 5 min and 12 h from now |
-| Binary + volume | `MIN_VOLUME` or `MIN_VOLUME_15M` | `25000` | `market_type === "binary"` and contract volume above threshold |
-| Loose listing mode | `MOMENTUM_LOOSE_LISTING_FILTER` | `true` | When enabled, skips strict volume check (binary only + optional `MOMENTUM_MIN_LISTING_VOLUME`) |
+| Gate               | Config                                                       | Default                       | Rule                                                                                           |
+| ------------------ | ------------------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| Crypto filter      | `CRYPTO_ONLY`, `CRYPTO_EVENT_PREFIXES`                       | `true`, `[KXBTC, KXETH, ...]` | Ticker or event must match an allowed prefix                                                   |
+| Exclude prefixes   | `CRYPTO_EXCLUDE_TICKER_PREFIXES`                             | `[KXHYPE]`                    | Drop tickers starting with these                                                               |
+| Intraday/15M only  | `CRYPTO_INTRADAY_ONLY`, `CRYPTO_15M_ONLY`                    | `true`, `true`                | Skip daily-resolution crypto markets                                                           |
+| Close-time window  | `SHORT_TERM_MIN_CLOSE_MINUTES`, `SHORT_TERM_MAX_CLOSE_HOURS` | `5 min`, `12 h`               | Market must close between 5 min and 12 h from now                                              |
+| Binary + volume    | `MIN_VOLUME` or `MIN_VOLUME_15M`                             | `25000`                       | `market_type === "binary"` and contract volume above threshold                                 |
+| Loose listing mode | `MOMENTUM_LOOSE_LISTING_FILTER`                              | `true`                        | When enabled, skips strict volume check (binary only + optional `MOMENTUM_MIN_LISTING_VOLUME`) |
 
 Orderbooks are fetched with throttling (`ORDERBOOK_MIN_INTERVAL_MS`, default 120 ms).
 
@@ -51,7 +55,9 @@ When `COINBASE_ENABLED` is true (defaults to true only if both `COINBASE_API_KEY
 3. Each prefix gets a `SpotSnapshot` in `types.ts`:
 
 ```typescript
-{ spotPrice, atr, spotMomentumPct, fetchedAt }
+{
+  (spotPrice, atr, spotMomentumPct, fetchedAt);
+}
 ```
 
 - **ATR**: average true range over consecutive 1m candles (classic TR: max of range, |high−prevClose|, |low−prevClose|).
@@ -67,14 +73,14 @@ Each candidate with a valid two-sided orderbook enters the loop.
 
 #### Pre-trend filters
 
-| Gate | Config | Default | Log counter |
-|------|--------|---------|-------------|
-| Missing book | — | — | `skipped.noBook` |
-| Already open | — | — | `skipped.open` |
-| Eligible for trading | `MIN_MINUTES_AFTER_OPEN` | `3` | `skipped.ineligible` |
-| Time-to-close | `MIN_MINUTES_BEFORE_CLOSE`, `MAX_MINUTES_TO_CLOSE` | `7`, `15` | `skipped.ttc` |
-| Loss cooldown | `MOMENTUM_LOSS_COOLDOWN_MS` | `120000` | `skipped.cooldown` |
-| Spread | `MOMENTUM_MAX_SPREAD` | `0.06` | `skipped.spread` |
+| Gate                 | Config                                             | Default   | Log counter          |
+| -------------------- | -------------------------------------------------- | --------- | -------------------- |
+| Missing book         | —                                                  | —         | `skipped.noBook`     |
+| Already open         | —                                                  | —         | `skipped.open`       |
+| Eligible for trading | `MIN_MINUTES_AFTER_OPEN`                           | `5`       | `skipped.ineligible` |
+| Time-to-close        | `MIN_MINUTES_BEFORE_CLOSE`, `MAX_MINUTES_TO_CLOSE` | `3`, `15` | `skipped.ttc`        |
+| Loss cooldown        | `MOMENTUM_LOSS_COOLDOWN_MS`                        | `120000`  | `skipped.cooldown`   |
+| Spread               | `MOMENTUM_MAX_SPREAD`                              | `0.06`    | `skipped.spread`     |
 
 #### Optional ATR skip
 
@@ -97,13 +103,13 @@ Counter: `skipped.atrSkip`. Default multiple is `0` (disabled).
 
 Counters: `evaluated` increments for candidates that reach the trend logic.
 
-| Gate | Config | Default | Counter |
-|------|--------|---------|---------|
-| Enough history | `MOMENTUM_MIN_SNAPSHOTS` | `5` | `skipped.noTrend` |
-| Displacement | `MOMENTUM_MIN_DISPLACEMENT` | `0.01` | `skipped.lowDisp` |
-| Direction strength | `MOMENTUM_MIN_TREND_STRENGTH` | `0.6` | `skipped.noDirection` |
-| Displacement agrees with side | — | — | `skipped.dirDispMismatch` |
-| Spot vs Kalshi (optional) | `MOMENTUM_SPOT_CONFIRMATION_REQUIRED` | `false` | `skipped.spotConfirm` |
+| Gate                          | Config                                | Default | Counter                   |
+| ----------------------------- | ------------------------------------- | ------- | ------------------------- |
+| Enough history                | `MOMENTUM_MIN_SNAPSHOTS`              | `5`     | `skipped.noTrend`         |
+| Displacement                  | `MOMENTUM_MIN_DISPLACEMENT`           | `0.01`  | `skipped.lowDisp`         |
+| Direction strength            | `MOMENTUM_MIN_TREND_STRENGTH`         | `0.6`   | `skipped.noDirection`     |
+| Displacement agrees with side | —                                     | —       | `skipped.dirDispMismatch` |
+| Spot vs Kalshi (optional)     | `MOMENTUM_SPOT_CONFIRMATION_REQUIRED` | `false` | `skipped.spotConfirm`     |
 
 Spot confirmation: when enabled and `spotMomentumPct ≠ 0`, require `sign(spotMomentum)` to match the chosen side (YES if momentum > 0, NO if < 0).
 
@@ -154,11 +160,11 @@ Minimum edge: `MOMENTUM_MIN_EDGE_PCT` (default 3). Failures increment `skipped.l
 
 #### Final build filters (`buildDirectionalSignal`)
 
-| Check | Config | Default |
-|-------|--------|---------|
-| Buy price range | `MOMENTUM_MIN_ENTRY_IMPLIED_ASK`, `MOMENTUM_MAX_ENTRY_IMPLIED_ASK` | `0.55`, `0.88` |
-| Counterparty depth | `MOMENTUM_MIN_COUNTERPARTY_DEPTH` | `12` |
-| Spread | `MOMENTUM_MAX_SPREAD` | `0.06` |
+| Check              | Config                                                             | Default        |
+| ------------------ | ------------------------------------------------------------------ | -------------- |
+| Buy price range    | `MOMENTUM_MIN_ENTRY_IMPLIED_ASK`, `MOMENTUM_MAX_ENTRY_IMPLIED_ASK` | `0.55`, `0.88` |
+| Counterparty depth | `MOMENTUM_MIN_COUNTERPARTY_DEPTH`                                  | `12`           |
+| Spread             | `MOMENTUM_MAX_SPREAD`                                              | `0.06`         |
 
 Failures increment `skipped.buildFail`.
 
@@ -197,7 +203,10 @@ Each cycle logs: `Evaluated X/Y candidates → N signals` plus the `skipped` obj
 
 ## 2. Exit Logic (How We Sell)
 
-Controlled by `EXIT_MONITOR_ENABLED` (default `true`). Only **directional** positions (YES xor NO) are monitored (`exit-monitor.ts`).
+Controlled by `EXIT_MONITOR_ENABLED` (default `true`). Only **single-sided**
+positions (YES xor NO contracts) are monitored (`exit-monitor.ts`). If both
+sides have contracts after a **hedge**, the position is no longer directional;
+it is held until **settlement** (no further exit sells from this loop).
 
 ### 2.1 ROI calculation
 
@@ -211,17 +220,55 @@ netProfitPct            = (netProfitPerContract / costPerContract) * 100
 
 Peak ROI per ticker is stored in Firestore (`priceHistory` doc merge) and updated each check.
 
-### 2.2 Exit conditions (priority order)
+### 2.2 Exit conditions (evaluation order in `checkExits`)
 
-| Priority | Condition | Config | Default |
-|----------|-----------|--------|---------|
-| 1 | **Time exit** | `EXIT_CLOSE_DEADLINE_MINUTES` | `3` |
-| 2 | **Reversal** (optional) | `EXIT_REVERSAL_TREND_STRENGTH`, `EXIT_REVERSAL_MIN_SNAPSHOTS` | `0.62`, `5` |
-| 3 | **Stop loss** | `EXIT_STOP_LOSS_PCT` | `18` |
-| 4 | **Trailing stop** | `EXIT_TRAIL_MIN_PEAK_PROFIT_PCT`, `EXIT_TRAIL_GIVEBACK_PCT_POINTS` | `2`, `5` |
-| 5 | **Take profit** | `EXIT_MIN_PROFIT_PCT`, `EXIT_TP_DECLINING_SNAPSHOTS` | `1.5`, `4` |
+Each check runs only if no exit reason is set yet (except reversal, which has a hedge side-path).
+
+| Step | Condition                  | Config                                                                                      | Default             |
+| ---- | -------------------------- | ------------------------------------------------------------------------------------------- | ------------------- |
+| 1    | **Time exit** (force sell) | `EXIT_CLOSE_DEADLINE_MINUTES`                                                               | `3`                 |
+| 2    | **Reversal**               | `EXIT_REVERSAL_EXIT_ENABLED`, `EXIT_REVERSAL_TREND_STRENGTH`, `EXIT_REVERSAL_MIN_SNAPSHOTS` | `true`, `0.62`, `5` |
+| 3    | **Stop loss**              | `EXIT_STOP_LOSS_PCT`                                                                        | `18`                |
+| 4    | **Trailing stop**          | `EXIT_TRAIL_MIN_PEAK_PROFIT_PCT`, `EXIT_TRAIL_GIVEBACK_PCT_POINTS`                          | `2`, `5`            |
+| 5    | **Take profit**            | `EXIT_MIN_PROFIT_PCT`, `EXIT_TP_DECLINING_SNAPSHOTS`                                        | `1.5`, `4`          |
 
 Reversal uses the same `impliedYesTrendStrength` helper as entries, with `MOMENTUM_MIN_PRICE_MOVE` for step detection.
+
+### 2.3 Late-game hedge (inside reversal branch)
+
+When reversal would fire **and** all of the following hold:
+
+- `EXIT_HEDGE_ENABLED` (default `true`)
+- `marketCloseAt` is within `EXIT_HEDGE_MAX_MINUTES_TO_CLOSE` (default `5`) — same “minutes until close” semantics as `isWithinCloseDeadline`
+- `netProfitPct < 0` (unrealized loss on the held leg)
+- Position is still single-sided (not already hedged)
+
+the bot attempts a **FOK buy on the opposite side** instead of selling the
+losing leg:
+
+- **Implied buy price** uses the complementary best bid: buying YES uses
+  `1 − bestNoBid`, buying NO uses `1 − bestYesBid` (crossing from the other
+  leg’s book).
+- **Break-even contracts**: `ceil(totalCost / (1 − buyPrice − takerFee))` so
+  that, if the hedge side wins at settlement, gross payout can cover all
+  sunk cost including the new leg.
+- **Target size**: that count × `EXIT_HEDGE_SIZE_MULTIPLIER` (default `1.5`).
+- **Gates**: `RiskManager.canTrade`, and counterparty depth on the reference
+  bid must cover `targetContracts`.
+
+On fill: `savePosition` merges contracts and `totalCost`, `saveTrade` records
+`strategy: "hedge"` with an explanatory `entryReason`, and the loop
+`continue`s (no sell). On miss: falls through to ordinary reversal **sell**.
+
+### 2.4 Settlement after a hedge
+
+`checkSettlements` computes one P&L for the **position**:
+
+- YES settles: `yesContracts × $1 − totalCost`
+- NO settles: `noContracts × $1 − totalCost`
+
+All open trade rows for that ticker are marked settled; if there is more than
+one open trade (original + hedge), aggregate P&L is stored only on the single-trade case — see `docs/BACKEND.md` §9.
 
 ---
 
@@ -236,6 +283,7 @@ Reversal uses the same `impliedYesTrendStrength` helper as entries, with `MOMENT
 
 ### 3.2 Still important limitations
 
+- **Hedge risk**: If the market settles back on your **original** side after you hedged, you pay for both legs and can lose more than an early exit. Hedge also consumes extra capital and is skipped when risk or depth checks fail.
 - **Strike data**: Spot edge terms apply only when Kalshi returns a usable `floor_strike`. Markets without it run Kalshi-only EV (aside from ATR sizing if spot exists).
 - **Short Kalshi window**: Five snapshots (~50 s) remains noisy; Coinbase adds a separate 1m window but does not replace the need for longer Kalshi history if you want smoother filters.
 - **No regime classifier**: Still trend-following only; no explicit ranging vs trending mode.
@@ -246,20 +294,30 @@ Reversal uses the same `impliedYesTrendStrength` helper as entries, with `MOMENT
 
 ## 4. Coinbase configuration reference
 
-| Env / config | Role | Default |
-|--------------|------|---------|
-| `COINBASE_API_KEY`, `COINBASE_API_SECRET` | Advanced Trade REST auth | empty |
-| `COINBASE_ENABLED` | Master switch | `true` if both keys set, else `false` |
-| `MOMENTUM_SPOT_DISTANCE_WEIGHT` | Weight on strike-normalized distance | `0.10` |
-| `MOMENTUM_SPOT_MOMENTUM_WEIGHT` | Weight when spot momentum aligns with side | `0.05` |
-| `MOMENTUM_ATR_MAX_SKIP_MULTIPLE` | Skip if relative ATR too high vs min ask | `0` (off) |
-| `MOMENTUM_SPOT_CONFIRMATION_REQUIRED` | Require spot momentum sign = side | `false` |
+| Env / config                              | Role                                       | Default                               |
+| ----------------------------------------- | ------------------------------------------ | ------------------------------------- |
+| `COINBASE_API_KEY`, `COINBASE_API_SECRET` | Advanced Trade REST auth                   | empty                                 |
+| `COINBASE_ENABLED`                        | Master switch                              | `true` if both keys set, else `false` |
+| `MOMENTUM_SPOT_DISTANCE_WEIGHT`           | Weight on strike-normalized distance       | `0.10`                                |
+| `MOMENTUM_SPOT_MOMENTUM_WEIGHT`           | Weight when spot momentum aligns with side | `0.05`                                |
+| `MOMENTUM_ATR_MAX_SKIP_MULTIPLE`          | Skip if relative ATR too high vs min ask   | `0` (off)                             |
+| `MOMENTUM_SPOT_CONFIRMATION_REQUIRED`     | Require spot momentum sign = side          | `false`                               |
 
 See `functions/.env.example` for commented templates.
 
 ---
 
-## 5. Improving win probability (beyond current code)
+## 5. Exit hedge configuration
+
+| Env / config                      | Default | Role                                                     |
+| --------------------------------- | ------- | -------------------------------------------------------- |
+| `EXIT_HEDGE_ENABLED`              | `true`  | Turn late-game hedge on or off                           |
+| `EXIT_HEDGE_MAX_MINUTES_TO_CLOSE` | `5`     | Only hedge when this close to `marketCloseAt`            |
+| `EXIT_HEDGE_SIZE_MULTIPLIER`      | `1.5`   | Contracts above break-even (aim for recovery vs scratch) |
+
+---
+
+## 6. Improving win probability (beyond current code)
 
 Ideas aligned with the architecture above:
 

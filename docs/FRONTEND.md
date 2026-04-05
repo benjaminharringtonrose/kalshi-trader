@@ -233,6 +233,11 @@ Two tables:
 Includes column headers, status badges (color-coded), and formatted
 currency values. Uses horizontal layout with monospace font for alignment.
 
+The backend may create multiple `TradeRecord` rows per ticker (for example
+`strategy: "custom"` plus `strategy: "hedge"` after a late-game hedge); the
+blotter lists each document. Position-level P&L at settlement is described
+in `docs/BACKEND.md` §9.
+
 ---
 
 ## Types (`lib/types.ts`)

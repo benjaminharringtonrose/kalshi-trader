@@ -15,7 +15,7 @@ Kalshi trading bot built with Firebase Cloud Functions (backend) and Expo (front
 kalshi-trader/
   functions/        # Firebase Cloud Functions (TypeScript)
     src/
-      index.ts      # Function exports (tradingEngine, commandHandler)
+      index.ts      # tradingEngine, prunePriceHistoryDaily, commandHandler
       trading-engine.ts
       scanner.ts
       evaluator.ts
@@ -93,11 +93,11 @@ Set these in `functions/.env` or via Firebase Functions config:
 | `KALSHI_API_KEY` | Yes | - | Kalshi API key ID |
 | `KALSHI_PRIVATE_KEY_PEM` | Yes | - | RSA private key (PEM format) |
 | `PAPER_TRADE` | No | `false` | Enable paper trading mode |
-| `PAPER_INITIAL_BALANCE` | No | `1000` | Starting paper balance |
+| `PAPER_INITIAL_BALANCE` | No | `10000` | Starting paper balance ($) |
 | `MAX_POSITION_SIZE` | No | `50` | Max $ per position leg |
 | `MAX_OPEN_POSITIONS` | No | `7` | Max concurrent positions |
-| `DAILY_LOSS_LIMIT` | No | `50` | Daily realized loss limit |
-| `TOTAL_CAPITAL_LIMIT` | No | `500` | Total capital deployment limit |
+| `DAILY_LOSS_LIMIT` | No | `10000` | Daily realized loss limit ($) |
+| `TOTAL_CAPITAL_LIMIT` | No | `10000` | Total capital deployment limit ($) |
 
 See `functions/.env.example` for the full list.
 
@@ -113,10 +113,17 @@ Runs every 1 minute with 5 internal iterations (~10s apart):
 4. Record price history
 5. Evaluate arb opportunities + run momentum strategy
 6. Execute trades (paper or live FOK orders)
-7. Check exit conditions (trailing stop, stop-loss, reversal, time, take-profit)
-8. Check settlements
+7. Check exit conditions (time, reversal with optional **late-game hedge**, stop-loss, trailing stop, take-profit)
+8. Check settlements (including two-legged positions after a hedge)
 9. Write state, risk, signals to Firestore
 10. Write alerts
+
+### `prunePriceHistoryDaily` (Scheduled)
+
+Runs once per day at **1:10 PM Eastern** (`America/New_York`). Trims each
+`priceHistory/{ticker}` document so only snapshots from the **current Eastern
+calendar day** remain (preserves `peakRoiPct`). Reduces Firestore size for
+short-horizon trading.
 
 ### `commandHandler` (Callable)
 
