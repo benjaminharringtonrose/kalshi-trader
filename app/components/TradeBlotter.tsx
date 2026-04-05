@@ -30,8 +30,8 @@ function formatClose(iso: string | null | undefined): string {
 /** Fixed column widths so header cells line up with row cells. */
 const col = {
   opened: 44,
-  ticker: 108,
-  title: 120,
+  ticker: 42,
+  title: 90,
   close: 72,
   yes: 58,
   no: 58,
