@@ -115,8 +115,19 @@ export async function checkExits(
       const openTrade = trades.find((t) => t.ticker === pos.ticker && t.status === "open");
       let exitReason: ExitReason | null = null;
 
-      if (isWithinCloseDeadline(openTrade?.marketCloseAt, closeDeadlineMin)) {
+      const nearClose = isWithinCloseDeadline(openTrade?.marketCloseAt, closeDeadlineMin);
+      if (nearClose && netProfitPct < 0) {
         exitReason = "time_exit";
+      }
+
+      if (nearClose && !exitReason) {
+        log.info("Winning position near close — riding to settlement", {
+          ticker: pos.ticker,
+          side: holdingSide,
+          netProfitPct: netProfitPct.toFixed(2),
+          peakRoi: peakRoi.toFixed(2),
+        });
+        continue;
       }
 
       if (!exitReason && config.exit.reversalExitEnabled) {
