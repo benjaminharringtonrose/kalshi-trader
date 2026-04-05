@@ -175,7 +175,7 @@ function buildConfig(): Config {
       shortTermOnly: optionalBool("SHORT_TERM_ONLY", true),
       shortTermMaxCloseHours: optionalNum("SHORT_TERM_MAX_CLOSE_HOURS", 12),
       shortTermMinCloseMinutes: optionalNum("SHORT_TERM_MIN_CLOSE_MINUTES", 5),
-      minMinutesAfterOpen: optionalNum("MIN_MINUTES_AFTER_OPEN", 7), // changed from 3 to 7
+      minMinutesAfterOpen: optionalNum("MIN_MINUTES_AFTER_OPEN", 5), // changed from 3 to 5
       coinFlipMaxMidDeviation: optionalNum("COIN_FLIP_MAX_MID_DEVIATION", 0),
       minMinutesBeforeClose: optionalNum("MIN_MINUTES_BEFORE_CLOSE", 2), // changed from 7 to 2
       maxMinutesToClose: optionalNum("MAX_MINUTES_TO_CLOSE", 15),
