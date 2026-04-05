@@ -118,11 +118,11 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
           </View>
         ) : null}
         <Text style={styles.tradeTicker} numberOfLines={2}>
-          {trade.ticker}
+          {trade.ticker.replace(/^KX/, "").replace(/\d.*$/, "")}
         </Text>
       </View>
       <Text style={[styles.cellTitle, { width: col.title }]} numberOfLines={2}>
-        {trade.title || "—"}
+        {(trade.title || "—").replace(/\s*\/\s*[Tt]arget [Pp]rice:\s*TBD/g, "").replace(/[Tt]arget [Pp]rice:\s*/g, "↑")}
       </Text>
       <Text style={[styles.cellMuted, { width: col.close }]} numberOfLines={2}>
         {formatClose(trade.marketCloseAt)}

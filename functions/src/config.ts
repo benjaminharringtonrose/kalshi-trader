@@ -231,7 +231,7 @@ function buildConfig(): Config {
       ),
       trailingGivebackProfitPctPoints: optionalNum(
         "EXIT_TRAIL_GIVEBACK_PCT_POINTS",
-        5,
+        0,
       ),
       trailingMinPeakProfitPct: optionalNum(
         "EXIT_TRAIL_MIN_PEAK_PROFIT_PCT",
