@@ -24,7 +24,7 @@ Cloud Scheduler
   │    ├── Check settlements (finalized markets → P&L)
   │    └── Persist state, risk, config, signals, alerts
   │
-  └─ prunePriceHistoryDaily (1:10 PM America/New_York — trim priceHistory to current Eastern day)
+  └─ prunePriceHistoryDaily (1:35 PM America/New_York — trim priceHistory to current Eastern day, delete empty docs)
 
 commandHandler  (HTTPS callable from frontend)
   ├── pause / resume
@@ -336,7 +336,11 @@ are defined in `src/config.ts`.
 | `ORDERBOOK_RETRY_BASE_MS`   | `500`   | Base delay for exponential backoff        |
 
 `prunePriceHistoryDaily` is not env-configured; schedule is fixed in
-`src/index.ts` (1:10 PM `America/New_York`). See `prunePriceHistoryToEasternToday` in `firestore-persistence.ts`.
+`src/index.ts` (1:35 PM `America/New_York`). `prunePriceHistoryToEasternToday`
+normalizes snapshot timestamps (ms, ISO string, or Firestore `Timestamp`),
+keeps only rows in the current Eastern calendar day, **deletes** documents
+that have no snapshots left, and rewrites remaining rows with numeric
+timestamps. See `firestore-persistence.ts`.
 
 ---
 

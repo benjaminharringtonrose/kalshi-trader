@@ -204,7 +204,7 @@ const EASTERN_TZ = "America/New_York";
 /**
  * Normalize snapshot `timestamp` from Firestore (number ms, ISO string, or Timestamp-like).
  */
-export function snapshotTimestampMs(raw: unknown): number | null {
+function snapshotTimestampMs(raw: unknown): number | null {
   if (typeof raw === "number" && Number.isFinite(raw)) {
     return raw;
   }
@@ -382,32 +382,20 @@ export async function prunePriceHistoryToEasternToday(): Promise<{
       }
     }
 
-    if (kept.length === snapshots.length && kept.length > 0) {
-      const same =
-        kept.length === 0 ||
-        snapshots.every((row, i) => {
-          if (!row || typeof row !== "object") return false;
-          const prev = snapshotTimestampMs(
-            (row as Record<string, unknown>)["timestamp"],
-          );
-          const next = kept[i]?.timestamp;
-          return prev === next;
-        });
-      if (same && kept.length === snapshots.length) continue;
-    }
+    const alreadyCleanNumericToday =
+      kept.length === snapshots.length &&
+      snapshots.length > 0 &&
+      snapshots.every((row) => {
+        if (!row || typeof row !== "object") return false;
+        const ts = (row as Record<string, unknown>)["timestamp"];
+        return (
+          typeof ts === "number" &&
+          ts >= start &&
+          ts < end
+        );
+      });
 
-    if (kept.length === snapshots.length && snapshots.length > 0) {
-      const allInRange = kept.every(
-        (s) => s.timestamp >= start && s.timestamp < end,
-      );
-      const allNumeric = snapshots.every(
-        (row) =>
-          row &&
-          typeof row === "object" &&
-          typeof (row as PriceSnapshot).timestamp === "number",
-      );
-      if (allInRange && allNumeric) continue;
-    }
+    if (alreadyCleanNumericToday) continue;
 
     if (kept.length === 0) {
       documentsDeleted++;

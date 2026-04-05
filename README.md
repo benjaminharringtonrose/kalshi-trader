@@ -120,10 +120,13 @@ Runs every 1 minute with 5 internal iterations (~10s apart):
 
 ### `prunePriceHistoryDaily` (Scheduled)
 
-Runs once per day at **1:10 PM Eastern** (`America/New_York`). Trims each
-`priceHistory/{ticker}` document so only snapshots from the **current Eastern
-calendar day** remain (preserves `peakRoiPct`). Reduces Firestore size for
-short-horizon trading.
+Runs once per day at **1:35 PM Eastern** (`America/New_York`). For each
+`priceHistory/{ticker}` document, keeps only snapshots from the **current
+Eastern calendar day** (timestamps may be stored as ms, ISO strings, or
+Firestore timestamps). **Deletes** the document entirely when no snapshots
+remain (e.g. settled markets). Preserves `peakRoiPct` on docs that still have
+snapshots. `savePriceHistory` uses merge writes so routine updates do not wipe
+`peakRoiPct`.
 
 ### `commandHandler` (Callable)
 

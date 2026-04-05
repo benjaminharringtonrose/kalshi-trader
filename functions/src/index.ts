@@ -53,10 +53,10 @@ export const tradingEngine = onSchedule(
   },
 );
 
-/** Once per day at 1:10 PM Eastern: trim `priceHistory` snapshots to the current Eastern calendar day (preserves `peakRoiPct`). */
+/** Once per day at 1:35 PM Eastern: trim `priceHistory` to today (America/New_York); deletes docs with no remaining snapshots. */
 export const prunePriceHistoryDaily = onSchedule(
   {
-    schedule: "10 13 * * *",
+    schedule: "35 13 * * *",
     timeZone: "America/New_York",
     timeoutSeconds: 300,
     memory: "256MiB",
