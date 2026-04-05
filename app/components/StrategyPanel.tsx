@@ -1,7 +1,30 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { View, Text, StyleSheet } from "react-native";
+import { useSelector } from "react-redux";
+import type { RootState } from "../store/store";
 
 export default function StrategyPanel() {
+  const trades = useSelector((s: RootState) => s.trades.trades);
+
+  const stats = useMemo(() => {
+    const settled = trades.filter(
+      (t) => t.status === "settled" && t.pnl !== null,
+    );
+    if (settled.length === 0) return null;
+    const wins = settled.filter((t) => t.pnl! > 0).length;
+    const losses = settled.filter((t) => t.pnl! < 0).length;
+    const totalPnl = settled.reduce((sum, t) => sum + t.pnl!, 0);
+    const avgPnl = totalPnl / settled.length;
+    return {
+      total: settled.length,
+      wins,
+      losses,
+      winRate: wins / settled.length,
+      totalPnl,
+      avgPnl,
+    };
+  }, [trades]);
+
   return (
     <View style={styles.container}>
       <Text style={styles.title}>STRATEGY</Text>
@@ -12,6 +35,49 @@ export default function StrategyPanel() {
           markets, with automated exits and risk limits. Adjust thresholds via Cloud Function
           env (e.g. MIN_EDGE_PCT, MOMENTUM_*, EXIT_*).
         </Text>
+
+        {stats && (
+          <View style={styles.statsRow}>
+            <View style={styles.stat}>
+              <Text style={styles.statValue}>
+                {(stats.winRate * 100).toFixed(1)}%
+              </Text>
+              <Text style={styles.statLabel}>Win Rate</Text>
+            </View>
+            <View style={styles.stat}>
+              <Text style={styles.statValue}>
+                {stats.wins}W / {stats.losses}L
+              </Text>
+              <Text style={styles.statLabel}>
+                {stats.total} Settled
+              </Text>
+            </View>
+            <View style={styles.stat}>
+              <Text
+                style={[
+                  styles.statValue,
+                  { color: stats.totalPnl >= 0 ? "#10b981" : "#ef4444" },
+                ]}
+              >
+                {stats.totalPnl >= 0 ? "+" : ""}
+                ${stats.totalPnl.toFixed(2)}
+              </Text>
+              <Text style={styles.statLabel}>Total P&L</Text>
+            </View>
+            <View style={styles.stat}>
+              <Text
+                style={[
+                  styles.statValue,
+                  { color: stats.avgPnl >= 0 ? "#10b981" : "#ef4444" },
+                ]}
+              >
+                {stats.avgPnl >= 0 ? "+" : ""}
+                ${stats.avgPnl.toFixed(2)}
+              </Text>
+              <Text style={styles.statLabel}>Avg P&L</Text>
+            </View>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -48,6 +114,31 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 6,
     lineHeight: 16,
+    fontFamily: "monospace",
+  },
+  statsRow: {
+    flexDirection: "row",
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "#374151",
+    gap: 16,
+    flexWrap: "wrap",
+  },
+  stat: {
+    alignItems: "center",
+    minWidth: 60,
+  },
+  statValue: {
+    color: "#e5e7eb",
+    fontSize: 14,
+    fontWeight: "700",
+    fontFamily: "monospace",
+  },
+  statLabel: {
+    color: "#6b7280",
+    fontSize: 9,
+    marginTop: 2,
     fontFamily: "monospace",
   },
 });
