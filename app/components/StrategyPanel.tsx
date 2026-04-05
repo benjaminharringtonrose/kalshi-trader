@@ -27,15 +27,8 @@ export default function StrategyPanel() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>STRATEGY</Text>
+      <Text style={styles.title}>STATS</Text>
       <View style={styles.card}>
-        <Text style={styles.strategyName}>Custom</Text>
-        <Text style={styles.description}>
-          Single tunable playbook: directional entries from the book on short-dated crypto
-          markets, with automated exits and risk limits. Adjust thresholds via Cloud Function
-          env (e.g. MIN_EDGE_PCT, MOMENTUM_*, EXIT_*).
-        </Text>
-
         {stats && (
           <View style={styles.statsRow}>
             <View style={styles.stat}>
@@ -48,9 +41,7 @@ export default function StrategyPanel() {
               <Text style={styles.statValue}>
                 {stats.wins}W / {stats.losses}L
               </Text>
-              <Text style={styles.statLabel}>
-                {stats.total} Settled
-              </Text>
+              <Text style={styles.statLabel}>{stats.total} Settled</Text>
             </View>
             <View style={styles.stat}>
               <Text
@@ -59,8 +50,7 @@ export default function StrategyPanel() {
                   { color: stats.totalPnl >= 0 ? "#10b981" : "#ef4444" },
                 ]}
               >
-                {stats.totalPnl >= 0 ? "+" : ""}
-                ${stats.totalPnl.toFixed(2)}
+                {stats.totalPnl >= 0 ? "+" : ""}${stats.totalPnl.toFixed(2)}
               </Text>
               <Text style={styles.statLabel}>Total P&L</Text>
             </View>
@@ -71,8 +61,7 @@ export default function StrategyPanel() {
                   { color: stats.avgPnl >= 0 ? "#10b981" : "#ef4444" },
                 ]}
               >
-                {stats.avgPnl >= 0 ? "+" : ""}
-                ${stats.avgPnl.toFixed(2)}
+                {stats.avgPnl >= 0 ? "+" : ""}${stats.avgPnl.toFixed(2)}
               </Text>
               <Text style={styles.statLabel}>Avg P&L</Text>
             </View>
@@ -118,10 +107,7 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: "row",
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: "#374151",
+    paddingTop: 6,
     gap: 16,
     flexWrap: "wrap",
   },
