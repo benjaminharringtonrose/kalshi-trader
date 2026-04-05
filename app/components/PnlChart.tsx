@@ -1,9 +1,11 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState, useCallback, useEffect } from "react";
 import {
   View,
   Text,
   StyleSheet,
   useWindowDimensions,
+  Pressable,
+  type GestureResponderEvent,
 } from "react-native";
 import { useSelector } from "react-redux";
 import Svg, { Line as SvgLine, Path, Circle, Text as SvgText } from "react-native-svg";
@@ -93,6 +95,14 @@ const AXIS_COLOR = "#374151";
 
 const PADDING = { top: 16, right: 12, bottom: 28, left: 48 };
 const SVG_HEIGHT = 200;
+const HINT_BUBBLE_W = 118;
+
+interface ChartHint {
+  pnl: number;
+  timeHint: string;
+  px: number;
+  py: number;
+}
 
 interface LineSegment {
   d: string;
@@ -193,6 +203,11 @@ export default function PnlChart() {
   const trades = useSelector((s: RootState) => s.trades.trades);
   const data = useMemo(() => buildTodayPnlSeries(trades), [trades]);
   const allTimeTotal = useMemo(() => sumAllTimeSettledPnl(trades), [trades]);
+  const [hint, setHint] = useState<ChartHint | null>(null);
+
+  useEffect(() => {
+    setHint(null);
+  }, [data]);
 
   const { width: windowWidth } = useWindowDimensions();
   const svgWidth = Math.min(windowWidth - 40, 600);
@@ -268,6 +283,40 @@ export default function PnlChart() {
     };
   }, [data, chartW, chartH]);
 
+  const onChartPress = useCallback(
+    (e: GestureResponderEvent) => {
+      if (data.length < 2 || chartW <= 0) return;
+      const x = e.nativeEvent.locationX;
+      const y = e.nativeEvent.locationY;
+      const left = PADDING.left;
+      const right = svgWidth - PADDING.right;
+      const top = PADDING.top;
+      const bottom = SVG_HEIGHT - PADDING.bottom;
+      if (x < left || x > right || y < top || y > bottom) {
+        setHint(null);
+        return;
+      }
+      const n = data.length;
+      const t = (x - left) / chartW;
+      let f = t * (n - 1);
+      if (!Number.isFinite(f)) f = 0;
+      f = Math.max(0, Math.min(n - 1, f));
+      const i0 = Math.floor(f);
+      const i1 = Math.min(i0 + 1, n - 1);
+      const p0 = data[i0];
+      const p1 = data[i1];
+      if (p0 == null || p1 == null) return;
+      const frac = f - i0;
+      const pnl =
+        p0.cumulativePnl * (1 - frac) + p1.cumulativePnl * frac;
+      const px = left + (f / Math.max(1, n - 1)) * chartW;
+      const py = layout.toY(pnl);
+      const timeHint = frac < 0.5 ? p0.time : p1.time;
+      setHint({ pnl, timeHint, px, py });
+    },
+    [data, chartW, svgWidth, layout],
+  );
+
   if (data.length < 2) {
     return (
       <View style={styles.container}>
@@ -306,8 +355,14 @@ export default function PnlChart() {
       <Text style={styles.subtitle}>
         All-time settled: {allTimeTotal >= 0 ? "+" : ""}${allTimeTotal.toFixed(2)}
       </Text>
+      <Text style={styles.tapHint}>Tap chart for P&amp;L at a point · tap outside plot to clear</Text>
 
-      <Svg width={svgWidth} height={SVG_HEIGHT}>
+      <View style={styles.chartWrap}>
+        <Svg
+          width={svgWidth}
+          height={SVG_HEIGHT}
+          style={{ pointerEvents: "none" }}
+        >
         {yTicks.map((v) => (
           <SvgLine
             key={`grid-${v}`}
@@ -397,7 +452,66 @@ export default function PnlChart() {
           r={3.5}
           fill={lineColor}
         />
-      </Svg>
+
+        {hint ? (
+          <>
+            <SvgLine
+              x1={hint.px}
+              y1={PADDING.top}
+              x2={hint.px}
+              y2={SVG_HEIGHT - PADDING.bottom}
+              stroke="#9ca3af"
+              strokeWidth={1}
+              strokeDasharray="4,4"
+            />
+            <Circle
+              cx={hint.px}
+              cy={hint.py}
+              r={5}
+              fill="#1f2937"
+              stroke={hint.pnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR}
+              strokeWidth={2}
+            />
+          </>
+        ) : null}
+        </Svg>
+
+        <Pressable
+          onPress={onChartPress}
+          style={styles.chartTouchLayer}
+          accessibilityLabel="P and L chart, tap for value at position"
+        />
+
+        {hint ? (
+          <View
+            style={[
+              styles.hintBubble,
+              {
+                width: HINT_BUBBLE_W,
+                left: Math.max(
+                  6,
+                  Math.min(
+                    svgWidth - HINT_BUBBLE_W - 6,
+                    hint.px - HINT_BUBBLE_W / 2,
+                  ),
+                ),
+                top: Math.max(6, hint.py - 52),
+                pointerEvents: "none",
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.hintPnl,
+                { color: hint.pnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR },
+              ]}
+            >
+              {hint.pnl >= 0 ? "+" : ""}${hint.pnl.toFixed(2)}
+            </Text>
+            <Text style={styles.hintTime}>{hint.timeHint}</Text>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -443,5 +557,42 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontStyle: "italic",
     fontFamily: "monospace",
+  },
+  tapHint: {
+    color: "#6b7280",
+    fontSize: 9,
+    fontFamily: "monospace",
+    marginBottom: 6,
+  },
+  chartWrap: {
+    position: "relative",
+    alignSelf: "center",
+  },
+  chartTouchLayer: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 1,
+  },
+  hintBubble: {
+    position: "absolute",
+    zIndex: 2,
+    backgroundColor: "#1f2937",
+    borderWidth: 1,
+    borderColor: "#374151",
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+  },
+  hintPnl: {
+    fontSize: 13,
+    fontWeight: "700",
+    fontFamily: "monospace",
+    textAlign: "center",
+  },
+  hintTime: {
+    fontSize: 10,
+    color: "#9ca3af",
+    fontFamily: "monospace",
+    textAlign: "center",
+    marginTop: 2,
   },
 });
