@@ -14,7 +14,7 @@ import {
   deletePeakRoi,
 } from "./firestore-persistence";
 import type { RiskManager } from "./risk";
-import type { OpenPosition, TradeRecord, Alert, ParsedOrderbook, PriceSnapshot } from "./types";
+import type { OpenPosition, TradeRecord, Alert, ParsedOrderbook, PriceSnapshot, SpotSnapshot } from "./types";
 import { impliedYesTrendStrength } from "./strategies/momentum-trend";
 import { recordActivity, riskContext } from "./activity-log";
 import { createLogger } from "./logger";
@@ -70,9 +70,31 @@ export interface ExitResult {
 
 type ExitReason = "take_profit" | "stop_loss" | "reversal" | "trailing_stop" | "time_exit" | "hedge";
 
+function assetPrefix(ticker: string): string {
+  const first = ticker.split("-")[0] ?? ticker;
+  return first.replace(/\d+[Mm]$/, "") || first;
+}
+
+function parseStrikePrice(title: string): number | null {
+  const m = title.match(/\$([\d,]+\.?\d*)/);
+  if (!m) return null;
+  const val = parseFloat(m[1].replace(/,/g, ""));
+  return Number.isFinite(val) && val > 0 ? val : null;
+}
+
+function spotConfirmsPosition(
+  spot: SpotSnapshot,
+  strike: number,
+  side: "yes" | "no",
+): boolean {
+  if (side === "yes") return spot.spotPrice > strike;
+  return spot.spotPrice < strike;
+}
+
 export async function checkExits(
   riskManager: RiskManager,
   priceHistoryMap: Map<string, PriceSnapshot[]>,
+  spotDataMap?: Map<string, SpotSnapshot>,
 ): Promise<ExitResult> {
   const positions = await loadPositions();
   const trades = await loadTrades();
@@ -198,7 +220,23 @@ export async function checkExits(
       }
 
       if (!exitReason && stopLossPct > 0 && netProfitPct <= -stopLossPct) {
-        exitReason = "stop_loss";
+        let spotOnOurSide = false;
+        if (spotDataMap) {
+          const spot = spotDataMap.get(assetPrefix(pos.ticker));
+          const strike = parseStrikePrice(pos.title);
+          if (spot && strike !== null) {
+            spotOnOurSide = spotConfirmsPosition(spot, strike, holdingSide);
+          }
+        }
+        if (spotOnOurSide) {
+          log.info("Stop-loss suppressed — spot price confirms position", {
+            ticker: pos.ticker,
+            side: holdingSide,
+            netProfitPct: netProfitPct.toFixed(2),
+          });
+        } else {
+          exitReason = "stop_loss";
+        }
       }
 
       if (

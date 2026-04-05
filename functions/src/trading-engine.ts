@@ -287,7 +287,7 @@ export async function runTradingCycle(): Promise<void> {
   }
 
   if (config.exit.enabled && !riskManager.isPaused()) {
-    const exitResult = await checkExits(riskManager, priceHistoryMap);
+    const exitResult = await checkExits(riskManager, priceHistoryMap, spotDataMap);
     allAlerts.push(...exitResult.alerts);
   }
 
