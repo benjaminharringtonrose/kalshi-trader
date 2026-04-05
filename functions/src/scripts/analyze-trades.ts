@@ -1,8 +1,9 @@
 /**
- * Fetch trades from Firestore, print a summary, and write analysis JSON.
+ * Fetch trades + activityLogs from Firestore, print a summary, and write analysis JSON.
  *
  * Auth: GOOGLE_APPLICATION_CREDENTIALS, or functions/service-account.json, or ADC.
  * Output: functions/reports/trade-analysis.json (override with TRADE_ANALYSIS_OUT)
+ * Optional: ACTIVITY_LOGS_MAX (default 20000) — cap activityLogs query size.
  *
  * Run: cd functions && npm run analyze:trades
  */
@@ -10,7 +11,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as admin from "firebase-admin";
-import type { TradeRecord } from "../types";
+import type { TradeRecord, ActivityLogEntry, ActivityLogKind } from "../types";
 
 const DEFAULT_PROJECT = "kalshi-trader-1476b";
 
@@ -101,7 +102,54 @@ interface TradeAnalysisReport {
     totalFees: number;
   };
   failedCount: number;
+  /** Joined view: activity exit/settlement vs same tradeId when present */
+  activityTradeCorrelations: {
+    settledTradeIds: number;
+    withEntryLog: number;
+    withExitLog: number;
+    withSettlementLogByTicker: number;
+  };
+  activityLogs: ActivityLogsReport;
   interpretation: string[];
+}
+
+interface ExitReasonStatsRow {
+  /** Normalized tag after `exit:` e.g. `take_profit`, `reversal` */
+  exitTag: string;
+  count: number;
+  totalPnl: number;
+  avgPnl: number;
+  avgNetProfitPct: number | null;
+  avgPeakRoi: number | null;
+}
+
+interface ActivityLogsReport {
+  totalDocuments: number;
+  queryNote: string | null;
+  byKind: Record<string, number>;
+  paperCount: number;
+  liveCount: number;
+  exitsByReason: ExitReasonStatsRow[];
+  entriesByStrategy: Array<{
+    strategy: string;
+    count: number;
+    avgEdgePct: number;
+  }>;
+  arb: {
+    entries: number;
+    failed: number;
+    failRate: number | null;
+  };
+  hedges: { count: number; totalCost: number; avgCost: number };
+  settlements: {
+    count: number;
+    totalPnl: number;
+    resultYes: number;
+    resultNo: number;
+    avgPnl: number;
+  };
+  /** Heuristic flags for the JSON consumer */
+  suggestedIssues: string[];
 }
 
 function defaultServiceAccountPath(): string {
@@ -110,7 +158,10 @@ function defaultServiceAccountPath(): string {
 
 function defaultReportPath(): string {
   const override = process.env.TRADE_ANALYSIS_OUT?.trim();
-  if (override) return path.isAbsolute(override) ? override : path.resolve(process.cwd(), override);
+  if (override)
+    return path.isAbsolute(override)
+      ? override
+      : path.resolve(process.cwd(), override);
   return path.resolve(__dirname, "..", "..", "reports", "trade-analysis.json");
 }
 
@@ -344,6 +395,296 @@ function toHighlight(t: Settled): TradeHighlight {
   };
 }
 
+const ACTIVITY_KINDS: ActivityLogKind[] = [
+  "entry",
+  "exit",
+  "hedge",
+  "settlement",
+  "arb_entry",
+  "arb_failed",
+];
+
+function asActivityLogKind(x: unknown): ActivityLogKind {
+  return typeof x === "string" && (ACTIVITY_KINDS as string[]).includes(x)
+    ? (x as ActivityLogKind)
+    : "entry";
+}
+
+function asActivityLog(
+  id: string,
+  data: admin.firestore.DocumentData,
+): ActivityLogEntry {
+  const ctxRaw = data.context;
+  const context =
+    ctxRaw && typeof ctxRaw === "object" && !Array.isArray(ctxRaw)
+      ? (ctxRaw as Record<string, unknown>)
+      : undefined;
+  return {
+    id,
+    createdAt: String(data.createdAt ?? ""),
+    paperTrade: Boolean(data.paperTrade),
+    kind: asActivityLogKind(data.kind),
+    ticker: String(data.ticker ?? ""),
+    title: data.title !== undefined ? String(data.title) : undefined,
+    tradeId: data.tradeId !== undefined ? String(data.tradeId) : undefined,
+    strategy: data.strategy !== undefined ? String(data.strategy) : undefined,
+    reason: String(data.reason ?? ""),
+    side: data.side as ActivityLogEntry["side"],
+    yesContracts:
+      data.yesContracts !== undefined ? num(data.yesContracts) : undefined,
+    noContracts:
+      data.noContracts !== undefined ? num(data.noContracts) : undefined,
+    yesPrice: data.yesPrice !== undefined ? num(data.yesPrice) : undefined,
+    noPrice: data.noPrice !== undefined ? num(data.noPrice) : undefined,
+    contracts: data.contracts !== undefined ? num(data.contracts) : undefined,
+    price: data.price !== undefined ? num(data.price) : undefined,
+    totalCost: data.totalCost !== undefined ? num(data.totalCost) : undefined,
+    totalFees: data.totalFees !== undefined ? num(data.totalFees) : undefined,
+    edgePct: data.edgePct !== undefined ? num(data.edgePct) : undefined,
+    pnl: data.pnl === null || data.pnl === undefined ? null : num(data.pnl),
+    marketCloseAt: data.marketCloseAt ?? null,
+    context,
+  };
+}
+
+function ctxNum(
+  ctx: Record<string, unknown> | undefined,
+  key: string,
+): number | null {
+  if (!ctx) return null;
+  const v = ctx[key];
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  return null;
+}
+
+function exitTagFromReason(reason: string): string {
+  if (reason.startsWith("exit:")) return reason.slice(5);
+  return reason || "unknown";
+}
+
+function buildActivityLogsReport(
+  logs: ActivityLogEntry[],
+  queryNote: string | null,
+): ActivityLogsReport {
+  const byKind: Record<string, number> = {};
+  let paperCount = 0;
+  let liveCount = 0;
+  for (const l of logs) {
+    byKind[l.kind] = (byKind[l.kind] ?? 0) + 1;
+    if (l.paperTrade) paperCount++;
+    else liveCount++;
+  }
+
+  const exits = logs.filter((l) => l.kind === "exit");
+  const exitGroups = new Map<string, ActivityLogEntry[]>();
+  for (const e of exits) {
+    const tag = exitTagFromReason(e.reason);
+    if (!exitGroups.has(tag)) exitGroups.set(tag, []);
+    exitGroups.get(tag)!.push(e);
+  }
+  const exitsByReason: ExitReasonStatsRow[] = [...exitGroups.entries()]
+    .map(([exitTag, arr]) => {
+      const pnls = arr
+        .map((e) => e.pnl)
+        .filter(
+          (p): p is number =>
+            p !== null && p !== undefined && Number.isFinite(p),
+        );
+      const npcts = arr
+        .map((e) => ctxNum(e.context, "netProfitPct"))
+        .filter((x): x is number => x !== null);
+      const peaks = arr
+        .map((e) => ctxNum(e.context, "peakRoi"))
+        .filter((x): x is number => x !== null);
+      const totalPnl = pnls.reduce((a, b) => a + b, 0);
+      return {
+        exitTag,
+        count: arr.length,
+        totalPnl,
+        avgPnl: pnls.length ? totalPnl / pnls.length : 0,
+        avgNetProfitPct: npcts.length
+          ? npcts.reduce((a, b) => a + b, 0) / npcts.length
+          : null,
+        avgPeakRoi: peaks.length
+          ? peaks.reduce((a, b) => a + b, 0) / peaks.length
+          : null,
+      };
+    })
+    .sort((a, b) => a.totalPnl - b.totalPnl);
+
+  const directionalEntries = logs.filter((l) => l.kind === "entry");
+  const stratMap = new Map<string, ActivityLogEntry[]>();
+  for (const e of directionalEntries) {
+    const s = e.strategy ?? "(none)";
+    if (!stratMap.has(s)) stratMap.set(s, []);
+    stratMap.get(s)!.push(e);
+  }
+  const entriesByStrategy = [...stratMap.entries()]
+    .map(([strategy, arr]) => {
+      const edges = arr
+        .map((e) => e.edgePct)
+        .filter((x): x is number => typeof x === "number" && Number.isFinite(x));
+      return {
+        strategy,
+        count: arr.length,
+        avgEdgePct: edges.length
+          ? edges.reduce((sum, x) => sum + x, 0) / edges.length
+          : 0,
+      };
+    })
+    .sort((a, b) => b.count - a.count);
+
+  const arbEntries = logs.filter((l) => l.kind === "arb_entry").length;
+  const arbFailed = logs.filter((l) => l.kind === "arb_failed").length;
+  const arbTotal = arbEntries + arbFailed;
+
+  const hedges = logs.filter((l) => l.kind === "hedge");
+  const hedgeCosts = hedges
+    .map((h) => h.totalCost)
+    .filter((x): x is number => x !== undefined && Number.isFinite(x));
+  const hedgeTotalCost = hedgeCosts.reduce((a, b) => a + b, 0);
+
+  const settles = logs.filter((l) => l.kind === "settlement");
+  const setPnls = settles
+    .map((s) => s.pnl)
+    .filter(
+      (p): p is number => p !== null && p !== undefined && Number.isFinite(p),
+    );
+  let resultYes = 0;
+  let resultNo = 0;
+  for (const s of settles) {
+    const r = s.context?.["result"];
+    if (r === "yes") resultYes++;
+    else if (r === "no") resultNo++;
+  }
+  const settlementTotalPnl = setPnls.reduce((a, b) => a + b, 0);
+
+  const suggestedIssues: string[] = [];
+
+  if (logs.length === 0) {
+    suggestedIssues.push(
+      "activityLogs is empty — no exit/hedge/settlement telemetry yet (or collection was cleared by reset_paper).",
+    );
+  } else {
+    if (arbFailed >= 3 && arbTotal > 0 && arbFailed / arbTotal >= 0.2) {
+      suggestedIssues.push(
+        `Arb: ${arbFailed}/${arbTotal} activity rows are arb_failed (${((100 * arbFailed) / arbTotal).toFixed(0)}%) — check FOK liquidity, dual-leg fills, and spread.`,
+      );
+    }
+    const rev = exitsByReason.find((r) => r.exitTag === "reversal");
+    const tp = exitsByReason.find((r) => r.exitTag === "take_profit");
+    if (
+      rev &&
+      tp &&
+      rev.count >= 2 &&
+      tp.count >= 2 &&
+      rev.avgPnl < tp.avgPnl &&
+      rev.avgPnl < 0
+    ) {
+      suggestedIssues.push(
+        `Reversal exits (${rev.count}) avg P&L $${rev.avgPnl.toFixed(2)} vs take-profit (${tp.count}) avg $${tp.avgPnl.toFixed(2)} — trend reversals may be costly; review EXIT_REVERSAL_* gates.`,
+      );
+    }
+    const sl = exitsByReason.find((r) => r.exitTag === "stop_loss");
+    if (sl && sl.count >= 4 && sl.avgPnl < -5) {
+      suggestedIssues.push(
+        `Stop-loss exits: ${sl.count} events, avg P&L $${sl.avgPnl.toFixed(2)} — many hard stops; revisit EXIT_STOP_LOSS_PCT and entry quality.`,
+      );
+    }
+    if (hedges.length >= 3) {
+      suggestedIssues.push(
+        `${hedges.length} hedge leg(s) logged (total hedge cost ~$${hedgeTotalCost.toFixed(2)}) — review late-game hedge sizing and EXIT_HEDGE_* settings.`,
+      );
+    }
+    if (settles.length >= 5 && settlementTotalPnl < 0) {
+      suggestedIssues.push(
+        `${settles.length} settlement logs net $${settlementTotalPnl.toFixed(2)} — aggregate held-to-settle outcomes are negative; compare with exit-by-reason table.`,
+      );
+    }
+    const timeExits = exitsByReason.find((r) => r.exitTag === "time_exit");
+    if (timeExits && timeExits.count >= 3 && timeExits.avgPnl < 0) {
+      suggestedIssues.push(
+        `Time exits (${timeExits.count}) avg P&L $${timeExits.avgPnl.toFixed(2)} — consider close-deadline vs entry timing (EXIT_CLOSE_DEADLINE_MINUTES).`,
+      );
+    }
+    const trail = exitsByReason.find((r) => r.exitTag === "trailing_stop");
+    if (trail && trail.count >= 4 && trail.totalPnl < 0) {
+      suggestedIssues.push(
+        `Trailing stops (${trail.count}) sum to $${trail.totalPnl.toFixed(2)} — giveback exits may be too tight (EXIT_TRAIL_*).`,
+      );
+    }
+  }
+
+  return {
+    totalDocuments: logs.length,
+    queryNote,
+    byKind,
+    paperCount,
+    liveCount,
+    exitsByReason,
+    entriesByStrategy,
+    arb: {
+      entries: arbEntries,
+      failed: arbFailed,
+      failRate: arbTotal > 0 ? arbFailed / arbTotal : null,
+    },
+    hedges: {
+      count: hedges.length,
+      totalCost: hedgeTotalCost,
+      avgCost: hedges.length ? hedgeTotalCost / hedges.length : 0,
+    },
+    settlements: {
+      count: settles.length,
+      totalPnl: settlementTotalPnl,
+      resultYes,
+      resultNo,
+      avgPnl: setPnls.length ? settlementTotalPnl / setPnls.length : 0,
+    },
+    suggestedIssues,
+  };
+}
+
+function buildActivityTradeCorrelations(
+  logs: ActivityLogEntry[],
+  trades: TradeRecord[],
+): TradeAnalysisReport["activityTradeCorrelations"] {
+  const settledIds = new Set(
+    trades
+      .filter((t) => t.status === "settled" && t.pnl !== null)
+      .map((t) => t.id),
+  );
+  const entryTradeIds = new Set(
+    logs.filter((l) => l.kind === "entry" && l.tradeId).map((l) => l.tradeId!),
+  );
+  const exitTradeIds = new Set(
+    logs.filter((l) => l.kind === "exit" && l.tradeId).map((l) => l.tradeId!),
+  );
+  const settlementTickers = new Set(
+    logs.filter((l) => l.kind === "settlement").map((l) => l.ticker),
+  );
+
+  let withEntryLog = 0;
+  let withExitLog = 0;
+  for (const id of settledIds) {
+    if (entryTradeIds.has(id)) withEntryLog++;
+    if (exitTradeIds.has(id)) withExitLog++;
+  }
+
+  let withSettlementLogByTicker = 0;
+  for (const t of trades) {
+    if (t.status === "settled" && settlementTickers.has(t.ticker)) {
+      withSettlementLogByTicker++;
+    }
+  }
+
+  return {
+    settledTradeIds: settledIds.size,
+    withEntryLog,
+    withExitLog,
+    withSettlementLogByTicker,
+  };
+}
+
 function fmtMoney(n: number): string {
   return n >= 0 ? `$${n.toFixed(2)}` : `-$${Math.abs(n).toFixed(2)}`;
 }
@@ -358,7 +699,9 @@ function printReport(report: TradeAnalysisReport): void {
   console.log(`Documents: ${report.summary.totalDocuments}\n`);
 
   console.log("--- By status ---");
-  for (const [k, v] of Object.entries(report.summary.byStatus).sort((a, b) => b[1] - a[1])) {
+  for (const [k, v] of Object.entries(report.summary.byStatus).sort(
+    (a, b) => b[1] - a[1],
+  )) {
     console.log(`  ${k}: ${v}`);
   }
 
@@ -375,9 +718,13 @@ function printReport(report: TradeAnalysisReport): void {
     console.log(`  Total fees (settled): ${fmtMoney(s.totalFees)}`);
     console.log(`  Fees ÷ gross cost (settled): ${pct(s.feeToCostRatio)}`);
     console.log(`  Avg entry edge % (reported): ${s.avgEdgePct.toFixed(2)}%`);
-    console.log(`  Avg win: ${fmtMoney(s.avgWin)}  |  Avg loss: ${fmtMoney(s.avgLoss)}`);
+    console.log(
+      `  Avg win: ${fmtMoney(s.avgWin)}  |  Avg loss: ${fmtMoney(s.avgLoss)}`,
+    );
     if (s.avgEdgeWinners !== null) {
-      console.log(`  Avg edge % (winners only): ${s.avgEdgeWinners.toFixed(2)}%`);
+      console.log(
+        `  Avg edge % (winners only): ${s.avgEdgeWinners.toFixed(2)}%`,
+      );
     }
     if (s.avgEdgeLosers !== null) {
       console.log(`  Avg edge % (losers only): ${s.avgEdgeLosers.toFixed(2)}%`);
@@ -411,11 +758,21 @@ function printReport(report: TradeAnalysisReport): void {
   };
 
   if (s) {
-    printBuckets("By reported edge % (settled)", report.buckets.byReportedEdgePct);
-    if (report.edgeHighLowNote) console.log(`\n  Note: ${report.edgeHighLowNote}`);
+    printBuckets(
+      "By reported edge % (settled)",
+      report.buckets.byReportedEdgePct,
+    );
+    if (report.edgeHighLowNote)
+      console.log(`\n  Note: ${report.edgeHighLowNote}`);
 
-    printBuckets("By effective entry price (settled)", report.buckets.byEffectiveEntryPrice);
-    printBuckets("By time to market close at entry (settled)", report.buckets.byTimeToCloseAtEntry);
+    printBuckets(
+      "By effective entry price (settled)",
+      report.buckets.byEffectiveEntryPrice,
+    );
+    printBuckets(
+      "By time to market close at entry (settled)",
+      report.buckets.byTimeToCloseAtEntry,
+    );
     printBuckets("By entry hour (settled)", report.buckets.byEntryHourUtc);
 
     console.log("\n--- Edge deciles (settled, D1 = lowest edge) ---");
@@ -462,7 +819,60 @@ function printReport(report: TradeAnalysisReport): void {
   }
   if (report.failedCount) console.log(`\n  Failed: ${report.failedCount}`);
 
-  console.log("\n--- Interpretation ---");
+  const al = report.activityLogs;
+  console.log("\n--- Activity logs (Firestore) ---");
+  console.log(
+    `  Documents fetched: ${al.totalDocuments}${al.queryNote ? ` (${al.queryNote})` : ""}`,
+  );
+  if (al.totalDocuments > 0) {
+    console.log(`  Paper vs live rows: ${al.paperCount} / ${al.liveCount}`);
+    console.log("  By kind:");
+    for (const [k, v] of Object.entries(al.byKind).sort(
+      (a, b) => b[1] - a[1],
+    )) {
+      console.log(`    ${k}: ${v}`);
+    }
+    if (al.exitsByReason.length > 0) {
+      console.log("\n  Exits by reason (from activityLogs):");
+      for (const r of al.exitsByReason) {
+        const np =
+          r.avgNetProfitPct !== null
+            ? `  avgNetProfit% ${r.avgNetProfitPct.toFixed(1)}%`
+            : "";
+        const pk =
+          r.avgPeakRoi !== null ? `  avgPeak ${r.avgPeakRoi.toFixed(1)}%` : "";
+        console.log(
+          `    ${r.exitTag.padEnd(18)} n=${String(r.count).padStart(3)}  total ${fmtMoney(r.totalPnl).padStart(10)}  avg ${fmtMoney(r.avgPnl).padStart(9)}${np}${pk}`,
+        );
+      }
+    }
+    if (al.entriesByStrategy.length > 0) {
+      console.log("\n  Directional entries by strategy (activityLogs):");
+      for (const r of al.entriesByStrategy) {
+        console.log(
+          `    ${r.strategy}: ${r.count}  avg edge ${r.avgEdgePct.toFixed(2)}%`,
+        );
+      }
+    }
+    console.log(
+      `\n  Arb: ${al.arb.entries} entries, ${al.arb.failed} failed` +
+        (al.arb.failRate !== null
+          ? ` (fail rate ${pct(al.arb.failRate)})`
+          : ""),
+    );
+    console.log(
+      `  Hedges: ${al.hedges.count}  total cost ${fmtMoney(al.hedges.totalCost)}  avg/hedge ${fmtMoney(al.hedges.avgCost)}`,
+    );
+    console.log(
+      `  Settlements: ${al.settlements.count}  total P&L ${fmtMoney(al.settlements.totalPnl)}  (Kalshi yes/no: ${al.settlements.resultYes} / ${al.settlements.resultNo})`,
+    );
+    const corr = report.activityTradeCorrelations;
+    console.log(
+      `\n  Correlation hints: settled trades ${corr.settledTradeIds} — with entry log ${corr.withEntryLog}, exit log ${corr.withExitLog}, settlement-by-ticker match ${corr.withSettlementLogByTicker}`,
+    );
+  }
+
+  console.log("\n--- Interpretation (trades + activityLogs) ---");
   for (const line of report.interpretation) {
     console.log(`  ${line}`);
   }
@@ -471,6 +881,8 @@ function printReport(report: TradeAnalysisReport): void {
 
 function buildReport(
   trades: TradeRecord[],
+  activityLogRows: ActivityLogEntry[],
+  activityQueryNote: string | null,
   projectId: string,
   outputPath: string,
 ): TradeAnalysisReport {
@@ -479,11 +891,21 @@ function buildReport(
     byStatus[t.status] = (byStatus[t.status] ?? 0) + 1;
   }
 
-  const settled = trades.filter((t): t is Settled => t.status === "settled" && t.pnl !== null);
-  const open = trades.filter((t) => t.status === "open" || t.status === "partial");
+  const settled = trades.filter(
+    (t): t is Settled => t.status === "settled" && t.pnl !== null,
+  );
+  const open = trades.filter(
+    (t) => t.status === "open" || t.status === "partial",
+  );
   const failed = trades.filter((t) => t.status === "failed");
 
-  const EDGE_ORDER = ["[0, 5)%", "[5, 10)%", "[10, 15)%", "[15, 20)%", "[20+,)%"];
+  const EDGE_ORDER = [
+    "[0, 5)%",
+    "[5, 10)%",
+    "[10, 15)%",
+    "[15, 20)%",
+    "[20+,)%",
+  ];
   const PRICE_ORDER = [
     "[0, 0.55)",
     "[0.55, 0.65)",
@@ -493,12 +915,29 @@ function buildReport(
     "[0.88, 0.95)",
     "[0.95, 1]",
   ];
-  const TTC_ORDER = ["<3m", "3–7m", "7–15m", "15–30m", "30–60m", "60m+", "unknown"];
-  const HOUR_ORDER = ["UTC 00–05", "UTC 06–11", "UTC 12–17", "UTC 18–23", "unknown"];
+  const TTC_ORDER = [
+    "<3m",
+    "3–7m",
+    "7–15m",
+    "15–30m",
+    "30–60m",
+    "60m+",
+    "unknown",
+  ];
+  const HOUR_ORDER = [
+    "UTC 00–05",
+    "UTC 06–11",
+    "UTC 12–17",
+    "UTC 18–23",
+    "unknown",
+  ];
 
   const edgeMap = bucketBy(settled, (t) => edgeBucket(t.edgePct));
   const byReportedEdgePct = EDGE_ORDER.map((b) =>
-    rowFromList(b, settled.filter((t) => edgeBucket(t.edgePct) === b)),
+    rowFromList(
+      b,
+      settled.filter((t) => edgeBucket(t.edgePct) === b),
+    ),
   );
 
   const entryRows: BucketRow[] = PRICE_ORDER.map((b) =>
@@ -514,10 +953,16 @@ function buildReport(
   if (noEntry.length) entryRows.push(rowFromList("no entry price", noEntry));
 
   const byTimeToCloseAtEntry = TTC_ORDER.map((b) =>
-    rowFromList(b, settled.filter((t) => ttcBucket(minutesToClose(t)) === b)),
+    rowFromList(
+      b,
+      settled.filter((t) => ttcBucket(minutesToClose(t)) === b),
+    ),
   );
   const byEntryHourUtc = HOUR_ORDER.map((b) =>
-    rowFromList(b, settled.filter((t) => hourBlock(hourUtc(t.createdAt)) === b)),
+    rowFromList(
+      b,
+      settled.filter((t) => hourBlock(hourUtc(t.createdAt)) === b),
+    ),
   );
 
   let settledBlock: TradeAnalysisReport["settled"] = null;
@@ -546,7 +991,9 @@ function buildReport(
       feeToCostRatio: totalCost > 0 ? totalFees / totalCost : 0,
       avgEdgePct: settled.reduce((a, t) => a + t.edgePct, 0) / settled.length,
       avgWin: wins.length ? wins.reduce((a, b) => a + b, 0) / wins.length : 0,
-      avgLoss: losses.length ? losses.reduce((a, b) => a + b, 0) / losses.length : 0,
+      avgLoss: losses.length
+        ? losses.reduce((a, b) => a + b, 0) / losses.length
+        : 0,
       avgEdgeWinners: winEdges.length
         ? winEdges.reduce((a, b) => a + b, 0) / winEdges.length
         : null,
@@ -578,7 +1025,9 @@ function buildReport(
   const byStrategy = [...byStrat.entries()]
     .sort((a, b) => b[1].length - a[1].length)
     .map(([strategy, list]) => {
-      const s = list.filter((t) => t.status === "settled" && t.pnl !== null) as Settled[];
+      const s = list.filter(
+        (t) => t.status === "settled" && t.pnl !== null,
+      ) as Settled[];
       return {
         strategy,
         totalTrades: list.length,
@@ -587,8 +1036,10 @@ function buildReport(
       };
     });
 
-  const reasonMap = bucketBy(settled, (t) =>
-    (t as TradeRecord & { entryReason?: string }).entryReason ?? "(none)",
+  const reasonMap = bucketBy(
+    settled,
+    (t) =>
+      (t as TradeRecord & { entryReason?: string }).entryReason ?? "(none)",
   );
   const byEntryReason = [...reasonMap.entries()]
     .filter(([, arr]) => arr.length > 0)
@@ -599,6 +1050,15 @@ function buildReport(
       totalPnl: arr.reduce((a, t) => a + t.pnl, 0),
     }))
     .sort((a, b) => a.totalPnl - b.totalPnl);
+
+  const activityLogs = buildActivityLogsReport(
+    activityLogRows,
+    activityQueryNote,
+  );
+  const activityTradeCorrelations = buildActivityTradeCorrelations(
+    activityLogRows,
+    trades,
+  );
 
   const interpretation: string[] = [];
   if (settled.length >= 3) {
@@ -618,6 +1078,19 @@ function buildReport(
     }
     interpretation.push(
       "Use buckets in JSON to pause or tighten rules for the worst segments (prefix, hour, entry price, TTC).",
+    );
+  }
+
+  interpretation.push(...activityLogs.suggestedIssues);
+
+  if (
+    activityLogRows.length > 0 &&
+    activityTradeCorrelations.settledTradeIds > 0 &&
+    activityTradeCorrelations.withExitLog <
+      activityTradeCorrelations.settledTradeIds * 0.3
+  ) {
+    interpretation.push(
+      "Few settled trades have a matching exit row in activityLogs — many outcomes may be settlement-only; compare `settlements` vs `exitsByReason` in JSON.",
     );
   }
 
@@ -647,6 +1120,8 @@ function buildReport(
       totalFees: open.reduce((a, t) => a + t.totalFees, 0),
     },
     failedCount: failed.length,
+    activityTradeCorrelations,
+    activityLogs,
     interpretation,
   };
 }
@@ -663,7 +1138,40 @@ async function main(): Promise<void> {
   const snap = await db.collection("trades").orderBy("createdAt", "desc").get();
   const trades: TradeRecord[] = snap.docs.map((d) => asTrade(d.id, d.data()));
 
-  const report = buildReport(trades, projectId, outputPath);
+  const maxLogsRaw = process.env.ACTIVITY_LOGS_MAX;
+  const maxLogs =
+    maxLogsRaw !== undefined && maxLogsRaw !== ""
+      ? Math.max(0, parseInt(maxLogsRaw, 10) || 0)
+      : 20_000;
+
+  let activityLogRows: ActivityLogEntry[] = [];
+  let activityQueryNote: string | null = null;
+  try {
+    let q: admin.firestore.Query = db
+      .collection("activityLogs")
+      .orderBy("createdAt", "desc");
+    if (maxLogs > 0) {
+      q = q.limit(maxLogs);
+      activityQueryNote = `latest ${maxLogs} by createdAt`;
+    }
+    const logSnap = await q.get();
+    activityLogRows = logSnap.docs.map((d) => asActivityLog(d.id, d.data()));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    activityQueryNote = `fetch failed: ${msg}`;
+    console.warn(
+      "activityLogs query failed (continuing with trades only):",
+      msg,
+    );
+  }
+
+  const report = buildReport(
+    trades,
+    activityLogRows,
+    activityQueryNote,
+    projectId,
+    outputPath,
+  );
   printReport(report);
 
   const dir = path.dirname(outputPath);
