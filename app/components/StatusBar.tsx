@@ -191,12 +191,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: "monospace",
   },
-  configRow: {
-    marginTop: 4,
-  },
-  configText: {
-    color: "#6b7280",
-    fontSize: 10,
-    fontFamily: "monospace",
-  },
 });
