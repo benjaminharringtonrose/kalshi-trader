@@ -106,7 +106,7 @@ type Config = {
     earlyTakeProfitEnabled: boolean;
     /** Sell when best bid >= this price and spot is dangerously close to strike. */
     earlyTakeProfitPrice: number;
-    /** Min minutes before close required to trigger early take-profit. */
+    /** Only trigger early take-profit when at least this many minutes remain before close. */
     earlyTakeProfitMinMinutesLeft: number;
     /** For early take-profit: spot must be within this % of the strike price. */
     earlyTakeProfitMaxSpotDistancePct: number;
