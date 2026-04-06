@@ -137,7 +137,10 @@ async function checkSettlements(
 
       const openTrades = trades.filter((t) => t.ticker === pos.ticker && t.status === "open");
       for (const trade of openTrades) {
-        const tradePnl = openTrades.length === 1 ? pnl : null;
+        const tradePayout = result === "yes" ? trade.yesContracts * 1.0
+          : result === "no" ? trade.noContracts * 1.0
+          : 0;
+        const tradePnl = tradePayout - trade.totalCost;
         await updateTrade(trade.id, {
           status: "settled",
           pnl: tradePnl,
