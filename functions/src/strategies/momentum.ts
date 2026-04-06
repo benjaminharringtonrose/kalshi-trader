@@ -349,7 +349,8 @@ export const custom: Strategy = {
           spotInputs,
           poly,
         );
-        if (edgePct < mc.minEdgePct) return false;
+        const minEdge = isTopUp ? mc.minEdgePct * mc.topUpEdgeMultiplier : mc.minEdgePct;
+        if (edgePct < minEdge) return false;
         const atrFactor = spot ? spot.atr / spot.spotPrice : undefined;
         const posSize = computeConvictionSize(
           edgePct, mc.minEdgePct, mc.minPositionSize, config.risk.maxPositionSize, atrFactor,
@@ -393,9 +394,10 @@ export const custom: Strategy = {
         continue;
       }
 
+      const minTrend = isTopUp ? mc.minTrendStrength * mc.topUpTrendMultiplier : mc.minTrendStrength;
       let side: "yes" | "no" | null = null;
-      if (trend.upStrength >= mc.minTrendStrength) side = "yes";
-      else if (trend.downStrength >= mc.minTrendStrength) side = "no";
+      if (trend.upStrength >= minTrend) side = "yes";
+      else if (trend.downStrength >= minTrend) side = "no";
       if (!side) { skipped.noDirection++; continue; }
 
       if (
@@ -464,13 +466,15 @@ export const custom: Strategy = {
         spotInputs,
         poly,
       );
-      if (edgePct < mc.minEdgePct) {
+      const minEdge = isTopUp ? mc.minEdgePct * mc.topUpEdgeMultiplier : mc.minEdgePct;
+      if (edgePct < minEdge) {
         skipped.lowEdge++;
-        log.debug(`${ticker} edge too low: ${edgePct.toFixed(2)}% < ${mc.minEdgePct}%`, {
+        log.debug(`${ticker} edge too low: ${edgePct.toFixed(2)}% < ${minEdge.toFixed(2)}%`, {
           side, spread: spreadVal.toFixed(3),
           displacement: trend.displacement.toFixed(3),
           strength: strength.toFixed(2),
           hasSpot: !!spotInputs,
+          isTopUp,
         });
         continue;
       }

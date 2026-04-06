@@ -155,6 +155,10 @@ type Config = {
     topUpCooldownMs: number;
     /** Maximum number of top-ups per position (1 = initial + 1 add). */
     topUpMaxCount: number;
+    /** Multiplier on minEdgePct for top-ups (e.g. 1.5 = 50% higher edge required). */
+    topUpEdgeMultiplier: number;
+    /** Multiplier on minTrendStrength for top-ups. */
+    topUpTrendMultiplier: number;
   };
   coinbase: {
     enabled: boolean;
@@ -317,6 +321,8 @@ function buildConfig(): Config {
       topUpEnabled: optionalBool("MOMENTUM_TOP_UP_ENABLED", true),
       topUpCooldownMs: optionalNum("MOMENTUM_TOP_UP_COOLDOWN_MS", 60_000),
       topUpMaxCount: optionalNum("MOMENTUM_TOP_UP_MAX_COUNT", 1),
+      topUpEdgeMultiplier: optionalNum("MOMENTUM_TOP_UP_EDGE_MULTIPLIER", 1.5),
+      topUpTrendMultiplier: optionalNum("MOMENTUM_TOP_UP_TREND_MULTIPLIER", 1.3),
     },
 
     coinbase: {
