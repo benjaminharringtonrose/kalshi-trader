@@ -15,8 +15,12 @@ import {
 
 const log = createLogger("executor");
 
-/** IOC directional buys: accept order only if at least this many contracts filled (else retry). */
+/** IOC directional buys: accept only if at least this many contracts fill (else retry). Capped by requested size. */
 const IOC_MIN_FILLED_CONTRACTS = 5;
+
+function iocMinFilledRequired(requestedContracts: number): number {
+  return Math.max(1, Math.min(IOC_MIN_FILLED_CONTRACTS, Math.floor(requestedContracts)));
+}
 
 function directionalOrderFilledCount(order: unknown, requestedContracts: number): number {
   if (!order || typeof order !== "object") return 0;
@@ -318,6 +322,8 @@ async function executeDirectionalLive(
       return { trade: null, position: null, alerts, shouldPause: false };
     }
 
+    const minFilled = iocMinFilledRequired(contracts);
+
     const placeOrder = async () => {
       const res = await getOrdersApi().createOrder({
         ticker: signal.ticker,
@@ -342,7 +348,7 @@ async function executeDirectionalLive(
           const filled = o.fill_count_fp
             ? Math.floor(parseFloat(o.fill_count_fp))
             : (o.status === "executed" ? contracts : 0);
-          return filled >= IOC_MIN_FILLED_CONTRACTS;
+          return filled >= minFilled;
         },
       });
     } catch (retryErr) {
@@ -351,7 +357,7 @@ async function executeDirectionalLive(
         const fields = orderResponseLogFields(retryErr.lastResult, contracts);
         const filled = directionalOrderFilledCount(retryErr.lastResult, contracts);
         const st = fields.orderStatus ?? "?";
-        detail = `IOC only filled ${filled} contracts (need ≥${IOC_MIN_FILLED_CONTRACTS}); last status=${st}. Thin book or price moved — not an HTTP error.`;
+        detail = `IOC only filled ${filled} contracts (need ≥${minFilled}); last status=${st}. Thin book or price moved — not an HTTP error.`;
         log.warn("Order failed after retries (IOC below min fill)", {
           ticker: signal.ticker,
           side,
@@ -359,7 +365,9 @@ async function executeDirectionalLive(
           priceCents,
           reason: "ioc_below_min_fill",
           detail,
-          minFilledRequired: IOC_MIN_FILLED_CONTRACTS,
+          minFilledRequired: minFilled,
+          signalYesDepth: signal.yesDepth,
+          signalNoDepth: signal.noDepth,
           ...fields,
         });
       } else {
