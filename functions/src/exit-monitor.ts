@@ -25,9 +25,16 @@ function extractApiError(err: unknown): string {
   if (err && typeof err === "object") {
     const axErr = err as { response?: { status?: number; data?: unknown }; message?: string };
     if (axErr.response?.data) {
-      const d = axErr.response.data as Record<string, unknown>;
-      const detail = d.message ?? d.error ?? d.reason ?? JSON.stringify(d);
-      return `HTTP ${axErr.response.status}: ${detail}`;
+      const d = axErr.response.data;
+      if (typeof d === "string") return `HTTP ${axErr.response.status}: ${d}`;
+      if (typeof d === "object" && d !== null) {
+        const obj = d as Record<string, unknown>;
+        for (const key of ["message", "error", "reason", "detail"]) {
+          if (typeof obj[key] === "string") return `HTTP ${axErr.response.status}: ${obj[key]}`;
+        }
+        return `HTTP ${axErr.response.status}: ${JSON.stringify(d)}`;
+      }
+      return `HTTP ${axErr.response.status}: ${String(d)}`;
     }
     if (axErr.message) return axErr.message;
   }
