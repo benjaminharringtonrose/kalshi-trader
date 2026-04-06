@@ -2,6 +2,18 @@ import { createLogger } from "./logger";
 
 const log = createLogger("retry");
 
+/** Thrown when the last attempt returned a value but `shouldAccept` was false (exhausted all attempts). */
+export class RetryPredicateRejectedError extends Error {
+  constructor(
+    message: string,
+    public readonly lastResult: unknown,
+    public readonly totalAttempts: number,
+  ) {
+    super(message);
+    this.name = "RetryPredicateRejectedError";
+  }
+}
+
 export interface RetryOptions {
   /** Maximum number of attempts (including the initial call). */
   maxAttempts?: number;
@@ -44,11 +56,20 @@ export async function retry<T>(
 
       if (shouldAccept && !shouldAccept(result as unknown, attempt)) {
         log.warn(`${label}: attempt ${attempt}/${maxAttempts} rejected by predicate`);
-        lastError = new Error(`${label}: result rejected on attempt ${attempt}`);
-        if (attempt < maxAttempts) {
-          const delay = baseDelayMs * Math.pow(2, attempt - 1);
-          await sleep(delay);
+        if (attempt >= maxAttempts) {
+          throw new RetryPredicateRejectedError(
+            `${label}: result rejected after ${maxAttempts} attempts`,
+            result,
+            maxAttempts,
+          );
         }
+        lastError = new RetryPredicateRejectedError(
+          `${label}: result rejected on attempt ${attempt}`,
+          result,
+          attempt,
+        );
+        const delay = baseDelayMs * Math.pow(2, attempt - 1);
+        await sleep(delay);
         continue;
       }
 
@@ -57,6 +78,7 @@ export async function retry<T>(
       }
       return result;
     } catch (err) {
+      if (err instanceof RetryPredicateRejectedError) throw err;
       lastError = err;
       log.warn(`${label}: attempt ${attempt}/${maxAttempts} threw`, {
         error: err instanceof Error ? err.message : String(err),

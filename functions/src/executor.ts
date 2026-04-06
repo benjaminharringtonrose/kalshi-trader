@@ -6,7 +6,7 @@ import type { Signal, TradeRecord, OpenPosition, Alert, TradeSide } from "./type
 import { savePosition, saveTrade } from "./firestore-persistence";
 import { recordActivity, riskContext, signalContext } from "./activity-log";
 import { createLogger } from "./logger";
-import { retry } from "./retry";
+import { retry, RetryPredicateRejectedError } from "./retry";
 import { apiErrorLogFields, formatApiError } from "./kalshi-api-error";
 import {
   kalshiSidePriceCentsError,
@@ -14,6 +14,32 @@ import {
 } from "./kalshi-order-params";
 
 const log = createLogger("executor");
+
+/** IOC directional buys: accept order only if at least this many contracts filled (else retry). */
+const IOC_MIN_FILLED_CONTRACTS = 5;
+
+function directionalOrderFilledCount(order: unknown, requestedContracts: number): number {
+  if (!order || typeof order !== "object") return 0;
+  const o = order as Record<string, unknown>;
+  const fp = o.fill_count_fp;
+  if (typeof fp === "string" && fp.length > 0) {
+    return Math.floor(parseFloat(fp));
+  }
+  if (o.status === "executed") return requestedContracts;
+  return 0;
+}
+
+function orderResponseLogFields(order: unknown, requestedContracts: number): Record<string, unknown> {
+  if (!order || typeof order !== "object") return {};
+  const o = order as Record<string, unknown>;
+  return {
+    orderStatus: o.status,
+    fill_count_fp: o.fill_count_fp,
+    remaining_count_fp: o.remaining_count_fp,
+    order_id: o.order_id,
+    filledContracts: directionalOrderFilledCount(order, requestedContracts),
+  };
+}
 
 export interface ExecutionResult {
   trade: TradeRecord | null;
@@ -292,8 +318,6 @@ async function executeDirectionalLive(
       return { trade: null, position: null, alerts, shouldPause: false };
     }
 
-    const MIN_CONTRACTS = 5;
-
     const placeOrder = async () => {
       const res = await getOrdersApi().createOrder({
         ticker: signal.ticker,
@@ -318,19 +342,37 @@ async function executeDirectionalLive(
           const filled = o.fill_count_fp
             ? Math.floor(parseFloat(o.fill_count_fp))
             : (o.status === "executed" ? contracts : 0);
-          return filled >= MIN_CONTRACTS;
+          return filled >= IOC_MIN_FILLED_CONTRACTS;
         },
       });
     } catch (retryErr) {
-      const detail = formatApiError(retryErr);
-      log.warn("Order failed after retries", {
-        ticker: signal.ticker,
-        side,
-        contracts,
-        priceCents,
-        detail,
-        ...apiErrorLogFields(retryErr),
-      });
+      let detail: string;
+      if (retryErr instanceof RetryPredicateRejectedError) {
+        const fields = orderResponseLogFields(retryErr.lastResult, contracts);
+        const filled = directionalOrderFilledCount(retryErr.lastResult, contracts);
+        const st = fields.orderStatus ?? "?";
+        detail = `IOC only filled ${filled} contracts (need ≥${IOC_MIN_FILLED_CONTRACTS}); last status=${st}. Thin book or price moved — not an HTTP error.`;
+        log.warn("Order failed after retries (IOC below min fill)", {
+          ticker: signal.ticker,
+          side,
+          contracts,
+          priceCents,
+          reason: "ioc_below_min_fill",
+          detail,
+          minFilledRequired: IOC_MIN_FILLED_CONTRACTS,
+          ...fields,
+        });
+      } else {
+        detail = formatApiError(retryErr);
+        log.warn("Order failed after retries", {
+          ticker: signal.ticker,
+          side,
+          contracts,
+          priceCents,
+          detail,
+          ...apiErrorLogFields(retryErr),
+        });
+      }
       alerts.push({
         id: uuidv4(),
         severity: "warning",
