@@ -238,6 +238,7 @@ export const custom: Strategy = {
       buildFail: 0,
       spotConfirm: 0,
       atrSkip: 0,
+      strikeDistance: 0,
       polyDisagree: 0,
       polyConfirm: 0,
       rsiExhaustion: 0,
@@ -315,6 +316,14 @@ export const custom: Strategy = {
         if (dominance < mc.openingMinDominance) return false;
         const side: "yes" | "no" =
           impliedYesAsk >= impliedNoAsk ? "yes" : "no";
+        if (spot && strikePrice && mc.minStrikeDistancePct > 0) {
+          const distPct = ((spot.spotPrice - strikePrice) / strikePrice) * 100;
+          const required = side === "yes" ? mc.minStrikeDistancePct : -mc.minStrikeDistancePct;
+          if (side === "yes" ? distPct < required : distPct > required) {
+            skipped.strikeDistance++;
+            return false;
+          }
+        }
         if (lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)) {
           skipped.cooldown++;
           return false;
@@ -406,6 +415,15 @@ export const custom: Strategy = {
       ) {
         skipped.dirDispMismatch++;
         continue;
+      }
+
+      if (spot && strikePrice && mc.minStrikeDistancePct > 0) {
+        const distPct = ((spot.spotPrice - strikePrice) / strikePrice) * 100;
+        const required = side === "yes" ? mc.minStrikeDistancePct : -mc.minStrikeDistancePct;
+        if (side === "yes" ? distPct < required : distPct > required) {
+          skipped.strikeDistance++;
+          continue;
+        }
       }
 
       if (lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)) {

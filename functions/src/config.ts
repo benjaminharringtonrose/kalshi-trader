@@ -129,6 +129,8 @@ type Config = {
     minPositionSize: number;
     /** Per-asset-prefix cooldown (ms) after a loss before re-entering. */
     lossCooldownMs: number;
+    /** Hard-block entries unless spot is this % past the strike in the trade direction (0 = off). */
+    minStrikeDistancePct: number;
     /** How much strike-distance from Coinbase spot shifts probability (0–1). */
     spotDistanceWeight: number;
     /** How much Coinbase spot momentum shifts probability (0–1). */
@@ -299,6 +301,7 @@ function buildConfig(): Config {
       ),
       minPositionSize: optionalNum("MOMENTUM_MIN_POSITION_SIZE", 20),
       lossCooldownMs: optionalNum("MOMENTUM_LOSS_COOLDOWN_MS", 120_000),
+      minStrikeDistancePct: optionalNum("MOMENTUM_MIN_STRIKE_DISTANCE_PCT", 0.15),
       spotDistanceWeight: optionalNum("MOMENTUM_SPOT_DISTANCE_WEIGHT", 0.1),
       spotMomentumWeight: optionalNum("MOMENTUM_SPOT_MOMENTUM_WEIGHT", 0.05),
       atrMaxSkipMultiple: optionalNum("MOMENTUM_ATR_MAX_SKIP_MULTIPLE", 0),
