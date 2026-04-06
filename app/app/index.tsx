@@ -30,12 +30,17 @@ export default function Dashboard() {
         <StrategyPanel />
 
         <View style={styles.gap} />
-        <View style={isWide ? styles.row : undefined}>
-          <View style={isWide ? styles.flex2 : undefined}>
+        <View style={isWide ? styles.chartRiskRow : undefined}>
+          <View style={isWide ? styles.chartColumnWide : undefined}>
             <PnlChart />
           </View>
           {isWide && <View style={styles.spacer} />}
-          <View style={[isWide ? styles.flex1 : undefined, !isWide && styles.gapTop]}>
+          <View
+            style={[
+              isWide ? styles.riskColumnWide : undefined,
+              !isWide && styles.gapTop,
+            ]}
+          >
             <RiskGauge />
           </View>
         </View>
@@ -96,6 +101,21 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: "row",
+  },
+  /** ScrollView rows need explicit width; risk column must not flex-shrink to 0 beside chart. */
+  chartRiskRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    width: "100%",
+  },
+  chartColumnWide: {
+    flex: 2,
+    minWidth: 0,
+  },
+  riskColumnWide: {
+    flex: 1,
+    minWidth: 172,
+    flexShrink: 0,
   },
   spacer: {
     width: 12,

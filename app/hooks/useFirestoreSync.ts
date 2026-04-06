@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useDispatch } from "react-redux";
 import {
   doc,
@@ -19,6 +19,7 @@ import type {
   ScannedMarket,
   Alert,
 } from "../lib/types";
+import { coerceRiskStatus } from "../lib/coerceRiskStatus";
 import { setStatus, setRisk, setConfig, setConnected } from "../store/botSlice";
 import { setTrades } from "../store/tradesSlice";
 import { setPositions } from "../store/positionsSlice";
@@ -27,6 +28,7 @@ import { setAlerts } from "../store/alertsSlice";
 
 export function useFirestoreSync() {
   const dispatch = useDispatch();
+  const lastRiskRef = useRef<RiskStatus | null>(null);
 
   useEffect(() => {
     const unsubscribers: (() => void)[] = [];
@@ -43,11 +45,22 @@ export function useFirestoreSync() {
 
     const riskRef = doc(firestore, "bot", "risk");
     unsubscribers.push(
-      onSnapshot(riskRef, (snap) => {
-        if (snap.exists()) {
-          dispatch(setRisk(snap.data() as RiskStatus));
-        }
-      }),
+      onSnapshot(
+        riskRef,
+        (snap) => {
+          if (snap.exists()) {
+            const risk = coerceRiskStatus(snap.data() as Record<string, unknown>);
+            lastRiskRef.current = risk;
+            dispatch(setRisk(risk));
+          } else if (lastRiskRef.current) {
+            // Brief cache/reconnect gaps: keep last good snapshot so the gauge does not empty.
+            dispatch(setRisk(lastRiskRef.current));
+          }
+        },
+        (err) => {
+          console.warn("[useFirestoreSync] bot/risk listener error", err);
+        },
+      ),
     );
 
     const configRef = doc(firestore, "bot", "config");
