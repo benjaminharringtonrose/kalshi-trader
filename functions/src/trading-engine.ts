@@ -522,6 +522,13 @@ async function writeStatusDocs(
     paperTrade: config.paperTrade,
     minStrikeDistancePct: config.momentum.minStrikeDistancePct,
     topUpEnabled: config.momentum.topUpEnabled,
+    earlyTakeProfitEnabled: config.exit.earlyTakeProfitEnabled,
+    earlyTakeProfitPrice: config.exit.earlyTakeProfitPrice,
+    earlyTakeProfitMinMinutesLeft: config.exit.earlyTakeProfitMinMinutesLeft,
+    earlyTakeProfitMaxSpotDistancePct: config.exit.earlyTakeProfitMaxSpotDistancePct,
+    earlyCutLossEnabled: config.exit.earlyCutLossEnabled,
+    earlyCutLossPrice: config.exit.earlyCutLossPrice,
+    earlyCutLossMinMinutesLeft: config.exit.earlyCutLossMinMinutesLeft,
   });
 
   await saveSignalsAndScanned(signals, scannedMarkets);

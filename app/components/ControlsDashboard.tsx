@@ -20,7 +20,12 @@ interface ControlDef {
     | "maxOpenPositions"
     | "dailyLossLimit"
     | "totalCapitalLimit"
-    | "minStrikeDistancePct";
+    | "minStrikeDistancePct"
+    | "earlyTakeProfitPrice"
+    | "earlyTakeProfitMinMinutesLeft"
+    | "earlyTakeProfitMaxSpotDistancePct"
+    | "earlyCutLossPrice"
+    | "earlyCutLossMinMinutesLeft";
   label: string;
   min: number;
   max: number;
@@ -30,7 +35,7 @@ interface ControlDef {
   decimals?: number;
 }
 
-const CONTROLS: ControlDef[] = [
+const RISK_CONTROLS: ControlDef[] = [
   {
     key: "maxPositionSize",
     label: "Max Position Size",
@@ -72,6 +77,58 @@ const CONTROLS: ControlDef[] = [
     prefix: "",
     suffix: "%",
     decimals: 2,
+  },
+];
+
+const EARLY_TP_CONTROLS: ControlDef[] = [
+  {
+    key: "earlyTakeProfitPrice",
+    label: "Bid Threshold",
+    min: 0.80,
+    max: 0.99,
+    step: 0.01,
+    prefix: "$",
+    decimals: 2,
+  },
+  {
+    key: "earlyTakeProfitMinMinutesLeft",
+    label: "Min Minutes Left",
+    min: 1,
+    max: 30,
+    step: 1,
+    prefix: "",
+    suffix: " min",
+  },
+  {
+    key: "earlyTakeProfitMaxSpotDistancePct",
+    label: "Max Spot Distance",
+    min: 0.01,
+    max: 1.00,
+    step: 0.01,
+    prefix: "",
+    suffix: "%",
+    decimals: 2,
+  },
+];
+
+const EARLY_CL_CONTROLS: ControlDef[] = [
+  {
+    key: "earlyCutLossPrice",
+    label: "Bid Threshold",
+    min: 0.01,
+    max: 0.20,
+    step: 0.01,
+    prefix: "$",
+    decimals: 2,
+  },
+  {
+    key: "earlyCutLossMinMinutesLeft",
+    label: "Min Minutes Left",
+    min: 1,
+    max: 30,
+    step: 1,
+    prefix: "",
+    suffix: " min",
   },
 ];
 
@@ -308,6 +365,13 @@ export default function ControlsDashboard() {
     totalCapitalLimit: 250,
     minStrikeDistancePct: 0.15,
     topUpEnabled: false,
+    earlyTakeProfitEnabled: false,
+    earlyTakeProfitPrice: 0.95,
+    earlyTakeProfitMinMinutesLeft: 8,
+    earlyTakeProfitMaxSpotDistancePct: 0.03,
+    earlyCutLossEnabled: false,
+    earlyCutLossPrice: 0.05,
+    earlyCutLossMinMinutesLeft: 8,
   });
 
   const [userEdited, setUserEdited] = useState(false);
@@ -321,6 +385,13 @@ export default function ControlsDashboard() {
         totalCapitalLimit: cfg.totalCapitalLimit,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         topUpEnabled: cfg.topUpEnabled ?? false,
+        earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
+        earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
+        earlyTakeProfitMinMinutesLeft: cfg.earlyTakeProfitMinMinutesLeft ?? 8,
+        earlyTakeProfitMaxSpotDistancePct: cfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
+        earlyCutLossEnabled: cfg.earlyCutLossEnabled ?? false,
+        earlyCutLossPrice: cfg.earlyCutLossPrice ?? 0.05,
+        earlyCutLossMinMinutesLeft: cfg.earlyCutLossMinMinutesLeft ?? 8,
       });
     }
   }, [cfg, userEdited]);
@@ -333,6 +404,13 @@ export default function ControlsDashboard() {
         totalCapitalLimit: cfg.totalCapitalLimit,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         topUpEnabled: cfg.topUpEnabled ?? false,
+        earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
+        earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
+        earlyTakeProfitMinMinutesLeft: cfg.earlyTakeProfitMinMinutesLeft ?? 8,
+        earlyTakeProfitMaxSpotDistancePct: cfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
+        earlyCutLossEnabled: cfg.earlyCutLossEnabled ?? false,
+        earlyCutLossPrice: cfg.earlyCutLossPrice ?? 0.05,
+        earlyCutLossMinMinutesLeft: cfg.earlyCutLossMinMinutesLeft ?? 8,
       }
     : local;
 
@@ -342,7 +420,14 @@ export default function ControlsDashboard() {
     local.dailyLossLimit !== savedValues.dailyLossLimit ||
     local.totalCapitalLimit !== savedValues.totalCapitalLimit ||
     local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
-    local.topUpEnabled !== savedValues.topUpEnabled;
+    local.topUpEnabled !== savedValues.topUpEnabled ||
+    local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
+    local.earlyTakeProfitPrice !== savedValues.earlyTakeProfitPrice ||
+    local.earlyTakeProfitMinMinutesLeft !== savedValues.earlyTakeProfitMinMinutesLeft ||
+    local.earlyTakeProfitMaxSpotDistancePct !== savedValues.earlyTakeProfitMaxSpotDistancePct ||
+    local.earlyCutLossEnabled !== savedValues.earlyCutLossEnabled ||
+    local.earlyCutLossPrice !== savedValues.earlyCutLossPrice ||
+    local.earlyCutLossMinMinutesLeft !== savedValues.earlyCutLossMinMinutesLeft;
 
   const handleSave = async () => {
     await sendCommand({ command: "update_config", overrides: { ...local } });
@@ -359,6 +444,13 @@ export default function ControlsDashboard() {
         totalCapitalLimit: cfg.totalCapitalLimit,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         topUpEnabled: cfg.topUpEnabled ?? false,
+        earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
+        earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
+        earlyTakeProfitMinMinutesLeft: cfg.earlyTakeProfitMinMinutesLeft ?? 8,
+        earlyTakeProfitMaxSpotDistancePct: cfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
+        earlyCutLossEnabled: cfg.earlyCutLossEnabled ?? false,
+        earlyCutLossPrice: cfg.earlyCutLossPrice ?? 0.05,
+        earlyCutLossMinMinutesLeft: cfg.earlyCutLossMinMinutesLeft ?? 8,
       });
     }
     setUserEdited(false);
@@ -390,7 +482,8 @@ export default function ControlsDashboard() {
         </Pressable>
       </View>
 
-      {CONTROLS.map((def) => (
+      <Text style={styles.sectionHeader}>RISK</Text>
+      {RISK_CONTROLS.map((def) => (
         <ControlRow
           key={def.key}
           def={def}
@@ -429,6 +522,88 @@ export default function ControlsDashboard() {
           />
         </Pressable>
       </View>
+
+      <View style={styles.sectionToggleRow}>
+        <Text style={styles.sectionHeader}>EARLY TAKE-PROFIT</Text>
+        <View style={styles.sectionToggleRight}>
+          {local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled && (
+            <View style={styles.dirtyDot} />
+          )}
+          <Pressable
+            style={[
+              styles.toggleTrack,
+              styles.toggleTrackSmall,
+              local.earlyTakeProfitEnabled && styles.toggleTrackOn,
+              locked && { opacity: 0.45 },
+            ]}
+            onPress={() => {
+              if (locked) return;
+              setUserEdited(true);
+              setLocal((prev) => ({ ...prev, earlyTakeProfitEnabled: !prev.earlyTakeProfitEnabled }));
+            }}
+            disabled={locked}
+          >
+            <View
+              style={[
+                styles.toggleThumb,
+                styles.toggleThumbSmall,
+                local.earlyTakeProfitEnabled && styles.toggleThumbSmallOn,
+              ]}
+            />
+          </Pressable>
+        </View>
+      </View>
+      {EARLY_TP_CONTROLS.map((def) => (
+        <ControlRow
+          key={def.key}
+          def={def}
+          value={local[def.key]}
+          savedValue={savedValues[def.key]}
+          onChange={update(def.key)}
+          disabled={locked || !local.earlyTakeProfitEnabled}
+        />
+      ))}
+
+      <View style={styles.sectionToggleRow}>
+        <Text style={styles.sectionHeader}>EARLY CUT-LOSS</Text>
+        <View style={styles.sectionToggleRight}>
+          {local.earlyCutLossEnabled !== savedValues.earlyCutLossEnabled && (
+            <View style={styles.dirtyDot} />
+          )}
+          <Pressable
+            style={[
+              styles.toggleTrack,
+              styles.toggleTrackSmall,
+              local.earlyCutLossEnabled && styles.toggleTrackOn,
+              locked && { opacity: 0.45 },
+            ]}
+            onPress={() => {
+              if (locked) return;
+              setUserEdited(true);
+              setLocal((prev) => ({ ...prev, earlyCutLossEnabled: !prev.earlyCutLossEnabled }));
+            }}
+            disabled={locked}
+          >
+            <View
+              style={[
+                styles.toggleThumb,
+                styles.toggleThumbSmall,
+                local.earlyCutLossEnabled && styles.toggleThumbSmallOn,
+              ]}
+            />
+          </Pressable>
+        </View>
+      </View>
+      {EARLY_CL_CONTROLS.map((def) => (
+        <ControlRow
+          key={def.key}
+          def={def}
+          value={local[def.key]}
+          savedValue={savedValues[def.key]}
+          onChange={update(def.key)}
+          disabled={locked || !local.earlyCutLossEnabled}
+        />
+      ))}
 
       {!locked && (
         <View style={styles.buttonRow}>
@@ -498,6 +673,15 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     fontFamily: "monospace",
+  },
+  sectionHeader: {
+    color: "#6b7280",
+    fontSize: 9,
+    fontWeight: "600",
+    fontFamily: "monospace",
+    marginTop: 12,
+    marginBottom: 4,
+    letterSpacing: 0.5,
   },
   lockBtn: {
     flexDirection: "row",
@@ -684,5 +868,32 @@ const styles = StyleSheet.create({
   toggleThumbOn: {
     alignSelf: "flex-end",
     backgroundColor: "#fff",
+  },
+  toggleTrackSmall: {
+    width: 34,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 2,
+  },
+  toggleThumbSmall: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+  },
+  toggleThumbSmallOn: {
+    alignSelf: "flex-end",
+    backgroundColor: "#fff",
+  },
+  sectionToggleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  sectionToggleRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
 });

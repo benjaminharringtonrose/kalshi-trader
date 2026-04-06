@@ -102,6 +102,20 @@ type Config = {
     hedgeMaxMinutesToClose: number;
     /** Multiplier on original position cost for the hedge leg (e.g. 1.5 = 50% more). */
     hedgeSizeMultiplier: number;
+    /** Master switch for early take-profit rule. */
+    earlyTakeProfitEnabled: boolean;
+    /** Sell when best bid >= this price and spot is dangerously close to strike. */
+    earlyTakeProfitPrice: number;
+    /** Min minutes before close required to trigger early take-profit. */
+    earlyTakeProfitMinMinutesLeft: number;
+    /** For early take-profit: spot must be within this % of the strike price. */
+    earlyTakeProfitMaxSpotDistancePct: number;
+    /** Master switch for early cut-loss rule. */
+    earlyCutLossEnabled: boolean;
+    /** Sell when best bid <= this price and spot confirms loss far from strike. */
+    earlyCutLossPrice: number;
+    /** Min minutes before close required to trigger early cut-loss. */
+    earlyCutLossMinMinutesLeft: number;
   };
   momentum: {
     minSnapshots: number;
@@ -267,6 +281,13 @@ function buildConfig(): Config {
       hedgeEnabled: optionalBool("EXIT_HEDGE_ENABLED", true),
       hedgeMaxMinutesToClose: optionalNum("EXIT_HEDGE_MAX_MINUTES_TO_CLOSE", 5),
       hedgeSizeMultiplier: optionalNum("EXIT_HEDGE_SIZE_MULTIPLIER", 1.5),
+      earlyTakeProfitEnabled: optionalBool("EXIT_EARLY_TP_ENABLED", false),
+      earlyTakeProfitPrice: optionalNum("EXIT_EARLY_TP_PRICE", 0.95),
+      earlyTakeProfitMinMinutesLeft: optionalNum("EXIT_EARLY_TP_MIN_MINUTES_LEFT", 8),
+      earlyTakeProfitMaxSpotDistancePct: optionalNum("EXIT_EARLY_TP_MAX_SPOT_DISTANCE_PCT", 0.03),
+      earlyCutLossEnabled: optionalBool("EXIT_EARLY_CL_ENABLED", false),
+      earlyCutLossPrice: optionalNum("EXIT_EARLY_CL_PRICE", 0.05),
+      earlyCutLossMinMinutesLeft: optionalNum("EXIT_EARLY_CL_MIN_MINUTES_LEFT", 8),
     },
 
     momentum: {
@@ -415,6 +436,13 @@ export function applyRiskOverrides(overrides: {
   totalCapitalLimit?: number;
   minStrikeDistancePct?: number;
   topUpEnabled?: boolean;
+  earlyTakeProfitEnabled?: boolean;
+  earlyTakeProfitPrice?: number;
+  earlyTakeProfitMinMinutesLeft?: number;
+  earlyTakeProfitMaxSpotDistancePct?: number;
+  earlyCutLossEnabled?: boolean;
+  earlyCutLossPrice?: number;
+  earlyCutLossMinMinutesLeft?: number;
 }): void {
   if (!_config) _config = buildConfig();
   if (overrides.maxPositionSize !== undefined)
@@ -429,6 +457,20 @@ export function applyRiskOverrides(overrides: {
     _config.momentum.minStrikeDistancePct = overrides.minStrikeDistancePct;
   if (overrides.topUpEnabled !== undefined)
     _config.momentum.topUpEnabled = overrides.topUpEnabled;
+  if (overrides.earlyTakeProfitEnabled !== undefined)
+    _config.exit.earlyTakeProfitEnabled = overrides.earlyTakeProfitEnabled;
+  if (overrides.earlyTakeProfitPrice !== undefined)
+    _config.exit.earlyTakeProfitPrice = overrides.earlyTakeProfitPrice;
+  if (overrides.earlyTakeProfitMinMinutesLeft !== undefined)
+    _config.exit.earlyTakeProfitMinMinutesLeft = overrides.earlyTakeProfitMinMinutesLeft;
+  if (overrides.earlyTakeProfitMaxSpotDistancePct !== undefined)
+    _config.exit.earlyTakeProfitMaxSpotDistancePct = overrides.earlyTakeProfitMaxSpotDistancePct;
+  if (overrides.earlyCutLossEnabled !== undefined)
+    _config.exit.earlyCutLossEnabled = overrides.earlyCutLossEnabled;
+  if (overrides.earlyCutLossPrice !== undefined)
+    _config.exit.earlyCutLossPrice = overrides.earlyCutLossPrice;
+  if (overrides.earlyCutLossMinMinutesLeft !== undefined)
+    _config.exit.earlyCutLossMinMinutesLeft = overrides.earlyCutLossMinMinutesLeft;
 }
 
 export function applyPaperTradeOverride(override: boolean | undefined): void {

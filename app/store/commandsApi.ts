@@ -19,6 +19,13 @@ interface CommandPayload {
     totalCapitalLimit?: number;
     minStrikeDistancePct?: number;
     topUpEnabled?: boolean;
+    earlyTakeProfitEnabled?: boolean;
+    earlyTakeProfitPrice?: number;
+    earlyTakeProfitMinMinutesLeft?: number;
+    earlyTakeProfitMaxSpotDistancePct?: number;
+    earlyCutLossEnabled?: boolean;
+    earlyCutLossPrice?: number;
+    earlyCutLossMinMinutesLeft?: number;
   };
 }
 

@@ -26,6 +26,13 @@ export interface RuntimeConfig {
   paperTrade: boolean;
   minStrikeDistancePct: number;
   topUpEnabled: boolean;
+  earlyTakeProfitEnabled: boolean;
+  earlyTakeProfitPrice: number;
+  earlyTakeProfitMinMinutesLeft: number;
+  earlyTakeProfitMaxSpotDistancePct: number;
+  earlyCutLossEnabled: boolean;
+  earlyCutLossPrice: number;
+  earlyCutLossMinMinutesLeft: number;
 }
 
 export interface BotStatus {

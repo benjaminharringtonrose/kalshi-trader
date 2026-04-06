@@ -88,7 +88,7 @@ export interface ExitResult {
   updatedTrades: TradeRecord[];
 }
 
-type ExitReason = "take_profit" | "stop_loss" | "reversal" | "trailing_stop" | "time_exit" | "hedge";
+type ExitReason = "take_profit" | "stop_loss" | "reversal" | "trailing_stop" | "time_exit" | "hedge" | "early_take_profit" | "early_cut_loss";
 
 function assetPrefix(ticker: string): string {
   const first = ticker.split("-")[0] ?? ticker;
@@ -288,6 +288,49 @@ export async function checkExits(
               exitReason = "reversal";
             }
           }
+        }
+      }
+
+      if (
+        !exitReason &&
+        config.exit.earlyTakeProfitEnabled &&
+        sellPrice >= config.exit.earlyTakeProfitPrice &&
+        !isWithinCloseDeadline(openTrade?.marketCloseAt, config.exit.earlyTakeProfitMinMinutesLeft)
+      ) {
+        let spotConfirmsWin = false;
+        if (spotDataMap) {
+          const spot = spotDataMap.get(assetPrefix(pos.ticker));
+          const strike = parseStrikePrice(pos.title);
+          if (spot && strike !== null) {
+            const distancePct = (Math.abs(spot.spotPrice - strike) / strike) * 100;
+            spotConfirmsWin =
+              distancePct <= config.exit.earlyTakeProfitMaxSpotDistancePct &&
+              spotConfirmsPosition(spot, strike, holdingSide);
+          }
+        }
+        if (spotConfirmsWin) {
+          exitReason = "early_take_profit";
+        }
+      }
+
+      if (
+        !exitReason &&
+        config.exit.earlyCutLossEnabled &&
+        sellPrice <= config.exit.earlyCutLossPrice &&
+        !isWithinCloseDeadline(openTrade?.marketCloseAt, config.exit.earlyCutLossMinMinutesLeft)
+      ) {
+        let spotConfirmsLoss = false;
+        if (spotDataMap) {
+          const spot = spotDataMap.get(assetPrefix(pos.ticker));
+          const strike = parseStrikePrice(pos.title);
+          if (spot && strike !== null) {
+            const isLosingSide = !spotConfirmsPosition(spot, strike, holdingSide);
+            const nearStrike = spotNearStrike(spot, strike, config.exit.stopLossSpotProximityPct);
+            spotConfirmsLoss = isLosingSide && !nearStrike;
+          }
+        }
+        if (spotConfirmsLoss) {
+          exitReason = "early_cut_loss";
         }
       }
 
