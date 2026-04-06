@@ -270,12 +270,39 @@ async function executeDirectionalLive(
     });
 
     const order = result.data.order;
+    // #region agent log
+    log.info("[DEBUG-56b230] IOC order response", {
+      ticker: signal.ticker,
+      side,
+      requestedContracts: contracts,
+      priceCents,
+      orderStatus: order.status,
+      fillCountFp: order.fill_count_fp,
+      fillCountFpType: typeof order.fill_count_fp,
+      remainingCountFp: order.remaining_count_fp,
+      initialCountFp: order.initial_count_fp,
+      takerFillCostDollars: order.taker_fill_cost_dollars,
+      takerFeesDollars: order.taker_fees_dollars,
+      orderId: order.order_id,
+    });
+    // #endregion
     const filledCount = order.fill_count_fp
       ? Math.floor(parseFloat(order.fill_count_fp))
       : (order.status === "executed" ? contracts : 0);
 
     const MIN_CONTRACTS = 5;
     if (filledCount < MIN_CONTRACTS) {
+      // #region agent log
+      log.info("[DEBUG-56b230] IOC fill below minimum", {
+        ticker: signal.ticker,
+        filledCount,
+        fillCountFpRaw: order.fill_count_fp,
+        orderStatus: order.status,
+        min: MIN_CONTRACTS,
+        hypothesisB: filledCount > 0 ? "CONFIRMED — orphaned contracts!" : "not triggered",
+        hypothesisC: `fill_count_fp=${order.fill_count_fp} (type=${typeof order.fill_count_fp})`,
+      });
+      // #endregion
       log.warn("IOC fill too small — skipping", { ticker: signal.ticker, filled: filledCount, min: MIN_CONTRACTS });
       alerts.push({
         id: uuidv4(),
