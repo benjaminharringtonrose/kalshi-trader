@@ -321,7 +321,7 @@ function buildConfig(): Config {
         "MOMENTUM_POLY_CONFIRMATION_REQUIRED",
         false,
       ),
-      topUpEnabled: optionalBool("MOMENTUM_TOP_UP_ENABLED", true),
+      topUpEnabled: optionalBool("MOMENTUM_TOP_UP_ENABLED", false),
       topUpCooldownMs: optionalNum("MOMENTUM_TOP_UP_COOLDOWN_MS", 60_000),
       topUpMaxCount: optionalNum("MOMENTUM_TOP_UP_MAX_COUNT", 1),
       topUpEdgeMultiplier: optionalNum("MOMENTUM_TOP_UP_EDGE_MULTIPLIER", 1.5),
