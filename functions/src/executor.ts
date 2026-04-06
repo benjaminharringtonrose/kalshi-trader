@@ -422,11 +422,11 @@ async function executeDirectionalLive(
     return { trade, position, alerts, shouldPause: false };
   } catch (err) {
     const detail = extractApiError(err);
-    log.error("Directional order failed", { ticker: signal.ticker, side, contracts, priceCents, detail });
+    log.error("Directional order failed", { ticker: signal.ticker, side, contracts, priceCents, buyPrice, detail });
     alerts.push({
       id: uuidv4(),
       severity: "warning",
-      message: `Directional order failed for ${signal.ticker}: ${detail}`,
+      message: `Directional order failed for ${signal.ticker} (${side} ${contracts}x @ ${priceCents}¢): ${detail}`,
       timestamp: new Date().toISOString(),
     });
     return { trade: null, position: null, alerts, shouldPause: false };
