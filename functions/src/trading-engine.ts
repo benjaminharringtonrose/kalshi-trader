@@ -188,6 +188,30 @@ async function checkSettlements(
     }
   }
 
+  const nullPnlTrades = trades.filter((t) => t.status === "settled" && t.pnl === null);
+  if (nullPnlTrades.length > 0) {
+    const marketCache = new Map<string, string>();
+    for (const trade of nullPnlTrades) {
+      try {
+        let result = marketCache.get(trade.ticker);
+        if (!result) {
+          const resp = await getMarketApi().getMarket(trade.ticker);
+          const { market } = validateGetMarketResponse(resp.data);
+          result = market.result ?? "";
+          if (result) marketCache.set(trade.ticker, result);
+        }
+        if (result === "yes" || result === "no") {
+          const payout = result === "yes" ? trade.yesContracts * 1.0 : trade.noContracts * 1.0;
+          const tradePnl = payout - trade.totalCost;
+          await updateTrade(trade.id, { pnl: tradePnl });
+          log.info("Backfilled P&L for settled trade", { tradeId: trade.id, ticker: trade.ticker, result, pnl: tradePnl.toFixed(2) });
+        }
+      } catch (err) {
+        log.warn("Failed to backfill P&L", { tradeId: trade.id, error: err instanceof Error ? err.message : String(err) });
+      }
+    }
+  }
+
   return { alerts };
 }
 
