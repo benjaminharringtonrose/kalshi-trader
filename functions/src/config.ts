@@ -408,6 +408,23 @@ export const config: Config = new Proxy({} as Config, {
   },
 });
 
+export function applyRiskOverrides(overrides: {
+  maxPositionSize?: number;
+  maxOpenPositions?: number;
+  dailyLossLimit?: number;
+  totalCapitalLimit?: number;
+}): void {
+  if (!_config) _config = buildConfig();
+  if (overrides.maxPositionSize !== undefined)
+    _config.risk.maxPositionSize = overrides.maxPositionSize;
+  if (overrides.maxOpenPositions !== undefined)
+    _config.risk.maxOpenPositions = overrides.maxOpenPositions;
+  if (overrides.dailyLossLimit !== undefined)
+    _config.risk.dailyLossLimit = overrides.dailyLossLimit;
+  if (overrides.totalCapitalLimit !== undefined)
+    _config.risk.totalCapitalLimit = overrides.totalCapitalLimit;
+}
+
 export function applyPaperTradeOverride(override: boolean | undefined): void {
   if (!_config) _config = buildConfig();
   if (override !== undefined) {

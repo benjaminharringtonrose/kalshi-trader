@@ -1,0 +1,485 @@
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  TextInput,
+  PanResponder,
+  LayoutChangeEvent,
+  ActivityIndicator,
+  Platform,
+} from "react-native";
+import { useSelector } from "react-redux";
+import type { RootState } from "../store/store";
+import { useSendCommandMutation } from "../store/commandsApi";
+
+interface ControlDef {
+  key: "maxPositionSize" | "maxOpenPositions" | "dailyLossLimit" | "totalCapitalLimit";
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  prefix: string;
+}
+
+const CONTROLS: ControlDef[] = [
+  { key: "maxPositionSize", label: "Max Position Size", min: 5, max: 500, step: 5, prefix: "$" },
+  { key: "maxOpenPositions", label: "Max Open Positions", min: 1, max: 20, step: 1, prefix: "" },
+  { key: "dailyLossLimit", label: "Daily Loss Limit", min: 10, max: 5000, step: 10, prefix: "$" },
+  { key: "totalCapitalLimit", label: "Total Capital Limit", min: 50, max: 5000, step: 25, prefix: "$" },
+];
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+function snapToStep(v: number, step: number, min: number): number {
+  return Math.round((v - min) / step) * step + min;
+}
+
+function CustomSlider({
+  value,
+  min,
+  max,
+  step,
+  onValueChange,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onValueChange: (v: number) => void;
+}) {
+  const trackWidth = useRef(0);
+  const fraction = (clamp(value, min, max) - min) / (max - min);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (evt) => {
+        const x = evt.nativeEvent.locationX;
+        const raw = min + (x / trackWidth.current) * (max - min);
+        onValueChange(snapToStep(clamp(raw, min, max), step, min));
+      },
+      onPanResponderMove: (evt) => {
+        const x = evt.nativeEvent.locationX;
+        const raw = min + (x / trackWidth.current) * (max - min);
+        onValueChange(snapToStep(clamp(raw, min, max), step, min));
+      },
+    }),
+  ).current;
+
+  const onLayout = useCallback((e: LayoutChangeEvent) => {
+    trackWidth.current = e.nativeEvent.layout.width;
+  }, []);
+
+  const handleWebClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const raw = min + (x / rect.width) * (max - min);
+      onValueChange(snapToStep(clamp(raw, min, max), step, min));
+    },
+    [min, max, step, onValueChange],
+  );
+
+  if (Platform.OS === "web") {
+    return (
+      <div
+        onClick={handleWebClick as any}
+        style={{
+          height: 28,
+          justifyContent: "center",
+          display: "flex",
+          alignItems: "center",
+          cursor: "pointer",
+          position: "relative",
+        }}
+      >
+        <div
+          style={{
+            width: "100%",
+            height: 6,
+            backgroundColor: "#374151",
+            borderRadius: 3,
+            position: "relative",
+          }}
+        >
+          <div
+            style={{
+              width: `${fraction * 100}%`,
+              height: "100%",
+              backgroundColor: "#3b82f6",
+              borderRadius: 3,
+            }}
+          />
+          <div
+            style={{
+              position: "absolute",
+              left: `${fraction * 100}%`,
+              top: "50%",
+              transform: "translate(-50%, -50%)",
+              width: 18,
+              height: 18,
+              borderRadius: 9,
+              backgroundColor: "#e5e7eb",
+              borderWidth: 2,
+              borderColor: "#3b82f6",
+              borderStyle: "solid",
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <View
+      style={styles.sliderTrackOuter}
+      onLayout={onLayout}
+      {...panResponder.panHandlers}
+    >
+      <View style={styles.sliderTrackBg}>
+        <View style={[styles.sliderTrackFill, { width: `${fraction * 100}%` }]} />
+      </View>
+      <View style={[styles.sliderThumb, { left: `${fraction * 100}%` }]} />
+    </View>
+  );
+}
+
+function ControlRow({
+  def,
+  value,
+  savedValue,
+  onChange,
+}: {
+  def: ControlDef;
+  value: number;
+  savedValue: number;
+  onChange: (v: number) => void;
+}) {
+  const isDirty = value !== savedValue;
+  const [editing, setEditing] = useState(false);
+  const [inputText, setInputText] = useState(String(value));
+
+  useEffect(() => {
+    if (!editing) setInputText(String(value));
+  }, [value, editing]);
+
+  const commitText = () => {
+    setEditing(false);
+    const parsed = Number(inputText);
+    if (!Number.isNaN(parsed)) {
+      onChange(snapToStep(clamp(parsed, def.min, def.max), def.step, def.min));
+    } else {
+      setInputText(String(value));
+    }
+  };
+
+  return (
+    <View style={styles.controlRow}>
+      <View style={styles.controlHeader}>
+        <Text style={styles.controlLabel}>{def.label}</Text>
+        {isDirty && <View style={styles.dirtyDot} />}
+      </View>
+      <View style={styles.controlBody}>
+        <View style={styles.sliderContainer}>
+          <CustomSlider
+            value={value}
+            min={def.min}
+            max={def.max}
+            step={def.step}
+            onValueChange={onChange}
+          />
+        </View>
+        <View style={styles.controlValueBox}>
+          {editing ? (
+            <TextInput
+              style={[styles.controlValueInput, isDirty && styles.controlValueDirty]}
+              value={inputText}
+              onChangeText={setInputText}
+              onBlur={commitText}
+              onSubmitEditing={commitText}
+              keyboardType="numeric"
+              selectTextOnFocus
+              autoFocus
+            />
+          ) : (
+            <Pressable onPress={() => setEditing(true)}>
+              <Text style={[styles.controlValue, isDirty && styles.controlValueDirty]}>
+                {def.prefix}{value}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+      <View style={styles.rangeLabelRow}>
+        <Text style={styles.rangeLabel}>{def.prefix}{def.min}</Text>
+        <Text style={styles.rangeLabel}>{def.prefix}{def.max}</Text>
+      </View>
+    </View>
+  );
+}
+
+export default function ControlsDashboard() {
+  const cfg = useSelector((s: RootState) => s.bot.config);
+  const [sendCommand, { isLoading }] = useSendCommandMutation();
+
+  const [local, setLocal] = useState({
+    maxPositionSize: 50,
+    maxOpenPositions: 5,
+    dailyLossLimit: 500,
+    totalCapitalLimit: 250,
+  });
+
+  const [synced, setSynced] = useState(false);
+
+  useEffect(() => {
+    if (cfg && !synced) {
+      setLocal({
+        maxPositionSize: cfg.maxPositionSize,
+        maxOpenPositions: cfg.maxOpenPositions,
+        dailyLossLimit: cfg.dailyLossLimit,
+        totalCapitalLimit: cfg.totalCapitalLimit,
+      });
+      setSynced(true);
+    }
+  }, [cfg, synced]);
+
+  const savedValues = cfg
+    ? {
+        maxPositionSize: cfg.maxPositionSize,
+        maxOpenPositions: cfg.maxOpenPositions,
+        dailyLossLimit: cfg.dailyLossLimit,
+        totalCapitalLimit: cfg.totalCapitalLimit,
+      }
+    : local;
+
+  const hasChanges =
+    local.maxPositionSize !== savedValues.maxPositionSize ||
+    local.maxOpenPositions !== savedValues.maxOpenPositions ||
+    local.dailyLossLimit !== savedValues.dailyLossLimit ||
+    local.totalCapitalLimit !== savedValues.totalCapitalLimit;
+
+  const handleSave = async () => {
+    await sendCommand({ command: "update_config", overrides: { ...local } });
+    setSynced(false);
+  };
+
+  const handleRevert = () => {
+    if (cfg) {
+      setLocal({
+        maxPositionSize: cfg.maxPositionSize,
+        maxOpenPositions: cfg.maxOpenPositions,
+        dailyLossLimit: cfg.dailyLossLimit,
+        totalCapitalLimit: cfg.totalCapitalLimit,
+      });
+    }
+  };
+
+  const update = (key: keyof typeof local) => (v: number) =>
+    setLocal((prev) => ({ ...prev, [key]: v }));
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>CONTROLS</Text>
+
+      {CONTROLS.map((def) => (
+        <ControlRow
+          key={def.key}
+          def={def}
+          value={local[def.key]}
+          savedValue={savedValues[def.key]}
+          onChange={update(def.key)}
+        />
+      ))}
+
+      <View style={styles.buttonRow}>
+        <Pressable
+          style={[
+            styles.button,
+            styles.revertButton,
+            !hasChanges && styles.buttonDisabled,
+          ]}
+          onPress={handleRevert}
+          disabled={!hasChanges}
+        >
+          <Text style={[styles.buttonText, !hasChanges && styles.buttonTextDisabled]}>
+            Revert
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[
+            styles.button,
+            styles.saveButton,
+            (!hasChanges || isLoading) && styles.buttonDisabled,
+          ]}
+          onPress={handleSave}
+          disabled={!hasChanges || isLoading}
+        >
+          {isLoading ? (
+            <ActivityIndicator size="small" color="#fff" />
+          ) : (
+            <Text
+              style={[styles.buttonText, styles.saveButtonText, !hasChanges && styles.buttonTextDisabled]}
+            >
+              Save
+            </Text>
+          )}
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    backgroundColor: "#111827",
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#1f2937",
+  },
+  title: {
+    color: "#9ca3af",
+    fontSize: 11,
+    fontWeight: "700",
+    marginBottom: 12,
+    fontFamily: "monospace",
+  },
+  controlRow: {
+    marginBottom: 16,
+  },
+  controlHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 6,
+  },
+  controlLabel: {
+    color: "#d1d5db",
+    fontSize: 12,
+    fontFamily: "monospace",
+    fontWeight: "600",
+  },
+  dirtyDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#f59e0b",
+    marginLeft: 6,
+  },
+  controlBody: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  sliderContainer: {
+    flex: 1,
+  },
+  controlValueBox: {
+    width: 72,
+    alignItems: "flex-end",
+  },
+  controlValue: {
+    color: "#e5e7eb",
+    fontSize: 14,
+    fontFamily: "monospace",
+    fontWeight: "700",
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    backgroundColor: "#1f2937",
+    borderRadius: 4,
+    textAlign: "right",
+    overflow: "hidden",
+  },
+  controlValueDirty: {
+    color: "#fbbf24",
+  },
+  controlValueInput: {
+    color: "#fbbf24",
+    fontSize: 14,
+    fontFamily: "monospace",
+    fontWeight: "700",
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    backgroundColor: "#1f2937",
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: "#3b82f6",
+    textAlign: "right",
+    width: 72,
+  },
+  rangeLabelRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 2,
+  },
+  rangeLabel: {
+    color: "#6b7280",
+    fontSize: 9,
+    fontFamily: "monospace",
+  },
+  sliderTrackOuter: {
+    height: 28,
+    justifyContent: "center",
+  },
+  sliderTrackBg: {
+    width: "100%",
+    height: 6,
+    backgroundColor: "#374151",
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  sliderTrackFill: {
+    height: "100%",
+    backgroundColor: "#3b82f6",
+    borderRadius: 3,
+  },
+  sliderThumb: {
+    position: "absolute",
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: "#e5e7eb",
+    borderWidth: 2,
+    borderColor: "#3b82f6",
+    marginLeft: -9,
+    top: 5,
+  },
+  buttonRow: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: 10,
+    marginTop: 4,
+  },
+  button: {
+    paddingVertical: 8,
+    paddingHorizontal: 20,
+    borderRadius: 6,
+    minWidth: 80,
+    alignItems: "center",
+  },
+  revertButton: {
+    backgroundColor: "#374151",
+  },
+  saveButton: {
+    backgroundColor: "#10b981",
+  },
+  buttonDisabled: {
+    opacity: 0.4,
+  },
+  buttonText: {
+    color: "#e5e7eb",
+    fontSize: 13,
+    fontWeight: "700",
+    fontFamily: "monospace",
+  },
+  saveButtonText: {
+    color: "#fff",
+  },
+  buttonTextDisabled: {
+    color: "#9ca3af",
+  },
+});

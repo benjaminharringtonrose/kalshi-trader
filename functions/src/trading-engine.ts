@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
-import { config, applyPaperTradeOverride } from "./config";
+import { config, applyPaperTradeOverride, applyRiskOverrides } from "./config";
 import { getMarketApi, getPortfolioApi } from "./kalshi-client";
 import { validateGetMarketResponse } from "./kalshi-response-validation";
 import {
@@ -35,6 +35,7 @@ import {
   addAlerts,
   loadPriceHistory,
   savePriceHistory,
+  loadConfigOverrides,
 } from "./firestore-persistence";
 import { CoinbaseService } from "./coinbase-service";
 import { PolymarketService } from "./polymarket-service";
@@ -218,6 +219,8 @@ async function checkSettlements(
 export async function runTradingCycle(): Promise<void> {
   const state: PersistedState = await loadState();
   applyPaperTradeOverride(state.paperTradeOverride);
+  const riskOverrides = await loadConfigOverrides();
+  applyRiskOverrides(riskOverrides);
   const positions = await loadPositions();
   const riskManager = new RiskManager(state, positions);
 

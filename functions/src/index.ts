@@ -12,9 +12,11 @@ import {
   deleteAllAlerts,
   deleteAllActivityLogs,
   prunePriceHistoryToEasternToday,
+  saveConfigOverrides,
+  type RiskOverrides,
 } from "./firestore-persistence";
 import { createLogger } from "./logger";
-import { config, applyPaperTradeOverride } from "./config";
+import { config, applyPaperTradeOverride, applyRiskOverrides } from "./config";
 
 const log = createLogger("index");
 
@@ -162,6 +164,18 @@ export const commandHandler = onCall(
         await mergeBotConfig({ paperTrade: config.paperTrade });
         const mode = state.paperTradeOverride ? "PAPER" : "LIVE";
         return { success: true, message: `Switched to ${mode} trading` };
+      }
+
+      case "update_config": {
+        const { overrides } = request.data as {
+          command: string;
+          overrides?: RiskOverrides;
+        };
+        if (!overrides)
+          throw new HttpsError("invalid-argument", "overrides required");
+        await saveConfigOverrides(overrides);
+        applyRiskOverrides(overrides);
+        return { success: true, message: "Config overrides saved" };
       }
 
       default:

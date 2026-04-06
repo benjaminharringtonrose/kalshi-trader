@@ -23,6 +23,7 @@ export { db };
 const botStateRef = () => db.collection("bot").doc("state");
 const botRiskRef = () => db.collection("bot").doc("risk");
 const botConfigRef = () => db.collection("bot").doc("config");
+const botConfigOverridesRef = () => db.collection("bot").doc("configOverrides");
 const botSignalsRef = () => db.collection("bot").doc("signals");
 const tradesCol = () => db.collection("trades");
 const positionsCol = () => db.collection("positions");
@@ -73,6 +74,26 @@ export async function mergeBotConfig(
   partial: Partial<RuntimeConfig>,
 ): Promise<void> {
   await botConfigRef().set(partial, { merge: true });
+}
+
+// ── Config Overrides ──
+
+export interface RiskOverrides {
+  maxPositionSize?: number;
+  maxOpenPositions?: number;
+  dailyLossLimit?: number;
+  totalCapitalLimit?: number;
+}
+
+export async function loadConfigOverrides(): Promise<RiskOverrides> {
+  const snap = await botConfigOverridesRef().get();
+  return snap.exists ? (snap.data() as RiskOverrides) : {};
+}
+
+export async function saveConfigOverrides(
+  overrides: RiskOverrides,
+): Promise<void> {
+  await botConfigOverridesRef().set(overrides);
 }
 
 // ── Signals + Scanned Markets ──

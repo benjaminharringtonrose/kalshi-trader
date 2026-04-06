@@ -3,8 +3,20 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "../lib/firebase";
 
 interface CommandPayload {
-  command: "pause" | "resume" | "reset_paper" | "toggle_strategy" | "toggle_paper";
+  command:
+    | "pause"
+    | "resume"
+    | "reset_paper"
+    | "toggle_strategy"
+    | "toggle_paper"
+    | "update_config";
   strategyId?: string;
+  overrides?: {
+    maxPositionSize?: number;
+    maxOpenPositions?: number;
+    dailyLossLimit?: number;
+    totalCapitalLimit?: number;
+  };
 }
 
 interface CommandResponse {
