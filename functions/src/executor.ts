@@ -60,8 +60,10 @@ async function executeArb(
   const alerts: Alert[] = [];
   const posSize = config.risk.maxPositionSize;
 
-  const yesContracts = Math.floor(posSize / signal.impliedYesAsk);
-  const noContracts = Math.floor(posSize / signal.impliedNoAsk);
+  let yesContracts = Math.floor(posSize / signal.impliedYesAsk);
+  let noContracts = Math.floor(posSize / signal.impliedNoAsk);
+  if (signal.yesDepth > 0 && yesContracts > signal.yesDepth) yesContracts = signal.yesDepth;
+  if (signal.noDepth > 0 && noContracts > signal.noDepth) noContracts = signal.noDepth;
   const totalCost =
     yesContracts * signal.impliedYesAsk +
     noContracts * signal.impliedNoAsk +
@@ -103,7 +105,12 @@ async function executeDirectional(
   const posSize = signal.suggestedPositionSize ?? config.risk.maxPositionSize;
   const buyPrice = side === "yes" ? signal.impliedYesAsk : signal.impliedNoAsk;
   const fee = side === "yes" ? signal.takerFeeYes : signal.takerFeeNo;
-  const contracts = Math.floor(posSize / buyPrice);
+  const restingDepth = side === "yes" ? signal.yesDepth : signal.noDepth;
+  let contracts = Math.floor(posSize / buyPrice);
+  if (restingDepth > 0 && contracts > restingDepth) {
+    log.info("Capping contracts to resting depth", { ticker: signal.ticker, wanted: contracts, depth: restingDepth });
+    contracts = restingDepth;
+  }
   if (contracts <= 0) {
     log.warn("Contract count is 0 after sizing — skipping", { ticker: signal.ticker, posSize, buyPrice });
     return { trade: null, position: null, alerts, shouldPause: false };
