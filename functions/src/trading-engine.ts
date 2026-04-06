@@ -42,6 +42,7 @@ import { PolymarketService } from "./polymarket-service";
 import type { SpotSnapshot, PolymarketSnapshot } from "./types";
 import { recordActivity, riskContext } from "./activity-log";
 import { createLogger } from "./logger";
+import { sumSettledPnlForUtcDay } from "./pnl-utils";
 
 const log = createLogger("trading-engine");
 
@@ -355,7 +356,20 @@ export async function reconcileSettlementPnl(): Promise<{
   }
 
   log.info("Reconciliation complete", { checked, updated, skipped, tickers: tickerGroups.size });
+
+  const state = await loadState();
+  const tradesAfter = await loadTrades();
+  state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(tradesAfter);
+  await saveState(state);
+  const openPositions = await loadPositions();
+  await saveRisk(new RiskManager(state, openPositions).getStatus());
+
   return { checked, updated, skipped, details };
+}
+
+async function syncDailyNetRealizedPnlFromTrades(state: PersistedState): Promise<void> {
+  const trades = await loadTrades();
+  state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(trades);
 }
 
 export async function runTradingCycle(): Promise<void> {
@@ -368,6 +382,8 @@ export async function runTradingCycle(): Promise<void> {
 
   if (riskManager.isPaused()) {
     log.info("Bot is paused, skipping cycle");
+    await syncDailyNetRealizedPnlFromTrades(state);
+    await saveState(state);
     await writeStatusDocs(state, riskManager, [], []);
     return;
   }
@@ -391,6 +407,8 @@ export async function runTradingCycle(): Promise<void> {
 
   if (candidates.length === 0) {
     log.info("No candidates with orderbooks");
+    await syncDailyNetRealizedPnlFromTrades(state);
+    await saveState(state);
     await writeStatusDocs(state, riskManager, [], []);
     return;
   }
@@ -438,6 +456,7 @@ export async function runTradingCycle(): Promise<void> {
   }
 
   const recentTrades = await loadTrades();
+  state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(recentTrades);
   const signals: Signal[] = strategyRegistry.evaluate(
     candidates,
     currentPositions,
@@ -470,6 +489,7 @@ export async function runTradingCycle(): Promise<void> {
   state.scanCount = (state.scanCount ?? 0) + 1;
   state.lastScanAt = new Date().toISOString();
   state.enabledStrategies = strategyRegistry.getEnabledIds();
+  await syncDailyNetRealizedPnlFromTrades(state);
   await saveState(state);
 
   if (!config.paperTrade) {

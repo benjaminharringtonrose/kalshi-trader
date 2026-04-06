@@ -1,5 +1,6 @@
 import { config } from "./config";
-import { saveState } from "./firestore-persistence";
+import { loadTrades, saveState } from "./firestore-persistence";
+import { sumSettledPnlForUtcDay } from "./pnl-utils";
 import type { PersistedState, RiskStatus, OpenPosition } from "./types";
 import { createLogger } from "./logger";
 
@@ -117,7 +118,8 @@ export class RiskManager {
 
   async recordSettlement(pnl: number, positionCost?: number): Promise<void> {
     this.maybeResetDailyLoss();
-    this.state.dailyNetRealizedPnl += pnl;
+    const trades = await loadTrades();
+    this.state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(trades);
 
     const used = lossBudgetUsed(this.state.dailyNetRealizedPnl);
     if (used >= config.risk.dailyLossLimit) {
