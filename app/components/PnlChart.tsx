@@ -165,6 +165,7 @@ export default function PnlChart() {
   const showEmptyWindow = visibleData.length < 2;
 
   const chartWidth = Math.max(100, containerWidth - Y_AXIS_WIDTH - 20);
+  const chartLineColor = lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR;
 
   const chartConfig = useMemo(() => {
     if (visibleData.length < 2) {
@@ -333,17 +334,12 @@ export default function PnlChart() {
               initialSpacing={0}
               endSpacing={0}
               curved
-              color={NEGATIVE_COLOR}
+              color={chartLineColor}
               thickness={2}
               hideDataPoints
-              highlightedRange={{
-                from: 0,
-                to: chartConfig.maxValue + 1,
-                color: POSITIVE_COLOR,
-              }}
               areaChart
-              startFillColor={lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR}
-              endFillColor={lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR}
+              startFillColor={chartLineColor}
+              endFillColor={chartLineColor}
               startOpacity={0.25}
               endOpacity={0.01}
               maxValue={chartConfig.maxValue}
@@ -388,7 +384,7 @@ export default function PnlChart() {
                   (chartConfig.sections + chartConfig.sectionsBelow),
                 pointerStripColor: "#9ca3af",
                 pointerStripWidth: 1,
-                pointerColor: LABEL_COLOR,
+                pointerColor: chartLineColor,
                 radius: 6,
                 activatePointersOnLongPress: false,
                 pointerLabelWidth: 0,
