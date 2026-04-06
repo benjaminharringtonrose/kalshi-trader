@@ -145,6 +145,7 @@ export default function PnlChart() {
   const allTimeTotal = useMemo(() => sumAllTimeSettledPnl(trades), [trades]);
   const [selectedRange, setSelectedRange] = useState<TimeRange>("6h");
   const [containerWidth, setContainerWidth] = useState(0);
+  const [pointerIdx, setPointerIdx] = useState(-1);
 
   const visibleData = useMemo(() => {
     if (fullData.length === 0) return fullData;
@@ -165,8 +166,6 @@ export default function PnlChart() {
   const hasAnyData = fullData.length >= 2;
   const showEmptyWindow = visibleData.length < 2;
 
-  const lineColor = lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR;
-
   const chartWidth = Math.max(100, containerWidth - Y_AXIS_WIDTH - 20);
 
   const chartConfig = useMemo(() => {
@@ -183,23 +182,24 @@ export default function PnlChart() {
       };
     }
 
-    const labelCount = 5;
+    const hideXLabels = selectedRange === "12h" || selectedRange === "all";
+    const maxLabels = Math.max(3, Math.floor(chartWidth / 90));
     const labelInterval = Math.max(
       1,
-      Math.floor(visibleData.length / labelCount),
+      Math.floor(visibleData.length / maxLabels),
     );
 
     const data = visibleData.map((d, i) => ({
       value: d.cumulativePnl,
       label:
-        i % labelInterval === 0 || i === visibleData.length - 1
+        !hideXLabels && (i % labelInterval === 0 || i === visibleData.length - 1)
           ? formatEpochLocal(d.epochMs)
           : "",
       labelTextStyle: {
         color: LABEL_COLOR,
-        fontSize: 8,
+        fontSize: 9,
         fontFamily: "monospace" as const,
-        width: 52,
+        width: 70,
         textAlign: "center" as const,
       },
       date: formatEpochLocal(d.epochMs),
@@ -231,7 +231,7 @@ export default function PnlChart() {
       stepHeight: stepH,
       spacing: sp,
     };
-  }, [visibleData, chartWidth]);
+  }, [visibleData, chartWidth, selectedRange]);
 
   if (!hasAnyData) {
     return (
@@ -300,8 +300,30 @@ export default function PnlChart() {
           </Text>
         </View>
       ) : (
-        <View style={styles.chartWrap}>
-          <LineChart
+        <>
+          {pointerIdx >= 0 && pointerIdx < visibleData.length && (
+            <View style={styles.pointerBar}>
+              <Text
+                style={[
+                  styles.pointerPnl,
+                  {
+                    color:
+                      visibleData[pointerIdx]!.cumulativePnl >= 0
+                        ? POSITIVE_COLOR
+                        : NEGATIVE_COLOR,
+                  },
+                ]}
+              >
+                {visibleData[pointerIdx]!.cumulativePnl >= 0 ? "+" : ""}$
+                {visibleData[pointerIdx]!.cumulativePnl.toFixed(2)}
+              </Text>
+              <Text style={styles.pointerTime}>
+                {formatEpochLocal(visibleData[pointerIdx]!.epochMs)}
+              </Text>
+            </View>
+          )}
+          <View style={styles.chartWrap}>
+            <LineChart
             data={chartConfig.chartData}
             width={chartWidth}
             stepHeight={chartConfig.stepHeight}
@@ -309,12 +331,17 @@ export default function PnlChart() {
             initialSpacing={0}
             endSpacing={0}
             curved
-            color={lineColor}
+            color={NEGATIVE_COLOR}
             thickness={2}
             hideDataPoints
+            highlightedRange={{
+              from: 0,
+              to: chartConfig.maxValue + 1,
+              color: POSITIVE_COLOR,
+            }}
             areaChart
-            startFillColor={lineColor}
-            endFillColor={lineColor}
+            startFillColor={lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR}
+            endFillColor={lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR}
             startOpacity={0.25}
             endOpacity={0.01}
             maxValue={chartConfig.maxValue}
@@ -352,43 +379,22 @@ export default function PnlChart() {
               fontSize: 8,
               fontFamily: "monospace",
             }}
+            getPointerProps={(p: any) => setPointerIdx(p?.pointerIndex ?? -1)}
             pointerConfig={{
               pointerStripHeight: chartConfig.stepHeight * (chartConfig.sections + chartConfig.sectionsBelow),
               pointerStripColor: "#9ca3af",
               pointerStripWidth: 1,
               strokeDashArray: [4, 4],
-              pointerColor: lineColor,
+              pointerColor: LABEL_COLOR,
               radius: 6,
-              pointerLabelWidth: 120,
-              pointerLabelHeight: 70,
               activatePointersOnLongPress: false,
-              autoAdjustPointerLabelPosition: true,
-              pointerLabelComponent: (items: any[]) => {
-                const item = items?.[0];
-                if (!item) return <View />;
-                const pnl = item.value as number;
-                const time = item.date ?? "";
-                return (
-                  <View style={styles.pointerLabel}>
-                    <Text
-                      style={[
-                        styles.pointerPnl,
-                        {
-                          color:
-                            pnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR,
-                        },
-                      ]}
-                    >
-                      {pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}
-                    </Text>
-                    <Text style={styles.pointerTime}>{time}</Text>
-                  </View>
-                );
-              },
+              pointerLabelWidth: 0,
+              pointerLabelHeight: 0,
             }}
             disableScroll
           />
-        </View>
+          </View>
+        </>
       )}
     </View>
   );
@@ -463,16 +469,17 @@ const styles = StyleSheet.create({
     color: "#e5e7eb",
   },
   chartWrap: {
-    overflow: "hidden",
+    overflow: "visible",
   },
-  pointerLabel: {
-    backgroundColor: "#1f2937",
-    borderWidth: 1,
-    borderColor: "#374151",
-    borderRadius: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+  pointerBar: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: 10,
+    backgroundColor: "#1f2937",
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginBottom: 6,
   },
   pointerPnl: {
     fontSize: 13,
