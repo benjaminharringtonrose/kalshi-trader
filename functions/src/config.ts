@@ -315,7 +315,7 @@ function buildConfig(): Config {
         false,
       ),
       topUpEnabled: optionalBool("MOMENTUM_TOP_UP_ENABLED", true),
-      topUpCooldownMs: optionalNum("MOMENTUM_TOP_UP_COOLDOWN_MS", 120_000),
+      topUpCooldownMs: optionalNum("MOMENTUM_TOP_UP_COOLDOWN_MS", 60_000),
       topUpMaxCount: optionalNum("MOMENTUM_TOP_UP_MAX_COUNT", 1),
     },
 
