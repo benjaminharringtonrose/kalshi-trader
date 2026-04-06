@@ -104,6 +104,36 @@ async function buildPriceHistoryMap(
   return map;
 }
 
+/**
+ * Query Kalshi's settlements API for the real revenue/cost on a settled position.
+ * Returns { pnl, revenue, cost } or null if the data isn't available yet.
+ */
+async function fetchRealSettlementPnl(
+  ticker: string,
+): Promise<{ pnl: number; revenueDollars: number; costDollars: number } | null> {
+  try {
+    const res = await getPortfolioApi().getSettlements(
+      undefined, undefined, ticker,
+    );
+    const settlements = res.data.settlements ?? [];
+    const s = settlements.find((x) => x.ticker === ticker);
+    if (!s) return null;
+
+    const revenueDollars = s.revenue / 100;
+    const costDollars =
+      parseFloat(s.yes_total_cost_dollars) +
+      parseFloat(s.no_total_cost_dollars);
+    const pnl = Math.round((revenueDollars - costDollars) * 100) / 100;
+    return { pnl, revenueDollars, costDollars };
+  } catch (err) {
+    log.warn("Failed to fetch real settlement from Kalshi", {
+      ticker,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return null;
+  }
+}
+
 async function checkSettlements(
   riskManager: RiskManager,
 ): Promise<{ alerts: Alert[] }> {
@@ -124,24 +154,51 @@ async function checkSettlements(
       if (!isSettled) continue;
 
       const result = market.result;
-      let pnl: number;
+      if (result !== "yes" && result !== "no") continue;
 
-      if (result === "yes") {
-        pnl = pos.yesContracts * 1.0 - pos.totalCost;
-      } else if (result === "no") {
-        pnl = pos.noContracts * 1.0 - pos.totalCost;
-      } else {
-        continue;
+      const computedPnl = result === "yes"
+        ? pos.yesContracts * 1.0 - pos.totalCost
+        : pos.noContracts * 1.0 - pos.totalCost;
+
+      let pnl = computedPnl;
+      let pnlSource = "computed";
+
+      if (!config.paperTrade) {
+        const real = await fetchRealSettlementPnl(pos.ticker);
+        if (real) {
+          pnl = real.pnl;
+          pnlSource = "kalshi";
+          if (Math.abs(pnl - computedPnl) > 0.01) {
+            log.warn("Settlement P&L mismatch — using Kalshi value", {
+              ticker: pos.ticker,
+              kalshiPnl: pnl.toFixed(2),
+              computedPnl: computedPnl.toFixed(2),
+              kalshiRevenue: real.revenueDollars.toFixed(2),
+              kalshiCost: real.costDollars.toFixed(2),
+              storedCost: pos.totalCost.toFixed(2),
+            });
+          }
+        } else {
+          log.warn("Kalshi settlement data not available — falling back to computed P&L", {
+            ticker: pos.ticker,
+            computedPnl: computedPnl.toFixed(2),
+          });
+        }
       }
 
-      log.info("Position settled", { ticker: pos.ticker, result, pnl: pnl.toFixed(2) });
+      log.info("Position settled", { ticker: pos.ticker, result, pnl: pnl.toFixed(2), pnlSource });
 
       const openTrades = trades.filter((t) => t.ticker === pos.ticker && t.status === "open");
+      const totalTradesCost = openTrades.reduce((sum, t) => sum + t.totalCost, 0);
+
       for (const trade of openTrades) {
-        const tradePayout = result === "yes" ? trade.yesContracts * 1.0
-          : result === "no" ? trade.noContracts * 1.0
-          : 0;
-        const tradePnl = tradePayout - trade.totalCost;
+        let tradePnl: number;
+        if (openTrades.length === 1) {
+          tradePnl = pnl;
+        } else {
+          const costShare = totalTradesCost > 0 ? trade.totalCost / totalTradesCost : 1 / openTrades.length;
+          tradePnl = Math.round(pnl * costShare * 100) / 100;
+        }
         await updateTrade(trade.id, {
           status: "settled",
           pnl: tradePnl,
@@ -165,6 +222,7 @@ async function checkSettlements(
         totalCost: pos.totalCost,
         context: {
           result,
+          pnlSource,
           marketStatus: market.status,
           openTradeCount: openTrades.length,
           openTradeIds: openTrades.map((t) => t.id),
@@ -202,8 +260,27 @@ async function checkSettlements(
           if (result) marketCache.set(trade.ticker, result);
         }
         if (result === "yes" || result === "no") {
-          const payout = result === "yes" ? trade.yesContracts * 1.0 : trade.noContracts * 1.0;
-          const tradePnl = payout - trade.totalCost;
+          let tradePnl: number | null = null;
+
+          if (!config.paperTrade) {
+            const real = await fetchRealSettlementPnl(trade.ticker);
+            if (real) {
+              const matchingTrades = nullPnlTrades.filter((t) => t.ticker === trade.ticker);
+              if (matchingTrades.length === 1) {
+                tradePnl = real.pnl;
+              } else {
+                const totalCost = matchingTrades.reduce((s, t) => s + t.totalCost, 0);
+                const share = totalCost > 0 ? trade.totalCost / totalCost : 1 / matchingTrades.length;
+                tradePnl = Math.round(real.pnl * share * 100) / 100;
+              }
+            }
+          }
+
+          if (tradePnl === null) {
+            const payout = result === "yes" ? trade.yesContracts * 1.0 : trade.noContracts * 1.0;
+            tradePnl = payout - trade.totalCost;
+          }
+
           await updateTrade(trade.id, { pnl: tradePnl });
           log.info("Backfilled P&L for settled trade", { tradeId: trade.id, ticker: trade.ticker, result, pnl: tradePnl.toFixed(2) });
         }
