@@ -69,7 +69,9 @@ function buildTodayPnlSeries(
     const iso = t.settledAt!;
     const epoch = new Date(iso).getTime();
     const utcHms =
-      iso.length >= 19 ? iso.slice(11, 19) : new Date(iso).toISOString().slice(11, 19);
+      iso.length >= 19
+        ? iso.slice(11, 19)
+        : new Date(iso).toISOString().slice(11, 19);
     points.push({
       time: `${utcHms}Z`,
       epochMs: epoch,
@@ -103,9 +105,7 @@ function filterDataForWindow(
   return inWindow;
 }
 
-function sumAllTimeSettledPnl(
-  trades: RootState["trades"]["trades"],
-): number {
+function sumAllTimeSettledPnl(trades: RootState["trades"]["trades"]): number {
   let s = 0;
   for (const t of trades) {
     if (t.status === "settled" && t.pnl !== null) s += t.pnl;
@@ -160,9 +160,7 @@ export default function PnlChart() {
   }, []);
 
   const lastPnl =
-    fullData.length > 0
-      ? fullData[fullData.length - 1]!.cumulativePnl
-      : 0;
+    fullData.length > 0 ? fullData[fullData.length - 1]!.cumulativePnl : 0;
   const hasAnyData = fullData.length >= 2;
   const showEmptyWindow = visibleData.length < 2;
 
@@ -192,7 +190,8 @@ export default function PnlChart() {
     const data = visibleData.map((d, i) => ({
       value: d.cumulativePnl,
       label:
-        !hideXLabels && (i % labelInterval === 0 || i === visibleData.length - 1)
+        !hideXLabels &&
+        (i % labelInterval === 0 || i === visibleData.length - 1)
           ? formatEpochLocal(d.epochMs)
           : "",
       labelTextStyle: {
@@ -210,13 +209,20 @@ export default function PnlChart() {
     const dataMin = Math.min(0, ...values);
     const range = Math.max(dataMax, Math.abs(dataMin), 0.5);
     const step = niceStep(range, 4);
-    const maxVal = Math.max(step, Math.ceil((dataMax + step * 0.1) / step) * step);
+    const maxVal = Math.max(
+      step,
+      Math.ceil((dataMax + step * 0.1) / step) * step,
+    );
     const mostNeg =
       dataMin < 0
-        ? Math.max(step, Math.ceil((Math.abs(dataMin) + step * 0.1) / step) * step)
+        ? Math.max(
+            step,
+            Math.ceil((Math.abs(dataMin) + step * 0.1) / step) * step,
+          )
         : 0;
     const sections = Math.max(1, Math.round(maxVal / step));
-    const sectionsBelow = mostNeg > 0 ? Math.max(1, Math.round(mostNeg / step)) : 0;
+    const sectionsBelow =
+      mostNeg > 0 ? Math.max(1, Math.round(mostNeg / step)) : 0;
     const totalSections = sections + sectionsBelow;
     const stepH = Math.max(15, Math.floor(CHART_HEIGHT / totalSections));
     const sp = data.length > 1 ? chartWidth / (data.length - 1) : 30;
@@ -238,9 +244,7 @@ export default function PnlChart() {
       <View style={styles.container} onLayout={onContainerLayout}>
         <View style={styles.headerRow}>
           <Text style={styles.title}>P&amp;L TODAY</Text>
-          <Text style={[styles.totalValue, { color: LABEL_COLOR }]}>
-            $0.00
-          </Text>
+          <Text style={[styles.totalValue, { color: LABEL_COLOR }]}>$0.00</Text>
         </View>
         <Text style={styles.subtitle}>
           All-time settled: {allTimeTotal >= 0 ? "+" : ""}$
@@ -295,9 +299,7 @@ export default function PnlChart() {
 
       {showEmptyWindow ? (
         <View style={styles.emptyBox}>
-          <Text style={styles.placeholder}>
-            No settlements in this window
-          </Text>
+          <Text style={styles.placeholder}>No settlements in this window</Text>
         </View>
       ) : (
         <>
@@ -324,75 +326,76 @@ export default function PnlChart() {
           )}
           <View style={styles.chartWrap}>
             <LineChart
-            data={chartConfig.chartData}
-            width={chartWidth}
-            stepHeight={chartConfig.stepHeight}
-            spacing={chartConfig.spacing}
-            initialSpacing={0}
-            endSpacing={0}
-            curved
-            color={NEGATIVE_COLOR}
-            thickness={2}
-            hideDataPoints
-            highlightedRange={{
-              from: 0,
-              to: chartConfig.maxValue + 1,
-              color: POSITIVE_COLOR,
-            }}
-            areaChart
-            startFillColor={lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR}
-            endFillColor={lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR}
-            startOpacity={0.25}
-            endOpacity={0.01}
-            maxValue={chartConfig.maxValue}
-            mostNegativeValue={chartConfig.mostNeg}
-            stepValue={chartConfig.step}
-            noOfSections={chartConfig.sections}
-            noOfSectionsBelowXAxis={chartConfig.sectionsBelow}
-            yAxisColor="#374151"
-            xAxisColor="#374151"
-            yAxisTextStyle={{
-              color: LABEL_COLOR,
-              fontSize: 9,
-              fontFamily: "monospace",
-            }}
-            yAxisLabelWidth={Y_AXIS_WIDTH}
-            formatYLabel={(val: string) => {
-              const n = parseFloat(val);
-              if (isNaN(n)) return val;
-              const sign = n >= 0 ? "+" : "-";
-              return `${sign}$${Math.abs(n).toFixed(n % 1 === 0 ? 0 : 2)}`;
-            }}
-            rulesColor="#1f2937"
-            rulesType="solid"
-            showReferenceLine1
-            referenceLine1Position={0}
-            referenceLine1Config={{
-              color: "#4b5563",
-              dashWidth: 4,
-              dashGap: 4,
-              thickness: 1,
-            }}
-            backgroundColor="transparent"
-            xAxisLabelTextStyle={{
-              color: LABEL_COLOR,
-              fontSize: 8,
-              fontFamily: "monospace",
-            }}
-            getPointerProps={(p: any) => setPointerIdx(p?.pointerIndex ?? -1)}
-            pointerConfig={{
-              pointerStripHeight: chartConfig.stepHeight * (chartConfig.sections + chartConfig.sectionsBelow),
-              pointerStripColor: "#9ca3af",
-              pointerStripWidth: 1,
-              strokeDashArray: [4, 4],
-              pointerColor: LABEL_COLOR,
-              radius: 6,
-              activatePointersOnLongPress: false,
-              pointerLabelWidth: 0,
-              pointerLabelHeight: 0,
-            }}
-            disableScroll
-          />
+              data={chartConfig.chartData}
+              width={chartWidth}
+              stepHeight={chartConfig.stepHeight}
+              spacing={chartConfig.spacing}
+              initialSpacing={0}
+              endSpacing={0}
+              curved
+              color={NEGATIVE_COLOR}
+              thickness={2}
+              hideDataPoints
+              highlightedRange={{
+                from: 0,
+                to: chartConfig.maxValue + 1,
+                color: POSITIVE_COLOR,
+              }}
+              areaChart
+              startFillColor={lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR}
+              endFillColor={lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR}
+              startOpacity={0.25}
+              endOpacity={0.01}
+              maxValue={chartConfig.maxValue}
+              mostNegativeValue={chartConfig.mostNeg}
+              stepValue={chartConfig.step}
+              noOfSections={chartConfig.sections}
+              noOfSectionsBelowXAxis={chartConfig.sectionsBelow}
+              yAxisColor="#374151"
+              xAxisColor="#374151"
+              yAxisTextStyle={{
+                color: LABEL_COLOR,
+                fontSize: 9,
+                fontFamily: "monospace",
+              }}
+              yAxisLabelWidth={Y_AXIS_WIDTH}
+              formatYLabel={(val: string) => {
+                const n = parseFloat(val);
+                if (isNaN(n)) return val;
+                const sign = n >= 0 ? "+" : "-";
+                return `${sign}$${Math.abs(n).toFixed(n % 1 === 0 ? 0 : 2)}`;
+              }}
+              rulesColor="#1f2937"
+              rulesType="solid"
+              showReferenceLine1
+              referenceLine1Position={0}
+              referenceLine1Config={{
+                color: "#4b5563",
+                dashWidth: 4,
+                dashGap: 4,
+                thickness: 1,
+              }}
+              backgroundColor="transparent"
+              xAxisLabelTextStyle={{
+                color: LABEL_COLOR,
+                fontSize: 8,
+                fontFamily: "monospace",
+              }}
+              getPointerProps={(p: any) => setPointerIdx(p?.pointerIndex ?? -1)}
+              pointerConfig={{
+                pointerStripHeight:
+                  chartConfig.stepHeight *
+                  (chartConfig.sections + chartConfig.sectionsBelow),
+                pointerStripColor: "#9ca3af",
+                pointerStripWidth: 1,
+                pointerColor: LABEL_COLOR,
+                radius: 6,
+                activatePointersOnLongPress: false,
+                pointerLabelWidth: 0,
+                pointerLabelHeight: 0,
+              }}
+              disableScroll
+            />
           </View>
         </>
       )}
