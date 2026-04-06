@@ -106,17 +106,6 @@ export default function StatusBar() {
           {"  "}Last: {status?.lastScanAt ? new Date(status.lastScanAt).toLocaleTimeString() : "--"}
         </Text>
       </View>
-      {cfg && (
-        <View style={styles.configRow}>
-          <Text style={styles.configText}>
-            edge {cfg.minEdgePct}% | vol {cfg.minVolume / 1000}k |{" "}
-            {cfg.shortTermOnly
-              ? `short ${cfg.shortTermMinCloseMinutes}m-${cfg.shortTermMaxCloseHours}h`
-              : `close >=${cfg.minCloseHours}h`}
-            {" "}| pos ${cfg.maxPositionSize} | open {cfg.maxOpenPositions} | dloss ${cfg.dailyLossLimit} | cap ${cfg.totalCapitalLimit}
-          </Text>
-        </View>
-      )}
     </View>
   );
 }
