@@ -84,6 +84,7 @@ export interface RiskOverrides {
   dailyLossLimit?: number;
   totalCapitalLimit?: number;
   minStrikeDistancePct?: number;
+  topUpEnabled?: boolean;
 }
 
 export async function loadConfigOverrides(): Promise<RiskOverrides> {

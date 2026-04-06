@@ -17,6 +17,7 @@ interface CommandPayload {
     dailyLossLimit?: number;
     totalCapitalLimit?: number;
     minStrikeDistancePct?: number;
+    topUpEnabled?: boolean;
   };
 }
 

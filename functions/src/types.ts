@@ -25,6 +25,7 @@ export interface RuntimeConfig {
   totalCapitalLimit: number;
   paperTrade: boolean;
   minStrikeDistancePct: number;
+  topUpEnabled: boolean;
 }
 
 export interface BotStatus {

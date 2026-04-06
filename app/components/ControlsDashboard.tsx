@@ -307,6 +307,7 @@ export default function ControlsDashboard() {
     dailyLossLimit: 500,
     totalCapitalLimit: 250,
     minStrikeDistancePct: 0.15,
+    topUpEnabled: false,
   });
 
   const [userEdited, setUserEdited] = useState(false);
@@ -319,6 +320,7 @@ export default function ControlsDashboard() {
         dailyLossLimit: cfg.dailyLossLimit,
         totalCapitalLimit: cfg.totalCapitalLimit,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
+        topUpEnabled: cfg.topUpEnabled ?? false,
       });
     }
   }, [cfg, userEdited]);
@@ -330,6 +332,7 @@ export default function ControlsDashboard() {
         dailyLossLimit: cfg.dailyLossLimit,
         totalCapitalLimit: cfg.totalCapitalLimit,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
+        topUpEnabled: cfg.topUpEnabled ?? false,
       }
     : local;
 
@@ -338,7 +341,8 @@ export default function ControlsDashboard() {
     local.maxOpenPositions !== savedValues.maxOpenPositions ||
     local.dailyLossLimit !== savedValues.dailyLossLimit ||
     local.totalCapitalLimit !== savedValues.totalCapitalLimit ||
-    local.minStrikeDistancePct !== savedValues.minStrikeDistancePct;
+    local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
+    local.topUpEnabled !== savedValues.topUpEnabled;
 
   const handleSave = async () => {
     await sendCommand({ command: "update_config", overrides: { ...local } });
@@ -354,6 +358,7 @@ export default function ControlsDashboard() {
         dailyLossLimit: cfg.dailyLossLimit,
         totalCapitalLimit: cfg.totalCapitalLimit,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
+        topUpEnabled: cfg.topUpEnabled ?? false,
       });
     }
     setUserEdited(false);
@@ -395,6 +400,35 @@ export default function ControlsDashboard() {
           disabled={locked}
         />
       ))}
+
+      <View style={styles.toggleRow}>
+        <View style={styles.controlHeader}>
+          <Text style={styles.controlLabel}>Top-Up (re-buy same direction)</Text>
+          {local.topUpEnabled !== savedValues.topUpEnabled && (
+            <View style={styles.dirtyDot} />
+          )}
+        </View>
+        <Pressable
+          style={[
+            styles.toggleTrack,
+            local.topUpEnabled && styles.toggleTrackOn,
+            locked && { opacity: 0.45 },
+          ]}
+          onPress={() => {
+            if (locked) return;
+            setUserEdited(true);
+            setLocal((prev) => ({ ...prev, topUpEnabled: !prev.topUpEnabled }));
+          }}
+          disabled={locked}
+        >
+          <View
+            style={[
+              styles.toggleThumb,
+              local.topUpEnabled && styles.toggleThumbOn,
+            ]}
+          />
+        </Pressable>
+      </View>
 
       {!locked && (
         <View style={styles.buttonRow}>
@@ -623,5 +657,32 @@ const styles = StyleSheet.create({
   },
   buttonTextDisabled: {
     color: "#9ca3af",
+  },
+  toggleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  toggleTrack: {
+    width: 44,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#374151",
+    justifyContent: "center",
+    paddingHorizontal: 2,
+  },
+  toggleTrackOn: {
+    backgroundColor: "#10b981",
+  },
+  toggleThumb: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: "#9ca3af",
+  },
+  toggleThumbOn: {
+    alignSelf: "flex-end",
+    backgroundColor: "#fff",
   },
 });
