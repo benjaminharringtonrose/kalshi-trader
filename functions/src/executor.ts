@@ -111,8 +111,9 @@ async function executeDirectional(
     log.info("Capping contracts to resting depth", { ticker: signal.ticker, wanted: contracts, depth: restingDepth });
     contracts = restingDepth;
   }
-  if (contracts <= 0) {
-    log.warn("Contract count is 0 after sizing — skipping", { ticker: signal.ticker, posSize, buyPrice });
+  const MIN_CONTRACTS = 5;
+  if (contracts < MIN_CONTRACTS) {
+    log.warn("Contract count below minimum — skipping", { ticker: signal.ticker, contracts, min: MIN_CONTRACTS });
     return { trade: null, position: null, alerts, shouldPause: false };
   }
   const totalCost = contracts * buyPrice + contracts * fee;
