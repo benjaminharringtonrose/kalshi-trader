@@ -298,10 +298,10 @@ export default function ControlsDashboard() {
     minStrikeDistancePct: 0.15,
   });
 
-  const [synced, setSynced] = useState(false);
+  const [userEdited, setUserEdited] = useState(false);
 
   useEffect(() => {
-    if (cfg && !synced) {
+    if (cfg && !userEdited) {
       setLocal({
         maxPositionSize: cfg.maxPositionSize,
         maxOpenPositions: cfg.maxOpenPositions,
@@ -309,9 +309,8 @@ export default function ControlsDashboard() {
         totalCapitalLimit: cfg.totalCapitalLimit,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
       });
-      setSynced(true);
     }
-  }, [cfg, synced]);
+  }, [cfg, userEdited]);
 
   const savedValues = cfg
     ? {
@@ -332,7 +331,7 @@ export default function ControlsDashboard() {
 
   const handleSave = async () => {
     await sendCommand({ command: "update_config", overrides: { ...local } });
-    setSynced(false);
+    setUserEdited(false);
   };
 
   const handleRevert = () => {
@@ -345,10 +344,13 @@ export default function ControlsDashboard() {
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
       });
     }
+    setUserEdited(false);
   };
 
-  const update = (key: keyof typeof local) => (v: number) =>
+  const update = (key: keyof typeof local) => (v: number) => {
+    setUserEdited(true);
     setLocal((prev) => ({ ...prev, [key]: v }));
+  };
 
   return (
     <View style={styles.container}>
