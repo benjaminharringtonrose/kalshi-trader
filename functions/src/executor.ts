@@ -63,8 +63,12 @@ async function executeArb(
 
   let yesContracts = Math.floor(posSize / signal.impliedYesAsk);
   let noContracts = Math.floor(posSize / signal.impliedNoAsk);
-  if (signal.yesDepth > 0 && yesContracts > signal.yesDepth) yesContracts = signal.yesDepth;
-  if (signal.noDepth > 0 && noContracts > signal.noDepth) noContracts = signal.noDepth;
+  if (signal.yesDepth > 0 && yesContracts > signal.yesDepth) {
+    yesContracts = Math.floor(signal.yesDepth);
+  }
+  if (signal.noDepth > 0 && noContracts > signal.noDepth) {
+    noContracts = Math.floor(signal.noDepth);
+  }
   const totalCost =
     yesContracts * signal.impliedYesAsk +
     noContracts * signal.impliedNoAsk +
@@ -111,7 +115,7 @@ async function executeDirectional(
   let contracts = Math.floor(posSize / buyPrice);
   if (restingDepth > 0 && contracts > restingDepth) {
     log.info("Capping contracts to resting depth", { ticker: signal.ticker, wanted: contracts, depth: restingDepth });
-    contracts = restingDepth;
+    contracts = Math.floor(restingDepth);
   }
   if (contracts <= 0) {
     log.warn("Contract count is 0 after sizing — skipping", { ticker: signal.ticker, posSize, buyPrice });
@@ -294,7 +298,7 @@ async function executeDirectionalLive(
         ticker: signal.ticker,
         side: side as "yes" | "no",
         action: "buy" as const,
-        count: contracts,
+        count: Math.floor(contracts),
         client_order_id: uuidv4(),
         time_in_force: "immediate_or_cancel" as const,
         ...(side === "yes" ? { yes_price: priceCents } : { no_price: priceCents }),
@@ -577,7 +581,7 @@ async function executeLive(
       ticker: signal.ticker,
       side: "yes",
       action: "buy",
-      count: yesContracts,
+      count: Math.floor(yesContracts),
       yes_price: yesPriceCents,
       client_order_id: yesClientId,
       time_in_force: "fill_or_kill",
@@ -586,7 +590,7 @@ async function executeLive(
       ticker: signal.ticker,
       side: "no",
       action: "buy",
-      count: noContracts,
+      count: Math.floor(noContracts),
       no_price: noPriceCents,
       client_order_id: noClientId,
       time_in_force: "fill_or_kill",
