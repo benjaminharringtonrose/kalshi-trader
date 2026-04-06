@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import { config, applyPaperTradeOverride } from "./config";
-import { getMarketApi } from "./kalshi-client";
+import { getMarketApi, getPortfolioApi } from "./kalshi-client";
 import { validateGetMarketResponse } from "./kalshi-response-validation";
 import {
   fetchOpenMarkets,
@@ -299,6 +299,15 @@ export async function runTradingCycle(): Promise<void> {
   state.lastScanAt = new Date().toISOString();
   state.enabledStrategies = strategyRegistry.getEnabledIds();
   await saveState(state);
+
+  if (!config.paperTrade) {
+    try {
+      const bal = await getPortfolioApi().getBalance();
+      riskManager.setKalshiBalance(bal.data.balance);
+    } catch (err) {
+      log.warn("Failed to fetch Kalshi balance", { error: err instanceof Error ? err.message : String(err) });
+    }
+  }
 
   await writeStatusDocs(state, riskManager, signals, scannedMarkets);
 

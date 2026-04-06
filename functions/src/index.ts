@@ -127,6 +127,7 @@ export const commandHandler = onCall(
           capitalDeployed: 0,
           totalCapitalLimit: config.risk.totalCapitalLimit,
           paperBalance: state.paperBalance,
+          kalshiBalance: null,
         });
         await saveSignalsAndScanned([], []);
         return { success: true, message: "Paper state reset" };

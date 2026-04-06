@@ -48,6 +48,7 @@ export interface RiskStatus {
   capitalDeployed: number;
   totalCapitalLimit: number;
   paperBalance: number | null;
+  kalshiBalance: number | null;
 }
 
 export interface ScannedMarket {

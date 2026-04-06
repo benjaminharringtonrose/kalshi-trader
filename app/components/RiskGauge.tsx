@@ -46,6 +46,11 @@ export default function RiskGauge() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>RISK</Text>
+      {risk.kalshiBalance != null && (
+        <Text style={styles.balance}>
+          Kalshi Balance: ${risk.kalshiBalance.toFixed(2)}
+        </Text>
+      )}
       <Text style={[styles.netPnl, { color: netColor }]}>
         Net today (UTC): ${risk.dailyNetRealizedPnl.toFixed(2)}
       </Text>
@@ -86,6 +91,13 @@ const styles = StyleSheet.create({
   placeholder: {
     color: "#6b7280",
     fontSize: 12,
+    fontFamily: "monospace",
+  },
+  balance: {
+    color: "#e5e7eb",
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: 4,
     fontFamily: "monospace",
   },
   netPnl: {

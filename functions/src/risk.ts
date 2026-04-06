@@ -12,6 +12,7 @@ function lossBudgetUsed(net: number): number {
 export class RiskManager {
   private state: PersistedState;
   private openPositions: OpenPosition[];
+  private _kalshiBalance: number | null = null;
 
   constructor(state: PersistedState, positions: OpenPosition[]) {
     this.state = state;
@@ -139,6 +140,10 @@ export class RiskManager {
     return this.openPositions.reduce((sum, p) => sum + p.totalCost, 0);
   }
 
+  setKalshiBalance(balanceCents: number): void {
+    this._kalshiBalance = balanceCents / 100;
+  }
+
   getStatus(): RiskStatus {
     this.maybeResetDailyLoss();
     const net = this.state.dailyNetRealizedPnl;
@@ -151,6 +156,7 @@ export class RiskManager {
       capitalDeployed: this.getCapitalDeployed(),
       totalCapitalLimit: config.risk.totalCapitalLimit,
       paperBalance: this.state.paperBalance,
+      kalshiBalance: this._kalshiBalance,
     };
   }
 
