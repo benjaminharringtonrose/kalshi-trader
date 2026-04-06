@@ -524,7 +524,28 @@ export default function ControlsDashboard() {
       </View>
 
       <View style={styles.sectionToggleRow}>
-        <Text style={styles.sectionHeader}>EARLY TAKE-PROFIT</Text>
+        <View style={styles.sectionTitleWithBadge}>
+          <Text style={styles.sectionHeaderInline}>EARLY TAKE-PROFIT</Text>
+          <View
+            style={[
+              styles.ruleStatusBadge,
+              local.earlyTakeProfitEnabled
+                ? styles.ruleStatusBadgeOn
+                : styles.ruleStatusBadgeOff,
+            ]}
+          >
+            <Text
+              style={[
+                styles.ruleStatusBadgeText,
+                local.earlyTakeProfitEnabled
+                  ? styles.ruleStatusBadgeTextOn
+                  : styles.ruleStatusBadgeTextOff,
+              ]}
+            >
+              {local.earlyTakeProfitEnabled ? "ENABLED" : "DISABLED"}
+            </Text>
+          </View>
+        </View>
         <View style={styles.sectionToggleRight}>
           {local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled && (
             <View style={styles.dirtyDot} />
@@ -565,7 +586,28 @@ export default function ControlsDashboard() {
       ))}
 
       <View style={styles.sectionToggleRow}>
-        <Text style={styles.sectionHeader}>EARLY CUT-LOSS</Text>
+        <View style={styles.sectionTitleWithBadge}>
+          <Text style={styles.sectionHeaderInline}>EARLY CUT-LOSS</Text>
+          <View
+            style={[
+              styles.ruleStatusBadge,
+              local.earlyCutLossEnabled
+                ? styles.ruleStatusBadgeOn
+                : styles.ruleStatusBadgeOff,
+            ]}
+          >
+            <Text
+              style={[
+                styles.ruleStatusBadgeText,
+                local.earlyCutLossEnabled
+                  ? styles.ruleStatusBadgeTextOn
+                  : styles.ruleStatusBadgeTextOff,
+              ]}
+            >
+              {local.earlyCutLossEnabled ? "ENABLED" : "DISABLED"}
+            </Text>
+          </View>
+        </View>
         <View style={styles.sectionToggleRight}>
           {local.earlyCutLossEnabled !== savedValues.earlyCutLossEnabled && (
             <View style={styles.dirtyDot} />
@@ -682,6 +724,44 @@ const styles = StyleSheet.create({
     marginTop: 12,
     marginBottom: 4,
     letterSpacing: 0.5,
+  },
+  sectionTitleWithBadge: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+    marginRight: 8,
+  },
+  sectionHeaderInline: {
+    color: "#6b7280",
+    fontSize: 9,
+    fontWeight: "600",
+    fontFamily: "monospace",
+    letterSpacing: 0.5,
+  },
+  ruleStatusBadge: {
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 3,
+  },
+  ruleStatusBadgeOn: {
+    backgroundColor: "#14532d",
+  },
+  ruleStatusBadgeOff: {
+    backgroundColor: "#374151",
+  },
+  ruleStatusBadgeText: {
+    fontSize: 7,
+    fontWeight: "700",
+    fontFamily: "monospace",
+    letterSpacing: 0.3,
+  },
+  ruleStatusBadgeTextOn: {
+    color: "#4ade80",
+  },
+  ruleStatusBadgeTextOff: {
+    color: "#9ca3af",
   },
   lockBtn: {
     flexDirection: "row",
