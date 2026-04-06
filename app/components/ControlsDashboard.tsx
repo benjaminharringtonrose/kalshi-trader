@@ -89,12 +89,14 @@ function CustomSlider({
   max,
   step,
   onValueChange,
+  disabled,
 }: {
   value: number;
   min: number;
   max: number;
   step: number;
   onValueChange: (v: number) => void;
+  disabled?: boolean;
 }) {
   const trackWidth = useRef(0);
   const fraction = (clamp(value, min, max) - min) / (max - min);
@@ -133,14 +135,15 @@ function CustomSlider({
   if (Platform.OS === "web") {
     return (
       <div
-        onClick={handleWebClick as any}
+        onClick={disabled ? undefined : (handleWebClick as any)}
         style={{
           height: 28,
           justifyContent: "center",
           display: "flex",
           alignItems: "center",
-          cursor: "pointer",
+          cursor: disabled ? "default" : "pointer",
           position: "relative",
+          opacity: disabled ? 0.45 : 1,
         }}
       >
         <div
@@ -180,9 +183,9 @@ function CustomSlider({
 
   return (
     <View
-      style={styles.sliderTrackOuter}
+      style={[styles.sliderTrackOuter, disabled && { opacity: 0.45 }]}
       onLayout={onLayout}
-      {...panResponder.panHandlers}
+      {...(disabled ? {} : panResponder.panHandlers)}
     >
       <View style={styles.sliderTrackBg}>
         <View
@@ -199,11 +202,13 @@ function ControlRow({
   value,
   savedValue,
   onChange,
+  disabled,
 }: {
   def: ControlDef;
   value: number;
   savedValue: number;
   onChange: (v: number) => void;
+  disabled?: boolean;
 }) {
   const isDirty = value !== savedValue;
   const [editing, setEditing] = useState(false);
@@ -212,6 +217,10 @@ function ControlRow({
   useEffect(() => {
     if (!editing) setInputText(String(value));
   }, [value, editing]);
+
+  useEffect(() => {
+    if (disabled && editing) setEditing(false);
+  }, [disabled, editing]);
 
   const commitText = () => {
     setEditing(false);
@@ -237,10 +246,11 @@ function ControlRow({
             max={def.max}
             step={def.step}
             onValueChange={onChange}
+            disabled={disabled}
           />
         </View>
         <View style={styles.controlValueBox}>
-          {editing ? (
+          {editing && !disabled ? (
             <TextInput
               style={[
                 styles.controlValueInput,
@@ -255,7 +265,7 @@ function ControlRow({
               autoFocus
             />
           ) : (
-            <Pressable onPress={() => setEditing(true)}>
+            <Pressable onPress={() => !disabled && setEditing(true)} disabled={disabled}>
               <Text
                 style={[
                   styles.controlValue,
@@ -290,6 +300,7 @@ export default function ControlsDashboard() {
   const cfg = useSelector((s: RootState) => s.bot.config);
   const [sendCommand, { isLoading }] = useSendCommandMutation();
 
+  const [locked, setLocked] = useState(true);
   const [local, setLocal] = useState({
     maxPositionSize: 50,
     maxOpenPositions: 5,
@@ -332,6 +343,7 @@ export default function ControlsDashboard() {
   const handleSave = async () => {
     await sendCommand({ command: "update_config", overrides: { ...local } });
     setUserEdited(false);
+    setLocked(true);
   };
 
   const handleRevert = () => {
@@ -345,6 +357,7 @@ export default function ControlsDashboard() {
       });
     }
     setUserEdited(false);
+    setLocked(true);
   };
 
   const update = (key: keyof typeof local) => (v: number) => {
@@ -354,7 +367,23 @@ export default function ControlsDashboard() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>CONTROLS</Text>
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>CONTROLS</Text>
+        <Pressable
+          style={[styles.lockBtn, !locked && styles.lockBtnUnlocked]}
+          onPress={() => {
+            if (!locked && hasChanges) {
+              handleRevert();
+            }
+            setLocked((v) => !v);
+          }}
+        >
+          <Text style={styles.lockIcon}>{locked ? "\u{1F512}" : "\u{1F513}"}</Text>
+          <Text style={[styles.lockLabel, !locked && styles.lockLabelUnlocked]}>
+            {locked ? "Locked" : "Unlocked"}
+          </Text>
+        </Pressable>
+      </View>
 
       {CONTROLS.map((def) => (
         <ControlRow
@@ -363,52 +392,55 @@ export default function ControlsDashboard() {
           value={local[def.key]}
           savedValue={savedValues[def.key]}
           onChange={update(def.key)}
+          disabled={locked}
         />
       ))}
 
-      <View style={styles.buttonRow}>
-        <Pressable
-          style={[
-            styles.button,
-            styles.revertButton,
-            !hasChanges && styles.buttonDisabled,
-          ]}
-          onPress={handleRevert}
-          disabled={!hasChanges}
-        >
-          <Text
+      {!locked && (
+        <View style={styles.buttonRow}>
+          <Pressable
             style={[
-              styles.buttonText,
-              !hasChanges && styles.buttonTextDisabled,
+              styles.button,
+              styles.revertButton,
+              !hasChanges && styles.buttonDisabled,
             ]}
+            onPress={handleRevert}
+            disabled={!hasChanges}
           >
-            Revert
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[
-            styles.button,
-            styles.saveButton,
-            (!hasChanges || isLoading) && styles.buttonDisabled,
-          ]}
-          onPress={handleSave}
-          disabled={!hasChanges || isLoading}
-        >
-          {isLoading ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
             <Text
               style={[
                 styles.buttonText,
-                styles.saveButtonText,
                 !hasChanges && styles.buttonTextDisabled,
               ]}
             >
-              Save
+              Revert
             </Text>
-          )}
-        </Pressable>
-      </View>
+          </Pressable>
+          <Pressable
+            style={[
+              styles.button,
+              styles.saveButton,
+              (!hasChanges || isLoading) && styles.buttonDisabled,
+            ]}
+            onPress={handleSave}
+            disabled={!hasChanges || isLoading}
+          >
+            {isLoading ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Text
+                style={[
+                  styles.buttonText,
+                  styles.saveButtonText,
+                  !hasChanges && styles.buttonTextDisabled,
+                ]}
+              >
+                Save
+              </Text>
+            )}
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -421,12 +453,43 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#1f2937",
   },
+  titleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
   title: {
     color: "#9ca3af",
     fontSize: 11,
     fontWeight: "700",
-    marginBottom: 12,
     fontFamily: "monospace",
+  },
+  lockBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: "#374151",
+  },
+  lockBtnUnlocked: {
+    borderColor: "#f59e0b",
+    backgroundColor: "rgba(245, 158, 11, 0.1)",
+  },
+  lockIcon: {
+    fontSize: 11,
+  },
+  lockLabel: {
+    color: "#6b7280",
+    fontSize: 10,
+    fontWeight: "600",
+    fontFamily: "monospace",
+  },
+  lockLabelUnlocked: {
+    color: "#f59e0b",
   },
   controlRow: {
     marginBottom: 16,
