@@ -6,6 +6,7 @@ import type { Signal, TradeRecord, OpenPosition, Alert, TradeSide } from "./type
 import { savePosition, saveTrade } from "./firestore-persistence";
 import { recordActivity, riskContext, signalContext } from "./activity-log";
 import { createLogger } from "./logger";
+import { retry } from "./retry";
 
 const log = createLogger("executor");
 
@@ -286,32 +287,50 @@ async function executeDirectionalLive(
       return { trade: null, position: null, alerts, shouldPause: false };
     }
 
-    const result = await getOrdersApi().createOrder({
-      ticker: signal.ticker,
-      side: side as "yes" | "no",
-      action: "buy" as const,
-      count: contracts,
-      client_order_id: clientId,
-      time_in_force: "immediate_or_cancel" as const,
-      ...(side === "yes" ? { yes_price: priceCents } : { no_price: priceCents }),
-    });
-
-    const order = result.data.order;
-    const filledCount = order.fill_count_fp
-      ? Math.floor(parseFloat(order.fill_count_fp))
-      : (order.status === "executed" ? contracts : 0);
-
     const MIN_CONTRACTS = 5;
-    if (filledCount < MIN_CONTRACTS) {
-      log.warn("IOC fill too small — skipping", { ticker: signal.ticker, filled: filledCount, min: MIN_CONTRACTS });
+
+    const placeOrder = async () => {
+      const res = await getOrdersApi().createOrder({
+        ticker: signal.ticker,
+        side: side as "yes" | "no",
+        action: "buy" as const,
+        count: contracts,
+        client_order_id: uuidv4(),
+        time_in_force: "immediate_or_cancel" as const,
+        ...(side === "yes" ? { yes_price: priceCents } : { no_price: priceCents }),
+      });
+      return res.data.order;
+    };
+
+    let order: Awaited<ReturnType<typeof placeOrder>>;
+    try {
+      order = await retry(placeOrder, {
+        maxAttempts: 3,
+        baseDelayMs: 500,
+        label: `IOC ${signal.ticker}`,
+        shouldAccept: (result) => {
+          const o = result as typeof order;
+          const filled = o.fill_count_fp
+            ? Math.floor(parseFloat(o.fill_count_fp))
+            : (o.status === "executed" ? contracts : 0);
+          return filled >= MIN_CONTRACTS;
+        },
+      });
+    } catch (retryErr) {
+      const detail = extractApiError(retryErr);
+      log.warn("Order failed after retries", { ticker: signal.ticker, side, contracts, priceCents, detail });
       alerts.push({
         id: uuidv4(),
         severity: "warning",
-        message: `Order only filled ${filledCount}/${contracts} contracts for ${signal.ticker} — below minimum`,
+        message: `Order failed for ${signal.ticker} after 3 attempts (${side} ${contracts}x @ ${priceCents}¢): ${detail}`,
         timestamp: new Date().toISOString(),
       });
       return { trade: null, position: null, alerts, shouldPause: false };
     }
+
+    const filledCount = order.fill_count_fp
+      ? Math.floor(parseFloat(order.fill_count_fp))
+      : (order.status === "executed" ? contracts : 0);
 
     const actualContracts = filledCount;
     const totalFees = parseFloat(order.taker_fees_dollars);
