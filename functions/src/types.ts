@@ -86,6 +86,7 @@ export interface Signal {
   side?: TradeSide;
   entryReason?: string;
   suggestedPositionSize?: number;
+  isTopUp?: boolean;
 }
 
 export interface TradeRecord {
@@ -123,6 +124,8 @@ export interface OpenPosition {
   noContracts: number;
   totalCost: number;
   openedAt: string;
+  topUpCount?: number;
+  lastEntryAt?: string;
 }
 
 export interface PersistedState {

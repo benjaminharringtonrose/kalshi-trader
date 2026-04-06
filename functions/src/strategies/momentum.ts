@@ -152,6 +152,7 @@ function buildDirectionalSignal(
   edgePct: number,
   reason: string,
   suggestedPositionSize?: number,
+  topUp?: boolean,
 ): StrategySignal | null {
   const mc = config.momentum;
   const { bestYesBid, bestNoBid } = orderbook;
@@ -206,6 +207,7 @@ function buildDirectionalSignal(
     marketCloseAt: market.close_time,
     entryReason: reason,
     suggestedPositionSize,
+    isTopUp: topUp ?? false,
   };
 }
 
@@ -249,7 +251,19 @@ export const custom: Strategy = {
       if (!bestYesBid || !bestNoBid) { skipped.noBook++; continue; }
 
       const ticker = market.ticker;
-      if (openPositions.some((p) => p.ticker === ticker)) { skipped.open++; continue; }
+      const existingPos = openPositions.find((p) => p.ticker === ticker);
+      let isTopUp = false;
+      if (existingPos) {
+        if (!mc.topUpEnabled) { skipped.open++; continue; }
+        const topUps = existingPos.topUpCount ?? 0;
+        if (topUps >= mc.topUpMaxCount) { skipped.open++; continue; }
+        const lastEntry = existingPos.lastEntryAt ?? existingPos.openedAt;
+        if (Date.now() - new Date(lastEntry).getTime() < mc.topUpCooldownMs) { skipped.open++; continue; }
+        const holdingSide: "yes" | "no" = existingPos.yesContracts > 0 ? "yes" : "no";
+        const candidateSide: "yes" | "no" = (1.0 - bestNoBid.price) >= (1.0 - bestYesBid.price) ? "yes" : "no";
+        if (holdingSide !== candidateSide) { skipped.open++; continue; }
+        isTopUp = true;
+      }
       if (!marketEligibleForTrading(market, Date.now())) { skipped.ineligible++; continue; }
 
       {
@@ -340,7 +354,7 @@ export const custom: Strategy = {
         const posSize = computeConvictionSize(
           edgePct, mc.minEdgePct, mc.minPositionSize, config.risk.maxPositionSize, atrFactor,
         );
-        const sig = buildDirectionalSignal(market, orderbook, side, edgePct, reason, posSize);
+        const sig = buildDirectionalSignal(market, orderbook, side, edgePct, reason, posSize, isTopUp);
         if (sig) {
           signals.push(sig);
           return true;
@@ -476,7 +490,7 @@ export const custom: Strategy = {
         side === "yes"
           ? `trend up=${trend.upStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}${polyTag}`
           : `trend dn=${trend.downStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}${polyTag}`;
-      const sig = buildDirectionalSignal(market, orderbook, side, edgePct, trendLabel, posSize);
+      const sig = buildDirectionalSignal(market, orderbook, side, edgePct, trendLabel, posSize, isTopUp);
       if (sig) signals.push(sig);
       else skipped.buildFail++;
     }

@@ -98,7 +98,8 @@ async function executeDirectional(
 ): Promise<ExecutionResult> {
   const alerts: Alert[] = [];
   const positions = riskManager.getPositions();
-  if (positions.some((p) => p.ticker === signal.ticker)) {
+  const existingPos = positions.find((p) => p.ticker === signal.ticker);
+  if (existingPos && !signal.isTopUp) {
     return { trade: null, position: null, alerts, shouldPause: false };
   }
 
@@ -131,9 +132,9 @@ async function executeDirectional(
   const clientId = uuidv4();
 
   if (config.paperTrade) {
-    return executeDirectionalPaper(signal, riskManager, side, contracts, buyPrice, fee, totalCost, clientId, alerts);
+    return executeDirectionalPaper(signal, riskManager, side, contracts, buyPrice, fee, totalCost, clientId, alerts, existingPos);
   }
-  return executeDirectionalLive(signal, riskManager, side, contracts, buyPrice, fee, totalCost, clientId, alerts);
+  return executeDirectionalLive(signal, riskManager, side, contracts, buyPrice, fee, totalCost, clientId, alerts, existingPos);
 }
 
 async function executeDirectionalPaper(
@@ -146,16 +147,19 @@ async function executeDirectionalPaper(
   totalCost: number,
   clientId: string,
   alerts: Alert[],
+  existingPos?: OpenPosition,
 ): Promise<ExecutionResult> {
   const orderId = `paper-${uuidv4()}`;
   const totalFees = contracts * fee;
+  const now = new Date().toISOString();
+  const isTopUp = !!existingPos;
 
   const trade: TradeRecord = {
     id: uuidv4(),
     ticker: signal.ticker,
     title: signal.title,
     strategy: signal.strategy,
-    entryReason: signal.entryReason,
+    entryReason: isTopUp ? `top-up: ${signal.entryReason ?? ""}` : signal.entryReason,
     yesOrderId: side === "yes" ? orderId : "",
     noOrderId: side === "no" ? orderId : "",
     yesPrice: side === "yes" ? buyPrice : 0,
@@ -169,27 +173,44 @@ async function executeDirectionalPaper(
     pnl: null,
     settledAt: null,
     marketCloseAt: signal.marketCloseAt ?? null,
-    createdAt: new Date().toISOString(),
+    createdAt: now,
   };
 
-  const position: OpenPosition = {
-    ticker: signal.ticker,
-    title: signal.title,
-    yesOrderId: side === "yes" ? orderId : "",
-    noOrderId: side === "no" ? orderId : "",
-    yesClientOrderId: side === "yes" ? clientId : "",
-    noClientOrderId: side === "no" ? clientId : "",
-    yesPrice: side === "yes" ? buyPrice : 0,
-    noPrice: side === "no" ? buyPrice : 0,
-    yesContracts: side === "yes" ? contracts : 0,
-    noContracts: side === "no" ? contracts : 0,
-    totalCost,
-    openedAt: new Date().toISOString(),
-  };
+  let position: OpenPosition;
+  if (existingPos) {
+    position = {
+      ...existingPos,
+      yesContracts: existingPos.yesContracts + (side === "yes" ? contracts : 0),
+      noContracts: existingPos.noContracts + (side === "no" ? contracts : 0),
+      totalCost: existingPos.totalCost + totalCost,
+      topUpCount: (existingPos.topUpCount ?? 0) + 1,
+      lastEntryAt: now,
+    };
+  } else {
+    position = {
+      ticker: signal.ticker,
+      title: signal.title,
+      yesOrderId: side === "yes" ? orderId : "",
+      noOrderId: side === "no" ? orderId : "",
+      yesClientOrderId: side === "yes" ? clientId : "",
+      noClientOrderId: side === "no" ? clientId : "",
+      yesPrice: side === "yes" ? buyPrice : 0,
+      noPrice: side === "no" ? buyPrice : 0,
+      yesContracts: side === "yes" ? contracts : 0,
+      noContracts: side === "no" ? contracts : 0,
+      totalCost,
+      openedAt: now,
+      lastEntryAt: now,
+    };
+  }
 
   await saveTrade(trade);
   await savePosition(position);
-  riskManager.addPosition(position);
+  if (!existingPos) riskManager.addPosition(position);
+  else {
+    riskManager.removePosition(position.ticker);
+    riskManager.addPosition(position);
+  }
   await riskManager.recordTrade(totalCost);
 
   await recordActivity({
@@ -198,7 +219,7 @@ async function executeDirectionalPaper(
     title: signal.title,
     tradeId: trade.id,
     strategy: signal.strategy,
-    reason: signal.entryReason ?? `Directional ${side.toUpperCase()} entry`,
+    reason: isTopUp ? `Top-up ${side.toUpperCase()} entry` : signal.entryReason ?? `Directional ${side.toUpperCase()} entry`,
     side,
     contracts,
     price: buyPrice,
@@ -211,19 +232,23 @@ async function executeDirectionalPaper(
       ...riskContext(riskManager),
       feePerContract: fee,
       mode: "paper",
+      isTopUp,
+      topUpCount: position.topUpCount ?? 0,
     },
   });
 
-  log.info(`[PAPER] Directional ${side.toUpperCase()} trade simulated`, {
+  const label = isTopUp ? "[PAPER] Top-up" : "[PAPER] Directional";
+  log.info(`${label} ${side.toUpperCase()} trade simulated`, {
     ticker: signal.ticker,
     contracts,
     totalCost: totalCost.toFixed(2),
+    isTopUp,
   });
 
   alerts.push({
     id: uuidv4(),
     severity: "success",
-    message: `[PAPER] ${signal.strategy ?? "directional"}: ${signal.ticker} — ${contracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
+    message: `${label} ${signal.strategy ?? "directional"}: ${signal.ticker} — ${contracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
     timestamp: new Date().toISOString(),
   });
 
@@ -240,7 +265,9 @@ async function executeDirectionalLive(
   totalCost: number,
   clientId: string,
   alerts: Alert[],
+  existingPos?: OpenPosition,
 ): Promise<ExecutionResult> {
+  const isTopUp = !!existingPos;
   const priceCents = priceToCents(buyPrice);
 
   try {
@@ -270,39 +297,12 @@ async function executeDirectionalLive(
     });
 
     const order = result.data.order;
-    // #region agent log
-    log.info("[DEBUG-56b230] IOC order response", {
-      ticker: signal.ticker,
-      side,
-      requestedContracts: contracts,
-      priceCents,
-      orderStatus: order.status,
-      fillCountFp: order.fill_count_fp,
-      fillCountFpType: typeof order.fill_count_fp,
-      remainingCountFp: order.remaining_count_fp,
-      initialCountFp: order.initial_count_fp,
-      takerFillCostDollars: order.taker_fill_cost_dollars,
-      takerFeesDollars: order.taker_fees_dollars,
-      orderId: order.order_id,
-    });
-    // #endregion
     const filledCount = order.fill_count_fp
       ? Math.floor(parseFloat(order.fill_count_fp))
       : (order.status === "executed" ? contracts : 0);
 
     const MIN_CONTRACTS = 5;
     if (filledCount < MIN_CONTRACTS) {
-      // #region agent log
-      log.info("[DEBUG-56b230] IOC fill below minimum", {
-        ticker: signal.ticker,
-        filledCount,
-        fillCountFpRaw: order.fill_count_fp,
-        orderStatus: order.status,
-        min: MIN_CONTRACTS,
-        hypothesisB: filledCount > 0 ? "CONFIRMED — orphaned contracts!" : "not triggered",
-        hypothesisC: `fill_count_fp=${order.fill_count_fp} (type=${typeof order.fill_count_fp})`,
-      });
-      // #endregion
       log.warn("IOC fill too small — skipping", { ticker: signal.ticker, filled: filledCount, min: MIN_CONTRACTS });
       alerts.push({
         id: uuidv4(),
@@ -324,12 +324,14 @@ async function executeDirectionalLive(
       cost: actualCost.toFixed(2), fees: totalFees.toFixed(2),
     });
 
+    const now = new Date().toISOString();
+
     const trade: TradeRecord = {
       id: uuidv4(),
       ticker: signal.ticker,
       title: signal.title,
       strategy: signal.strategy,
-      entryReason: signal.entryReason,
+      entryReason: isTopUp ? `top-up: ${signal.entryReason ?? ""}` : signal.entryReason,
       yesOrderId: side === "yes" ? order.order_id : "",
       noOrderId: side === "no" ? order.order_id : "",
       yesPrice: side === "yes" ? buyPrice : 0,
@@ -343,36 +345,54 @@ async function executeDirectionalLive(
       pnl: null,
       settledAt: null,
       marketCloseAt: signal.marketCloseAt ?? null,
-      createdAt: new Date().toISOString(),
+      createdAt: now,
     };
 
-    const position: OpenPosition = {
-      ticker: signal.ticker,
-      title: signal.title,
-      yesOrderId: side === "yes" ? order.order_id : "",
-      noOrderId: side === "no" ? order.order_id : "",
-      yesClientOrderId: side === "yes" ? clientId : "",
-      noClientOrderId: side === "no" ? clientId : "",
-      yesPrice: side === "yes" ? buyPrice : 0,
-      noPrice: side === "no" ? buyPrice : 0,
-      yesContracts: side === "yes" ? actualContracts : 0,
-      noContracts: side === "no" ? actualContracts : 0,
-      totalCost: actualCost,
-      openedAt: new Date().toISOString(),
-    };
+    let position: OpenPosition;
+    if (existingPos) {
+      position = {
+        ...existingPos,
+        yesContracts: existingPos.yesContracts + (side === "yes" ? actualContracts : 0),
+        noContracts: existingPos.noContracts + (side === "no" ? actualContracts : 0),
+        totalCost: existingPos.totalCost + actualCost,
+        topUpCount: (existingPos.topUpCount ?? 0) + 1,
+        lastEntryAt: now,
+      };
+    } else {
+      position = {
+        ticker: signal.ticker,
+        title: signal.title,
+        yesOrderId: side === "yes" ? order.order_id : "",
+        noOrderId: side === "no" ? order.order_id : "",
+        yesClientOrderId: side === "yes" ? clientId : "",
+        noClientOrderId: side === "no" ? clientId : "",
+        yesPrice: side === "yes" ? buyPrice : 0,
+        noPrice: side === "no" ? buyPrice : 0,
+        yesContracts: side === "yes" ? actualContracts : 0,
+        noContracts: side === "no" ? actualContracts : 0,
+        totalCost: actualCost,
+        openedAt: now,
+        lastEntryAt: now,
+      };
+    }
 
     await saveTrade(trade);
     await savePosition(position);
-    riskManager.addPosition(position);
+    if (!existingPos) riskManager.addPosition(position);
+    else {
+      riskManager.removePosition(position.ticker);
+      riskManager.addPosition(position);
+    }
     await riskManager.recordTrade(actualCost);
 
+    const entryLabel = isTopUp ? `Top-up ${side.toUpperCase()} entry` : `Directional ${side.toUpperCase()} entry`;
     await recordActivity({
       kind: "entry",
       ticker: signal.ticker,
       title: signal.title,
       tradeId: trade.id,
       strategy: signal.strategy,
-      reason: signal.entryReason ?? `Directional ${side.toUpperCase()} entry`,
+      reason: isTopUp ? entryLabel : signal.entryReason ?? entryLabel,
       side,
       contracts: actualContracts,
       price: buyPrice,
@@ -386,13 +406,16 @@ async function executeDirectionalLive(
         feePerContract: totalFees / actualContracts,
         mode: "live",
         orderId: side === "yes" ? trade.yesOrderId : trade.noOrderId,
+        isTopUp,
+        topUpCount: position.topUpCount ?? 0,
       },
     });
 
+    const alertLabel = isTopUp ? "Top-up" : (signal.strategy ?? "directional");
     alerts.push({
       id: uuidv4(),
       severity: "success",
-      message: `${signal.strategy ?? "directional"}: ${signal.ticker} — ${actualContracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
+      message: `${alertLabel}: ${signal.ticker} — ${actualContracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
       timestamp: new Date().toISOString(),
     });
 

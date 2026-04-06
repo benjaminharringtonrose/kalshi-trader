@@ -149,6 +149,12 @@ type Config = {
     polymarketMaxDisagreement: number;
     /** Require Polymarket YES mid to agree with directional side vs Kalshi mid. */
     polymarketConfirmationRequired: boolean;
+    /** Allow adding to an existing position if the signal is still strong. */
+    topUpEnabled: boolean;
+    /** Minimum ms between entries on the same ticker. */
+    topUpCooldownMs: number;
+    /** Maximum number of top-ups per position (1 = initial + 1 add). */
+    topUpMaxCount: number;
   };
   coinbase: {
     enabled: boolean;
@@ -308,6 +314,9 @@ function buildConfig(): Config {
         "MOMENTUM_POLY_CONFIRMATION_REQUIRED",
         false,
       ),
+      topUpEnabled: optionalBool("MOMENTUM_TOP_UP_ENABLED", true),
+      topUpCooldownMs: optionalNum("MOMENTUM_TOP_UP_COOLDOWN_MS", 120_000),
+      topUpMaxCount: optionalNum("MOMENTUM_TOP_UP_MAX_COUNT", 1),
     },
 
     coinbase: {
