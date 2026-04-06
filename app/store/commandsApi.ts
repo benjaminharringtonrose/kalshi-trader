@@ -3,7 +3,7 @@ import { httpsCallable } from "firebase/functions";
 import { functions } from "../lib/firebase";
 
 interface CommandPayload {
-  command: "pause" | "resume" | "reset_paper" | "toggle_strategy";
+  command: "pause" | "resume" | "reset_paper" | "toggle_strategy" | "toggle_paper";
   strategyId?: string;
 }
 

@@ -23,6 +23,7 @@ export interface RuntimeConfig {
   maxOpenPositions: number;
   dailyLossLimit: number;
   totalCapitalLimit: number;
+  paperTrade: boolean;
 }
 
 export interface BotStatus {
@@ -31,6 +32,8 @@ export interface BotStatus {
   lastScanAt: string | null;
   startedAt: string;
   paperBalance: number | null;
+  /** When set by `toggle_paper`, overrides env-backed `config.paperTrade` for UI + engine. */
+  paperTradeOverride?: boolean;
   enabledStrategies?: string[];
   dailyNetRealizedPnl: number;
   lastResetDate: string;

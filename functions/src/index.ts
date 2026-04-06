@@ -5,6 +5,7 @@ import {
   loadState,
   saveState,
   saveRisk,
+  mergeBotConfig,
   saveSignalsAndScanned,
   deleteAllTrades,
   deleteAllPositions,
@@ -13,7 +14,7 @@ import {
   prunePriceHistoryToEasternToday,
 } from "./firestore-persistence";
 import { createLogger } from "./logger";
-import { config } from "./config";
+import { config, applyPaperTradeOverride } from "./config";
 
 const log = createLogger("index");
 
@@ -148,6 +149,19 @@ export const commandHandler = onCall(
           success: true,
           message: `Strategy ${sid} ${idx >= 0 ? "disabled" : "enabled"}`,
         };
+
+      case "toggle_paper": {
+        const nowPaper = state.paperTradeOverride ?? config.paperTrade;
+        state.paperTradeOverride = !nowPaper;
+        applyPaperTradeOverride(state.paperTradeOverride);
+        if (state.paperTradeOverride) {
+          state.paperBalance = state.paperBalance ?? config.paperInitialBalance;
+        }
+        await saveState(state);
+        await mergeBotConfig({ paperTrade: config.paperTrade });
+        const mode = state.paperTradeOverride ? "PAPER" : "LIVE";
+        return { success: true, message: `Switched to ${mode} trading` };
+      }
 
       default:
         throw new HttpsError("invalid-argument", `Unknown command: ${command}`);

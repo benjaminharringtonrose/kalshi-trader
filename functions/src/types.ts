@@ -23,6 +23,7 @@ export interface RuntimeConfig {
   maxOpenPositions: number;
   dailyLossLimit: number;
   totalCapitalLimit: number;
+  paperTrade: boolean;
 }
 
 export interface BotStatus {
@@ -133,6 +134,7 @@ export interface PersistedState {
   scanCount: number;
   lastScanAt: string | null;
   startedAt: string;
+  paperTradeOverride?: boolean;
 }
 
 export interface RiskStatus {

@@ -68,6 +68,13 @@ export async function saveConfig(cfg: RuntimeConfig): Promise<void> {
   await botConfigRef().set(cfg);
 }
 
+/** Partial update (e.g. `paperTrade` right after `toggle_paper` so the dashboard stays in sync). */
+export async function mergeBotConfig(
+  partial: Partial<RuntimeConfig>,
+): Promise<void> {
+  await botConfigRef().set(partial, { merge: true });
+}
+
 // ── Signals + Scanned Markets ──
 
 export async function saveSignalsAndScanned(

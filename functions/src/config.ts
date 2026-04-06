@@ -389,3 +389,10 @@ export const config: Config = new Proxy({} as Config, {
     return Reflect.get(_config, prop, receiver);
   },
 });
+
+export function applyPaperTradeOverride(override: boolean | undefined): void {
+  if (!_config) _config = buildConfig();
+  if (override !== undefined) {
+    _config.paperTrade = override;
+  }
+}

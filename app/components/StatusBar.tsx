@@ -16,15 +16,18 @@ export default function StatusBar() {
   const risk = useSelector((s: RootState) => s.bot.risk);
   const cfg = useSelector((s: RootState) => s.bot.config);
   const connected = useSelector((s: RootState) => s.bot.connected);
-  const [sendCommand] = useSendCommandMutation();
+  const [sendCommand, { isLoading: toggling }] = useSendCommandMutation();
 
   const isPaused = status?.paused ?? false;
   const botState = !connected ? "DISCONNECTED" : isPaused ? "PAUSED" : "RUNNING";
 
+  /** Firestore `bot/state` updates immediately on toggle; `bot/config` only updates each engine cycle. */
+  const isPaper =
+    typeof status?.paperTradeOverride === "boolean"
+      ? status.paperTradeOverride
+      : (cfg?.paperTrade ?? true);
   const paperBalance =
     status?.paperBalance ?? risk?.paperBalance ?? null;
-  const showPaperUi =
-    paperBalance !== null && paperBalance !== undefined;
 
   const stateColor =
     botState === "RUNNING"
@@ -50,31 +53,47 @@ export default function StatusBar() {
     ]);
   };
 
+  const handleTogglePaper = () => {
+    const target = isPaper ? "LIVE" : "PAPER";
+    const msg = `Switch to ${target} trading?${!isPaper ? "" : " Real money will be used."}`;
+    const run = () => sendCommand({ command: "toggle_paper" });
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined" && window.confirm(msg)) run();
+      return;
+    }
+    RNAlert.alert(`Switch to ${target}`, msg, [
+      { text: "Cancel", style: "cancel" },
+      { text: target, style: isPaper ? "destructive" : "default", onPress: run },
+    ]);
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.topRow}>
         <View style={styles.statusRow}>
           <View style={[styles.dot, { backgroundColor: stateColor }]} />
           <Text style={[styles.stateText, { color: stateColor }]}>{botState}</Text>
-          {showPaperUi ? (
-            <View style={styles.paperBadge}>
-              <Text style={styles.paperText}>
-                PAPER ${Number(paperBalance).toFixed(0)}
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.liveBadge}>
-              <Text style={styles.liveText}>
-                LIVE{cfg ? ` $${cfg.totalCapitalLimit}` : ""}
-              </Text>
-            </View>
-          )}
+          <Pressable onPress={handleTogglePaper} disabled={toggling}>
+            {isPaper ? (
+              <View style={styles.paperBadge}>
+                <Text style={styles.paperText}>
+                  PAPER{paperBalance != null ? ` $${Number(paperBalance).toFixed(0)}` : ""}
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.liveBadge}>
+                <Text style={styles.liveText}>
+                  LIVE{cfg ? ` $${cfg.totalCapitalLimit}` : ""}
+                </Text>
+              </View>
+            )}
+          </Pressable>
         </View>
         <View style={styles.actions}>
           <Pressable style={styles.btn} onPress={handlePauseResume}>
             <Text style={styles.btnText}>{isPaused ? "RESUME" : "PAUSE"}</Text>
           </Pressable>
-          {showPaperUi && (
+          {isPaper && (
             <Pressable style={[styles.btn, styles.resetBtn]} onPress={handleReset}>
               <Text style={styles.btnText}>RESET</Text>
             </Pressable>

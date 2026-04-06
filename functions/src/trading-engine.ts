@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
-import { config } from "./config";
+import { config, applyPaperTradeOverride } from "./config";
 import { getMarketApi } from "./kalshi-client";
 import { validateGetMarketResponse } from "./kalshi-response-validation";
 import {
@@ -190,6 +190,7 @@ async function checkSettlements(
 
 export async function runTradingCycle(): Promise<void> {
   const state: PersistedState = await loadState();
+  applyPaperTradeOverride(state.paperTradeOverride);
   const positions = await loadPositions();
   const riskManager = new RiskManager(state, positions);
 
@@ -337,6 +338,7 @@ async function writeStatusDocs(
     maxOpenPositions: config.risk.maxOpenPositions,
     dailyLossLimit: config.risk.dailyLossLimit,
     totalCapitalLimit: config.risk.totalCapitalLimit,
+    paperTrade: config.paperTrade,
   });
 
   await saveSignalsAndScanned(signals, scannedMarkets);

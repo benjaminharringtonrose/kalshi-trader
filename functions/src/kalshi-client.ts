@@ -1,4 +1,4 @@
-import { Configuration, MarketApi, OrdersApi } from "kalshi-typescript";
+import { Configuration, MarketApi, OrdersApi, PortfolioApi } from "kalshi-typescript";
 import { config } from "./config";
 import { createLogger } from "./logger";
 
@@ -20,6 +20,7 @@ function buildConfiguration(): Configuration {
 let _sdkConfig: Configuration | null = null;
 let _marketApi: MarketApi | null = null;
 let _ordersApi: OrdersApi | null = null;
+let _portfolioApi: PortfolioApi | null = null;
 
 function getSdkConfig(): Configuration {
   if (!_sdkConfig) {
@@ -37,4 +38,9 @@ export function getMarketApi(): MarketApi {
 export function getOrdersApi(): OrdersApi {
   if (!_ordersApi) _ordersApi = new OrdersApi(getSdkConfig());
   return _ordersApi;
+}
+
+export function getPortfolioApi(): PortfolioApi {
+  if (!_portfolioApi) _portfolioApi = new PortfolioApi(getSdkConfig());
+  return _portfolioApi;
 }

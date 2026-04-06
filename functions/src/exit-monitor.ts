@@ -21,6 +21,19 @@ import { createLogger } from "./logger";
 
 const log = createLogger("exit-monitor");
 
+function extractApiError(err: unknown): string {
+  if (err && typeof err === "object") {
+    const axErr = err as { response?: { status?: number; data?: unknown }; message?: string };
+    if (axErr.response?.data) {
+      const d = axErr.response.data as Record<string, unknown>;
+      const detail = d.message ?? d.error ?? d.reason ?? JSON.stringify(d);
+      return `HTTP ${axErr.response.status}: ${detail}`;
+    }
+    if (axErr.message) return axErr.message;
+  }
+  return String(err);
+}
+
 const TAKER_FEE_RATE = 0.07;
 
 export function takerFee(priceDollars: number): number {
@@ -383,7 +396,7 @@ export async function checkExits(
     } catch (err) {
       log.warn("Failed to check exit for position", {
         ticker: pos.ticker,
-        error: err instanceof Error ? err.message : String(err),
+        error: extractApiError(err),
       });
     }
   }
@@ -442,7 +455,7 @@ async function executeSell(
     alerts.push({
       id: uuidv4(),
       severity: "warning",
-      message: `Exit sell failed for ${pos.ticker}: ${err instanceof Error ? err.message : String(err)}`,
+      message: `Exit sell failed for ${pos.ticker}: ${extractApiError(err)}`,
       timestamp: new Date().toISOString(),
     });
     return null;
@@ -548,7 +561,7 @@ async function executeHedge(
       alerts.push({
         id: uuidv4(),
         severity: "warning",
-        message: `Hedge buy failed for ${pos.ticker}: ${err instanceof Error ? err.message : String(err)}`,
+        message: `Hedge buy failed for ${pos.ticker}: ${extractApiError(err)}`,
         timestamp: new Date().toISOString(),
       });
       return null;

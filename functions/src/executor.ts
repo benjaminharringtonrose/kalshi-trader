@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
-import { getOrdersApi } from "./kalshi-client";
+import { getOrdersApi, getPortfolioApi } from "./kalshi-client";
 import { config } from "./config";
 import type { RiskManager } from "./risk";
 import type { Signal, TradeRecord, OpenPosition, Alert, TradeSide } from "./types";
@@ -8,6 +8,19 @@ import { recordActivity, riskContext, signalContext } from "./activity-log";
 import { createLogger } from "./logger";
 
 const log = createLogger("executor");
+
+function extractApiError(err: unknown): string {
+  if (err && typeof err === "object") {
+    const axErr = err as { response?: { status?: number; data?: unknown }; message?: string };
+    if (axErr.response?.data) {
+      const d = axErr.response.data as Record<string, unknown>;
+      const detail = d.message ?? d.error ?? d.reason ?? JSON.stringify(d);
+      return `HTTP ${axErr.response.status}: ${detail}`;
+    }
+    if (axErr.message) return axErr.message;
+  }
+  return String(err);
+}
 
 export interface ExecutionResult {
   trade: TradeRecord | null;
@@ -84,6 +97,10 @@ async function executeDirectional(
   const buyPrice = side === "yes" ? signal.impliedYesAsk : signal.impliedNoAsk;
   const fee = side === "yes" ? signal.takerFeeYes : signal.takerFeeNo;
   const contracts = Math.floor(posSize / buyPrice);
+  if (contracts <= 0) {
+    log.warn("Contract count is 0 after sizing — skipping", { ticker: signal.ticker, posSize, buyPrice });
+    return { trade: null, position: null, alerts, shouldPause: false };
+  }
   const totalCost = contracts * buyPrice + contracts * fee;
 
   const riskCheck = riskManager.canTrade(totalCost);
@@ -213,6 +230,21 @@ async function executeDirectionalLive(
   const priceCents = priceToCents(buyPrice);
 
   try {
+    const balanceRes = await getPortfolioApi().getBalance();
+    const availableCents = balanceRes.data.balance;
+    const costCents = Math.round(totalCost * 100);
+    if (availableCents < costCents) {
+      const availDollars = (availableCents / 100).toFixed(2);
+      log.warn("Insufficient Kalshi balance", { ticker: signal.ticker, available: availDollars, needed: totalCost.toFixed(2) });
+      alerts.push({
+        id: uuidv4(),
+        severity: "warning",
+        message: `Insufficient Kalshi balance ($${availDollars}) for ${signal.ticker} ($${totalCost.toFixed(2)})`,
+        timestamp: new Date().toISOString(),
+      });
+      return { trade: null, position: null, alerts, shouldPause: false };
+    }
+
     const result = await getOrdersApi().createOrder({
       ticker: signal.ticker,
       side: side as "yes" | "no",
@@ -310,10 +342,12 @@ async function executeDirectionalLive(
 
     return { trade, position, alerts, shouldPause: false };
   } catch (err) {
+    const detail = extractApiError(err);
+    log.error("Directional order failed", { ticker: signal.ticker, side, contracts, priceCents, detail });
     alerts.push({
       id: uuidv4(),
       severity: "warning",
-      message: `Directional order failed for ${signal.ticker}: ${err instanceof Error ? err.message : String(err)}`,
+      message: `Directional order failed for ${signal.ticker}: ${detail}`,
       timestamp: new Date().toISOString(),
     });
     return { trade: null, position: null, alerts, shouldPause: false };
@@ -420,6 +454,25 @@ async function executeLive(
 ): Promise<ExecutionResult> {
   const yesPriceCents = priceToCents(signal.impliedYesAsk);
   const noPriceCents = priceToCents(signal.impliedNoAsk);
+
+  try {
+    const balanceRes = await getPortfolioApi().getBalance();
+    const availableCents = balanceRes.data.balance;
+    const costCents = Math.round(totalCost * 100);
+    if (availableCents < costCents) {
+      const availDollars = (availableCents / 100).toFixed(2);
+      log.warn("Insufficient Kalshi balance for arb", { ticker: signal.ticker, available: availDollars, needed: totalCost.toFixed(2) });
+      alerts.push({
+        id: uuidv4(),
+        severity: "warning",
+        message: `Insufficient Kalshi balance ($${availDollars}) for ${signal.ticker} ($${totalCost.toFixed(2)})`,
+        timestamp: new Date().toISOString(),
+      });
+      return { trade: null, position: null, alerts, shouldPause: false };
+    }
+  } catch (err) {
+    log.warn("Balance check failed — proceeding with order", { error: extractApiError(err) });
+  }
 
   const [yesResult, noResult] = await Promise.allSettled([
     getOrdersApi().createOrder({
