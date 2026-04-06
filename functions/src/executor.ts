@@ -111,9 +111,8 @@ async function executeDirectional(
     log.info("Capping contracts to resting depth", { ticker: signal.ticker, wanted: contracts, depth: restingDepth });
     contracts = restingDepth;
   }
-  const MIN_CONTRACTS = 5;
-  if (contracts < MIN_CONTRACTS) {
-    log.warn("Contract count below minimum — skipping", { ticker: signal.ticker, contracts, min: MIN_CONTRACTS });
+  if (contracts <= 0) {
+    log.warn("Contract count is 0 after sizing — skipping", { ticker: signal.ticker, posSize, buyPrice });
     return { trade: null, position: null, alerts, shouldPause: false };
   }
   const totalCost = contracts * buyPrice + contracts * fee;
@@ -266,22 +265,37 @@ async function executeDirectionalLive(
       action: "buy" as const,
       count: contracts,
       client_order_id: clientId,
-      time_in_force: "fill_or_kill" as const,
+      time_in_force: "immediate_or_cancel" as const,
       ...(side === "yes" ? { yes_price: priceCents } : { no_price: priceCents }),
     });
 
-    if (result.data.order.status !== "executed") {
+    const order = result.data.order;
+    const filledCount = order.fill_count_fp
+      ? Math.floor(parseFloat(order.fill_count_fp))
+      : (order.status === "executed" ? contracts : 0);
+
+    const MIN_CONTRACTS = 5;
+    if (filledCount < MIN_CONTRACTS) {
+      log.warn("IOC fill too small — skipping", { ticker: signal.ticker, filled: filledCount, min: MIN_CONTRACTS });
       alerts.push({
         id: uuidv4(),
         severity: "warning",
-        message: `Directional order not filled for ${signal.ticker}: ${result.data.order.status}`,
+        message: `Order only filled ${filledCount}/${contracts} contracts for ${signal.ticker} — below minimum`,
         timestamp: new Date().toISOString(),
       });
       return { trade: null, position: null, alerts, shouldPause: false };
     }
 
-    const order = result.data.order;
+    const actualContracts = filledCount;
     const totalFees = parseFloat(order.taker_fees_dollars);
+    const actualCost = order.taker_fill_cost_dollars
+      ? parseFloat(order.taker_fill_cost_dollars) + totalFees
+      : actualContracts * buyPrice + totalFees;
+
+    log.info("IOC order filled", {
+      ticker: signal.ticker, requested: contracts, filled: actualContracts,
+      cost: actualCost.toFixed(2), fees: totalFees.toFixed(2),
+    });
 
     const trade: TradeRecord = {
       id: uuidv4(),
@@ -293,9 +307,9 @@ async function executeDirectionalLive(
       noOrderId: side === "no" ? order.order_id : "",
       yesPrice: side === "yes" ? buyPrice : 0,
       noPrice: side === "no" ? buyPrice : 0,
-      yesContracts: side === "yes" ? contracts : 0,
-      noContracts: side === "no" ? contracts : 0,
-      totalCost,
+      yesContracts: side === "yes" ? actualContracts : 0,
+      noContracts: side === "no" ? actualContracts : 0,
+      totalCost: actualCost,
       totalFees,
       edgePct: signal.edgePct,
       status: "open",
@@ -314,16 +328,16 @@ async function executeDirectionalLive(
       noClientOrderId: side === "no" ? clientId : "",
       yesPrice: side === "yes" ? buyPrice : 0,
       noPrice: side === "no" ? buyPrice : 0,
-      yesContracts: side === "yes" ? contracts : 0,
-      noContracts: side === "no" ? contracts : 0,
-      totalCost,
+      yesContracts: side === "yes" ? actualContracts : 0,
+      noContracts: side === "no" ? actualContracts : 0,
+      totalCost: actualCost,
       openedAt: new Date().toISOString(),
     };
 
     await saveTrade(trade);
     await savePosition(position);
     riskManager.addPosition(position);
-    await riskManager.recordTrade(totalCost);
+    await riskManager.recordTrade(actualCost);
 
     await recordActivity({
       kind: "entry",
@@ -333,16 +347,16 @@ async function executeDirectionalLive(
       strategy: signal.strategy,
       reason: signal.entryReason ?? `Directional ${side.toUpperCase()} entry`,
       side,
-      contracts,
+      contracts: actualContracts,
       price: buyPrice,
-      totalCost,
+      totalCost: actualCost,
       totalFees,
       edgePct: signal.edgePct,
       marketCloseAt: signal.marketCloseAt ?? null,
       context: {
         ...signalContext(signal),
         ...riskContext(riskManager),
-        feePerContract: totalFees / contracts,
+        feePerContract: totalFees / actualContracts,
         mode: "live",
         orderId: side === "yes" ? trade.yesOrderId : trade.noOrderId,
       },
@@ -351,7 +365,7 @@ async function executeDirectionalLive(
     alerts.push({
       id: uuidv4(),
       severity: "success",
-      message: `${signal.strategy ?? "directional"}: ${signal.ticker} — ${contracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
+      message: `${signal.strategy ?? "directional"}: ${signal.ticker} — ${actualContracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
       timestamp: new Date().toISOString(),
     });
 
