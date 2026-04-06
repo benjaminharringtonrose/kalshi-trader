@@ -1,8 +1,9 @@
-import React from "react";
-import { View, Text, ScrollView, StyleSheet } from "react-native";
+import React, { useState } from "react";
+import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator } from "react-native";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import type { TradeRecord } from "../lib/types";
+import { useSendCommandMutation } from "../store/commandsApi";
 
 function isOpenTrade(t: TradeRecord): boolean {
   return t.status === "open" || t.status === "partial";
@@ -157,6 +158,23 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
 
 export default function TradeBlotter() {
   const trades = useSelector((s: RootState) => s.trades.trades);
+  const [sendCommand] = useSendCommandMutation();
+  const [reconciling, setReconciling] = useState(false);
+  const [reconcileMsg, setReconcileMsg] = useState<string | null>(null);
+
+  const handleReconcile = async () => {
+    setReconciling(true);
+    setReconcileMsg(null);
+    try {
+      const res = await sendCommand({ command: "reconcile_pnl" }).unwrap();
+      setReconcileMsg(res.message);
+    } catch {
+      setReconcileMsg("Reconcile failed");
+    } finally {
+      setReconciling(false);
+      setTimeout(() => setReconcileMsg(null), 5000);
+    }
+  };
 
   const openTrades = trades.filter(isOpenTrade);
   const closedTrades = trades.filter((t) => !isOpenTrade(t));
@@ -165,7 +183,23 @@ export default function TradeBlotter() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>TRADE BLOTTER</Text>
+      <View style={styles.titleRow}>
+        <Text style={styles.title}>TRADE BLOTTER</Text>
+        <View style={styles.reconcileArea}>
+          {reconcileMsg && <Text style={styles.reconcileMsg}>{reconcileMsg}</Text>}
+          <Pressable
+            style={[styles.reconcileBtn, reconciling && { opacity: 0.5 }]}
+            onPress={handleReconcile}
+            disabled={reconciling}
+          >
+            {reconciling ? (
+              <ActivityIndicator size="small" color="#60a5fa" />
+            ) : (
+              <Text style={styles.reconcileBtnText}>Reconcile P&L</Text>
+            )}
+          </Pressable>
+        </View>
+      </View>
 
       {openTrades.length > 0 && (
         <>
@@ -212,11 +246,38 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#1f2937",
   },
+  titleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
   title: {
     color: "#9ca3af",
     fontSize: 11,
     fontWeight: "700",
-    marginBottom: 8,
+    fontFamily: "monospace",
+  },
+  reconcileArea: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  reconcileBtn: {
+    backgroundColor: "#1e3a5f",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  reconcileBtnText: {
+    color: "#60a5fa",
+    fontSize: 9,
+    fontWeight: "600",
+    fontFamily: "monospace",
+  },
+  reconcileMsg: {
+    color: "#9ca3af",
+    fontSize: 9,
     fontFamily: "monospace",
   },
   sectionTitle: {

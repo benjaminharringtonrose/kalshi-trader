@@ -9,7 +9,8 @@ interface CommandPayload {
     | "reset_paper"
     | "toggle_strategy"
     | "toggle_paper"
-    | "update_config";
+    | "update_config"
+    | "reconcile_pnl";
   strategyId?: string;
   overrides?: {
     maxPositionSize?: number;

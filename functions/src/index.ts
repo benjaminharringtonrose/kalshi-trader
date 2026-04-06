@@ -1,6 +1,6 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { runTradingCycle } from "./trading-engine";
+import { runTradingCycle, reconcileSettlementPnl } from "./trading-engine";
 import {
   loadState,
   saveState,
@@ -176,6 +176,15 @@ export const commandHandler = onCall(
         await saveConfigOverrides(overrides);
         applyRiskOverrides(overrides);
         return { success: true, message: "Config overrides saved" };
+      }
+
+      case "reconcile_pnl": {
+        const result = await reconcileSettlementPnl();
+        return {
+          success: true,
+          message: `Reconciled ${result.updated}/${result.checked} trades (${result.skipped} skipped)`,
+          ...result,
+        };
       }
 
       default:

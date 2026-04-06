@@ -293,6 +293,71 @@ async function checkSettlements(
   return { alerts };
 }
 
+/**
+ * Reconcile P&L for all settled trades against Kalshi's real settlement data.
+ * Updates Firestore trade docs where the stored P&L differs from reality.
+ */
+export async function reconcileSettlementPnl(): Promise<{
+  checked: number;
+  updated: number;
+  skipped: number;
+  details: { tradeId: string; ticker: string; oldPnl: number; newPnl: number }[];
+}> {
+  const trades = await loadTrades();
+  const settled = trades.filter((t) => t.status === "settled");
+
+  const tickerGroups = new Map<string, typeof settled>();
+  for (const t of settled) {
+    const group = tickerGroups.get(t.ticker) ?? [];
+    group.push(t);
+    tickerGroups.set(t.ticker, group);
+  }
+
+  let checked = 0;
+  let updated = 0;
+  let skipped = 0;
+  const details: { tradeId: string; ticker: string; oldPnl: number; newPnl: number }[] = [];
+
+  for (const [ticker, tickerTrades] of tickerGroups) {
+    checked += tickerTrades.length;
+
+    const real = await fetchRealSettlementPnl(ticker);
+    if (!real) {
+      skipped += tickerTrades.length;
+      log.debug("Reconcile: no Kalshi settlement data", { ticker });
+      continue;
+    }
+
+    const totalCost = tickerTrades.reduce((s, t) => s + t.totalCost, 0);
+
+    for (const trade of tickerTrades) {
+      let newPnl: number;
+      if (tickerTrades.length === 1) {
+        newPnl = real.pnl;
+      } else {
+        const share = totalCost > 0 ? trade.totalCost / totalCost : 1 / tickerTrades.length;
+        newPnl = Math.round(real.pnl * share * 100) / 100;
+      }
+
+      const oldPnl = trade.pnl ?? 0;
+      if (Math.abs(newPnl - oldPnl) < 0.005) continue;
+
+      await updateTrade(trade.id, { pnl: newPnl });
+      updated++;
+      details.push({ tradeId: trade.id, ticker, oldPnl, newPnl });
+      log.info("Reconcile: updated trade P&L", {
+        tradeId: trade.id,
+        ticker,
+        oldPnl: oldPnl.toFixed(2),
+        newPnl: newPnl.toFixed(2),
+      });
+    }
+  }
+
+  log.info("Reconciliation complete", { checked, updated, skipped, tickers: tickerGroups.size });
+  return { checked, updated, skipped, details };
+}
+
 export async function runTradingCycle(): Promise<void> {
   const state: PersistedState = await loadState();
   applyPaperTradeOverride(state.paperTradeOverride);
