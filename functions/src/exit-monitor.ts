@@ -18,28 +18,13 @@ import type { OpenPosition, TradeRecord, Alert, ParsedOrderbook, PriceSnapshot, 
 import { impliedYesTrendStrength } from "./strategies/momentum-trend";
 import { recordActivity, riskContext } from "./activity-log";
 import { createLogger } from "./logger";
+import { apiErrorLogFields, formatApiError } from "./kalshi-api-error";
+import {
+  kalshiSidePriceCentsError,
+  priceDollarsToKalshiCents,
+} from "./kalshi-order-params";
 
 const log = createLogger("exit-monitor");
-
-function extractApiError(err: unknown): string {
-  if (err && typeof err === "object") {
-    const axErr = err as { response?: { status?: number; data?: unknown }; message?: string };
-    if (axErr.response?.data) {
-      const d = axErr.response.data;
-      if (typeof d === "string") return `HTTP ${axErr.response.status}: ${d}`;
-      if (typeof d === "object" && d !== null) {
-        const obj = d as Record<string, unknown>;
-        for (const key of ["message", "error", "reason", "detail"]) {
-          if (typeof obj[key] === "string") return `HTTP ${axErr.response.status}: ${obj[key]}`;
-        }
-        return `HTTP ${axErr.response.status}: ${JSON.stringify(d)}`;
-      }
-      return `HTTP ${axErr.response.status}: ${String(d)}`;
-    }
-    if (axErr.message) return axErr.message;
-  }
-  return String(err);
-}
 
 const TAKER_FEE_RATE = 0.07;
 
@@ -446,7 +431,8 @@ export async function checkExits(
     } catch (err) {
       log.warn("Failed to check exit for position", {
         ticker: pos.ticker,
-        error: extractApiError(err),
+        detail: formatApiError(err),
+        ...apiErrorLogFields(err),
       });
     }
   }
@@ -476,14 +462,32 @@ async function executeSell(
   }
 
   try {
-    const priceCents = Math.round(sellPrice * 100);
+    const priceCents = priceDollarsToKalshiCents(sellPrice);
+    const priceField = side === "yes" ? "yes_price" : "no_price";
+    const priceErr = kalshiSidePriceCentsError(priceCents, priceField);
+    if (priceErr) {
+      log.warn("Exit sell skipped — invalid Kalshi price cents", {
+        ticker: pos.ticker,
+        side,
+        sellPrice,
+        priceCents,
+        reason: priceErr,
+      });
+      alerts.push({
+        id: uuidv4(),
+        severity: "warning",
+        message: `Exit sell skipped for ${pos.ticker}: ${priceErr}`,
+        timestamp: new Date().toISOString(),
+      });
+      return null;
+    }
     const clientId = uuidv4();
 
     const result = await getOrdersApi().createOrder({
       ticker: pos.ticker,
       side,
       action: "sell" as const,
-      count: contracts,
+      count: Math.floor(contracts),
       client_order_id: clientId,
       time_in_force: "fill_or_kill" as const,
       ...(side === "yes" ? { yes_price: priceCents } : { no_price: priceCents }),
@@ -502,10 +506,12 @@ async function executeSell(
     const actualFees = parseFloat(result.data.order.taker_fees_dollars);
     return grossProceeds - actualFees - pos.totalCost;
   } catch (err) {
+    const detail = formatApiError(err);
+    log.warn("Exit sell failed", { ticker: pos.ticker, detail, ...apiErrorLogFields(err) });
     alerts.push({
       id: uuidv4(),
       severity: "warning",
-      message: `Exit sell failed for ${pos.ticker}: ${extractApiError(err)}`,
+      message: `Exit sell failed for ${pos.ticker}: ${detail}`,
       timestamp: new Date().toISOString(),
     });
     return null;
@@ -584,12 +590,30 @@ async function executeHedge(
     });
   } else {
     try {
-      const priceCents = Math.round(hedgeBuyPrice * 100);
+      const priceCents = priceDollarsToKalshiCents(hedgeBuyPrice);
+      const priceField = hedgeSide === "yes" ? "yes_price" : "no_price";
+      const priceErr = kalshiSidePriceCentsError(priceCents, priceField);
+      if (priceErr) {
+        log.warn("Hedge buy skipped — invalid Kalshi price cents", {
+          ticker: pos.ticker,
+          side: hedgeSide,
+          hedgeBuyPrice,
+          priceCents,
+          reason: priceErr,
+        });
+        alerts.push({
+          id: uuidv4(),
+          severity: "warning",
+          message: `Hedge skipped for ${pos.ticker}: ${priceErr}`,
+          timestamp: new Date().toISOString(),
+        });
+        return null;
+      }
       const result = await getOrdersApi().createOrder({
         ticker: pos.ticker,
         side: hedgeSide,
         action: "buy" as const,
-        count: targetContracts,
+        count: Math.floor(targetContracts),
         client_order_id: clientId,
         time_in_force: "fill_or_kill" as const,
         ...(hedgeSide === "yes"
@@ -608,10 +632,12 @@ async function executeHedge(
       }
       orderId = result.data.order.order_id;
     } catch (err) {
+      const detail = formatApiError(err);
+      log.warn("Hedge buy failed", { ticker: pos.ticker, detail, ...apiErrorLogFields(err) });
       alerts.push({
         id: uuidv4(),
         severity: "warning",
-        message: `Hedge buy failed for ${pos.ticker}: ${extractApiError(err)}`,
+        message: `Hedge buy failed for ${pos.ticker}: ${detail}`,
         timestamp: new Date().toISOString(),
       });
       return null;

@@ -7,38 +7,19 @@ import { savePosition, saveTrade } from "./firestore-persistence";
 import { recordActivity, riskContext, signalContext } from "./activity-log";
 import { createLogger } from "./logger";
 import { retry } from "./retry";
+import { apiErrorLogFields, formatApiError } from "./kalshi-api-error";
+import {
+  kalshiSidePriceCentsError,
+  priceDollarsToKalshiCents,
+} from "./kalshi-order-params";
 
 const log = createLogger("executor");
-
-function extractApiError(err: unknown): string {
-  if (err && typeof err === "object") {
-    const axErr = err as { response?: { status?: number; data?: unknown }; message?: string };
-    if (axErr.response?.data) {
-      const d = axErr.response.data;
-      if (typeof d === "string") return `HTTP ${axErr.response.status}: ${d}`;
-      if (typeof d === "object" && d !== null) {
-        const obj = d as Record<string, unknown>;
-        for (const key of ["message", "error", "reason", "detail"]) {
-          if (typeof obj[key] === "string") return `HTTP ${axErr.response.status}: ${obj[key]}`;
-        }
-        return `HTTP ${axErr.response.status}: ${JSON.stringify(d)}`;
-      }
-      return `HTTP ${axErr.response.status}: ${String(d)}`;
-    }
-    if (axErr.message) return axErr.message;
-  }
-  return String(err);
-}
 
 export interface ExecutionResult {
   trade: TradeRecord | null;
   position: OpenPosition | null;
   alerts: Alert[];
   shouldPause: boolean;
-}
-
-function priceToCents(priceDollars: number): number {
-  return Math.round(priceDollars * 100);
 }
 
 export async function executeTrade(
@@ -273,7 +254,27 @@ async function executeDirectionalLive(
   existingPos?: OpenPosition,
 ): Promise<ExecutionResult> {
   const isTopUp = !!existingPos;
-  const priceCents = priceToCents(buyPrice);
+  const priceCents = priceDollarsToKalshiCents(buyPrice);
+  const priceErr =
+    side === "yes"
+      ? kalshiSidePriceCentsError(priceCents, "yes_price")
+      : kalshiSidePriceCentsError(priceCents, "no_price");
+  if (priceErr) {
+    log.warn("Skipping directional order — invalid Kalshi price cents", {
+      ticker: signal.ticker,
+      side,
+      buyPrice,
+      priceCents,
+      reason: priceErr,
+    });
+    alerts.push({
+      id: uuidv4(),
+      severity: "warning",
+      message: `Order skipped for ${signal.ticker}: ${priceErr}`,
+      timestamp: new Date().toISOString(),
+    });
+    return { trade: null, position: null, alerts, shouldPause: false };
+  }
 
   try {
     const balanceRes = await getPortfolioApi().getBalance();
@@ -321,8 +322,15 @@ async function executeDirectionalLive(
         },
       });
     } catch (retryErr) {
-      const detail = extractApiError(retryErr);
-      log.warn("Order failed after retries", { ticker: signal.ticker, side, contracts, priceCents, detail });
+      const detail = formatApiError(retryErr);
+      log.warn("Order failed after retries", {
+        ticker: signal.ticker,
+        side,
+        contracts,
+        priceCents,
+        detail,
+        ...apiErrorLogFields(retryErr),
+      });
       alerts.push({
         id: uuidv4(),
         severity: "warning",
@@ -444,8 +452,16 @@ async function executeDirectionalLive(
 
     return { trade, position, alerts, shouldPause: false };
   } catch (err) {
-    const detail = extractApiError(err);
-    log.error("Directional order failed", { ticker: signal.ticker, side, contracts, priceCents, buyPrice, detail });
+    const detail = formatApiError(err);
+    log.error("Directional order failed", {
+      ticker: signal.ticker,
+      side,
+      contracts,
+      priceCents,
+      buyPrice,
+      detail,
+      ...apiErrorLogFields(err),
+    });
     alerts.push({
       id: uuidv4(),
       severity: "warning",
@@ -554,8 +570,28 @@ async function executeLive(
   noClientId: string,
   alerts: Alert[],
 ): Promise<ExecutionResult> {
-  const yesPriceCents = priceToCents(signal.impliedYesAsk);
-  const noPriceCents = priceToCents(signal.impliedNoAsk);
+  const yesPriceCents = priceDollarsToKalshiCents(signal.impliedYesAsk);
+  const noPriceCents = priceDollarsToKalshiCents(signal.impliedNoAsk);
+  const yesPriceErr = kalshiSidePriceCentsError(yesPriceCents, "yes_price");
+  const noPriceErr = kalshiSidePriceCentsError(noPriceCents, "no_price");
+  if (yesPriceErr || noPriceErr) {
+    const reason = [yesPriceErr, noPriceErr].filter(Boolean).join("; ");
+    log.warn("Skipping arb — invalid Kalshi price cents", {
+      ticker: signal.ticker,
+      yesPriceCents,
+      noPriceCents,
+      impliedYesAsk: signal.impliedYesAsk,
+      impliedNoAsk: signal.impliedNoAsk,
+      reason,
+    });
+    alerts.push({
+      id: uuidv4(),
+      severity: "warning",
+      message: `Arb skipped for ${signal.ticker}: ${reason}`,
+      timestamp: new Date().toISOString(),
+    });
+    return { trade: null, position: null, alerts, shouldPause: false };
+  }
 
   try {
     const balanceRes = await getPortfolioApi().getBalance();
@@ -573,7 +609,10 @@ async function executeLive(
       return { trade: null, position: null, alerts, shouldPause: false };
     }
   } catch (err) {
-    log.warn("Balance check failed — proceeding with order", { error: extractApiError(err) });
+    log.warn("Balance check failed — proceeding with order", {
+      detail: formatApiError(err),
+      ...apiErrorLogFields(err),
+    });
   }
 
   const [yesResult, noResult] = await Promise.allSettled([
