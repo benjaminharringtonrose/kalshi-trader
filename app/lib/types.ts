@@ -24,6 +24,7 @@ export interface RuntimeConfig {
   dailyLossLimit: number;
   totalCapitalLimit: number;
   paperTrade: boolean;
+  minStrikeDistancePct: number;
 }
 
 export interface BotStatus {

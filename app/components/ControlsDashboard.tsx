@@ -15,19 +15,64 @@ import type { RootState } from "../store/store";
 import { useSendCommandMutation } from "../store/commandsApi";
 
 interface ControlDef {
-  key: "maxPositionSize" | "maxOpenPositions" | "dailyLossLimit" | "totalCapitalLimit";
+  key:
+    | "maxPositionSize"
+    | "maxOpenPositions"
+    | "dailyLossLimit"
+    | "totalCapitalLimit"
+    | "minStrikeDistancePct";
   label: string;
   min: number;
   max: number;
   step: number;
   prefix: string;
+  suffix?: string;
+  decimals?: number;
 }
 
 const CONTROLS: ControlDef[] = [
-  { key: "maxPositionSize", label: "Max Position Size", min: 5, max: 500, step: 5, prefix: "$" },
-  { key: "maxOpenPositions", label: "Max Open Positions", min: 1, max: 20, step: 1, prefix: "" },
-  { key: "dailyLossLimit", label: "Daily Loss Limit", min: 10, max: 5000, step: 10, prefix: "$" },
-  { key: "totalCapitalLimit", label: "Total Capital Limit", min: 50, max: 5000, step: 25, prefix: "$" },
+  {
+    key: "maxPositionSize",
+    label: "Max Position Size",
+    min: 5,
+    max: 500,
+    step: 5,
+    prefix: "$",
+  },
+  {
+    key: "maxOpenPositions",
+    label: "Max Open Positions",
+    min: 1,
+    max: 20,
+    step: 1,
+    prefix: "",
+  },
+  {
+    key: "dailyLossLimit",
+    label: "Daily Loss Limit",
+    min: 10,
+    max: 5000,
+    step: 10,
+    prefix: "$",
+  },
+  {
+    key: "totalCapitalLimit",
+    label: "Total Capital Limit",
+    min: 50,
+    max: 5000,
+    step: 25,
+    prefix: "$",
+  },
+  {
+    key: "minStrikeDistancePct",
+    label: "Min Strike Distance",
+    min: 0,
+    max: 1,
+    step: 0.01,
+    prefix: "",
+    suffix: "%",
+    decimals: 2,
+  },
 ];
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -123,10 +168,8 @@ function CustomSlider({
               transform: "translate(-50%, -50%)",
               width: 18,
               height: 18,
-              borderRadius: 9,
+              borderRadius: 999,
               backgroundColor: "#e5e7eb",
-              borderWidth: 2,
-              borderColor: "#3b82f6",
               borderStyle: "solid",
             }}
           />
@@ -142,7 +185,9 @@ function CustomSlider({
       {...panResponder.panHandlers}
     >
       <View style={styles.sliderTrackBg}>
-        <View style={[styles.sliderTrackFill, { width: `${fraction * 100}%` }]} />
+        <View
+          style={[styles.sliderTrackFill, { width: `${fraction * 100}%` }]}
+        />
       </View>
       <View style={[styles.sliderThumb, { left: `${fraction * 100}%` }]} />
     </View>
@@ -197,7 +242,10 @@ function ControlRow({
         <View style={styles.controlValueBox}>
           {editing ? (
             <TextInput
-              style={[styles.controlValueInput, isDirty && styles.controlValueDirty]}
+              style={[
+                styles.controlValueInput,
+                isDirty && styles.controlValueDirty,
+              ]}
               value={inputText}
               onChangeText={setInputText}
               onBlur={commitText}
@@ -208,16 +256,31 @@ function ControlRow({
             />
           ) : (
             <Pressable onPress={() => setEditing(true)}>
-              <Text style={[styles.controlValue, isDirty && styles.controlValueDirty]}>
-                {def.prefix}{value}
+              <Text
+                style={[
+                  styles.controlValue,
+                  isDirty && styles.controlValueDirty,
+                ]}
+              >
+                {def.prefix}
+                {def.decimals != null ? value.toFixed(def.decimals) : value}
+                {def.suffix ?? ""}
               </Text>
             </Pressable>
           )}
         </View>
       </View>
       <View style={styles.rangeLabelRow}>
-        <Text style={styles.rangeLabel}>{def.prefix}{def.min}</Text>
-        <Text style={styles.rangeLabel}>{def.prefix}{def.max}</Text>
+        <Text style={styles.rangeLabel}>
+          {def.prefix}
+          {def.decimals != null ? def.min.toFixed(def.decimals) : def.min}
+          {def.suffix ?? ""}
+        </Text>
+        <Text style={styles.rangeLabel}>
+          {def.prefix}
+          {def.decimals != null ? def.max.toFixed(def.decimals) : def.max}
+          {def.suffix ?? ""}
+        </Text>
       </View>
     </View>
   );
@@ -232,6 +295,7 @@ export default function ControlsDashboard() {
     maxOpenPositions: 5,
     dailyLossLimit: 500,
     totalCapitalLimit: 250,
+    minStrikeDistancePct: 0.15,
   });
 
   const [synced, setSynced] = useState(false);
@@ -243,6 +307,7 @@ export default function ControlsDashboard() {
         maxOpenPositions: cfg.maxOpenPositions,
         dailyLossLimit: cfg.dailyLossLimit,
         totalCapitalLimit: cfg.totalCapitalLimit,
+        minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
       });
       setSynced(true);
     }
@@ -254,6 +319,7 @@ export default function ControlsDashboard() {
         maxOpenPositions: cfg.maxOpenPositions,
         dailyLossLimit: cfg.dailyLossLimit,
         totalCapitalLimit: cfg.totalCapitalLimit,
+        minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
       }
     : local;
 
@@ -261,7 +327,8 @@ export default function ControlsDashboard() {
     local.maxPositionSize !== savedValues.maxPositionSize ||
     local.maxOpenPositions !== savedValues.maxOpenPositions ||
     local.dailyLossLimit !== savedValues.dailyLossLimit ||
-    local.totalCapitalLimit !== savedValues.totalCapitalLimit;
+    local.totalCapitalLimit !== savedValues.totalCapitalLimit ||
+    local.minStrikeDistancePct !== savedValues.minStrikeDistancePct;
 
   const handleSave = async () => {
     await sendCommand({ command: "update_config", overrides: { ...local } });
@@ -275,6 +342,7 @@ export default function ControlsDashboard() {
         maxOpenPositions: cfg.maxOpenPositions,
         dailyLossLimit: cfg.dailyLossLimit,
         totalCapitalLimit: cfg.totalCapitalLimit,
+        minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
       });
     }
   };
@@ -306,7 +374,12 @@ export default function ControlsDashboard() {
           onPress={handleRevert}
           disabled={!hasChanges}
         >
-          <Text style={[styles.buttonText, !hasChanges && styles.buttonTextDisabled]}>
+          <Text
+            style={[
+              styles.buttonText,
+              !hasChanges && styles.buttonTextDisabled,
+            ]}
+          >
             Revert
           </Text>
         </Pressable>
@@ -323,7 +396,11 @@ export default function ControlsDashboard() {
             <ActivityIndicator size="small" color="#fff" />
           ) : (
             <Text
-              style={[styles.buttonText, styles.saveButtonText, !hasChanges && styles.buttonTextDisabled]}
+              style={[
+                styles.buttonText,
+                styles.saveButtonText,
+                !hasChanges && styles.buttonTextDisabled,
+              ]}
             >
               Save
             </Text>

@@ -378,6 +378,7 @@ async function writeStatusDocs(
     dailyLossLimit: config.risk.dailyLossLimit,
     totalCapitalLimit: config.risk.totalCapitalLimit,
     paperTrade: config.paperTrade,
+    minStrikeDistancePct: config.momentum.minStrikeDistancePct,
   });
 
   await saveSignalsAndScanned(signals, scannedMarkets);

@@ -413,6 +413,7 @@ export function applyRiskOverrides(overrides: {
   maxOpenPositions?: number;
   dailyLossLimit?: number;
   totalCapitalLimit?: number;
+  minStrikeDistancePct?: number;
 }): void {
   if (!_config) _config = buildConfig();
   if (overrides.maxPositionSize !== undefined)
@@ -423,6 +424,8 @@ export function applyRiskOverrides(overrides: {
     _config.risk.dailyLossLimit = overrides.dailyLossLimit;
   if (overrides.totalCapitalLimit !== undefined)
     _config.risk.totalCapitalLimit = overrides.totalCapitalLimit;
+  if (overrides.minStrikeDistancePct !== undefined)
+    _config.momentum.minStrikeDistancePct = overrides.minStrikeDistancePct;
 }
 
 export function applyPaperTradeOverride(override: boolean | undefined): void {

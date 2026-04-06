@@ -16,6 +16,7 @@ interface CommandPayload {
     maxOpenPositions?: number;
     dailyLossLimit?: number;
     totalCapitalLimit?: number;
+    minStrikeDistancePct?: number;
   };
 }
 

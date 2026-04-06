@@ -83,6 +83,7 @@ export interface RiskOverrides {
   maxOpenPositions?: number;
   dailyLossLimit?: number;
   totalCapitalLimit?: number;
+  minStrikeDistancePct?: number;
 }
 
 export async function loadConfigOverrides(): Promise<RiskOverrides> {
