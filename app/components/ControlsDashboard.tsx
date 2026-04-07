@@ -436,6 +436,7 @@ export default function ControlsDashboard() {
   const [sendCommand, { isLoading }] = useSendCommandMutation();
 
   const [locked, setLocked] = useState(true);
+  const [collapsed, setCollapsed] = useState(false);
   const [local, setLocal] = useState({
     maxPositionSize: 50,
     maxOpenPositions: 5,
@@ -584,26 +585,41 @@ export default function ControlsDashboard() {
     <View style={styles.container}>
       <View style={styles.titleRow}>
         <Text style={styles.title}>CONTROLS</Text>
-        <Pressable
-          style={[styles.lockBtn, !locked && styles.lockBtnUnlocked]}
-          onPress={() => {
-            if (!locked && hasChanges) {
-              handleRevert();
-            }
-            setLocked((v) => !v);
-          }}
-        >
-          <Ionicons
-            name={locked ? "lock-closed" : "lock-open"}
-            size={12}
-            color={locked ? "#6b7280" : "#f59e0b"}
-          />
-          <Text style={[styles.lockLabel, !locked && styles.lockLabelUnlocked]}>
-            {locked ? "Locked" : "Unlocked"}
-          </Text>
-        </Pressable>
+        <View style={styles.titleActions}>
+          <Pressable
+            style={styles.collapseBtn}
+            onPress={() => setCollapsed((v) => !v)}
+          >
+            <Ionicons
+              name={collapsed ? "chevron-forward" : "chevron-down"}
+              size={12}
+              color="#9ca3af"
+            />
+            <Text style={styles.collapseLabel}>{collapsed ? "Expand" : "Collapse"}</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.lockBtn, !locked && styles.lockBtnUnlocked]}
+            onPress={() => {
+              if (!locked && hasChanges) {
+                handleRevert();
+              }
+              setLocked((v) => !v);
+            }}
+          >
+            <Ionicons
+              name={locked ? "lock-closed" : "lock-open"}
+              size={12}
+              color={locked ? "#6b7280" : "#f59e0b"}
+            />
+            <Text style={[styles.lockLabel, !locked && styles.lockLabelUnlocked]}>
+              {locked ? "Locked" : "Unlocked"}
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
+      {!collapsed && (
+        <>
       <View style={styles.groupCard}>
         <Text style={styles.sectionHeader}>RISK</Text>
         {RISK_CONTROLS.map((def) => (
@@ -867,6 +883,8 @@ export default function ControlsDashboard() {
           </Pressable>
         </View>
       )}
+        </>
+      )}
     </View>
   );
 }
@@ -884,6 +902,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 12,
+  },
+  titleActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   title: {
     color: "#9ca3af",
@@ -955,6 +978,23 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     borderColor: "#374151",
+  },
+  collapseBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: "#374151",
+    backgroundColor: "#111827",
+  },
+  collapseLabel: {
+    color: "#9ca3af",
+    fontSize: 10,
+    fontWeight: "600",
+    fontFamily: "monospace",
   },
   lockBtnUnlocked: {
     borderColor: "#f59e0b",
