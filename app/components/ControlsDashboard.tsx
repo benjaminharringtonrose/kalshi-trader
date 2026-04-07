@@ -21,6 +21,7 @@ interface ControlDef {
     | "dailyLossLimit"
     | "totalCapitalLimit"
     | "minStrikeDistancePct"
+    | "topUpMinSpotVsStrikePct"
     | "earlyTakeProfitPrice"
     | "earlyTakeProfitMinMinutesLeft"
     | "earlyTakeProfitMaxSpotDistancePct"
@@ -105,6 +106,19 @@ const EARLY_TP_CONTROLS: ControlDef[] = [
     min: 0.01,
     max: 1.00,
     step: 0.01,
+    prefix: "",
+    suffix: "%",
+    decimals: 2,
+  },
+];
+
+const TOP_UP_CONTROLS: ControlDef[] = [
+  {
+    key: "topUpMinSpotVsStrikePct",
+    label: "Min % From Strike",
+    min: 0,
+    max: 2,
+    step: 0.05,
     prefix: "",
     suffix: "%",
     decimals: 2,
@@ -365,6 +379,7 @@ export default function ControlsDashboard() {
     totalCapitalLimit: 250,
     minStrikeDistancePct: 0.15,
     topUpEnabled: false,
+    topUpMinSpotVsStrikePct: 0.2,
     earlyTakeProfitEnabled: false,
     earlyTakeProfitPrice: 0.95,
     earlyTakeProfitMinMinutesLeft: 8,
@@ -385,6 +400,7 @@ export default function ControlsDashboard() {
         totalCapitalLimit: cfg.totalCapitalLimit,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         topUpEnabled: cfg.topUpEnabled ?? false,
+        topUpMinSpotVsStrikePct: cfg.topUpMinSpotVsStrikePct ?? 0.2,
         earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
         earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
         earlyTakeProfitMinMinutesLeft: cfg.earlyTakeProfitMinMinutesLeft ?? 8,
@@ -404,6 +420,7 @@ export default function ControlsDashboard() {
         totalCapitalLimit: cfg.totalCapitalLimit,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         topUpEnabled: cfg.topUpEnabled ?? false,
+        topUpMinSpotVsStrikePct: cfg.topUpMinSpotVsStrikePct ?? 0.2,
         earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
         earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
         earlyTakeProfitMinMinutesLeft: cfg.earlyTakeProfitMinMinutesLeft ?? 8,
@@ -421,6 +438,7 @@ export default function ControlsDashboard() {
     local.totalCapitalLimit !== savedValues.totalCapitalLimit ||
     local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
     local.topUpEnabled !== savedValues.topUpEnabled ||
+    local.topUpMinSpotVsStrikePct !== savedValues.topUpMinSpotVsStrikePct ||
     local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
     local.earlyTakeProfitPrice !== savedValues.earlyTakeProfitPrice ||
     local.earlyTakeProfitMinMinutesLeft !== savedValues.earlyTakeProfitMinMinutesLeft ||
@@ -444,6 +462,7 @@ export default function ControlsDashboard() {
         totalCapitalLimit: cfg.totalCapitalLimit,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         topUpEnabled: cfg.topUpEnabled ?? false,
+        topUpMinSpotVsStrikePct: cfg.topUpMinSpotVsStrikePct ?? 0.2,
         earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
         earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
         earlyTakeProfitMinMinutesLeft: cfg.earlyTakeProfitMinMinutesLeft ?? 8,
@@ -494,34 +513,69 @@ export default function ControlsDashboard() {
         />
       ))}
 
-      <View style={styles.toggleRow}>
-        <View style={styles.controlHeader}>
-          <Text style={styles.controlLabel}>Top-Up (re-buy same direction)</Text>
-          {local.topUpEnabled !== savedValues.topUpEnabled && (
-            <View style={styles.dirtyDot} />
-          )}
-        </View>
-        <Pressable
-          style={[
-            styles.toggleTrack,
-            local.topUpEnabled && styles.toggleTrackOn,
-            locked && { opacity: 0.45 },
-          ]}
-          onPress={() => {
-            if (locked) return;
-            setUserEdited(true);
-            setLocal((prev) => ({ ...prev, topUpEnabled: !prev.topUpEnabled }));
-          }}
-          disabled={locked}
-        >
+      <View style={styles.sectionToggleRow}>
+        <View style={styles.sectionTitleWithBadge}>
+          <Text style={styles.sectionHeaderInline}>TOP-UP</Text>
           <View
             style={[
-              styles.toggleThumb,
-              local.topUpEnabled && styles.toggleThumbOn,
+              styles.ruleStatusBadge,
+              local.topUpEnabled
+                ? styles.ruleStatusBadgeOn
+                : styles.ruleStatusBadgeOff,
             ]}
-          />
-        </Pressable>
+          >
+            <Text
+              style={[
+                styles.ruleStatusBadgeText,
+                local.topUpEnabled
+                  ? styles.ruleStatusBadgeTextOn
+                  : styles.ruleStatusBadgeTextOff,
+              ]}
+            >
+              {local.topUpEnabled ? "ENABLED" : "DISABLED"}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.sectionToggleRight}>
+          {(local.topUpEnabled !== savedValues.topUpEnabled ||
+            local.topUpMinSpotVsStrikePct !==
+              savedValues.topUpMinSpotVsStrikePct) && (
+            <View style={styles.dirtyDot} />
+          )}
+          <Pressable
+            style={[
+              styles.toggleTrack,
+              styles.toggleTrackSmall,
+              local.topUpEnabled && styles.toggleTrackOn,
+              locked && { opacity: 0.45 },
+            ]}
+            onPress={() => {
+              if (locked) return;
+              setUserEdited(true);
+              setLocal((prev) => ({ ...prev, topUpEnabled: !prev.topUpEnabled }));
+            }}
+            disabled={locked}
+          >
+            <View
+              style={[
+                styles.toggleThumb,
+                styles.toggleThumbSmall,
+                local.topUpEnabled && styles.toggleThumbSmallOn,
+              ]}
+            />
+          </Pressable>
+        </View>
       </View>
+      {TOP_UP_CONTROLS.map((def) => (
+        <ControlRow
+          key={def.key}
+          def={def}
+          value={local[def.key]}
+          savedValue={savedValues[def.key]}
+          onChange={update(def.key)}
+          disabled={locked || !local.topUpEnabled}
+        />
+      ))}
 
       <View style={styles.sectionToggleRow}>
         <View style={styles.sectionTitleWithBadge}>

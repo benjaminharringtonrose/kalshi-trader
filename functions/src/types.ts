@@ -26,6 +26,7 @@ export interface RuntimeConfig {
   paperTrade: boolean;
   minStrikeDistancePct: number;
   topUpEnabled: boolean;
+  topUpMinSpotVsStrikePct: number;
   earlyTakeProfitEnabled: boolean;
   earlyTakeProfitPrice: number;
   earlyTakeProfitMinMinutesLeft: number;

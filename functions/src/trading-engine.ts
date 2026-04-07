@@ -543,6 +543,7 @@ async function writeStatusDocs(
     paperTrade: config.paperTrade,
     minStrikeDistancePct: config.momentum.minStrikeDistancePct,
     topUpEnabled: config.momentum.topUpEnabled,
+    topUpMinSpotVsStrikePct: config.momentum.topUpMinSpotVsStrikePct,
     earlyTakeProfitEnabled: config.exit.earlyTakeProfitEnabled,
     earlyTakeProfitPrice: config.exit.earlyTakeProfitPrice,
     earlyTakeProfitMinMinutesLeft: config.exit.earlyTakeProfitMinMinutesLeft,

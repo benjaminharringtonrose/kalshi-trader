@@ -487,6 +487,7 @@ export function applyRiskOverrides(overrides: {
   totalCapitalLimit?: number;
   minStrikeDistancePct?: number;
   topUpEnabled?: boolean;
+  topUpMinSpotVsStrikePct?: number;
   earlyTakeProfitEnabled?: boolean;
   earlyTakeProfitPrice?: number;
   earlyTakeProfitMinMinutesLeft?: number;
@@ -508,6 +509,9 @@ export function applyRiskOverrides(overrides: {
     _config.momentum.minStrikeDistancePct = overrides.minStrikeDistancePct;
   if (overrides.topUpEnabled !== undefined)
     _config.momentum.topUpEnabled = overrides.topUpEnabled;
+  if (overrides.topUpMinSpotVsStrikePct !== undefined)
+    _config.momentum.topUpMinSpotVsStrikePct =
+      overrides.topUpMinSpotVsStrikePct;
   if (overrides.earlyTakeProfitEnabled !== undefined)
     _config.exit.earlyTakeProfitEnabled = overrides.earlyTakeProfitEnabled;
   if (overrides.earlyTakeProfitPrice !== undefined)
