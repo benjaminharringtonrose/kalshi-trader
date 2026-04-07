@@ -439,7 +439,6 @@ function buildConfig(): Config {
         "KXSOL",
         "KXXRP",
         "KXBNB",
-        "KXHYPE",
         "KXDOGE",
         "KXLTC",
         "KXBCH",
