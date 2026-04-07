@@ -1,5 +1,6 @@
 /**
  * Fetch trades + activityLogs from Firestore, print a summary, and write analysis JSON.
+ * Includes loss diagnostics: held side, top-up vs initial, exit vs settle path, losing exits + peak ROI.
  *
  * Auth: GOOGLE_APPLICATION_CREDENTIALS, or functions/service-account.json, or ADC.
  * Output: functions/reports/trade-analysis.json (override with TRADE_ANALYSIS_OUT)
@@ -16,6 +17,14 @@ import type { TradeRecord, ActivityLogEntry, ActivityLogKind } from "../types";
 const DEFAULT_PROJECT = "kalshi-trader-1476b";
 
 type Settled = TradeRecord & { pnl: number };
+
+interface ExitPathSlice {
+  count: number;
+  wins: number;
+  winRate: number;
+  totalPnl: number;
+  avgPnl: number;
+}
 
 interface BucketRow {
   bucket: string;
@@ -96,6 +105,44 @@ interface TradeAnalysisReport {
     winRate: number;
     totalPnl: number;
   }>;
+  /** Directional leg held (arb = both). */
+  byHeldSide: Array<{
+    side: "yes" | "no" | "both";
+    count: number;
+    wins: number;
+    winRate: number;
+    totalPnl: number;
+    avgPnl: number;
+  }>;
+  /** Parsed from entryReason (top-up vs first entry). */
+  byTopUpEntry: Array<{
+    flavor: "top_up" | "initial";
+    count: number;
+    wins: number;
+    winRate: number;
+    totalPnl: number;
+    avgPnl: number;
+  }>;
+  /** Settled trades that have / lack an exit row with same tradeId. */
+  settledExitPath: null | {
+    withExitLog: ExitPathSlice;
+    withoutExitLog: ExitPathSlice;
+  };
+  /** Losing exits only — where losses crystallize. */
+  losingExitsByReason: Array<{
+    exitTag: string;
+    count: number;
+    totalPnl: number;
+    avgPnl: number;
+    avgPeakRoi: number | null;
+  }>;
+  /** Compare peak ROI on winning vs losing exits (giveback signal). */
+  exitPeakRoiWinnersVsLosers: null | {
+    winningExits: number;
+    losingExits: number;
+    avgPeakWinners: number | null;
+    avgPeakLosers: number | null;
+  };
   open: {
     count: number;
     totalCost: number;
@@ -291,6 +338,177 @@ function hourBlock(h: number | null): string {
   if (h < 12) return "UTC 06–11";
   if (h < 18) return "UTC 12–17";
   return "UTC 18–23";
+}
+
+function heldSide(t: TradeRecord): "yes" | "no" | "both" {
+  const y = t.yesContracts > 0;
+  const n = t.noContracts > 0;
+  if (y && !n) return "yes";
+  if (n && !y) return "no";
+  return "both";
+}
+
+function isTopUpEntry(t: TradeRecord): boolean {
+  const r = (t.entryReason ?? "").toLowerCase();
+  return r.includes("top-up") || r.includes("top up");
+}
+
+function aggregateSettled(arr: Settled[]): ExitPathSlice {
+  const n = arr.length;
+  if (n === 0)
+    return { count: 0, wins: 0, winRate: 0, totalPnl: 0, avgPnl: 0 };
+  const wins = arr.filter((t) => t.pnl > 0).length;
+  const totalPnl = arr.reduce((a, t) => a + t.pnl, 0);
+  return {
+    count: n,
+    wins,
+    winRate: wins / n,
+    totalPnl,
+    avgPnl: totalPnl / n,
+  };
+}
+
+function buildSettledExitPath(
+  settled: Settled[],
+  logs: ActivityLogEntry[],
+): TradeAnalysisReport["settledExitPath"] {
+  if (settled.length === 0) return null;
+  const exitIds = new Set(
+    logs
+      .filter((l) => l.kind === "exit" && l.tradeId)
+      .map((l) => l.tradeId!),
+  );
+  const withExit: Settled[] = [];
+  const without: Settled[] = [];
+  for (const t of settled) {
+    if (exitIds.has(t.id)) withExit.push(t);
+    else without.push(t);
+  }
+  return {
+    withExitLog: aggregateSettled(withExit),
+    withoutExitLog: aggregateSettled(without),
+  };
+}
+
+function buildByHeldSide(settled: Settled[]): TradeAnalysisReport["byHeldSide"] {
+  const m = new Map<"yes" | "no" | "both", Settled[]>();
+  for (const t of settled) {
+    const s = heldSide(t);
+    if (!m.has(s)) m.set(s, []);
+    m.get(s)!.push(t);
+  }
+  return (["yes", "no", "both"] as const)
+    .map((side) => {
+      const arr = m.get(side) ?? [];
+      const a = aggregateSettled(arr);
+      return {
+        side,
+        count: a.count,
+        wins: a.wins,
+        winRate: a.winRate,
+        totalPnl: a.totalPnl,
+        avgPnl: a.avgPnl,
+      };
+    })
+    .filter((r) => r.count > 0);
+}
+
+function buildByTopUpEntry(
+  settled: Settled[],
+): TradeAnalysisReport["byTopUpEntry"] {
+  const top = settled.filter(isTopUpEntry);
+  const init = settled.filter((t) => !isTopUpEntry(t));
+  const out: TradeAnalysisReport["byTopUpEntry"] = [];
+  const ta = aggregateSettled(top);
+  if (ta.count > 0)
+    out.push({
+      flavor: "top_up",
+      count: ta.count,
+      wins: ta.wins,
+      winRate: ta.winRate,
+      totalPnl: ta.totalPnl,
+      avgPnl: ta.avgPnl,
+    });
+  const ia = aggregateSettled(init);
+  if (ia.count > 0)
+    out.push({
+      flavor: "initial",
+      count: ia.count,
+      wins: ia.wins,
+      winRate: ia.winRate,
+      totalPnl: ia.totalPnl,
+      avgPnl: ia.avgPnl,
+    });
+  return out;
+}
+
+function buildLosingExitsByReason(
+  logs: ActivityLogEntry[],
+): TradeAnalysisReport["losingExitsByReason"] {
+  const losing = logs.filter(
+    (l) =>
+      l.kind === "exit" &&
+      l.pnl !== null &&
+      l.pnl !== undefined &&
+      l.pnl < 0,
+  );
+  const m = new Map<string, ActivityLogEntry[]>();
+  for (const e of losing) {
+    const tag = exitTagFromReason(e.reason);
+    if (!m.has(tag)) m.set(tag, []);
+    m.get(tag)!.push(e);
+  }
+  return [...m.entries()]
+    .map(([exitTag, arr]) => {
+      const pnls = arr.map((e) => e.pnl!).filter(Number.isFinite);
+      const totalPnl = pnls.reduce((a, b) => a + b, 0);
+      const peaks = arr
+        .map((e) => ctxNum(e.context, "peakRoi"))
+        .filter((x): x is number => x !== null);
+      return {
+        exitTag,
+        count: arr.length,
+        totalPnl,
+        avgPnl: pnls.length ? totalPnl / pnls.length : 0,
+        avgPeakRoi: peaks.length
+          ? peaks.reduce((a, b) => a + b, 0) / peaks.length
+          : null,
+      };
+    })
+    .sort((a, b) => a.totalPnl - b.totalPnl);
+}
+
+function buildExitPeakRoiWinnersVsLosers(
+  logs: ActivityLogEntry[],
+): TradeAnalysisReport["exitPeakRoiWinnersVsLosers"] {
+  const exits = logs.filter(
+    (l): l is ActivityLogEntry & { pnl: number } =>
+      l.kind === "exit" &&
+      l.pnl !== null &&
+      l.pnl !== undefined &&
+      Number.isFinite(l.pnl),
+  );
+  if (exits.length === 0) return null;
+  const winPeaks = exits
+    .filter((l) => l.pnl > 0)
+    .map((l) => ctxNum(l.context, "peakRoi"))
+    .filter((x): x is number => x !== null);
+  const lossPeaks = exits
+    .filter((l) => l.pnl < 0)
+    .map((l) => ctxNum(l.context, "peakRoi"))
+    .filter((x): x is number => x !== null);
+  const winN = exits.filter((l) => l.pnl > 0).length;
+  const lossN = exits.filter((l) => l.pnl < 0).length;
+  return {
+    winningExits: winN,
+    losingExits: lossN,
+    avgPeakWinners: winPeaks.length
+      ? winPeaks.reduce((a, b) => a + b, 0) / winPeaks.length
+      : null,
+    avgPeakLosers: lossPeaks.length
+      ? lossPeaks.reduce((a, b) => a + b, 0) / lossPeaks.length
+      : null,
+  };
 }
 
 function rowFromList(bucket: string, list: Settled[]): BucketRow {
@@ -810,6 +1028,60 @@ function printReport(report: TradeAnalysisReport): void {
     }
   }
 
+  if (report.byHeldSide.length > 0) {
+    console.log("\n--- By held side (settled, YES/NO/both=arb) ---");
+    for (const r of report.byHeldSide) {
+      console.log(
+        `  ${r.side.padEnd(5)} n=${String(r.count).padStart(3)}  win ${pct(r.winRate).padStart(6)}  avg ${fmtMoney(r.avgPnl).padStart(9)}  P&L ${fmtMoney(r.totalPnl)}`,
+      );
+    }
+  }
+
+  if (report.byTopUpEntry.length > 0) {
+    console.log("\n--- Top-up vs initial entry (settled) ---");
+    for (const r of report.byTopUpEntry) {
+      const label = r.flavor === "top_up" ? "top-up" : "initial";
+      console.log(
+        `  ${label.padEnd(8)} n=${String(r.count).padStart(3)}  win ${pct(r.winRate).padStart(6)}  avg ${fmtMoney(r.avgPnl).padStart(9)}  P&L ${fmtMoney(r.totalPnl)}`,
+      );
+    }
+  }
+
+  if (report.settledExitPath) {
+    const p = report.settledExitPath;
+    console.log("\n--- Settled: exit log vs hold-to-settle (by tradeId) ---");
+    console.log(
+      `  With exit row:    n=${p.withExitLog.count}  win ${pct(p.withExitLog.winRate)}  avg ${fmtMoney(p.withExitLog.avgPnl)}  P&L ${fmtMoney(p.withExitLog.totalPnl)}`,
+    );
+    console.log(
+      `  No exit row:      n=${p.withoutExitLog.count}  win ${pct(p.withoutExitLog.winRate)}  avg ${fmtMoney(p.withoutExitLog.avgPnl)}  P&L ${fmtMoney(p.withoutExitLog.totalPnl)}`,
+    );
+  }
+
+  if (report.losingExitsByReason.length > 0) {
+    console.log("\n--- Losing exits only (activityLogs, by reason) ---");
+    for (const r of report.losingExitsByReason) {
+      const pk =
+        r.avgPeakRoi !== null
+          ? `  avgPeak ${r.avgPeakRoi.toFixed(1)}%`
+          : "";
+      console.log(
+        `  ${r.exitTag.padEnd(18)} n=${String(r.count).padStart(3)}  total ${fmtMoney(r.totalPnl).padStart(10)}  avg ${fmtMoney(r.avgPnl).padStart(9)}${pk}`,
+      );
+    }
+  }
+
+  if (report.exitPeakRoiWinnersVsLosers) {
+    const x = report.exitPeakRoiWinnersVsLosers;
+    console.log("\n--- Exit peak ROI (winners vs losers, activityLogs) ---");
+    console.log(
+      `  Winning exits: ${x.winningExits}  avg peak ${x.avgPeakWinners !== null ? `${x.avgPeakWinners.toFixed(1)}%` : "n/a"}`,
+    );
+    console.log(
+      `  Losing exits:  ${x.losingExits}  avg peak ${x.avgPeakLosers !== null ? `${x.avgPeakLosers.toFixed(1)}%` : "n/a"}`,
+    );
+  }
+
   console.log("\n--- Open / working ---");
   console.log(`  Open + partial: ${report.open.count}`);
   if (report.open.count) {
@@ -1051,6 +1323,14 @@ function buildReport(
     }))
     .sort((a, b) => a.totalPnl - b.totalPnl);
 
+  const settledExitPath = buildSettledExitPath(settled, activityLogRows);
+  const byHeldSide = buildByHeldSide(settled);
+  const byTopUpEntry = buildByTopUpEntry(settled);
+  const losingExitsByReason = buildLosingExitsByReason(activityLogRows);
+  const exitPeakRoiWinnersVsLosers = buildExitPeakRoiWinnersVsLosers(
+    activityLogRows,
+  );
+
   const activityLogs = buildActivityLogsReport(
     activityLogRows,
     activityQueryNote,
@@ -1083,6 +1363,57 @@ function buildReport(
 
   interpretation.push(...activityLogs.suggestedIssues);
 
+  if (settledExitPath && settledExitPath.withoutExitLog.count >= 5) {
+    const wo = settledExitPath.withoutExitLog;
+    const wx = settledExitPath.withExitLog;
+    if (wo.avgPnl < wx.avgPnl - 0.25 && wo.count >= 3) {
+      interpretation.push(
+        `Held-to-settle (${wo.count}) avg ${fmtMoney(wo.avgPnl)} vs exited (${wx.count}) avg ${fmtMoney(wx.avgPnl)} — losses may cluster where no exit row exists for that tradeId.`,
+      );
+    }
+  }
+
+  if (
+    exitPeakRoiWinnersVsLosers &&
+    exitPeakRoiWinnersVsLosers.avgPeakLosers !== null &&
+    exitPeakRoiWinnersVsLosers.avgPeakWinners !== null &&
+    exitPeakRoiWinnersVsLosers.losingExits >= 4 &&
+    exitPeakRoiWinnersVsLosers.avgPeakLosers >=
+      exitPeakRoiWinnersVsLosers.avgPeakWinners * 0.9
+  ) {
+    interpretation.push(
+      `Losing exits avg peak ROI ~${exitPeakRoiWinnersVsLosers.avgPeakLosers.toFixed(1)}% (winners ~${exitPeakRoiWinnersVsLosers.avgPeakWinners.toFixed(1)}%) — possible giveback; review reversal / trail / stop-loss tuning.`,
+    );
+  }
+
+  const topSeg = byTopUpEntry.find((x) => x.flavor === "top_up");
+  const initSeg = byTopUpEntry.find((x) => x.flavor === "initial");
+  if (
+    topSeg &&
+    initSeg &&
+    topSeg.count >= 3 &&
+    topSeg.avgPnl < initSeg.avgPnl - 0.5
+  ) {
+    interpretation.push(
+      `Top-up entries avg ${fmtMoney(topSeg.avgPnl)} vs initial ${fmtMoney(initSeg.avgPnl)} — adds may be worse than first fills.`,
+    );
+  }
+
+  const yesSeg = byHeldSide.find((x) => x.side === "yes");
+  const noSeg = byHeldSide.find((x) => x.side === "no");
+  if (
+    yesSeg &&
+    noSeg &&
+    yesSeg.count >= 5 &&
+    noSeg.count >= 5 &&
+    Math.abs(yesSeg.avgPnl - noSeg.avgPnl) > 1
+  ) {
+    const worse = yesSeg.avgPnl < noSeg.avgPnl ? "YES" : "NO";
+    interpretation.push(
+      `Asymmetric legs: YES avg ${fmtMoney(yesSeg.avgPnl)} (${yesSeg.count}n) vs NO ${fmtMoney(noSeg.avgPnl)} (${noSeg.count}n) — ${worse} side weaker; check bias vs spot/strike.`,
+    );
+  }
+
   if (
     activityLogRows.length > 0 &&
     activityTradeCorrelations.settledTradeIds > 0 &&
@@ -1114,6 +1445,11 @@ function buildReport(
     byAssetPrefix,
     byStrategy,
     byEntryReason,
+    byHeldSide,
+    byTopUpEntry,
+    settledExitPath,
+    losingExitsByReason,
+    exitPeakRoiWinnersVsLosers,
     open: {
       count: open.length,
       totalCost: open.reduce((a, t) => a + t.totalCost, 0),
