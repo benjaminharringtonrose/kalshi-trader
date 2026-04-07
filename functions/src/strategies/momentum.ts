@@ -246,6 +246,7 @@ export const custom: Strategy = {
       noBook: 0,
       open: 0,
       topUpTooSoon: 0,
+      topUpCloseWindow: 0,
       ineligible: 0,
       ttc: 0,
       cooldown: 0,
@@ -271,6 +272,8 @@ export const custom: Strategy = {
     for (const { market, orderbook } of candidates) {
       const { bestYesBid, bestNoBid } = orderbook;
       if (!bestYesBid || !bestNoBid) { skipped.noBook++; continue; }
+      const closeMs = new Date(market.close_time).getTime();
+      const minsUntil = (closeMs - Date.now()) / 60_000;
 
       const ticker = market.ticker;
       const existingPos = openPositions.find((p) => p.ticker === ticker);
@@ -293,6 +296,14 @@ export const custom: Strategy = {
           skipped.topUpTooSoon++;
           continue;
         }
+        if (
+          mc.topUpMaxMinutesToClose > 0 &&
+          Number.isFinite(minsUntil) &&
+          minsUntil > mc.topUpMaxMinutesToClose
+        ) {
+          skipped.topUpCloseWindow++;
+          continue;
+        }
         const lastEntry = existingPos.lastEntryAt ?? existingPos.openedAt;
         if (Date.now() - new Date(lastEntry).getTime() < mc.topUpCooldownMs) {
           skipped.cooldown++;
@@ -306,8 +317,6 @@ export const custom: Strategy = {
       if (!marketEligibleForTrading(market, Date.now())) { skipped.ineligible++; continue; }
 
       {
-        const closeMs = new Date(market.close_time).getTime();
-        const minsUntil = (closeMs - Date.now()) / 60_000;
         if (!Number.isFinite(minsUntil) || minsUntil <= 0) { skipped.ttc++; continue; }
         const minB = config.signal.minMinutesBeforeClose;
         if (minB > 0 && minsUntil < minB) { skipped.ttc++; continue; }

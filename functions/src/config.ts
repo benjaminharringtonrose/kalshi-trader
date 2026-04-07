@@ -179,6 +179,8 @@ type Config = {
     topUpEdgeMultiplier: number;
     /** Multiplier on minTrendStrength for top-ups. */
     topUpTrendMultiplier: number;
+    /** Top-up only: require market to be within this many minutes of close (0 = off). */
+    topUpMaxMinutesToClose: number;
     /**
      * Top-up only: min (spot−strike)/strike as % in the trade direction (0 = off).
      * Same notion as dashboard “% from strike”: YES needs ≥ this; NO needs ≤ −this.
@@ -387,6 +389,10 @@ function buildConfig(): Config {
       topUpTrendMultiplier: optionalNum(
         "MOMENTUM_TOP_UP_TREND_MULTIPLIER",
         1.3,
+      ),
+      topUpMaxMinutesToClose: optionalNum(
+        "MOMENTUM_TOP_UP_MAX_MINUTES_TO_CLOSE",
+        8,
       ),
       topUpMinSpotVsStrikePct: optionalNum(
         "MOMENTUM_TOP_UP_MIN_SPOT_VS_STRIKE_PCT",
