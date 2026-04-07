@@ -8,7 +8,7 @@ import { recordActivity, riskContext, signalContext } from "./activity-log";
 import { createLogger } from "./logger";
 import { retry, RetryPredicateRejectedError } from "./retry";
 import { apiErrorLogFields, formatApiError } from "./kalshi-api-error";
-import { formatTickerShort } from "./ticker-display";
+import { formatTickerShort, formatTickerShortPadded } from "./ticker-display";
 import {
   kalshiSidePriceCentsError,
   priceDollarsToKalshiCents,
@@ -438,7 +438,7 @@ async function executeDirectionalLive(
       alerts.push({
         id: uuidv4(),
         severity: "warning",
-        message: `Order failed for ${signal.ticker} after 3 attempts (${side} ${contracts}x @ ${priceCents}¢): ${detail}`,
+        message: `Order failed for ${formatTickerShortPadded(signal.ticker)} after 3 attempts (${side} ${contracts}x @ ${priceCents}¢): ${detail}`,
         timestamp: new Date().toISOString(),
       });
       return { trade: null, position: null, alerts, shouldPause: false };
