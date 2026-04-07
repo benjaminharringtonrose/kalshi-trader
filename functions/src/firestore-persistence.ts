@@ -83,6 +83,12 @@ export interface RiskOverrides {
   maxOpenPositions?: number;
   dailyLossLimit?: number;
   totalCapitalLimit?: number;
+  minCloseHours?: number;
+  shortTermMaxCloseHours?: number;
+  shortTermMinCloseMinutes?: number;
+  minMinutesAfterOpen?: number;
+  minMinutesBeforeClose?: number;
+  maxMinutesToClose?: number;
   minStrikeDistancePct?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;

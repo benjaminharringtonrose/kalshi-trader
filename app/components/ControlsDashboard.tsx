@@ -20,6 +20,12 @@ interface ControlDef {
     | "maxOpenPositions"
     | "dailyLossLimit"
     | "totalCapitalLimit"
+    | "minCloseHours"
+    | "shortTermMaxCloseHours"
+    | "shortTermMinCloseMinutes"
+    | "minMinutesAfterOpen"
+    | "minMinutesBeforeClose"
+    | "maxMinutesToClose"
     | "minStrikeDistancePct"
     | "topUpMinSpotVsStrikePct"
     | "earlyTakeProfitPrice"
@@ -68,6 +74,60 @@ const RISK_CONTROLS: ControlDef[] = [
     max: 5000,
     step: 25,
     prefix: "$",
+  },
+  {
+    key: "minCloseHours",
+    label: "Min Close Hours",
+    min: 1,
+    max: 48,
+    step: 1,
+    prefix: "",
+    suffix: " h",
+  },
+  {
+    key: "shortTermMaxCloseHours",
+    label: "Short-Term Max Close",
+    min: 1,
+    max: 24,
+    step: 1,
+    prefix: "",
+    suffix: " h",
+  },
+  {
+    key: "shortTermMinCloseMinutes",
+    label: "Short-Term Min Close",
+    min: 1,
+    max: 60,
+    step: 1,
+    prefix: "",
+    suffix: " min",
+  },
+  {
+    key: "minMinutesAfterOpen",
+    label: "Min Minutes After Open",
+    min: 0,
+    max: 30,
+    step: 1,
+    prefix: "",
+    suffix: " min",
+  },
+  {
+    key: "minMinutesBeforeClose",
+    label: "Min Minutes Before Close",
+    min: 0,
+    max: 30,
+    step: 1,
+    prefix: "",
+    suffix: " min",
+  },
+  {
+    key: "maxMinutesToClose",
+    label: "Max Minutes To Close",
+    min: 1,
+    max: 120,
+    step: 1,
+    prefix: "",
+    suffix: " min",
   },
   {
     key: "minStrikeDistancePct",
@@ -377,6 +437,12 @@ export default function ControlsDashboard() {
     maxOpenPositions: 5,
     dailyLossLimit: 500,
     totalCapitalLimit: 250,
+    minCloseHours: 24,
+    shortTermMaxCloseHours: 12,
+    shortTermMinCloseMinutes: 5,
+    minMinutesAfterOpen: 0,
+    minMinutesBeforeClose: 2,
+    maxMinutesToClose: 15,
     minStrikeDistancePct: 0.15,
     topUpEnabled: false,
     topUpMinSpotVsStrikePct: 0.2,
@@ -398,6 +464,12 @@ export default function ControlsDashboard() {
         maxOpenPositions: cfg.maxOpenPositions,
         dailyLossLimit: cfg.dailyLossLimit,
         totalCapitalLimit: cfg.totalCapitalLimit,
+        minCloseHours: cfg.minCloseHours ?? 24,
+        shortTermMaxCloseHours: cfg.shortTermMaxCloseHours ?? 12,
+        shortTermMinCloseMinutes: cfg.shortTermMinCloseMinutes ?? 5,
+        minMinutesAfterOpen: cfg.minMinutesAfterOpen ?? 0,
+        minMinutesBeforeClose: cfg.minMinutesBeforeClose ?? 2,
+        maxMinutesToClose: cfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         topUpEnabled: cfg.topUpEnabled ?? false,
         topUpMinSpotVsStrikePct: cfg.topUpMinSpotVsStrikePct ?? 0.2,
@@ -418,6 +490,12 @@ export default function ControlsDashboard() {
         maxOpenPositions: cfg.maxOpenPositions,
         dailyLossLimit: cfg.dailyLossLimit,
         totalCapitalLimit: cfg.totalCapitalLimit,
+        minCloseHours: cfg.minCloseHours ?? 24,
+        shortTermMaxCloseHours: cfg.shortTermMaxCloseHours ?? 12,
+        shortTermMinCloseMinutes: cfg.shortTermMinCloseMinutes ?? 5,
+        minMinutesAfterOpen: cfg.minMinutesAfterOpen ?? 0,
+        minMinutesBeforeClose: cfg.minMinutesBeforeClose ?? 2,
+        maxMinutesToClose: cfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         topUpEnabled: cfg.topUpEnabled ?? false,
         topUpMinSpotVsStrikePct: cfg.topUpMinSpotVsStrikePct ?? 0.2,
@@ -436,6 +514,12 @@ export default function ControlsDashboard() {
     local.maxOpenPositions !== savedValues.maxOpenPositions ||
     local.dailyLossLimit !== savedValues.dailyLossLimit ||
     local.totalCapitalLimit !== savedValues.totalCapitalLimit ||
+    local.minCloseHours !== savedValues.minCloseHours ||
+    local.shortTermMaxCloseHours !== savedValues.shortTermMaxCloseHours ||
+    local.shortTermMinCloseMinutes !== savedValues.shortTermMinCloseMinutes ||
+    local.minMinutesAfterOpen !== savedValues.minMinutesAfterOpen ||
+    local.minMinutesBeforeClose !== savedValues.minMinutesBeforeClose ||
+    local.maxMinutesToClose !== savedValues.maxMinutesToClose ||
     local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
     local.topUpEnabled !== savedValues.topUpEnabled ||
     local.topUpMinSpotVsStrikePct !== savedValues.topUpMinSpotVsStrikePct ||
@@ -460,6 +544,12 @@ export default function ControlsDashboard() {
         maxOpenPositions: cfg.maxOpenPositions,
         dailyLossLimit: cfg.dailyLossLimit,
         totalCapitalLimit: cfg.totalCapitalLimit,
+        minCloseHours: cfg.minCloseHours ?? 24,
+        shortTermMaxCloseHours: cfg.shortTermMaxCloseHours ?? 12,
+        shortTermMinCloseMinutes: cfg.shortTermMinCloseMinutes ?? 5,
+        minMinutesAfterOpen: cfg.minMinutesAfterOpen ?? 0,
+        minMinutesBeforeClose: cfg.minMinutesBeforeClose ?? 2,
+        maxMinutesToClose: cfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         topUpEnabled: cfg.topUpEnabled ?? false,
         topUpMinSpotVsStrikePct: cfg.topUpMinSpotVsStrikePct ?? 0.2,

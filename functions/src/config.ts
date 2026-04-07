@@ -485,6 +485,12 @@ export function applyRiskOverrides(overrides: {
   maxOpenPositions?: number;
   dailyLossLimit?: number;
   totalCapitalLimit?: number;
+  minCloseHours?: number;
+  shortTermMaxCloseHours?: number;
+  shortTermMinCloseMinutes?: number;
+  minMinutesAfterOpen?: number;
+  minMinutesBeforeClose?: number;
+  maxMinutesToClose?: number;
   minStrikeDistancePct?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;
@@ -505,6 +511,18 @@ export function applyRiskOverrides(overrides: {
     _config.risk.dailyLossLimit = overrides.dailyLossLimit;
   if (overrides.totalCapitalLimit !== undefined)
     _config.risk.totalCapitalLimit = overrides.totalCapitalLimit;
+  if (overrides.minCloseHours !== undefined)
+    _config.signal.minCloseHours = overrides.minCloseHours;
+  if (overrides.shortTermMaxCloseHours !== undefined)
+    _config.signal.shortTermMaxCloseHours = overrides.shortTermMaxCloseHours;
+  if (overrides.shortTermMinCloseMinutes !== undefined)
+    _config.signal.shortTermMinCloseMinutes = overrides.shortTermMinCloseMinutes;
+  if (overrides.minMinutesAfterOpen !== undefined)
+    _config.signal.minMinutesAfterOpen = overrides.minMinutesAfterOpen;
+  if (overrides.minMinutesBeforeClose !== undefined)
+    _config.signal.minMinutesBeforeClose = overrides.minMinutesBeforeClose;
+  if (overrides.maxMinutesToClose !== undefined)
+    _config.signal.maxMinutesToClose = overrides.maxMinutesToClose;
   if (overrides.minStrikeDistancePct !== undefined)
     _config.momentum.minStrikeDistancePct = overrides.minStrikeDistancePct;
   if (overrides.topUpEnabled !== undefined)

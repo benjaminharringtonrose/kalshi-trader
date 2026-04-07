@@ -23,6 +23,7 @@ export interface RuntimeConfig {
   maxOpenPositions: number;
   dailyLossLimit: number;
   totalCapitalLimit: number;
+  minMinutesAfterOpen: number;
   paperTrade: boolean;
   minStrikeDistancePct: number;
   topUpEnabled: boolean;

@@ -15,6 +15,7 @@ export interface RuntimeConfig {
   shortTermOnly: boolean;
   shortTermMaxCloseHours: number;
   shortTermMinCloseMinutes: number;
+  minMinutesAfterOpen: number;
   coinFlipMaxMidDeviation: number;
   minMinutesBeforeClose: number;
   maxMinutesToClose: number;

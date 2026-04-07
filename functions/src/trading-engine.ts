@@ -533,6 +533,7 @@ async function writeStatusDocs(
     shortTermOnly: config.signal.shortTermOnly,
     shortTermMaxCloseHours: config.signal.shortTermMaxCloseHours,
     shortTermMinCloseMinutes: config.signal.shortTermMinCloseMinutes,
+    minMinutesAfterOpen: config.signal.minMinutesAfterOpen,
     coinFlipMaxMidDeviation: config.signal.coinFlipMaxMidDeviation,
     minMinutesBeforeClose: config.signal.minMinutesBeforeClose,
     maxMinutesToClose: config.signal.maxMinutesToClose,
