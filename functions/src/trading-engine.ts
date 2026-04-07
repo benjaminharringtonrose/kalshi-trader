@@ -553,6 +553,9 @@ async function writeStatusDocs(
     earlyCutLossEnabled: config.exit.earlyCutLossEnabled,
     earlyCutLossPrice: config.exit.earlyCutLossPrice,
     earlyCutLossMinMinutesLeft: config.exit.earlyCutLossMinMinutesLeft,
+    exitMonitorEnabled: config.exit.enabled,
+    stopLossPct: config.exit.stopLossPct,
+    stopLossSpotProximityPct: config.exit.stopLossSpotProximityPct,
   });
 
   await saveSignalsAndScanned(signals, scannedMarkets);

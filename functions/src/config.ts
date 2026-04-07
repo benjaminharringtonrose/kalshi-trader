@@ -501,6 +501,9 @@ export function applyRiskOverrides(overrides: {
   earlyCutLossEnabled?: boolean;
   earlyCutLossPrice?: number;
   earlyCutLossMinMinutesLeft?: number;
+  exitMonitorEnabled?: boolean;
+  stopLossPct?: number;
+  stopLossSpotProximityPct?: number;
 }): void {
   if (!_config) _config = buildConfig();
   if (overrides.maxPositionSize !== undefined)
@@ -547,6 +550,13 @@ export function applyRiskOverrides(overrides: {
   if (overrides.earlyCutLossMinMinutesLeft !== undefined)
     _config.exit.earlyCutLossMinMinutesLeft =
       overrides.earlyCutLossMinMinutesLeft;
+  if (overrides.exitMonitorEnabled !== undefined)
+    _config.exit.enabled = overrides.exitMonitorEnabled;
+  if (overrides.stopLossPct !== undefined)
+    _config.exit.stopLossPct = overrides.stopLossPct;
+  if (overrides.stopLossSpotProximityPct !== undefined)
+    _config.exit.stopLossSpotProximityPct =
+      overrides.stopLossSpotProximityPct;
 }
 
 export function applyPaperTradeOverride(override: boolean | undefined): void {

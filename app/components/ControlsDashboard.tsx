@@ -33,7 +33,9 @@ interface ControlDef {
     | "earlyTakeProfitMinMinutesLeft"
     | "earlyTakeProfitMaxSpotDistancePct"
     | "earlyCutLossPrice"
-    | "earlyCutLossMinMinutesLeft";
+    | "earlyCutLossMinMinutesLeft"
+    | "stopLossPct"
+    | "stopLossSpotProximityPct";
   label: string;
   min: number;
   max: number;
@@ -167,6 +169,28 @@ const EARLY_TP_CONTROLS: ControlDef[] = [
     min: 0.01,
     max: 1.0,
     step: 0.01,
+    prefix: "",
+    suffix: "%",
+    decimals: 2,
+  },
+];
+
+const STOP_LOSS_CONTROLS: ControlDef[] = [
+  {
+    key: "stopLossPct",
+    label: "Stop Loss (ROI %)",
+    min: 0,
+    max: 50,
+    step: 1,
+    prefix: "",
+    suffix: "%",
+  },
+  {
+    key: "stopLossSpotProximityPct",
+    label: "SL Spot Proximity",
+    min: 0,
+    max: 2,
+    step: 0.05,
     prefix: "",
     suffix: "%",
     decimals: 2,
@@ -458,6 +482,9 @@ export default function ControlsDashboard() {
     earlyCutLossEnabled: false,
     earlyCutLossPrice: 0.05,
     earlyCutLossMinMinutesLeft: 8,
+    exitMonitorEnabled: true,
+    stopLossPct: 18,
+    stopLossSpotProximityPct: 0.5,
   });
 
   const [userEdited, setUserEdited] = useState(false);
@@ -486,6 +513,9 @@ export default function ControlsDashboard() {
         earlyCutLossEnabled: cfg.earlyCutLossEnabled ?? false,
         earlyCutLossPrice: cfg.earlyCutLossPrice ?? 0.05,
         earlyCutLossMinMinutesLeft: cfg.earlyCutLossMinMinutesLeft ?? 8,
+        exitMonitorEnabled: cfg.exitMonitorEnabled ?? true,
+        stopLossPct: cfg.stopLossPct ?? 18,
+        stopLossSpotProximityPct: cfg.stopLossSpotProximityPct ?? 0.5,
       });
     }
   }, [cfg, userEdited]);
@@ -513,6 +543,9 @@ export default function ControlsDashboard() {
         earlyCutLossEnabled: cfg.earlyCutLossEnabled ?? false,
         earlyCutLossPrice: cfg.earlyCutLossPrice ?? 0.05,
         earlyCutLossMinMinutesLeft: cfg.earlyCutLossMinMinutesLeft ?? 8,
+        exitMonitorEnabled: cfg.exitMonitorEnabled ?? true,
+        stopLossPct: cfg.stopLossPct ?? 18,
+        stopLossSpotProximityPct: cfg.stopLossSpotProximityPct ?? 0.5,
       }
     : local;
 
@@ -538,7 +571,10 @@ export default function ControlsDashboard() {
       savedValues.earlyTakeProfitMaxSpotDistancePct ||
     local.earlyCutLossEnabled !== savedValues.earlyCutLossEnabled ||
     local.earlyCutLossPrice !== savedValues.earlyCutLossPrice ||
-    local.earlyCutLossMinMinutesLeft !== savedValues.earlyCutLossMinMinutesLeft;
+    local.earlyCutLossMinMinutesLeft !== savedValues.earlyCutLossMinMinutesLeft ||
+    local.exitMonitorEnabled !== savedValues.exitMonitorEnabled ||
+    local.stopLossPct !== savedValues.stopLossPct ||
+    local.stopLossSpotProximityPct !== savedValues.stopLossSpotProximityPct;
 
   const handleSave = async () => {
     await sendCommand({ command: "update_config", overrides: { ...local } });
@@ -570,6 +606,9 @@ export default function ControlsDashboard() {
         earlyCutLossEnabled: cfg.earlyCutLossEnabled ?? false,
         earlyCutLossPrice: cfg.earlyCutLossPrice ?? 0.05,
         earlyCutLossMinMinutesLeft: cfg.earlyCutLossMinMinutesLeft ?? 8,
+        exitMonitorEnabled: cfg.exitMonitorEnabled ?? true,
+        stopLossPct: cfg.stopLossPct ?? 18,
+        stopLossSpotProximityPct: cfg.stopLossSpotProximityPct ?? 0.5,
       });
     }
     setUserEdited(false);
@@ -699,6 +738,76 @@ export default function ControlsDashboard() {
             savedValue={savedValues[def.key]}
             onChange={update(def.key)}
             disabled={locked || !local.topUpEnabled}
+          />
+        ))}
+      </View>
+
+      <View style={styles.groupCard}>
+        <View style={styles.sectionToggleRow}>
+          <View style={styles.sectionTitleWithBadge}>
+            <Text style={styles.sectionHeaderInline}>STOP-LOSS</Text>
+            <View
+              style={[
+                styles.ruleStatusBadge,
+                local.exitMonitorEnabled
+                  ? styles.ruleStatusBadgeOn
+                  : styles.ruleStatusBadgeOff,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.ruleStatusBadgeText,
+                  local.exitMonitorEnabled
+                    ? styles.ruleStatusBadgeTextOn
+                    : styles.ruleStatusBadgeTextOff,
+                ]}
+              >
+                {local.exitMonitorEnabled ? "ON" : "OFF"}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.sectionToggleRight}>
+            {(local.exitMonitorEnabled !== savedValues.exitMonitorEnabled ||
+              local.stopLossPct !== savedValues.stopLossPct ||
+              local.stopLossSpotProximityPct !==
+                savedValues.stopLossSpotProximityPct) && (
+              <View style={styles.dirtyDot} />
+            )}
+            <Pressable
+              style={[
+                styles.toggleTrack,
+                styles.toggleTrackSmall,
+                local.exitMonitorEnabled && styles.toggleTrackOn,
+                locked && { opacity: 0.45 },
+              ]}
+              onPress={() => {
+                if (locked) return;
+                setUserEdited(true);
+                setLocal((prev) => ({
+                  ...prev,
+                  exitMonitorEnabled: !prev.exitMonitorEnabled,
+                }));
+              }}
+              disabled={locked}
+            >
+              <View
+                style={[
+                  styles.toggleThumb,
+                  styles.toggleThumbSmall,
+                  local.exitMonitorEnabled && styles.toggleThumbSmallOn,
+                ]}
+              />
+            </Pressable>
+          </View>
+        </View>
+        {STOP_LOSS_CONTROLS.map((def) => (
+          <ControlRow
+            key={def.key}
+            def={def}
+            value={local[def.key]}
+            savedValue={savedValues[def.key]}
+            onChange={update(def.key)}
+            disabled={locked || !local.exitMonitorEnabled}
           />
         ))}
       </View>

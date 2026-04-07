@@ -35,6 +35,9 @@ export interface RuntimeConfig {
   earlyCutLossEnabled: boolean;
   earlyCutLossPrice: number;
   earlyCutLossMinMinutesLeft: number;
+  exitMonitorEnabled: boolean;
+  stopLossPct: number;
+  stopLossSpotProximityPct: number;
 }
 
 export interface BotStatus {

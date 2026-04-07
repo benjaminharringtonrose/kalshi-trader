@@ -99,6 +99,9 @@ export interface RiskOverrides {
   earlyCutLossEnabled?: boolean;
   earlyCutLossPrice?: number;
   earlyCutLossMinMinutesLeft?: number;
+  exitMonitorEnabled?: boolean;
+  stopLossPct?: number;
+  stopLossSpotProximityPct?: number;
 }
 
 export async function loadConfigOverrides(): Promise<RiskOverrides> {
