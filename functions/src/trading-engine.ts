@@ -43,6 +43,7 @@ import type { SpotSnapshot, PolymarketSnapshot } from "./types";
 import { recordActivity, riskContext } from "./activity-log";
 import { createLogger } from "./logger";
 import { sumSettledPnlForUtcDay } from "./pnl-utils";
+import { formatTickerShort } from "./ticker-display";
 
 const log = createLogger("trading-engine");
 
@@ -237,7 +238,7 @@ async function checkSettlements(
       alerts.push({
         id: uuidv4(),
         severity: pnl >= 0 ? "success" : "warning",
-        message: `Position settled: ${pos.ticker} → ${result.toUpperCase()} | P&L: $${pnl.toFixed(2)}`,
+        message: `Position settled: ${formatTickerShort(pos.ticker)} → ${result.toUpperCase()} | P&L: $${pnl.toFixed(2)}`,
         timestamp: new Date().toISOString(),
       });
     } catch (err) {

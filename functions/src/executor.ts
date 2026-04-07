@@ -8,6 +8,7 @@ import { recordActivity, riskContext, signalContext } from "./activity-log";
 import { createLogger } from "./logger";
 import { retry, RetryPredicateRejectedError } from "./retry";
 import { apiErrorLogFields, formatApiError } from "./kalshi-api-error";
+import { formatTickerShort } from "./ticker-display";
 import {
   kalshiSidePriceCentsError,
   priceDollarsToKalshiCents,
@@ -316,7 +317,7 @@ async function executeDirectionalPaper(
   alerts.push({
     id: uuidv4(),
     severity: "success",
-    message: `${label} ${signal.strategy ?? "directional"}: ${signal.ticker} — ${contracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
+    message: `${formatTickerShort(signal.ticker)} — ${contracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
     timestamp: new Date().toISOString(),
   });
 
@@ -548,11 +549,10 @@ async function executeDirectionalLive(
       },
     });
 
-    const alertLabel = isTopUp ? "Top-up" : (signal.strategy ?? "directional");
     alerts.push({
       id: uuidv4(),
       severity: "success",
-      message: `${alertLabel}: ${signal.ticker} — ${actualContracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
+      message: `${formatTickerShort(signal.ticker)} — ${actualContracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
       timestamp: new Date().toISOString(),
     });
 
