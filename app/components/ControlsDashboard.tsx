@@ -1202,12 +1202,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#374151",
     backgroundColor: "#111827",
+    minWidth: 85,
   },
   collapseLabel: {
+    flex: 1,
     color: "#9ca3af",
     fontSize: 10,
     fontWeight: "600",
     fontFamily: "monospace",
+    textAlign: "center",
+    alignSelf: "center",
   },
   lockBtnUnlocked: {
     borderColor: "#f59e0b",
