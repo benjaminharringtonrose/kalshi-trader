@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Platform,
 } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import { useSendCommandMutation } from "../store/commandsApi";
@@ -145,7 +146,7 @@ const EARLY_TP_CONTROLS: ControlDef[] = [
   {
     key: "earlyTakeProfitPrice",
     label: "Bid Threshold",
-    min: 0.80,
+    min: 0.8,
     max: 0.99,
     step: 0.01,
     prefix: "$",
@@ -164,7 +165,7 @@ const EARLY_TP_CONTROLS: ControlDef[] = [
     key: "earlyTakeProfitMaxSpotDistancePct",
     label: "Max Spot Distance",
     min: 0.01,
-    max: 1.00,
+    max: 1.0,
     step: 0.01,
     prefix: "",
     suffix: "%",
@@ -190,7 +191,7 @@ const EARLY_CL_CONTROLS: ControlDef[] = [
     key: "earlyCutLossPrice",
     label: "Bid Threshold",
     min: 0.01,
-    max: 0.20,
+    max: 0.2,
     step: 0.01,
     prefix: "$",
     decimals: 2,
@@ -396,7 +397,10 @@ function ControlRow({
               autoFocus
             />
           ) : (
-            <Pressable onPress={() => !disabled && setEditing(true)} disabled={disabled}>
+            <Pressable
+              onPress={() => !disabled && setEditing(true)}
+              disabled={disabled}
+            >
               <Text
                 style={[
                   styles.controlValue,
@@ -476,7 +480,8 @@ export default function ControlsDashboard() {
         earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
         earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
         earlyTakeProfitMinMinutesLeft: cfg.earlyTakeProfitMinMinutesLeft ?? 8,
-        earlyTakeProfitMaxSpotDistancePct: cfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
+        earlyTakeProfitMaxSpotDistancePct:
+          cfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
         earlyCutLossEnabled: cfg.earlyCutLossEnabled ?? false,
         earlyCutLossPrice: cfg.earlyCutLossPrice ?? 0.05,
         earlyCutLossMinMinutesLeft: cfg.earlyCutLossMinMinutesLeft ?? 8,
@@ -502,7 +507,8 @@ export default function ControlsDashboard() {
         earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
         earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
         earlyTakeProfitMinMinutesLeft: cfg.earlyTakeProfitMinMinutesLeft ?? 8,
-        earlyTakeProfitMaxSpotDistancePct: cfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
+        earlyTakeProfitMaxSpotDistancePct:
+          cfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
         earlyCutLossEnabled: cfg.earlyCutLossEnabled ?? false,
         earlyCutLossPrice: cfg.earlyCutLossPrice ?? 0.05,
         earlyCutLossMinMinutesLeft: cfg.earlyCutLossMinMinutesLeft ?? 8,
@@ -525,8 +531,10 @@ export default function ControlsDashboard() {
     local.topUpMinSpotVsStrikePct !== savedValues.topUpMinSpotVsStrikePct ||
     local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
     local.earlyTakeProfitPrice !== savedValues.earlyTakeProfitPrice ||
-    local.earlyTakeProfitMinMinutesLeft !== savedValues.earlyTakeProfitMinMinutesLeft ||
-    local.earlyTakeProfitMaxSpotDistancePct !== savedValues.earlyTakeProfitMaxSpotDistancePct ||
+    local.earlyTakeProfitMinMinutesLeft !==
+      savedValues.earlyTakeProfitMinMinutesLeft ||
+    local.earlyTakeProfitMaxSpotDistancePct !==
+      savedValues.earlyTakeProfitMaxSpotDistancePct ||
     local.earlyCutLossEnabled !== savedValues.earlyCutLossEnabled ||
     local.earlyCutLossPrice !== savedValues.earlyCutLossPrice ||
     local.earlyCutLossMinMinutesLeft !== savedValues.earlyCutLossMinMinutesLeft;
@@ -556,7 +564,8 @@ export default function ControlsDashboard() {
         earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
         earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
         earlyTakeProfitMinMinutesLeft: cfg.earlyTakeProfitMinMinutesLeft ?? 8,
-        earlyTakeProfitMaxSpotDistancePct: cfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
+        earlyTakeProfitMaxSpotDistancePct:
+          cfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
         earlyCutLossEnabled: cfg.earlyCutLossEnabled ?? false,
         earlyCutLossPrice: cfg.earlyCutLossPrice ?? 0.05,
         earlyCutLossMinMinutesLeft: cfg.earlyCutLossMinMinutesLeft ?? 8,
@@ -584,7 +593,11 @@ export default function ControlsDashboard() {
             setLocked((v) => !v);
           }}
         >
-          <Text style={styles.lockIcon}>{locked ? "\u{1F512}" : "\u{1F513}"}</Text>
+          <Ionicons
+            name={locked ? "lock-closed" : "lock-open"}
+            size={12}
+            color={locked ? "#6b7280" : "#f59e0b"}
+          />
           <Text style={[styles.lockLabel, !locked && styles.lockLabelUnlocked]}>
             {locked ? "Locked" : "Unlocked"}
           </Text>
@@ -645,7 +658,10 @@ export default function ControlsDashboard() {
               onPress={() => {
                 if (locked) return;
                 setUserEdited(true);
-                setLocal((prev) => ({ ...prev, topUpEnabled: !prev.topUpEnabled }));
+                setLocal((prev) => ({
+                  ...prev,
+                  topUpEnabled: !prev.topUpEnabled,
+                }));
               }}
               disabled={locked}
             >
@@ -696,7 +712,8 @@ export default function ControlsDashboard() {
             </View>
           </View>
           <View style={styles.sectionToggleRight}>
-            {local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled && (
+            {local.earlyTakeProfitEnabled !==
+              savedValues.earlyTakeProfitEnabled && (
               <View style={styles.dirtyDot} />
             )}
             <Pressable
@@ -709,7 +726,10 @@ export default function ControlsDashboard() {
               onPress={() => {
                 if (locked) return;
                 setUserEdited(true);
-                setLocal((prev) => ({ ...prev, earlyTakeProfitEnabled: !prev.earlyTakeProfitEnabled }));
+                setLocal((prev) => ({
+                  ...prev,
+                  earlyTakeProfitEnabled: !prev.earlyTakeProfitEnabled,
+                }));
               }}
               disabled={locked}
             >
@@ -773,7 +793,10 @@ export default function ControlsDashboard() {
               onPress={() => {
                 if (locked) return;
                 setUserEdited(true);
-                setLocal((prev) => ({ ...prev, earlyCutLossEnabled: !prev.earlyCutLossEnabled }));
+                setLocal((prev) => ({
+                  ...prev,
+                  earlyCutLossEnabled: !prev.earlyCutLossEnabled,
+                }));
               }}
               disabled={locked}
             >
@@ -936,9 +959,6 @@ const styles = StyleSheet.create({
   lockBtnUnlocked: {
     borderColor: "#f59e0b",
     backgroundColor: "rgba(245, 158, 11, 0.1)",
-  },
-  lockIcon: {
-    fontSize: 11,
   },
   lockLabel: {
     color: "#6b7280",
