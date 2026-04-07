@@ -317,7 +317,7 @@ async function executeDirectionalPaper(
   alerts.push({
     id: uuidv4(),
     severity: "success",
-    message: `${formatTickerShort(signal.ticker)} — ${contracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
+    message: `${isTopUp ? "Top-up: " : ""}${formatTickerShort(signal.ticker)} — ${contracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
     timestamp: new Date().toISOString(),
   });
 
@@ -552,7 +552,7 @@ async function executeDirectionalLive(
     alerts.push({
       id: uuidv4(),
       severity: "success",
-      message: `${formatTickerShort(signal.ticker)} — ${actualContracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
+      message: `${isTopUp ? "Top-up: " : ""}${formatTickerShort(signal.ticker)} — ${actualContracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)}`,
       timestamp: new Date().toISOString(),
     });
 
