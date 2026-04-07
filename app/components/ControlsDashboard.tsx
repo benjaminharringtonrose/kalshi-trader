@@ -1254,7 +1254,6 @@ const styles = StyleSheet.create({
     flex: 1,
     width: 72,
     alignItems: "flex-end",
-    marginBottom: 6,
   },
   controlValue: {
     color: "#e5e7eb",
