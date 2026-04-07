@@ -455,12 +455,48 @@ function ControlRow({
   );
 }
 
+type SectionKey = "risk" | "topUp" | "stopLoss" | "earlyTp" | "earlyCl";
+
+function SectionFoldHeader({
+  title,
+  expanded,
+  onToggle,
+}: {
+  title: string;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <Pressable
+      style={[styles.sectionFoldHeader, expanded && styles.sectionFoldHeaderExpanded]}
+      onPress={onToggle}
+    >
+      <Ionicons
+        name={expanded ? "chevron-down" : "chevron-forward"}
+        size={14}
+        color="#9ca3af"
+      />
+      <Text style={styles.sectionFoldTitle}>{title}</Text>
+    </Pressable>
+  );
+}
+
 export default function ControlsDashboard() {
   const cfg = useSelector((s: RootState) => s.bot.config);
   const [sendCommand, { isLoading }] = useSendCommandMutation();
 
   const [locked, setLocked] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
+  const [sectionsOpen, setSectionsOpen] = useState<Record<SectionKey, boolean>>({
+    risk: false,
+    topUp: false,
+    stopLoss: false,
+    earlyTp: false,
+    earlyCl: false,
+  });
+  const toggleSection = (key: SectionKey) => {
+    setSectionsOpen((s) => ({ ...s, [key]: !s[key] }));
+  };
   const [local, setLocal] = useState({
     maxPositionSize: 50,
     maxOpenPositions: 5,
@@ -660,291 +696,328 @@ export default function ControlsDashboard() {
       {!collapsed && (
         <>
       <View style={styles.groupCard}>
-        <Text style={styles.sectionHeader}>RISK</Text>
-        {RISK_CONTROLS.map((def) => (
-          <ControlRow
-            key={def.key}
-            def={def}
-            value={local[def.key]}
-            savedValue={savedValues[def.key]}
-            onChange={update(def.key)}
-            disabled={locked}
-          />
-        ))}
+        <SectionFoldHeader
+          title="RISK"
+          expanded={sectionsOpen.risk}
+          onToggle={() => toggleSection("risk")}
+        />
+        {sectionsOpen.risk &&
+          RISK_CONTROLS.map((def) => (
+            <ControlRow
+              key={def.key}
+              def={def}
+              value={local[def.key]}
+              savedValue={savedValues[def.key]}
+              onChange={update(def.key)}
+              disabled={locked}
+            />
+          ))}
       </View>
 
       <View style={styles.groupCard}>
-        <View style={styles.sectionToggleRow}>
-          <View style={styles.sectionTitleWithBadge}>
-            <Text style={styles.sectionHeaderInline}>TOP-UP</Text>
-            <View
-              style={[
-                styles.ruleStatusBadge,
-                local.topUpEnabled
-                  ? styles.ruleStatusBadgeOn
-                  : styles.ruleStatusBadgeOff,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.ruleStatusBadgeText,
-                  local.topUpEnabled
-                    ? styles.ruleStatusBadgeTextOn
-                    : styles.ruleStatusBadgeTextOff,
-                ]}
-              >
-                {local.topUpEnabled ? "ENABLED" : "DISABLED"}
-              </Text>
+        <SectionFoldHeader
+          title="TOP-UP"
+          expanded={sectionsOpen.topUp}
+          onToggle={() => toggleSection("topUp")}
+        />
+        {sectionsOpen.topUp && (
+          <>
+            <View style={styles.sectionToggleRow}>
+              <View style={styles.sectionTitleWithBadge}>
+                <View
+                  style={[
+                    styles.ruleStatusBadge,
+                    local.topUpEnabled
+                      ? styles.ruleStatusBadgeOn
+                      : styles.ruleStatusBadgeOff,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.ruleStatusBadgeText,
+                      local.topUpEnabled
+                        ? styles.ruleStatusBadgeTextOn
+                        : styles.ruleStatusBadgeTextOff,
+                    ]}
+                  >
+                    {local.topUpEnabled ? "ENABLED" : "DISABLED"}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.sectionToggleRight}>
+                {(local.topUpEnabled !== savedValues.topUpEnabled ||
+                  local.topUpMinSpotVsStrikePct !==
+                    savedValues.topUpMinSpotVsStrikePct) && (
+                  <View style={styles.dirtyDot} />
+                )}
+                <Pressable
+                  style={[
+                    styles.toggleTrack,
+                    styles.toggleTrackSmall,
+                    local.topUpEnabled && styles.toggleTrackOn,
+                    locked && { opacity: 0.45 },
+                  ]}
+                  onPress={() => {
+                    if (locked) return;
+                    setUserEdited(true);
+                    setLocal((prev) => ({
+                      ...prev,
+                      topUpEnabled: !prev.topUpEnabled,
+                    }));
+                  }}
+                  disabled={locked}
+                >
+                  <View
+                    style={[
+                      styles.toggleThumb,
+                      styles.toggleThumbSmall,
+                      local.topUpEnabled && styles.toggleThumbSmallOn,
+                    ]}
+                  />
+                </Pressable>
+              </View>
             </View>
-          </View>
-          <View style={styles.sectionToggleRight}>
-            {(local.topUpEnabled !== savedValues.topUpEnabled ||
-              local.topUpMinSpotVsStrikePct !==
-                savedValues.topUpMinSpotVsStrikePct) && (
-              <View style={styles.dirtyDot} />
-            )}
-            <Pressable
-              style={[
-                styles.toggleTrack,
-                styles.toggleTrackSmall,
-                local.topUpEnabled && styles.toggleTrackOn,
-                locked && { opacity: 0.45 },
-              ]}
-              onPress={() => {
-                if (locked) return;
-                setUserEdited(true);
-                setLocal((prev) => ({
-                  ...prev,
-                  topUpEnabled: !prev.topUpEnabled,
-                }));
-              }}
-              disabled={locked}
-            >
-              <View
-                style={[
-                  styles.toggleThumb,
-                  styles.toggleThumbSmall,
-                  local.topUpEnabled && styles.toggleThumbSmallOn,
-                ]}
+            {TOP_UP_CONTROLS.map((def) => (
+              <ControlRow
+                key={def.key}
+                def={def}
+                value={local[def.key]}
+                savedValue={savedValues[def.key]}
+                onChange={update(def.key)}
+                disabled={locked || !local.topUpEnabled}
               />
-            </Pressable>
-          </View>
-        </View>
-        {TOP_UP_CONTROLS.map((def) => (
-          <ControlRow
-            key={def.key}
-            def={def}
-            value={local[def.key]}
-            savedValue={savedValues[def.key]}
-            onChange={update(def.key)}
-            disabled={locked || !local.topUpEnabled}
-          />
-        ))}
+            ))}
+          </>
+        )}
       </View>
 
       <View style={styles.groupCard}>
-        <View style={styles.sectionToggleRow}>
-          <View style={styles.sectionTitleWithBadge}>
-            <Text style={styles.sectionHeaderInline}>STOP-LOSS</Text>
-            <View
-              style={[
-                styles.ruleStatusBadge,
-                local.exitMonitorEnabled
-                  ? styles.ruleStatusBadgeOn
-                  : styles.ruleStatusBadgeOff,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.ruleStatusBadgeText,
-                  local.exitMonitorEnabled
-                    ? styles.ruleStatusBadgeTextOn
-                    : styles.ruleStatusBadgeTextOff,
-                ]}
-              >
-                {local.exitMonitorEnabled ? "ON" : "OFF"}
-              </Text>
+        <SectionFoldHeader
+          title="STOP-LOSS"
+          expanded={sectionsOpen.stopLoss}
+          onToggle={() => toggleSection("stopLoss")}
+        />
+        {sectionsOpen.stopLoss && (
+          <>
+            <View style={styles.sectionToggleRow}>
+              <View style={styles.sectionTitleWithBadge}>
+                <View
+                  style={[
+                    styles.ruleStatusBadge,
+                    local.exitMonitorEnabled
+                      ? styles.ruleStatusBadgeOn
+                      : styles.ruleStatusBadgeOff,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.ruleStatusBadgeText,
+                      local.exitMonitorEnabled
+                        ? styles.ruleStatusBadgeTextOn
+                        : styles.ruleStatusBadgeTextOff,
+                    ]}
+                  >
+                    {local.exitMonitorEnabled ? "ON" : "OFF"}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.sectionToggleRight}>
+                {(local.exitMonitorEnabled !== savedValues.exitMonitorEnabled ||
+                  local.stopLossPct !== savedValues.stopLossPct ||
+                  local.stopLossSpotProximityPct !==
+                    savedValues.stopLossSpotProximityPct) && (
+                  <View style={styles.dirtyDot} />
+                )}
+                <Pressable
+                  style={[
+                    styles.toggleTrack,
+                    styles.toggleTrackSmall,
+                    local.exitMonitorEnabled && styles.toggleTrackOn,
+                    locked && { opacity: 0.45 },
+                  ]}
+                  onPress={() => {
+                    if (locked) return;
+                    setUserEdited(true);
+                    setLocal((prev) => ({
+                      ...prev,
+                      exitMonitorEnabled: !prev.exitMonitorEnabled,
+                    }));
+                  }}
+                  disabled={locked}
+                >
+                  <View
+                    style={[
+                      styles.toggleThumb,
+                      styles.toggleThumbSmall,
+                      local.exitMonitorEnabled && styles.toggleThumbSmallOn,
+                    ]}
+                  />
+                </Pressable>
+              </View>
             </View>
-          </View>
-          <View style={styles.sectionToggleRight}>
-            {(local.exitMonitorEnabled !== savedValues.exitMonitorEnabled ||
-              local.stopLossPct !== savedValues.stopLossPct ||
-              local.stopLossSpotProximityPct !==
-                savedValues.stopLossSpotProximityPct) && (
-              <View style={styles.dirtyDot} />
-            )}
-            <Pressable
-              style={[
-                styles.toggleTrack,
-                styles.toggleTrackSmall,
-                local.exitMonitorEnabled && styles.toggleTrackOn,
-                locked && { opacity: 0.45 },
-              ]}
-              onPress={() => {
-                if (locked) return;
-                setUserEdited(true);
-                setLocal((prev) => ({
-                  ...prev,
-                  exitMonitorEnabled: !prev.exitMonitorEnabled,
-                }));
-              }}
-              disabled={locked}
-            >
-              <View
-                style={[
-                  styles.toggleThumb,
-                  styles.toggleThumbSmall,
-                  local.exitMonitorEnabled && styles.toggleThumbSmallOn,
-                ]}
+            {STOP_LOSS_CONTROLS.map((def) => (
+              <ControlRow
+                key={def.key}
+                def={def}
+                value={local[def.key]}
+                savedValue={savedValues[def.key]}
+                onChange={update(def.key)}
+                disabled={locked || !local.exitMonitorEnabled}
               />
-            </Pressable>
-          </View>
-        </View>
-        {STOP_LOSS_CONTROLS.map((def) => (
-          <ControlRow
-            key={def.key}
-            def={def}
-            value={local[def.key]}
-            savedValue={savedValues[def.key]}
-            onChange={update(def.key)}
-            disabled={locked || !local.exitMonitorEnabled}
-          />
-        ))}
+            ))}
+          </>
+        )}
       </View>
 
       <View style={styles.groupCard}>
-        <View style={styles.sectionToggleRow}>
-          <View style={styles.sectionTitleWithBadge}>
-            <Text style={styles.sectionHeaderInline}>EARLY TAKE-PROFIT</Text>
-            <View
-              style={[
-                styles.ruleStatusBadge,
-                local.earlyTakeProfitEnabled
-                  ? styles.ruleStatusBadgeOn
-                  : styles.ruleStatusBadgeOff,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.ruleStatusBadgeText,
-                  local.earlyTakeProfitEnabled
-                    ? styles.ruleStatusBadgeTextOn
-                    : styles.ruleStatusBadgeTextOff,
-                ]}
-              >
-                {local.earlyTakeProfitEnabled ? "ENABLED" : "DISABLED"}
-              </Text>
+        <SectionFoldHeader
+          title="EARLY TAKE-PROFIT"
+          expanded={sectionsOpen.earlyTp}
+          onToggle={() => toggleSection("earlyTp")}
+        />
+        {sectionsOpen.earlyTp && (
+          <>
+            <View style={styles.sectionToggleRow}>
+              <View style={styles.sectionTitleWithBadge}>
+                <View
+                  style={[
+                    styles.ruleStatusBadge,
+                    local.earlyTakeProfitEnabled
+                      ? styles.ruleStatusBadgeOn
+                      : styles.ruleStatusBadgeOff,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.ruleStatusBadgeText,
+                      local.earlyTakeProfitEnabled
+                        ? styles.ruleStatusBadgeTextOn
+                        : styles.ruleStatusBadgeTextOff,
+                    ]}
+                  >
+                    {local.earlyTakeProfitEnabled ? "ENABLED" : "DISABLED"}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.sectionToggleRight}>
+                {local.earlyTakeProfitEnabled !==
+                  savedValues.earlyTakeProfitEnabled && (
+                  <View style={styles.dirtyDot} />
+                )}
+                <Pressable
+                  style={[
+                    styles.toggleTrack,
+                    styles.toggleTrackSmall,
+                    local.earlyTakeProfitEnabled && styles.toggleTrackOn,
+                    locked && { opacity: 0.45 },
+                  ]}
+                  onPress={() => {
+                    if (locked) return;
+                    setUserEdited(true);
+                    setLocal((prev) => ({
+                      ...prev,
+                      earlyTakeProfitEnabled: !prev.earlyTakeProfitEnabled,
+                    }));
+                  }}
+                  disabled={locked}
+                >
+                  <View
+                    style={[
+                      styles.toggleThumb,
+                      styles.toggleThumbSmall,
+                      local.earlyTakeProfitEnabled && styles.toggleThumbSmallOn,
+                    ]}
+                  />
+                </Pressable>
+              </View>
             </View>
-          </View>
-          <View style={styles.sectionToggleRight}>
-            {local.earlyTakeProfitEnabled !==
-              savedValues.earlyTakeProfitEnabled && (
-              <View style={styles.dirtyDot} />
-            )}
-            <Pressable
-              style={[
-                styles.toggleTrack,
-                styles.toggleTrackSmall,
-                local.earlyTakeProfitEnabled && styles.toggleTrackOn,
-                locked && { opacity: 0.45 },
-              ]}
-              onPress={() => {
-                if (locked) return;
-                setUserEdited(true);
-                setLocal((prev) => ({
-                  ...prev,
-                  earlyTakeProfitEnabled: !prev.earlyTakeProfitEnabled,
-                }));
-              }}
-              disabled={locked}
-            >
-              <View
-                style={[
-                  styles.toggleThumb,
-                  styles.toggleThumbSmall,
-                  local.earlyTakeProfitEnabled && styles.toggleThumbSmallOn,
-                ]}
+            {EARLY_TP_CONTROLS.map((def) => (
+              <ControlRow
+                key={def.key}
+                def={def}
+                value={local[def.key]}
+                savedValue={savedValues[def.key]}
+                onChange={update(def.key)}
+                disabled={locked || !local.earlyTakeProfitEnabled}
               />
-            </Pressable>
-          </View>
-        </View>
-        {EARLY_TP_CONTROLS.map((def) => (
-          <ControlRow
-            key={def.key}
-            def={def}
-            value={local[def.key]}
-            savedValue={savedValues[def.key]}
-            onChange={update(def.key)}
-            disabled={locked || !local.earlyTakeProfitEnabled}
-          />
-        ))}
+            ))}
+          </>
+        )}
       </View>
 
       <View style={styles.groupCard}>
-        <View style={styles.sectionToggleRow}>
-          <View style={styles.sectionTitleWithBadge}>
-            <Text style={styles.sectionHeaderInline}>EARLY CUT-LOSS</Text>
-            <View
-              style={[
-                styles.ruleStatusBadge,
-                local.earlyCutLossEnabled
-                  ? styles.ruleStatusBadgeOn
-                  : styles.ruleStatusBadgeOff,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.ruleStatusBadgeText,
-                  local.earlyCutLossEnabled
-                    ? styles.ruleStatusBadgeTextOn
-                    : styles.ruleStatusBadgeTextOff,
-                ]}
-              >
-                {local.earlyCutLossEnabled ? "ENABLED" : "DISABLED"}
-              </Text>
+        <SectionFoldHeader
+          title="EARLY CUT-LOSS"
+          expanded={sectionsOpen.earlyCl}
+          onToggle={() => toggleSection("earlyCl")}
+        />
+        {sectionsOpen.earlyCl && (
+          <>
+            <View style={styles.sectionToggleRow}>
+              <View style={styles.sectionTitleWithBadge}>
+                <View
+                  style={[
+                    styles.ruleStatusBadge,
+                    local.earlyCutLossEnabled
+                      ? styles.ruleStatusBadgeOn
+                      : styles.ruleStatusBadgeOff,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.ruleStatusBadgeText,
+                      local.earlyCutLossEnabled
+                        ? styles.ruleStatusBadgeTextOn
+                        : styles.ruleStatusBadgeTextOff,
+                    ]}
+                  >
+                    {local.earlyCutLossEnabled ? "ENABLED" : "DISABLED"}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.sectionToggleRight}>
+                {local.earlyCutLossEnabled !== savedValues.earlyCutLossEnabled && (
+                  <View style={styles.dirtyDot} />
+                )}
+                <Pressable
+                  style={[
+                    styles.toggleTrack,
+                    styles.toggleTrackSmall,
+                    local.earlyCutLossEnabled && styles.toggleTrackOn,
+                    locked && { opacity: 0.45 },
+                  ]}
+                  onPress={() => {
+                    if (locked) return;
+                    setUserEdited(true);
+                    setLocal((prev) => ({
+                      ...prev,
+                      earlyCutLossEnabled: !prev.earlyCutLossEnabled,
+                    }));
+                  }}
+                  disabled={locked}
+                >
+                  <View
+                    style={[
+                      styles.toggleThumb,
+                      styles.toggleThumbSmall,
+                      local.earlyCutLossEnabled && styles.toggleThumbSmallOn,
+                    ]}
+                  />
+                </Pressable>
+              </View>
             </View>
-          </View>
-          <View style={styles.sectionToggleRight}>
-            {local.earlyCutLossEnabled !== savedValues.earlyCutLossEnabled && (
-              <View style={styles.dirtyDot} />
-            )}
-            <Pressable
-              style={[
-                styles.toggleTrack,
-                styles.toggleTrackSmall,
-                local.earlyCutLossEnabled && styles.toggleTrackOn,
-                locked && { opacity: 0.45 },
-              ]}
-              onPress={() => {
-                if (locked) return;
-                setUserEdited(true);
-                setLocal((prev) => ({
-                  ...prev,
-                  earlyCutLossEnabled: !prev.earlyCutLossEnabled,
-                }));
-              }}
-              disabled={locked}
-            >
-              <View
-                style={[
-                  styles.toggleThumb,
-                  styles.toggleThumbSmall,
-                  local.earlyCutLossEnabled && styles.toggleThumbSmallOn,
-                ]}
+            {EARLY_CL_CONTROLS.map((def) => (
+              <ControlRow
+                key={def.key}
+                def={def}
+                value={local[def.key]}
+                savedValue={savedValues[def.key]}
+                onChange={update(def.key)}
+                disabled={locked || !local.earlyCutLossEnabled}
               />
-            </Pressable>
-          </View>
-        </View>
-        {EARLY_CL_CONTROLS.map((def) => (
-          <ControlRow
-            key={def.key}
-            def={def}
-            value={local[def.key]}
-            savedValue={savedValues[def.key]}
-            onChange={update(def.key)}
-            disabled={locked || !local.earlyCutLossEnabled}
-          />
-        ))}
+            ))}
+          </>
+        )}
       </View>
 
       {!locked && (
@@ -1039,6 +1112,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     marginTop: 10,
+  },
+  sectionFoldHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 4,
+    marginBottom: 0,
+  },
+  sectionFoldHeaderExpanded: {
+    marginBottom: 8,
+  },
+  sectionFoldTitle: {
+    color: "#6b7280",
+    fontSize: 10,
+    fontWeight: "700",
+    fontFamily: "monospace",
+    letterSpacing: 0.5,
   },
   sectionTitleWithBadge: {
     flex: 1,
@@ -1297,7 +1387,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 12,
+    marginTop: 0,
     marginBottom: 4,
   },
   sectionToggleRight: {
