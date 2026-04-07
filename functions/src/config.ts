@@ -179,6 +179,11 @@ type Config = {
     topUpEdgeMultiplier: number;
     /** Multiplier on minTrendStrength for top-ups. */
     topUpTrendMultiplier: number;
+    /**
+     * Top-up only: min (spot−strike)/strike as % in the trade direction (0 = off).
+     * Same notion as dashboard “% from strike”: YES needs ≥ this; NO needs ≤ −this.
+     */
+    topUpMinSpotVsStrikePct: number;
   };
   coinbase: {
     enabled: boolean;
@@ -272,7 +277,10 @@ function buildConfig(): Config {
       closeDeadlineMinutes: optionalNum("EXIT_CLOSE_DEADLINE_MINUTES", 3),
       enabled: optionalBool("EXIT_MONITOR_ENABLED", true),
       stopLossPct: optionalNum("EXIT_STOP_LOSS_PCT", 18),
-      stopLossSpotProximityPct: optionalNum("EXIT_STOP_LOSS_SPOT_PROXIMITY_PCT", 0.5),
+      stopLossSpotProximityPct: optionalNum(
+        "EXIT_STOP_LOSS_SPOT_PROXIMITY_PCT",
+        0.5,
+      ),
       reversalExitEnabled: optionalBool("EXIT_REVERSAL_EXIT_ENABLED", true),
       reversalMinSnapshots: optionalNum("EXIT_REVERSAL_MIN_SNAPSHOTS", 8),
       reversalTrendStrength: optionalNum("EXIT_REVERSAL_TREND_STRENGTH", 0.72),
@@ -287,11 +295,20 @@ function buildConfig(): Config {
       hedgeSizeMultiplier: optionalNum("EXIT_HEDGE_SIZE_MULTIPLIER", 1.5),
       earlyTakeProfitEnabled: optionalBool("EXIT_EARLY_TP_ENABLED", false),
       earlyTakeProfitPrice: optionalNum("EXIT_EARLY_TP_PRICE", 0.95),
-      earlyTakeProfitMinMinutesLeft: optionalNum("EXIT_EARLY_TP_MIN_MINUTES_LEFT", 8),
-      earlyTakeProfitMaxSpotDistancePct: optionalNum("EXIT_EARLY_TP_MAX_SPOT_DISTANCE_PCT", 0.03),
+      earlyTakeProfitMinMinutesLeft: optionalNum(
+        "EXIT_EARLY_TP_MIN_MINUTES_LEFT",
+        8,
+      ),
+      earlyTakeProfitMaxSpotDistancePct: optionalNum(
+        "EXIT_EARLY_TP_MAX_SPOT_DISTANCE_PCT",
+        0.03,
+      ),
       earlyCutLossEnabled: optionalBool("EXIT_EARLY_CL_ENABLED", false),
       earlyCutLossPrice: optionalNum("EXIT_EARLY_CL_PRICE", 0.05),
-      earlyCutLossMinMinutesLeft: optionalNum("EXIT_EARLY_CL_MIN_MINUTES_LEFT", 8),
+      earlyCutLossMinMinutesLeft: optionalNum(
+        "EXIT_EARLY_CL_MIN_MINUTES_LEFT",
+        8,
+      ),
     },
 
     momentum: {
@@ -302,10 +319,7 @@ function buildConfig(): Config {
       maxEntryImpliedAsk: optionalNum("MOMENTUM_MAX_ENTRY_IMPLIED_ASK", 0.88),
       minEntryImpliedAsk: optionalNum("MOMENTUM_MIN_ENTRY_IMPLIED_ASK", 0.55),
       minCounterpartyDepth: optionalNum("MOMENTUM_MIN_COUNTERPARTY_DEPTH", 8),
-      openingSnipeEnabled: optionalBool(
-        "MOMENTUM_OPENING_SNIPE_ENABLED",
-        true,
-      ),
+      openingSnipeEnabled: optionalBool("MOMENTUM_OPENING_SNIPE_ENABLED", true),
       openingMinDominance: optionalNum("MOMENTUM_OPENING_MIN_DOMINANCE", 0.05),
       useLooseListingFilter: optionalBool(
         "MOMENTUM_LOOSE_LISTING_FILTER",
@@ -326,7 +340,10 @@ function buildConfig(): Config {
       ),
       minPositionSize: optionalNum("MOMENTUM_MIN_POSITION_SIZE", 20),
       lossCooldownMs: optionalNum("MOMENTUM_LOSS_COOLDOWN_MS", 120_000),
-      minStrikeDistancePct: optionalNum("MOMENTUM_MIN_STRIKE_DISTANCE_PCT", 0.15),
+      minStrikeDistancePct: optionalNum(
+        "MOMENTUM_MIN_STRIKE_DISTANCE_PCT",
+        0.15,
+      ),
       spotDistanceWeight: optionalNum("MOMENTUM_SPOT_DISTANCE_WEIGHT", 0.1),
       spotMomentumWeight: optionalNum("MOMENTUM_SPOT_MOMENTUM_WEIGHT", 0.05),
       atrMaxSkipMultiple: optionalNum("MOMENTUM_ATR_MAX_SKIP_MULTIPLE", 0),
@@ -334,9 +351,18 @@ function buildConfig(): Config {
         "MOMENTUM_SPOT_CONFIRMATION_REQUIRED",
         false,
       ),
-      rsiExhaustionMaxEntry: optionalNum("MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY", 78),
-      volumeMinTrendForEntry: optionalNum("MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY", 0.6),
-      emaCrossConfirmEnabled: optionalBool("MOMENTUM_EMA_CROSS_CONFIRM_ENABLED", true),
+      rsiExhaustionMaxEntry: optionalNum(
+        "MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY",
+        78,
+      ),
+      volumeMinTrendForEntry: optionalNum(
+        "MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY",
+        0.6,
+      ),
+      emaCrossConfirmEnabled: optionalBool(
+        "MOMENTUM_EMA_CROSS_CONFIRM_ENABLED",
+        true,
+      ),
       polymarketSpreadWeight: optionalNum("MOMENTUM_POLY_SPREAD_WEIGHT", 0.12),
       polymarketMaxDisagreement: optionalNum(
         "MOMENTUM_POLY_MAX_DISAGREEMENT",
@@ -358,7 +384,14 @@ function buildConfig(): Config {
       ),
       topUpMaxCount: optionalNum("MOMENTUM_TOP_UP_MAX_COUNT", 1),
       topUpEdgeMultiplier: optionalNum("MOMENTUM_TOP_UP_EDGE_MULTIPLIER", 1.5),
-      topUpTrendMultiplier: optionalNum("MOMENTUM_TOP_UP_TREND_MULTIPLIER", 1.3),
+      topUpTrendMultiplier: optionalNum(
+        "MOMENTUM_TOP_UP_TREND_MULTIPLIER",
+        1.3,
+      ),
+      topUpMinSpotVsStrikePct: optionalNum(
+        "MOMENTUM_TOP_UP_MIN_SPOT_VS_STRIKE_PCT",
+        0.2,
+      ),
     },
 
     coinbase: {
@@ -428,7 +461,7 @@ function buildConfig(): Config {
       crypto15mOnly: optionalBool("CRYPTO_15M_ONLY", true),
       cryptoExcludeTickerPrefixes: optionalCommaList(
         "CRYPTO_EXCLUDE_TICKER_PREFIXES",
-        ["KXHYPE", "KXDOGE"],
+        [],
       ),
     },
   };
@@ -474,15 +507,18 @@ export function applyRiskOverrides(overrides: {
   if (overrides.earlyTakeProfitPrice !== undefined)
     _config.exit.earlyTakeProfitPrice = overrides.earlyTakeProfitPrice;
   if (overrides.earlyTakeProfitMinMinutesLeft !== undefined)
-    _config.exit.earlyTakeProfitMinMinutesLeft = overrides.earlyTakeProfitMinMinutesLeft;
+    _config.exit.earlyTakeProfitMinMinutesLeft =
+      overrides.earlyTakeProfitMinMinutesLeft;
   if (overrides.earlyTakeProfitMaxSpotDistancePct !== undefined)
-    _config.exit.earlyTakeProfitMaxSpotDistancePct = overrides.earlyTakeProfitMaxSpotDistancePct;
+    _config.exit.earlyTakeProfitMaxSpotDistancePct =
+      overrides.earlyTakeProfitMaxSpotDistancePct;
   if (overrides.earlyCutLossEnabled !== undefined)
     _config.exit.earlyCutLossEnabled = overrides.earlyCutLossEnabled;
   if (overrides.earlyCutLossPrice !== undefined)
     _config.exit.earlyCutLossPrice = overrides.earlyCutLossPrice;
   if (overrides.earlyCutLossMinMinutesLeft !== undefined)
-    _config.exit.earlyCutLossMinMinutesLeft = overrides.earlyCutLossMinMinutesLeft;
+    _config.exit.earlyCutLossMinMinutesLeft =
+      overrides.earlyCutLossMinMinutesLeft;
 }
 
 export function applyPaperTradeOverride(override: boolean | undefined): void {

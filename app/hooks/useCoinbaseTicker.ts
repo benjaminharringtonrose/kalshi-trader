@@ -11,6 +11,7 @@ const PRODUCT_IDS = [
   "XRP-USD",
   "DOGE-USD",
   "BNB-USD",
+  "HYPE-USD",
 ];
 
 const MAX_RECONNECT_MS = 30_000;

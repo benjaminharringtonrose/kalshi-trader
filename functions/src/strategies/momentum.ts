@@ -19,6 +19,25 @@ const STRATEGY_ID = "custom" as const;
 
 const lastFavoriteSignalAt = new Map<string, number>();
 
+/**
+ * Top-up only: block unless spot is far enough past strike in the trade direction.
+ * Matches UI “% from strike”: ((spot − strike) / strike) * 100.
+ */
+function topUpBlockedBySpotVsStrike(
+  isTopUp: boolean,
+  side: "yes" | "no",
+  spot: SpotSnapshot | undefined,
+  strikePrice: number | null,
+  minAbsPct: number,
+): boolean {
+  if (!isTopUp || minAbsPct <= 0) return false;
+  /* No strike/spot → cannot match dashboard “% from strike”; skip top-up. */
+  if (!spot || strikePrice == null || strikePrice <= 0) return true;
+  const distPct = ((spot.spotPrice - strikePrice) / strikePrice) * 100;
+  if (side === "yes") return distPct < minAbsPct;
+  return distPct > -minAbsPct;
+}
+
 function assetPrefix(ticker: string): string {
   const first = ticker.split("-")[0] ?? ticker;
   return first.replace(/\d+[Mm]$/, "") || first;
@@ -245,6 +264,7 @@ export const custom: Strategy = {
       rsiExhaustion: 0,
       volumeDecline: 0,
       emaCrossFail: 0,
+      topUpVsStrike: 0,
     };
     let evaluated = 0;
 
@@ -341,6 +361,18 @@ export const custom: Strategy = {
             skipped.strikeDistance++;
             return false;
           }
+        }
+        if (
+          topUpBlockedBySpotVsStrike(
+            isTopUp,
+            side,
+            spot,
+            strikePrice,
+            mc.topUpMinSpotVsStrikePct,
+          )
+        ) {
+          skipped.topUpVsStrike++;
+          return false;
         }
         if (lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)) {
           skipped.cooldown++;
@@ -442,6 +474,19 @@ export const custom: Strategy = {
           skipped.strikeDistance++;
           continue;
         }
+      }
+
+      if (
+        topUpBlockedBySpotVsStrike(
+          isTopUp,
+          side,
+          spot,
+          strikePrice,
+          mc.topUpMinSpotVsStrikePct,
+        )
+      ) {
+        skipped.topUpVsStrike++;
+        continue;
       }
 
       if (lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)) {

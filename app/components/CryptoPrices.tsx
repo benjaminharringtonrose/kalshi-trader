@@ -11,6 +11,7 @@ const PRODUCTS: { id: string; symbol: string }[] = [
   { id: "XRP-USD", symbol: "XRP" },
   { id: "DOGE-USD", symbol: "DOGE" },
   { id: "BNB-USD", symbol: "BNB" },
+  { id: "HYPE-USD", symbol: "HYPE" },
 ];
 
 const SIX_DECIMAL_SYMBOLS = new Set(["XRP", "DOGE"]);
@@ -30,15 +31,32 @@ function parseStrike(title: string): number | null {
   return Number.isFinite(val) && val > 0 ? val : null;
 }
 
-function PriceCard({ symbol, ticker, strike }: { symbol: string; ticker: TickerData | undefined; strike: number | null }) {
+function PriceCard({
+  symbol,
+  ticker,
+  strike,
+  isActive,
+}: {
+  symbol: string;
+  ticker: TickerData | undefined;
+  strike: number | null;
+  isActive: boolean;
+}) {
   const hasStrike = ticker && strike !== null;
   const distPct = hasStrike ? ((ticker.price - strike) / strike) * 100 : null;
   const up = distPct !== null ? distPct >= 0 : (ticker ? ticker.changePct >= 0 : true);
   const changeColor = up ? "#10b981" : "#ef4444";
 
   return (
-    <View style={styles.card}>
-      <Text style={styles.symbol}>{symbol}</Text>
+    <View style={[styles.card, isActive && styles.cardActive]}>
+      <View style={styles.symbolRow}>
+        <Text style={styles.symbol}>{symbol}</Text>
+        {isActive ? (
+          <View style={styles.activeBadge}>
+            <Text style={styles.activeBadgeText}>ACTIVE</Text>
+          </View>
+        ) : null}
+      </View>
 
       {ticker ? (
         <>
@@ -75,24 +93,29 @@ export default function CryptoPrices() {
     (s: RootState) => s.cryptoPrices,
   );
   const trades = useSelector((s: RootState) => s.trades.trades);
+  const positions = useSelector((s: RootState) => s.positions.positions);
   const { width } = useWindowDimensions();
   const columns = width >= 900 ? 3 : 2;
 
-  const strikeBySymbol = useMemo(() => {
-    const map: Record<string, number> = {};
+  const { strikeBySymbol, activeBySymbol } = useMemo(() => {
+    const strikes: Record<string, number> = {};
+    const active: Record<string, boolean> = {};
     const openTrades = trades
       .filter((t) => t.status === "open" || t.status === "partial")
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     for (const p of PRODUCTS) {
       const prefix = `KX${p.symbol}`;
+      const hasOpenTrade = openTrades.some((t) => t.ticker.startsWith(prefix));
+      const hasPosition = positions.some((pos) => pos.ticker.startsWith(prefix));
+      active[p.symbol] = hasOpenTrade || hasPosition;
       const trade = openTrades.find((t) => t.ticker.startsWith(prefix));
       if (trade) {
         const strike = parseStrike(trade.title);
-        if (strike !== null) map[p.symbol] = strike;
+        if (strike !== null) strikes[p.symbol] = strike;
       }
     }
-    return map;
-  }, [trades]);
+    return { strikeBySymbol: strikes, activeBySymbol: active };
+  }, [trades, positions]);
 
   const rows: (typeof PRODUCTS)[] = [];
   for (let i = 0; i < PRODUCTS.length; i += columns) {
@@ -120,7 +143,12 @@ export default function CryptoPrices() {
         <View key={ri} style={styles.row}>
           {row.map((p) => (
             <View key={p.id} style={styles.cell}>
-              <PriceCard symbol={p.symbol} ticker={tickers[p.id]} strike={strikeBySymbol[p.symbol] ?? null} />
+              <PriceCard
+                symbol={p.symbol}
+                ticker={tickers[p.id]}
+                strike={strikeBySymbol[p.symbol] ?? null}
+                isActive={activeBySymbol[p.symbol] ?? false}
+              />
             </View>
           ))}
           {row.length < columns &&
@@ -181,13 +209,38 @@ const styles = StyleSheet.create({
     backgroundColor: "#1f2937",
     padding: 10,
     borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "transparent",
+  },
+  cardActive: {
+    borderColor: "#60a5fa",
+  },
+  symbolRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+    marginBottom: 4,
   },
   symbol: {
     color: "#9ca3af",
     fontSize: 11,
     fontWeight: "700",
     fontFamily: "monospace",
-    marginBottom: 4,
+    flexShrink: 0,
+  },
+  activeBadge: {
+    backgroundColor: "#1e3a5f",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  activeBadgeText: {
+    color: "#60a5fa",
+    fontSize: 8,
+    fontWeight: "800",
+    fontFamily: "monospace",
+    letterSpacing: 0.6,
   },
   price: {
     color: "#e5e7eb",
