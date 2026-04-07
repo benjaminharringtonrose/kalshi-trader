@@ -167,8 +167,12 @@ type Config = {
     polymarketConfirmationRequired: boolean;
     /** Allow adding to an existing position if the signal is still strong. */
     topUpEnabled: boolean;
-    /** Minimum ms between entries on the same ticker. */
+    /** Minimum ms between entries on the same ticker (after initial top-up wait). */
     topUpCooldownMs: number;
+    /** Min completed trading cycles since first open before any top-up (see `scanCount` at entry). */
+    topUpMinCyclesSinceOpen: number;
+    /** Min ms since `openedAt` (first trade) before any top-up; OR with cycles above. */
+    topUpMinMsSinceFirstOpen: number;
     /** Maximum number of top-ups per position (1 = initial + 1 add). */
     topUpMaxCount: number;
     /** Multiplier on minEdgePct for top-ups (e.g. 1.5 = 50% higher edge required). */
@@ -344,6 +348,14 @@ function buildConfig(): Config {
       ),
       topUpEnabled: optionalBool("MOMENTUM_TOP_UP_ENABLED", false),
       topUpCooldownMs: optionalNum("MOMENTUM_TOP_UP_COOLDOWN_MS", 60_000),
+      topUpMinCyclesSinceOpen: optionalNum(
+        "MOMENTUM_TOP_UP_MIN_CYCLES_SINCE_OPEN",
+        5,
+      ),
+      topUpMinMsSinceFirstOpen: optionalNum(
+        "MOMENTUM_TOP_UP_MIN_MS_SINCE_FIRST_OPEN",
+        300_000,
+      ),
       topUpMaxCount: optionalNum("MOMENTUM_TOP_UP_MAX_COUNT", 1),
       topUpEdgeMultiplier: optionalNum("MOMENTUM_TOP_UP_EDGE_MULTIPLIER", 1.5),
       topUpTrendMultiplier: optionalNum("MOMENTUM_TOP_UP_TREND_MULTIPLIER", 1.3),

@@ -464,13 +464,14 @@ export async function runTradingCycle(): Promise<void> {
     recentTrades,
     spotDataMap,
     polymarketMap,
+    state.scanCount ?? 0,
   );
 
   const allAlerts: Alert[] = [];
 
   for (const signal of signals) {
     if (riskManager.isPaused()) break;
-    const result = await executeTrade(signal, riskManager);
+    const result = await executeTrade(signal, riskManager, state.scanCount ?? 0);
     allAlerts.push(...result.alerts);
     if (result.shouldPause) {
       await riskManager.setPaused(true);

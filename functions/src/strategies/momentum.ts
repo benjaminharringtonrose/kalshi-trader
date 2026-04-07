@@ -226,6 +226,7 @@ export const custom: Strategy = {
     const skipped = {
       noBook: 0,
       open: 0,
+      topUpTooSoon: 0,
       ineligible: 0,
       ttc: 0,
       cooldown: 0,
@@ -258,8 +259,25 @@ export const custom: Strategy = {
         if (!mc.topUpEnabled) { skipped.open++; continue; }
         const topUps = existingPos.topUpCount ?? 0;
         if (topUps >= mc.topUpMaxCount) { skipped.open++; continue; }
+        const msSinceFirstOpen =
+          Date.now() - new Date(existingPos.openedAt).getTime();
+        const atScan = existingPos.openedAtScanCount;
+        const cyclesSinceOpen =
+          atScan != null ? ctx.scanCount - atScan : 0;
+        const cyclesOk =
+          atScan != null &&
+          cyclesSinceOpen >= mc.topUpMinCyclesSinceOpen;
+        const timeSinceFirstOk =
+          msSinceFirstOpen >= mc.topUpMinMsSinceFirstOpen;
+        if (!cyclesOk && !timeSinceFirstOk) {
+          skipped.topUpTooSoon++;
+          continue;
+        }
         const lastEntry = existingPos.lastEntryAt ?? existingPos.openedAt;
-        if (Date.now() - new Date(lastEntry).getTime() < mc.topUpCooldownMs) { skipped.open++; continue; }
+        if (Date.now() - new Date(lastEntry).getTime() < mc.topUpCooldownMs) {
+          skipped.cooldown++;
+          continue;
+        }
         const holdingSide: "yes" | "no" = existingPos.yesContracts > 0 ? "yes" : "no";
         const candidateSide: "yes" | "no" = (1.0 - bestNoBid.price) >= (1.0 - bestYesBid.price) ? "yes" : "no";
         if (holdingSide !== candidateSide) { skipped.open++; continue; }

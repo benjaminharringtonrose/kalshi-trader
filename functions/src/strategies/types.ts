@@ -26,6 +26,8 @@ export interface StrategyContext {
   recentTrades: TradeRecord[];
   spotDataMap: Map<string, SpotSnapshot>;
   polymarketMap: Map<string, PolymarketSnapshot>;
+  /** Persisted scan count at start of this cycle (before end-of-cycle increment). */
+  scanCount: number;
 }
 
 export interface Strategy {

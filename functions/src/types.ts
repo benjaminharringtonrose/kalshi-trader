@@ -133,6 +133,8 @@ export interface OpenPosition {
   noContracts: number;
   totalCost: number;
   openedAt: string;
+  /** `state.scanCount` at initial entry; used for top-up min-cycle gate. */
+  openedAtScanCount?: number;
   topUpCount?: number;
   lastEntryAt?: string;
 }

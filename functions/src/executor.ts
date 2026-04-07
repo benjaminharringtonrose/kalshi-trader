@@ -55,19 +55,22 @@ export interface ExecutionResult {
 export async function executeTrade(
   signal: Signal,
   riskManager: RiskManager,
+  /** Persisted `scanCount` at cycle start; stored on new positions for top-up timing. */
+  scanCountAtCycleStart?: number,
 ): Promise<ExecutionResult> {
   const tradeMode = (signal as { tradeMode?: string }).tradeMode ?? "arb";
   const side = (signal as { side?: TradeSide }).side ?? "both";
 
   if (tradeMode === "directional" && side !== "both") {
-    return executeDirectional(signal, riskManager, side);
+    return executeDirectional(signal, riskManager, side, scanCountAtCycleStart);
   }
-  return executeArb(signal, riskManager);
+  return executeArb(signal, riskManager, scanCountAtCycleStart);
 }
 
 async function executeArb(
   signal: Signal,
   riskManager: RiskManager,
+  scanCountAtCycleStart?: number,
 ): Promise<ExecutionResult> {
   const alerts: Alert[] = [];
   const posSize = config.risk.maxPositionSize;
@@ -101,16 +104,37 @@ async function executeArb(
   const noClientId = uuidv4();
 
   if (config.paperTrade) {
-    return executePaper(signal, riskManager, yesContracts, noContracts, totalCost, yesClientId, noClientId, alerts);
+    return executePaper(
+      signal,
+      riskManager,
+      yesContracts,
+      noContracts,
+      totalCost,
+      yesClientId,
+      noClientId,
+      alerts,
+      scanCountAtCycleStart,
+    );
   }
 
-  return executeLive(signal, riskManager, yesContracts, noContracts, totalCost, yesClientId, noClientId, alerts);
+  return executeLive(
+    signal,
+    riskManager,
+    yesContracts,
+    noContracts,
+    totalCost,
+    yesClientId,
+    noClientId,
+    alerts,
+    scanCountAtCycleStart,
+  );
 }
 
 async function executeDirectional(
   signal: Signal,
   riskManager: RiskManager,
   side: "yes" | "no",
+  scanCountAtCycleStart?: number,
 ): Promise<ExecutionResult> {
   const alerts: Alert[] = [];
   const positions = riskManager.getPositions();
@@ -148,9 +172,33 @@ async function executeDirectional(
   const clientId = uuidv4();
 
   if (config.paperTrade) {
-    return executeDirectionalPaper(signal, riskManager, side, contracts, buyPrice, fee, totalCost, clientId, alerts, existingPos);
+    return executeDirectionalPaper(
+      signal,
+      riskManager,
+      side,
+      contracts,
+      buyPrice,
+      fee,
+      totalCost,
+      clientId,
+      alerts,
+      existingPos,
+      scanCountAtCycleStart,
+    );
   }
-  return executeDirectionalLive(signal, riskManager, side, contracts, buyPrice, fee, totalCost, clientId, alerts, existingPos);
+  return executeDirectionalLive(
+    signal,
+    riskManager,
+    side,
+    contracts,
+    buyPrice,
+    fee,
+    totalCost,
+    clientId,
+    alerts,
+    existingPos,
+    scanCountAtCycleStart,
+  );
 }
 
 async function executeDirectionalPaper(
@@ -164,6 +212,7 @@ async function executeDirectionalPaper(
   clientId: string,
   alerts: Alert[],
   existingPos?: OpenPosition,
+  scanCountAtCycleStart?: number,
 ): Promise<ExecutionResult> {
   const orderId = `paper-${uuidv4()}`;
   const totalFees = contracts * fee;
@@ -217,6 +266,9 @@ async function executeDirectionalPaper(
       totalCost,
       openedAt: now,
       lastEntryAt: now,
+      ...(scanCountAtCycleStart !== undefined
+        ? { openedAtScanCount: scanCountAtCycleStart }
+        : {}),
     };
   }
 
@@ -282,6 +334,7 @@ async function executeDirectionalLive(
   clientId: string,
   alerts: Alert[],
   existingPos?: OpenPosition,
+  scanCountAtCycleStart?: number,
 ): Promise<ExecutionResult> {
   const isTopUp = !!existingPos;
   const priceCents = priceDollarsToKalshiCents(buyPrice);
@@ -454,6 +507,9 @@ async function executeDirectionalLive(
         totalCost: actualCost,
         openedAt: now,
         lastEntryAt: now,
+        ...(scanCountAtCycleStart !== undefined
+          ? { openedAtScanCount: scanCountAtCycleStart }
+          : {}),
       };
     }
 
@@ -531,6 +587,7 @@ async function executePaper(
   yesClientId: string,
   noClientId: string,
   alerts: Alert[],
+  scanCountAtCycleStart?: number,
 ): Promise<ExecutionResult> {
   const totalFees = yesContracts * signal.takerFeeYes + noContracts * signal.takerFeeNo;
   const yesOrderId = `paper-${uuidv4()}`;
@@ -570,6 +627,9 @@ async function executePaper(
     noContracts,
     totalCost,
     openedAt: new Date().toISOString(),
+    ...(scanCountAtCycleStart !== undefined
+      ? { openedAtScanCount: scanCountAtCycleStart }
+      : {}),
   };
 
   await saveTrade(trade);
@@ -619,6 +679,7 @@ async function executeLive(
   yesClientId: string,
   noClientId: string,
   alerts: Alert[],
+  scanCountAtCycleStart?: number,
 ): Promise<ExecutionResult> {
   const yesPriceCents = priceDollarsToKalshiCents(signal.impliedYesAsk);
   const noPriceCents = priceDollarsToKalshiCents(signal.impliedNoAsk);
@@ -727,6 +788,9 @@ async function executeLive(
       noContracts,
       totalCost,
       openedAt: new Date().toISOString(),
+      ...(scanCountAtCycleStart !== undefined
+        ? { openedAtScanCount: scanCountAtCycleStart }
+        : {}),
     };
 
     await saveTrade(trade);

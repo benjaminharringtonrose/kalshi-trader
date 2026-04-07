@@ -47,6 +47,7 @@ export class StrategyRegistry {
     recentTrades: TradeRecord[],
     spotDataMap?: Map<string, SpotSnapshot>,
     polymarketMap?: Map<string, PolymarketSnapshot>,
+    scanCount = 0,
   ): StrategySignal[] {
     const seenTickers = new Set<string>();
     const allSignals: StrategySignal[] = [];
@@ -58,6 +59,7 @@ export class StrategyRegistry {
       recentTrades,
       spotDataMap: spotDataMap ?? new Map(),
       polymarketMap: polymarketMap ?? new Map(),
+      scanCount,
     };
 
     for (const strategy of this.strategies) {
