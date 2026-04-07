@@ -9,7 +9,8 @@
     "shell": "npm run build && firebase functions:shell",
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
-    "analyze:trades": "npm run build && node lib/scripts/analyze-trades.js"
+    "analyze:trades": "npm run build && node lib/scripts/analyze-trades.js",
+    "reset:paper:trades": "npm run build && node lib/scripts/reset-paper-trades.js"
   },
   "engines": {
     "node": "20"
