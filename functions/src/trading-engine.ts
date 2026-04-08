@@ -406,6 +406,21 @@ export async function runTradingCycle(): Promise<void> {
   const filtered = tradeableMarketsForActiveStrategies(allMarkets);
   const candidates = await fetchOrderbooksForMarkets(filtered);
 
+  if (allMarkets.length > filtered.length) {
+    log.warn("[BUY-PRECHECK-REASON] markets filtered before strategy", {
+      openMarkets: allMarkets.length,
+      tradeableAfterFilters: filtered.length,
+      dropped: allMarkets.length - filtered.length,
+    });
+  }
+  if (filtered.length > candidates.length) {
+    log.warn("[BUY-PRECHECK-REASON] missing orderbooks before strategy", {
+      tradeableAfterFilters: filtered.length,
+      withOrderbooks: candidates.length,
+      dropped: filtered.length - candidates.length,
+    });
+  }
+
   if (candidates.length === 0) {
     log.info("No candidates with orderbooks");
     await syncDailyNetRealizedPnlFromTrades(state);

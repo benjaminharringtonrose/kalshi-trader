@@ -475,6 +475,11 @@ export const custom: Strategy = {
         const buyEst = Math.min(impliedYesAsk, impliedNoAsk);
         if (buyEst > 0 && spot.atr / spot.spotPrice > mc.atrMaxSkipMultiple * buyEst) {
           skipped.atrSkip++;
+          logBuyDeferral(ticker, "atr skip gate", {
+            atrOverSpot: (spot.atr / spot.spotPrice).toFixed(4),
+            maxMultiple: mc.atrMaxSkipMultiple,
+            buyEst: buyEst.toFixed(4),
+          });
           continue;
         }
       }
@@ -483,7 +488,13 @@ export const custom: Strategy = {
         reason: string,
         fromOpeningSnipe: boolean,
       ): boolean => {
-        if (dominance < mc.openingMinDominance) return false;
+        if (dominance < mc.openingMinDominance) {
+          logBuyDeferral(ticker, `${reason}: dominance too low`, {
+            dominance: dominance.toFixed(4),
+            minDominance: mc.openingMinDominance,
+          });
+          return false;
+        }
         const side: "yes" | "no" =
           impliedYesAsk >= impliedNoAsk ? "yes" : "no";
         if (spot && strikePrice && mc.minStrikeDistancePct > 0) {
@@ -550,7 +561,14 @@ export const custom: Strategy = {
         ) {
           minEdgeSnipe *= mc.cheapEntryMinEdgeMultiplier;
         }
-        if (edgePct < minEdgeSnipe) return false;
+        if (edgePct < minEdgeSnipe) {
+          logBuyDeferral(ticker, `${reason}: edge too low`, {
+            edgePct: edgePct.toFixed(2),
+            minEdge: minEdgeSnipe.toFixed(2),
+            side,
+          });
+          return false;
+        }
         const nowMsSnipe = Date.now();
         if (
           shouldDeferHighEdgeEarlyCycle(mc, {
@@ -563,6 +581,12 @@ export const custom: Strategy = {
           })
         ) {
           skipped.highEdgeEarlyDefer++;
+          logBuyDeferral(ticker, `${reason}: high-edge early-market defer`, {
+            edgePct: edgePct.toFixed(2),
+            spread: spreadVal.toFixed(4),
+            historyLen: history.length,
+            openingSnipePath: fromOpeningSnipe,
+          });
           log.debug(`${ticker} high-edge early-market defer (${reason})`, {
             edgePct: edgePct.toFixed(2),
             spread: spreadVal.toFixed(4),
@@ -580,6 +604,9 @@ export const custom: Strategy = {
           signals.push(sig);
           return true;
         }
+        logBuyDeferral(ticker, `${reason}: buildDirectionalSignal failed`, {
+          side,
+        });
         return false;
       };
 
@@ -604,13 +631,24 @@ export const custom: Strategy = {
         mc.minSnapshots,
         mc.minPriceMove,
       );
-      if (!trend) { skipped.noTrend++; continue; }
+      if (!trend) {
+        skipped.noTrend++;
+        logBuyDeferral(ticker, "insufficient trend history", {
+          historyLen: history.length,
+          minSnapshots: mc.minSnapshots,
+        });
+        continue;
+      }
 
       if (
         mc.minDisplacement > 0 &&
         Math.abs(trend.displacement) < mc.minDisplacement
       ) {
         skipped.lowDisp++;
+        logBuyDeferral(ticker, "displacement too low", {
+          displacement: trend.displacement.toFixed(4),
+          minDisplacement: mc.minDisplacement,
+        });
         continue;
       }
 
@@ -618,13 +656,25 @@ export const custom: Strategy = {
       let side: "yes" | "no" | null = null;
       if (trend.upStrength >= minTrend) side = "yes";
       else if (trend.downStrength >= minTrend) side = "no";
-      if (!side) { skipped.noDirection++; continue; }
+      if (!side) {
+        skipped.noDirection++;
+        logBuyDeferral(ticker, "trend strength below threshold", {
+          upStrength: trend.upStrength.toFixed(3),
+          downStrength: trend.downStrength.toFixed(3),
+          minTrend,
+        });
+        continue;
+      }
 
       if (
         (side === "yes" && trend.displacement < 0) ||
         (side === "no" && trend.displacement > 0)
       ) {
         skipped.dirDispMismatch++;
+        logBuyDeferral(ticker, "direction vs displacement mismatch", {
+          side,
+          displacement: trend.displacement.toFixed(4),
+        });
         continue;
       }
 
