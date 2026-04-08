@@ -307,21 +307,43 @@ export const custom: Strategy = {
       cheapEntryWeakTrend: 0,
       highEdgeEarlyDefer: 0,
     };
+    const logBuyDeferral = (
+      ticker: string,
+      reason: string,
+      fields?: Record<string, unknown>,
+    ): void => {
+      log.warn(`[BUY-DEFERRAL-REASON] ${ticker} ${reason}`, fields);
+    };
     let evaluated = 0;
 
     for (const { market, orderbook } of candidates) {
+      const ticker = market.ticker;
       const { bestYesBid, bestNoBid } = orderbook;
-      if (!bestYesBid || !bestNoBid) { skipped.noBook++; continue; }
+      if (!bestYesBid || !bestNoBid) {
+        skipped.noBook++;
+        logBuyDeferral(ticker, "missing best bid(s)");
+        continue;
+      }
       const closeMs = new Date(market.close_time).getTime();
       const minsUntil = (closeMs - Date.now()) / 60_000;
 
-      const ticker = market.ticker;
       const existingPos = openPositions.find((p) => p.ticker === ticker);
       let isTopUp = false;
       if (existingPos) {
-        if (!mc.topUpEnabled) { skipped.open++; continue; }
+        if (!mc.topUpEnabled) {
+          skipped.open++;
+          logBuyDeferral(ticker, "position already open and top-up disabled");
+          continue;
+        }
         const topUps = existingPos.topUpCount ?? 0;
-        if (topUps >= mc.topUpMaxCount) { skipped.open++; continue; }
+        if (topUps >= mc.topUpMaxCount) {
+          skipped.open++;
+          logBuyDeferral(ticker, "top-up max count reached", {
+            topUps,
+            max: mc.topUpMaxCount,
+          });
+          continue;
+        }
         const msSinceFirstOpen =
           Date.now() - new Date(existingPos.openedAt).getTime();
         const atScan = existingPos.openedAtScanCount;
@@ -334,6 +356,12 @@ export const custom: Strategy = {
           msSinceFirstOpen >= mc.topUpMinMsSinceFirstOpen;
         if (!cyclesOk && !timeSinceFirstOk) {
           skipped.topUpTooSoon++;
+          logBuyDeferral(ticker, "top-up too soon", {
+            cyclesSinceOpen,
+            minCycles: mc.topUpMinCyclesSinceOpen,
+            msSinceFirstOpen,
+            minMsSinceFirstOpen: mc.topUpMinMsSinceFirstOpen,
+          });
           continue;
         }
         if (
@@ -342,33 +370,76 @@ export const custom: Strategy = {
           minsUntil > mc.topUpMaxMinutesToClose
         ) {
           skipped.topUpCloseWindow++;
+          logBuyDeferral(ticker, "top-up outside close window", {
+            minsUntil,
+            maxMinutesToClose: mc.topUpMaxMinutesToClose,
+          });
           continue;
         }
         const lastEntry = existingPos.lastEntryAt ?? existingPos.openedAt;
         if (Date.now() - new Date(lastEntry).getTime() < mc.topUpCooldownMs) {
           skipped.cooldown++;
+          logBuyDeferral(ticker, "top-up cooldown active", {
+            topUpCooldownMs: mc.topUpCooldownMs,
+          });
           continue;
         }
         const holdingSide: "yes" | "no" = existingPos.yesContracts > 0 ? "yes" : "no";
         const candidateSide: "yes" | "no" = (1.0 - bestNoBid.price) >= (1.0 - bestYesBid.price) ? "yes" : "no";
-        if (holdingSide !== candidateSide) { skipped.open++; continue; }
+        if (holdingSide !== candidateSide) {
+          skipped.open++;
+          logBuyDeferral(ticker, "top-up side mismatch", {
+            holdingSide,
+            candidateSide,
+          });
+          continue;
+        }
         isTopUp = true;
       }
-      if (!marketEligibleForTrading(market, Date.now())) { skipped.ineligible++; continue; }
+      if (!marketEligibleForTrading(market, Date.now())) {
+        skipped.ineligible++;
+        logBuyDeferral(ticker, "market not eligible for trading window");
+        continue;
+      }
 
       {
-        if (!Number.isFinite(minsUntil) || minsUntil <= 0) { skipped.ttc++; continue; }
+        if (!Number.isFinite(minsUntil) || minsUntil <= 0) {
+          skipped.ttc++;
+          logBuyDeferral(ticker, "invalid minutes-to-close", { minsUntil });
+          continue;
+        }
         const minB = config.signal.minMinutesBeforeClose;
-        if (minB > 0 && minsUntil < minB) { skipped.ttc++; continue; }
+        if (minB > 0 && minsUntil < minB) {
+          skipped.ttc++;
+          logBuyDeferral(ticker, "too close to market close", {
+            minsUntil,
+            minMinutesBeforeClose: minB,
+          });
+          continue;
+        }
         const maxC = config.signal.maxMinutesToClose;
-        if (maxC > 0 && minsUntil > maxC) { skipped.ttc++; continue; }
+        if (maxC > 0 && minsUntil > maxC) {
+          skipped.ttc++;
+          logBuyDeferral(ticker, "too far from market close", {
+            minsUntil,
+            maxMinutesToClose: maxC,
+          });
+          continue;
+        }
       }
 
       const impliedYesAsk = 1.0 - bestNoBid.price;
       const impliedNoAsk = 1.0 - bestYesBid.price;
 
       const spreadVal = impliedYesAsk + impliedNoAsk - 1.0;
-      if (mc.maxSpread > 0 && spreadVal > mc.maxSpread) { skipped.spread++; continue; }
+      if (mc.maxSpread > 0 && spreadVal > mc.maxSpread) {
+        skipped.spread++;
+        logBuyDeferral(ticker, "spread too wide", {
+          spread: spreadVal.toFixed(4),
+          maxSpread: mc.maxSpread,
+        });
+        continue;
+      }
 
       const poly = polymarketMap.get(ticker);
       const yesBidKalshi = 1.0 - impliedNoAsk;
@@ -376,6 +447,11 @@ export const custom: Strategy = {
       if (poly && mc.polymarketMaxDisagreement > 0) {
         if (Math.abs(poly.impliedYesMid - kalshiYesMid) > mc.polymarketMaxDisagreement) {
           skipped.polyDisagree++;
+          logBuyDeferral(ticker, "polymarket disagreement too high", {
+            polyYesMid: poly.impliedYesMid.toFixed(4),
+            kalshiYesMid: kalshiYesMid.toFixed(4),
+            maxDisagreement: mc.polymarketMaxDisagreement,
+          });
           continue;
         }
       }
@@ -657,6 +733,16 @@ export const custom: Strategy = {
       }
       if (edgePct < minEdge) {
         skipped.lowEdge++;
+        logBuyDeferral(ticker, "edge too low", {
+          edgePct: edgePct.toFixed(2),
+          minEdge: minEdge.toFixed(2),
+          side,
+          spread: spreadVal.toFixed(3),
+          displacement: trend.displacement.toFixed(3),
+          strength: strength.toFixed(2),
+          hasSpot: !!spotInputs,
+          isTopUp,
+        });
         log.debug(`${ticker} edge too low: ${edgePct.toFixed(2)}% < ${minEdge.toFixed(2)}%`, {
           side, spread: spreadVal.toFixed(3),
           displacement: trend.displacement.toFixed(3),
@@ -679,6 +765,13 @@ export const custom: Strategy = {
         })
       ) {
         skipped.highEdgeEarlyDefer++;
+        logBuyDeferral(ticker, "high-edge early-market defer", {
+          edgePct: edgePct.toFixed(2),
+          spread: spreadVal.toFixed(4),
+          historyLen: history.length,
+          minEdgePct: mc.highEdgeDeferMinEdgePct,
+          maxMarketAgeMinutes: mc.highEdgeDeferMaxMarketAgeMinutes,
+        });
         log.debug(`${ticker} high-edge early-market defer (trend path)`, {
           edgePct: edgePct.toFixed(2),
           spread: spreadVal.toFixed(4),
