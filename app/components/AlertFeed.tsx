@@ -28,7 +28,7 @@ export default function AlertFeed() {
             <Text style={styles.timestamp}>
               {new Date(a.timestamp).toLocaleTimeString()}
             </Text>
-            <Text style={styles.message} numberOfLines={2}>
+            <Text style={styles.message} numberOfLines={3}>
               {a.message}
             </Text>
           </View>
