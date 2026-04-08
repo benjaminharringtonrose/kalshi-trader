@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   },
   statValue: {
     color: "#e5e7eb",
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: "700",
     fontFamily: "monospace",
   },
