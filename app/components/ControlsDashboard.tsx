@@ -884,21 +884,22 @@ export default function ControlsDashboard() {
   return (
     <View style={styles.container}>
       <View style={styles.titleRow}>
-        <Text style={styles.title}>CONTROLS</Text>
+        <Pressable
+          style={[
+            styles.sectionFoldHeader,
+            styles.dashboardTitleFold,
+            !collapsed && styles.sectionFoldHeaderExpanded,
+          ]}
+          onPress={() => setCollapsed((v) => !v)}
+        >
+          <Ionicons
+            name={collapsed ? "chevron-forward" : "chevron-down"}
+            size={14}
+            color="#9ca3af"
+          />
+          <Text style={styles.sectionFoldTitle}>CONTROLS</Text>
+        </Pressable>
         <View style={styles.titleActions}>
-          <Pressable
-            style={styles.collapseBtn}
-            onPress={() => setCollapsed((v) => !v)}
-          >
-            <Ionicons
-              name={collapsed ? "chevron-forward" : "chevron-down"}
-              size={12}
-              color="#9ca3af"
-            />
-            <Text style={styles.collapseLabel}>
-              {collapsed ? "Expand" : "Collapse"}
-            </Text>
-          </Pressable>
           <Pressable
             style={[styles.lockBtn, !locked && styles.lockBtnUnlocked]}
             onPress={() => {
@@ -1481,11 +1482,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  title: {
-    color: "#9ca3af",
-    fontSize: 11,
-    fontWeight: "700",
-    fontFamily: "monospace",
+  /** Tap target for collapsing the whole dashboard; chevron/title match SectionFoldHeader. */
+  dashboardTitleFold: {
+    flex: 1,
+    minWidth: 0,
+    marginBottom: 0,
   },
   sectionHeader: {
     color: "#6b7280",
@@ -1563,9 +1564,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     marginBottom: 0,
   },
-  sectionFoldHeaderExpanded: {
-    marginBottom: 8,
-  },
+  sectionFoldHeaderExpanded: {},
   sectionFoldTitle: {
     color: "#6b7280",
     fontSize: 10,
@@ -1620,27 +1619,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     borderColor: "#374151",
-  },
-  collapseBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: "#374151",
-    backgroundColor: "#111827",
-    minWidth: 85,
-  },
-  collapseLabel: {
-    flex: 1,
-    color: "#9ca3af",
-    fontSize: 10,
-    fontWeight: "600",
-    fontFamily: "monospace",
-    textAlign: "center",
-    alignSelf: "center",
   },
   lockBtnUnlocked: {
     borderColor: "#f59e0b",
