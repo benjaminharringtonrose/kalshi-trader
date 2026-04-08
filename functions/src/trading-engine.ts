@@ -544,6 +544,7 @@ async function writeStatusDocs(
     totalCapitalLimit: config.risk.totalCapitalLimit,
     paperTrade: config.paperTrade,
     minStrikeDistancePct: config.momentum.minStrikeDistancePct,
+    maxSpread: config.momentum.maxSpread,
     topUpEnabled: config.momentum.topUpEnabled,
     topUpMinSpotVsStrikePct: config.momentum.topUpMinSpotVsStrikePct,
     topUpCooldownSec: Math.max(

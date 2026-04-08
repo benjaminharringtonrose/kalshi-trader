@@ -26,6 +26,7 @@ export interface RuntimeConfig {
   totalCapitalLimit: number;
   paperTrade: boolean;
   minStrikeDistancePct: number;
+  maxSpread: number;
   topUpEnabled: boolean;
   topUpMinSpotVsStrikePct: number;
   topUpCooldownSec: number;

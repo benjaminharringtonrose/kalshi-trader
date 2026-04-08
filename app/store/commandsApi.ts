@@ -24,6 +24,7 @@ interface CommandPayload {
     minMinutesBeforeClose?: number;
     maxMinutesToClose?: number;
     minStrikeDistancePct?: number;
+    maxSpread?: number;
     topUpEnabled?: boolean;
     topUpMinSpotVsStrikePct?: number;
     topUpCooldownSec?: number;

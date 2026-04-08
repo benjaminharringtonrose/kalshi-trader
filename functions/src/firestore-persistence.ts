@@ -90,6 +90,7 @@ export interface RiskOverrides {
   minMinutesBeforeClose?: number;
   maxMinutesToClose?: number;
   minStrikeDistancePct?: number;
+  maxSpread?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;
   /** UI: seconds; engine uses ms */

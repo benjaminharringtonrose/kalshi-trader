@@ -535,6 +535,7 @@ export function applyRiskOverrides(overrides: {
   minMinutesBeforeClose?: number;
   maxMinutesToClose?: number;
   minStrikeDistancePct?: number;
+  maxSpread?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;
   topUpCooldownSec?: number;
@@ -586,6 +587,8 @@ export function applyRiskOverrides(overrides: {
     _config.signal.maxMinutesToClose = overrides.maxMinutesToClose;
   if (overrides.minStrikeDistancePct !== undefined)
     _config.momentum.minStrikeDistancePct = overrides.minStrikeDistancePct;
+  if (overrides.maxSpread !== undefined)
+    _config.momentum.maxSpread = overrides.maxSpread;
   if (overrides.topUpEnabled !== undefined)
     _config.momentum.topUpEnabled = overrides.topUpEnabled;
   if (overrides.topUpMinSpotVsStrikePct !== undefined)
