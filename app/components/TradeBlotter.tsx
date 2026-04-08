@@ -1,5 +1,13 @@
 import React, { useState } from "react";
-import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  StyleSheet,
+  Pressable,
+  ActivityIndicator,
+  useWindowDimensions,
+} from "react-native";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import type { TradeRecord } from "../lib/types";
@@ -28,20 +36,45 @@ function formatClose(iso: string | null | undefined): string {
   });
 }
 
-/** Flex proportions for each column. */
+/** Flex proportions for each column (applied on a row with explicit total width). */
 const col = {
   opened: 3,
   ticker: 2.5,
-  title: 6,
+  title: 7,
   close: 5,
-  yes: 4,
-  no: 4,
-  edge: 3,
+  yes: 4.5,
+  no: 4.5,
+  edge: 3.5,
   cost: 3.5,
   fees: 3,
   pnl: 3.5,
   status: 3.5,
 } as const;
+
+/** Minimum pixel widths so numeric/time columns stay readable; title can shrink. */
+const colMin = {
+  opened: 52,
+  ticker: 38,
+  title: 100,
+  close: 82,
+  yes: 62,
+  no: 62,
+  edge: 46,
+  cost: 54,
+  fees: 44,
+  pnl: 56,
+  status: 58,
+} as const;
+
+type ColKey = keyof typeof col;
+
+function colLayout(key: ColKey) {
+  return {
+    flex: col[key],
+    minWidth: colMin[key],
+    flexShrink: key === "title" ? 1 : 0,
+  };
+}
 
 function StatusBadge({ status }: { status: string }) {
   const color =
@@ -62,29 +95,29 @@ function StatusBadge({ status }: { status: string }) {
 function ColumnHeaders() {
   return (
     <View style={[styles.tradeRow, styles.headerRow]}>
-      <Text style={[styles.headerLabel, { flex: col.opened }]}>Open</Text>
-      <Text style={[styles.headerLabel, { flex: col.ticker }]}>Ticker</Text>
-      <Text style={[styles.headerLabel, { flex: col.title }]}>Market</Text>
-      <Text style={[styles.headerLabel, { flex: col.close }]}>Closes</Text>
-      <Text style={[styles.headerLabel, { flex: col.yes, textAlign: "right" }]}>
+      <Text style={[styles.headerLabel, colLayout("opened")]}>Open</Text>
+      <Text style={[styles.headerLabel, colLayout("ticker")]}>Ticker</Text>
+      <Text style={[styles.headerLabel, colLayout("title")]}>Market</Text>
+      <Text style={[styles.headerLabel, colLayout("close")]}>Closes</Text>
+      <Text style={[styles.headerLabel, colLayout("yes"), styles.cellRight]}>
         YES
       </Text>
-      <Text style={[styles.headerLabel, { flex: col.no, textAlign: "right" }]}>
+      <Text style={[styles.headerLabel, colLayout("no"), styles.cellRight]}>
         NO
       </Text>
-      <Text style={[styles.headerLabel, { flex: col.edge, textAlign: "right" }]}>
+      <Text style={[styles.headerLabel, colLayout("edge"), styles.cellRight]}>
         Edge
       </Text>
-      <Text style={[styles.headerLabel, { flex: col.cost, textAlign: "right" }]}>
+      <Text style={[styles.headerLabel, colLayout("cost"), styles.cellRight]}>
         Cost
       </Text>
-      <Text style={[styles.headerLabel, { flex: col.fees, textAlign: "right" }]}>
+      <Text style={[styles.headerLabel, colLayout("fees"), styles.cellRight]}>
         Fee
       </Text>
-      <Text style={[styles.headerLabel, { flex: col.pnl, textAlign: "right" }]}>
+      <Text style={[styles.headerLabel, colLayout("pnl"), styles.cellRight]}>
         P&amp;L
       </Text>
-      <View style={{ flex: col.status, alignItems: "flex-end" }}>
+      <View style={[colLayout("status"), styles.statusCol]}>
         <Text style={styles.headerLabel}>Status</Text>
       </View>
     </View>
@@ -103,45 +136,45 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
 
   return (
     <View style={styles.tradeRow}>
-      <Text style={[styles.cellMuted, { flex: col.opened }]}>
+      <Text style={[styles.cellMuted, colLayout("opened")]}>
         {formatShortTime(trade.createdAt)}
       </Text>
-      <Text style={[styles.tradeTicker, { flex: col.ticker }]} numberOfLines={2}>
+      <Text style={[styles.tradeTicker, colLayout("ticker")]} numberOfLines={2}>
         {trade.ticker.replace(/^KX/, "").replace(/\d.*$/, "")}
       </Text>
-      <Text style={[styles.cellTitle, { flex: col.title }]} numberOfLines={2}>
+      <Text style={[styles.cellTitle, colLayout("title")]} numberOfLines={2}>
         {(trade.title || "—").replace(/\s*\/\s*[Tt]arget [Pp]rice:\s*TBD/g, "").replace(/[Tt]arget [Pp]rice:\s*/g, "Above ").replace(/(\$[\d,]+\.?\d*)$/, "$1?")}
       </Text>
-      <Text style={[styles.cellMuted, { flex: col.close }]} numberOfLines={2}>
+      <Text style={[styles.cellMuted, colLayout("close")]} numberOfLines={2}>
         {formatClose(trade.marketCloseAt)}
       </Text>
-      <Text style={[styles.cellNum, { flex: col.yes }]} numberOfLines={1}>
+      <Text style={[styles.cellNum, colLayout("yes")]} numberOfLines={1}>
         {yesLeg}
       </Text>
-      <Text style={[styles.cellNum, { flex: col.no }]} numberOfLines={1}>
+      <Text style={[styles.cellNum, colLayout("no")]} numberOfLines={1}>
         {noLeg}
       </Text>
       <Text
         style={[
           styles.cellEdge,
-          { flex: col.edge },
+          colLayout("edge"),
           trade.edgePct < 0 ? { color: "#f87171" } : {},
         ]}
       >
         {trade.edgePct >= 0 ? "+" : ""}
         {trade.edgePct.toFixed(1)}%
       </Text>
-      <Text style={[styles.cellNum, { flex: col.cost }]}>
+      <Text style={[styles.cellNum, colLayout("cost")]}>
         ${trade.totalCost.toFixed(2)}
       </Text>
-      <Text style={[styles.cellNum, { flex: col.fees }]}>
+      <Text style={[styles.cellNum, colLayout("fees")]}>
         ${trade.totalFees.toFixed(2)}
       </Text>
       <Text
         style={[
           styles.cellNum,
           styles.tradePnl,
-          { flex: col.pnl },
+          colLayout("pnl"),
           trade.pnl !== null
             ? { color: trade.pnl >= 0 ? "#10b981" : "#ef4444" }
             : {},
@@ -149,7 +182,7 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
       >
         {trade.pnl !== null ? `$${trade.pnl.toFixed(2)}` : "—"}
       </Text>
-      <View style={{ flex: col.status, alignItems: "flex-end" }}>
+      <View style={[colLayout("status"), styles.statusCol]}>
         <StatusBadge status={trade.status} />
       </View>
     </View>
@@ -179,7 +212,14 @@ export default function TradeBlotter() {
   const openTrades = trades.filter(isOpenTrade);
   const closedTrades = trades.filter((t) => !isOpenTrade(t));
 
-  const tableMinWidth = 620;
+  const { width: windowW } = useWindowDimensions();
+  /** Wide enough for column mins + gaps; never shrink to viewport (that broke flex layout). */
+  const tableWidth = Math.max(760, windowW - 32);
+
+  const tableScrollContent = {
+    minWidth: tableWidth,
+    width: tableWidth,
+  };
 
   return (
     <View style={styles.container}>
@@ -206,8 +246,12 @@ export default function TradeBlotter() {
           <Text style={styles.sectionTitle}>
             OPEN ({openTrades.length})
           </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ flexGrow: 1, minWidth: tableMinWidth }}>
-            <View style={{ flex: 1 }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator
+            contentContainerStyle={tableScrollContent}
+          >
+            <View style={tableScrollContent}>
               <ColumnHeaders />
               {openTrades.map((t) => (
                 <TradeRow key={t.id} trade={t} />
@@ -222,8 +266,12 @@ export default function TradeBlotter() {
       </Text>
       <ScrollView style={styles.scrollArea}>
         {closedTrades.length > 0 ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ flexGrow: 1, minWidth: tableMinWidth }}>
-            <View style={{ flex: 1 }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator
+            contentContainerStyle={tableScrollContent}
+          >
+            <View style={tableScrollContent}>
               <ColumnHeaders />
               {closedTrades.map((t) => (
                 <TradeRow key={t.id} trade={t} />
@@ -300,6 +348,13 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     fontFamily: "monospace",
   },
+  cellRight: {
+    textAlign: "right",
+  },
+  statusCol: {
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
   tradeRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -307,6 +362,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#1f2937",
     gap: 6,
+    width: "100%",
   },
   stratBadge: {
     backgroundColor: "#1e3a5f",
