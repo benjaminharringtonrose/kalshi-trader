@@ -46,6 +46,16 @@ export interface RuntimeConfig {
   stopLossPct: number;
   stopLossSpotProximityPct: number;
   cryptoEventPrefixes?: string[];
+  /** Defer one cycle on very high edge early in market life (see momentum high-edge defer). */
+  highEdgeDeferEnabled?: boolean;
+  /** Min model edge (%) to qualify for deferral; 0 disables the edge gate. */
+  highEdgeDeferMinEdgePct?: number;
+  /** Only defer when minutes since open is strictly below this. */
+  highEdgeDeferMaxMarketAgeMinutes?: number;
+  /** Combined YES+NO spread threshold (“wide book”). */
+  highEdgeDeferMinSpread?: number;
+  /** Thin history if snapshots ≤ minSnapshots + this. */
+  highEdgeDeferThinHistoryExtraSnapshots?: number;
 }
 
 export interface BotStatus {

@@ -47,6 +47,12 @@ export interface RuntimeConfig {
   stopLossSpotProximityPct: number;
   /** Crypto series/event prefixes included when fetching markets (optional until next engine write). */
   cryptoEventPrefixes?: string[];
+  /** When true, may defer high-edge entries in the first minutes after market open. */
+  highEdgeDeferEnabled?: boolean;
+  highEdgeDeferMinEdgePct?: number;
+  highEdgeDeferMaxMarketAgeMinutes?: number;
+  highEdgeDeferMinSpread?: number;
+  highEdgeDeferThinHistoryExtraSnapshots?: number;
 }
 
 export interface BotStatus {

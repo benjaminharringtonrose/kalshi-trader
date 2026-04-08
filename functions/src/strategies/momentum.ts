@@ -39,6 +39,7 @@ function shouldDeferHighEdgeEarlyCycle(
     nowMs: number;
   },
 ): boolean {
+  if (!mc.highEdgeDeferEnabled) return false;
   const minPct = mc.highEdgeDeferMinEdgePct;
   if (minPct <= 0) return false;
   if (args.edgePct < minPct) return false;

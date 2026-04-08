@@ -208,6 +208,8 @@ type Config = {
     highEdgeDeferMinSpread: number;
     /** Thin history: price snapshot count ≤ minSnapshots + this (0 = only at floor). */
     highEdgeDeferThinHistoryExtraSnapshots: number;
+    /** Dashboard/runtime: when false, never defer on high-edge early-open rules. */
+    highEdgeDeferEnabled: boolean;
   };
   coinbase: {
     enabled: boolean;
@@ -448,6 +450,10 @@ function buildConfig(): Config {
         "MOMENTUM_HIGH_EDGE_DEFER_THIN_HISTORY_EXTRA",
         0,
       ),
+      highEdgeDeferEnabled: optionalBool(
+        "MOMENTUM_HIGH_EDGE_DEFER_ENABLED",
+        true,
+      ),
     },
 
     coinbase: {
@@ -548,6 +554,11 @@ export function applyRiskOverrides(overrides: {
   stopLossSpotProximityPct?: number;
   /** When set, replaces active crypto event/series prefixes for scanning. */
   cryptoEventPrefixes?: string[];
+  highEdgeDeferEnabled?: boolean;
+  highEdgeDeferMinEdgePct?: number;
+  highEdgeDeferMaxMarketAgeMinutes?: number;
+  highEdgeDeferMinSpread?: number;
+  highEdgeDeferThinHistoryExtraSnapshots?: number;
 }): void {
   if (!_config) _config = buildConfig();
   if (overrides.maxPositionSize !== undefined)
@@ -623,6 +634,19 @@ export function applyRiskOverrides(overrides: {
       overrides.stopLossSpotProximityPct;
   if (overrides.cryptoEventPrefixes !== undefined)
     _config.markets.cryptoEventPrefixes = [...overrides.cryptoEventPrefixes];
+  if (overrides.highEdgeDeferEnabled !== undefined)
+    _config.momentum.highEdgeDeferEnabled = overrides.highEdgeDeferEnabled;
+  if (overrides.highEdgeDeferMinEdgePct !== undefined)
+    _config.momentum.highEdgeDeferMinEdgePct =
+      overrides.highEdgeDeferMinEdgePct;
+  if (overrides.highEdgeDeferMaxMarketAgeMinutes !== undefined)
+    _config.momentum.highEdgeDeferMaxMarketAgeMinutes =
+      overrides.highEdgeDeferMaxMarketAgeMinutes;
+  if (overrides.highEdgeDeferMinSpread !== undefined)
+    _config.momentum.highEdgeDeferMinSpread = overrides.highEdgeDeferMinSpread;
+  if (overrides.highEdgeDeferThinHistoryExtraSnapshots !== undefined)
+    _config.momentum.highEdgeDeferThinHistoryExtraSnapshots =
+      overrides.highEdgeDeferThinHistoryExtraSnapshots;
 }
 
 export function applyPaperTradeOverride(override: boolean | undefined): void {

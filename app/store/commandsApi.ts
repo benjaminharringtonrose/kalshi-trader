@@ -44,6 +44,11 @@ interface CommandPayload {
     stopLossPct?: number;
     stopLossSpotProximityPct?: number;
     cryptoEventPrefixes?: string[];
+    highEdgeDeferEnabled?: boolean;
+    highEdgeDeferMinEdgePct?: number;
+    highEdgeDeferMaxMarketAgeMinutes?: number;
+    highEdgeDeferMinSpread?: number;
+    highEdgeDeferThinHistoryExtraSnapshots?: number;
   };
 }
 

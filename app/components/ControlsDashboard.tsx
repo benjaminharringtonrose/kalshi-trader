@@ -48,7 +48,11 @@ interface ControlDef {
     | "earlyCutLossPrice"
     | "earlyCutLossMinMinutesLeft"
     | "stopLossPct"
-    | "stopLossSpotProximityPct";
+    | "stopLossSpotProximityPct"
+    | "highEdgeDeferMinEdgePct"
+    | "highEdgeDeferMaxMarketAgeMinutes"
+    | "highEdgeDeferMinSpread"
+    | "highEdgeDeferThinHistoryExtraSnapshots";
   label: string;
   min: number;
   max: number;
@@ -154,6 +158,45 @@ const RISK_CONTROLS: ControlDef[] = [
     prefix: "",
     suffix: "%",
     decimals: 2,
+  },
+];
+
+const HIGH_EDGE_DEFER_CONTROLS: ControlDef[] = [
+  {
+    key: "highEdgeDeferMinEdgePct",
+    label: "Min Edge To Defer",
+    min: 0,
+    max: 80,
+    step: 1,
+    prefix: "",
+    suffix: "%",
+  },
+  {
+    key: "highEdgeDeferMaxMarketAgeMinutes",
+    label: "Only If Open < (min)",
+    min: 0,
+    max: 30,
+    step: 1,
+    prefix: "",
+    suffix: " min",
+  },
+  {
+    key: "highEdgeDeferMinSpread",
+    label: "Wide Spread If ≥",
+    min: 0,
+    max: 0.25,
+    step: 0.01,
+    prefix: "",
+    decimals: 2,
+  },
+  {
+    key: "highEdgeDeferThinHistoryExtraSnapshots",
+    label: "Thin History Buffer",
+    min: 0,
+    max: 15,
+    step: 1,
+    prefix: "",
+    suffix: " snaps",
   },
 ];
 
@@ -533,6 +576,7 @@ function ControlRow({
 
 type SectionKey =
   | "risk"
+  | "highEdgeDefer"
   | "scanMarkets"
   | "topUp"
   | "stopLoss"
@@ -575,6 +619,7 @@ export default function ControlsDashboard() {
   const [sectionsOpen, setSectionsOpen] = useState<Record<SectionKey, boolean>>(
     {
       risk: false,
+      highEdgeDefer: false,
       scanMarkets: false,
       topUp: false,
       stopLoss: false,
@@ -617,6 +662,11 @@ export default function ControlsDashboard() {
     stopLossPct: 18,
     stopLossSpotProximityPct: 0.5,
     cryptoEventPrefixes: [...DEFAULT_CRYPTO_EVENT_PREFIXES],
+    highEdgeDeferEnabled: true,
+    highEdgeDeferMinEdgePct: 20,
+    highEdgeDeferMaxMarketAgeMinutes: 3,
+    highEdgeDeferMinSpread: 0.04,
+    highEdgeDeferThinHistoryExtraSnapshots: 0,
   });
 
   const [userEdited, setUserEdited] = useState(false);
@@ -660,6 +710,13 @@ export default function ControlsDashboard() {
             ? cfg.cryptoEventPrefixes
             : DEFAULT_CRYPTO_EVENT_PREFIXES,
         ),
+        highEdgeDeferEnabled: cfg.highEdgeDeferEnabled ?? true,
+        highEdgeDeferMinEdgePct: cfg.highEdgeDeferMinEdgePct ?? 20,
+        highEdgeDeferMaxMarketAgeMinutes:
+          cfg.highEdgeDeferMaxMarketAgeMinutes ?? 3,
+        highEdgeDeferMinSpread: cfg.highEdgeDeferMinSpread ?? 0.04,
+        highEdgeDeferThinHistoryExtraSnapshots:
+          cfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
       });
     }
   }, [cfg, userEdited]);
@@ -702,8 +759,25 @@ export default function ControlsDashboard() {
             ? cfg.cryptoEventPrefixes
             : DEFAULT_CRYPTO_EVENT_PREFIXES,
         ),
+        highEdgeDeferEnabled: cfg.highEdgeDeferEnabled ?? true,
+        highEdgeDeferMinEdgePct: cfg.highEdgeDeferMinEdgePct ?? 20,
+        highEdgeDeferMaxMarketAgeMinutes:
+          cfg.highEdgeDeferMaxMarketAgeMinutes ?? 3,
+        highEdgeDeferMinSpread: cfg.highEdgeDeferMinSpread ?? 0.04,
+        highEdgeDeferThinHistoryExtraSnapshots:
+          cfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
       }
     : local;
+
+  const riskSectionDirty = RISK_CONTROLS.some(
+    (def) => local[def.key] !== savedValues[def.key],
+  );
+
+  const highEdgeDeferSectionDirty =
+    local.highEdgeDeferEnabled !== savedValues.highEdgeDeferEnabled ||
+    HIGH_EDGE_DEFER_CONTROLS.some(
+      (def) => local[def.key] !== savedValues[def.key],
+    );
 
   const topUpSectionDirty =
     local.topUpEnabled !== savedValues.topUpEnabled ||
@@ -726,6 +800,8 @@ export default function ControlsDashboard() {
     local.minMinutesBeforeClose !== savedValues.minMinutesBeforeClose ||
     local.maxMinutesToClose !== savedValues.maxMinutesToClose ||
     local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
+    riskSectionDirty ||
+    highEdgeDeferSectionDirty ||
     topUpSectionDirty ||
     local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
     local.earlyTakeProfitPrice !== savedValues.earlyTakeProfitPrice ||
@@ -787,6 +863,13 @@ export default function ControlsDashboard() {
             ? cfg.cryptoEventPrefixes
             : DEFAULT_CRYPTO_EVENT_PREFIXES,
         ),
+        highEdgeDeferEnabled: cfg.highEdgeDeferEnabled ?? true,
+        highEdgeDeferMinEdgePct: cfg.highEdgeDeferMinEdgePct ?? 20,
+        highEdgeDeferMaxMarketAgeMinutes:
+          cfg.highEdgeDeferMaxMarketAgeMinutes ?? 3,
+        highEdgeDeferMinSpread: cfg.highEdgeDeferMinSpread ?? 0.04,
+        highEdgeDeferThinHistoryExtraSnapshots:
+          cfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
       });
     }
     setUserEdited(false);
@@ -842,11 +925,18 @@ export default function ControlsDashboard() {
       {!collapsed && (
         <>
           <View style={styles.groupCard}>
-            <SectionFoldHeader
-              title="RISK"
-              expanded={sectionsOpen.risk}
-              onToggle={() => toggleSection("risk")}
-            />
+            <View style={styles.scanMarketsFoldRow}>
+              <View style={styles.scanMarketsFoldTitle}>
+                <SectionFoldHeader
+                  title="RISK"
+                  expanded={sectionsOpen.risk}
+                  onToggle={() => toggleSection("risk")}
+                />
+              </View>
+              {sectionsOpen.risk && riskSectionDirty && (
+                <View style={styles.dirtyDot} />
+              )}
+            </View>
             {sectionsOpen.risk &&
               RISK_CONTROLS.map((def) => (
                 <ControlRow
@@ -858,6 +948,84 @@ export default function ControlsDashboard() {
                   disabled={locked}
                 />
               ))}
+          </View>
+
+          <View style={styles.groupCard}>
+            <View style={styles.scanMarketsFoldRow}>
+              <View style={styles.scanMarketsFoldTitle}>
+                <SectionFoldHeader
+                  title="HIGH-EDGE EARLY DEFER"
+                  expanded={sectionsOpen.highEdgeDefer}
+                  onToggle={() => toggleSection("highEdgeDefer")}
+                />
+              </View>
+              {sectionsOpen.highEdgeDefer && highEdgeDeferSectionDirty && (
+                <View style={styles.dirtyDot} />
+              )}
+            </View>
+            {sectionsOpen.highEdgeDefer && (
+              <>
+                <Text style={styles.scanMarketsHint}>
+                  When enabled, a very high edge soon after open may skip one
+                  scan if the book is wide, history is thin, or the
+                  opening-snipe path applies—then retry next cycle.
+                </Text>
+                <View style={styles.sectionToggleRow}>
+                  <View style={styles.sectionTitleWithBadge}>
+                    <View style={styles.toggleTitleCol}>
+                      <Text style={styles.sectionHeaderInline}>
+                        Enable rule
+                      </Text>
+                      <Text style={styles.toggleRowSublabel}>
+                        Master switch; thresholds are per slider below.
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.sectionToggleRight}>
+                    {local.highEdgeDeferEnabled !==
+                      savedValues.highEdgeDeferEnabled && (
+                      <View style={styles.dirtyDot} />
+                    )}
+                    <Pressable
+                      style={[
+                        styles.toggleTrack,
+                        styles.toggleTrackSmall,
+                        local.highEdgeDeferEnabled && styles.toggleTrackOn,
+                        locked && { opacity: 0.45 },
+                      ]}
+                      onPress={() => {
+                        if (locked) return;
+                        setUserEdited(true);
+                        setLocal((prev) => ({
+                          ...prev,
+                          highEdgeDeferEnabled: !prev.highEdgeDeferEnabled,
+                        }));
+                      }}
+                      disabled={locked}
+                    >
+                      <View
+                        style={[
+                          styles.toggleThumb,
+                          styles.toggleThumbSmall,
+                          local.highEdgeDeferEnabled &&
+                            styles.toggleThumbSmallOn,
+                        ]}
+                      />
+                    </Pressable>
+                  </View>
+                </View>
+                {HIGH_EDGE_DEFER_CONTROLS.map((def) => (
+                  <ControlRow
+                    key={def.key}
+                    def={def}
+                    value={local[def.key]}
+                    savedValue={savedValues[def.key]}
+                    onChange={update(def.key)}
+                    disabled={locked}
+                  />
+                ))}
+              </>
+            )}
           </View>
 
           <View style={styles.groupCard}>
@@ -1352,6 +1520,17 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     marginBottom: 8,
     lineHeight: 12,
+  },
+  toggleTitleCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  toggleRowSublabel: {
+    color: "#6b7280",
+    fontSize: 7,
+    fontFamily: "monospace",
+    marginTop: 3,
+    lineHeight: 11,
   },
   scanMarketRow: {
     flexDirection: "row",

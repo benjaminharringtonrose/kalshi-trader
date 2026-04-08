@@ -112,6 +112,11 @@ export interface RiskOverrides {
   stopLossPct?: number;
   stopLossSpotProximityPct?: number;
   cryptoEventPrefixes?: string[];
+  highEdgeDeferEnabled?: boolean;
+  highEdgeDeferMinEdgePct?: number;
+  highEdgeDeferMaxMarketAgeMinutes?: number;
+  highEdgeDeferMinSpread?: number;
+  highEdgeDeferThinHistoryExtraSnapshots?: number;
 }
 
 export async function loadConfigOverrides(): Promise<RiskOverrides> {

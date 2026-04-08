@@ -570,6 +570,13 @@ async function writeStatusDocs(
     stopLossPct: config.exit.stopLossPct,
     stopLossSpotProximityPct: config.exit.stopLossSpotProximityPct,
     cryptoEventPrefixes: [...config.markets.cryptoEventPrefixes],
+    highEdgeDeferEnabled: config.momentum.highEdgeDeferEnabled,
+    highEdgeDeferMinEdgePct: config.momentum.highEdgeDeferMinEdgePct,
+    highEdgeDeferMaxMarketAgeMinutes:
+      config.momentum.highEdgeDeferMaxMarketAgeMinutes,
+    highEdgeDeferMinSpread: config.momentum.highEdgeDeferMinSpread,
+    highEdgeDeferThinHistoryExtraSnapshots:
+      config.momentum.highEdgeDeferThinHistoryExtraSnapshots,
   });
 
   await saveSignalsAndScanned(signals, scannedMarkets);
