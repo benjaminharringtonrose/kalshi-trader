@@ -181,6 +181,28 @@ const RISK_CONTROLS: ControlDef[] = [
   },
 ];
 
+const RISK_CONTROL_MAP = new Map(RISK_CONTROLS.map((def) => [def.key, def]));
+
+const CASH_LIMIT_KEYS = [
+  "maxPositionSize",
+  "dailyLossLimit",
+  "totalCapitalLimit",
+] as const;
+const POSITION_LIMIT_KEYS = ["maxOpenPositions"] as const;
+const TIME_WINDOW_KEYS = [
+  "minCloseHours",
+  "shortTermMaxCloseHours",
+  "shortTermMinCloseMinutes",
+  "minMinutesAfterOpen",
+  "minMinutesBeforeClose",
+  "maxMinutesToClose",
+] as const;
+const ENTRY_GUARD_KEYS = [
+  "minStrikeDistancePct",
+  "maxSpread",
+  "minDisplacement",
+] as const;
+
 const HIGH_EDGE_DEFER_CONTROLS: ControlDef[] = [
   {
     key: "highEdgeDeferMinEdgePct",
@@ -595,7 +617,10 @@ function ControlRow({
 }
 
 type SectionKey =
-  | "risk"
+  | "cashLimits"
+  | "positionLimits"
+  | "timeWindows"
+  | "entryGuards"
   | "highEdgeDefer"
   | "scanMarkets"
   | "topUp"
@@ -638,7 +663,10 @@ export default function ControlsDashboard() {
   const [collapsed, setCollapsed] = useState(false);
   const [sectionsOpen, setSectionsOpen] = useState<Record<SectionKey, boolean>>(
     {
-      risk: false,
+      cashLimits: false,
+      positionLimits: false,
+      timeWindows: false,
+      entryGuards: false,
       highEdgeDefer: false,
       scanMarkets: false,
       topUp: false,
@@ -795,9 +823,14 @@ export default function ControlsDashboard() {
       }
     : local;
 
-  const riskSectionDirty = RISK_CONTROLS.some(
-    (def) => local[def.key] !== savedValues[def.key],
+  const cashLimitsDirty = CASH_LIMIT_KEYS.some(
+    (k) => local[k] !== savedValues[k],
   );
+  const positionLimitsDirty = POSITION_LIMIT_KEYS.some(
+    (k) => local[k] !== savedValues[k],
+  );
+  const timeWindowsDirty = TIME_WINDOW_KEYS.some((k) => local[k] !== savedValues[k]);
+  const entryGuardsDirty = ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]);
 
   const highEdgeDeferSectionDirty =
     local.highEdgeDeferEnabled !== savedValues.highEdgeDeferEnabled ||
@@ -828,7 +861,6 @@ export default function ControlsDashboard() {
     local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
     local.maxSpread !== savedValues.maxSpread ||
     local.minDisplacement !== savedValues.minDisplacement ||
-    riskSectionDirty ||
     highEdgeDeferSectionDirty ||
     topUpSectionDirty ||
     local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
@@ -959,26 +991,120 @@ export default function ControlsDashboard() {
             <View style={styles.scanMarketsFoldRow}>
               <View style={styles.scanMarketsFoldTitle}>
                 <SectionFoldHeader
-                  title="RISK"
-                  expanded={sectionsOpen.risk}
-                  onToggle={() => toggleSection("risk")}
+                  title="CASH LIMITS"
+                  expanded={sectionsOpen.cashLimits}
+                  onToggle={() => toggleSection("cashLimits")}
                 />
               </View>
-              {sectionsOpen.risk && riskSectionDirty && (
+              {sectionsOpen.cashLimits && cashLimitsDirty && (
                 <View style={styles.dirtyDot} />
               )}
             </View>
-            {sectionsOpen.risk &&
-              RISK_CONTROLS.map((def) => (
-                <ControlRow
-                  key={def.key}
-                  def={def}
-                  value={local[def.key]}
-                  savedValue={savedValues[def.key]}
-                  onChange={update(def.key)}
-                  disabled={locked}
+            {sectionsOpen.cashLimits &&
+              CASH_LIMIT_KEYS.map((key) => {
+                const def = RISK_CONTROL_MAP.get(key);
+                if (!def) return null;
+                return (
+                  <ControlRow
+                    key={def.key}
+                    def={def}
+                    value={local[def.key]}
+                    savedValue={savedValues[def.key]}
+                    onChange={update(def.key)}
+                    disabled={locked}
+                  />
+                );
+              })}
+          </View>
+
+          <View style={styles.groupCard}>
+            <View style={styles.scanMarketsFoldRow}>
+              <View style={styles.scanMarketsFoldTitle}>
+                <SectionFoldHeader
+                  title="POSITION LIMITS"
+                  expanded={sectionsOpen.positionLimits}
+                  onToggle={() => toggleSection("positionLimits")}
                 />
-              ))}
+              </View>
+              {sectionsOpen.positionLimits && positionLimitsDirty && (
+                <View style={styles.dirtyDot} />
+              )}
+            </View>
+            {sectionsOpen.positionLimits &&
+              POSITION_LIMIT_KEYS.map((key) => {
+                const def = RISK_CONTROL_MAP.get(key);
+                if (!def) return null;
+                return (
+                  <ControlRow
+                    key={def.key}
+                    def={def}
+                    value={local[def.key]}
+                    savedValue={savedValues[def.key]}
+                    onChange={update(def.key)}
+                    disabled={locked}
+                  />
+                );
+              })}
+          </View>
+
+          <View style={styles.groupCard}>
+            <View style={styles.scanMarketsFoldRow}>
+              <View style={styles.scanMarketsFoldTitle}>
+                <SectionFoldHeader
+                  title="TIME WINDOWS"
+                  expanded={sectionsOpen.timeWindows}
+                  onToggle={() => toggleSection("timeWindows")}
+                />
+              </View>
+              {sectionsOpen.timeWindows && timeWindowsDirty && (
+                <View style={styles.dirtyDot} />
+              )}
+            </View>
+            {sectionsOpen.timeWindows &&
+              TIME_WINDOW_KEYS.map((key) => {
+                const def = RISK_CONTROL_MAP.get(key);
+                if (!def) return null;
+                return (
+                  <ControlRow
+                    key={def.key}
+                    def={def}
+                    value={local[def.key]}
+                    savedValue={savedValues[def.key]}
+                    onChange={update(def.key)}
+                    disabled={locked}
+                  />
+                );
+              })}
+          </View>
+
+          <View style={styles.groupCard}>
+            <View style={styles.scanMarketsFoldRow}>
+              <View style={styles.scanMarketsFoldTitle}>
+                <SectionFoldHeader
+                  title="ENTRY GUARDS"
+                  expanded={sectionsOpen.entryGuards}
+                  onToggle={() => toggleSection("entryGuards")}
+                />
+              </View>
+              {sectionsOpen.entryGuards && entryGuardsDirty && (
+                <View style={styles.dirtyDot} />
+              )}
+            </View>
+            {sectionsOpen.entryGuards &&
+              ENTRY_GUARD_KEYS.map((key) => {
+                const def = RISK_CONTROL_MAP.get(key);
+                if (!def) return null;
+                return (
+                  <ControlRow
+                    key={def.key}
+                    def={def}
+                    value={local[def.key]}
+                    savedValue={savedValues[def.key]}
+                    onChange={update(def.key)}
+                    disabled={locked}
+                  />
+                );
+              })}
           </View>
 
           <View style={styles.groupCard}>
@@ -1524,6 +1650,15 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     marginTop: 12,
     marginBottom: 4,
+    letterSpacing: 0.5,
+  },
+  riskSubsectionHeader: {
+    color: "#6b7280",
+    fontSize: 9,
+    fontWeight: "700",
+    fontFamily: "monospace",
+    marginTop: 8,
+    marginBottom: 2,
     letterSpacing: 0.5,
   },
   groupCard: {
