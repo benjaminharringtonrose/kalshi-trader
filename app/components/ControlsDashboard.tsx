@@ -880,11 +880,20 @@ export default function ControlsDashboard() {
               </Text>
             )}
             {sectionsOpen.scanMarkets &&
-              SCAN_MARKET_ROWS.map(({ prefix, label }) => {
+              SCAN_MARKET_ROWS.map(({ prefix, label }, idx) => {
                 const on = local.cryptoEventPrefixes.includes(prefix);
-                const savedOn = savedValues.cryptoEventPrefixes.includes(prefix);
+                const savedOn =
+                  savedValues.cryptoEventPrefixes.includes(prefix);
                 return (
-                  <View key={prefix} style={styles.scanMarketRow}>
+                  <View
+                    key={prefix}
+                    style={[
+                      styles.scanMarketRow,
+                      SCAN_MARKET_ROWS.length - 1 === idx && {
+                        borderBottomWidth: 0,
+                      },
+                    ]}
+                  >
                     <View style={styles.scanMarketLabelCol}>
                       <Text style={styles.scanMarketLabel}>{label}</Text>
                       <Text style={styles.scanMarketPrefix}>{prefix}</Text>
@@ -907,7 +916,8 @@ export default function ControlsDashboard() {
                             else next.add(prefix);
                             return {
                               ...prev,
-                              cryptoEventPrefixes: normalizeCryptoPrefixes(next),
+                              cryptoEventPrefixes:
+                                normalizeCryptoPrefixes(next),
                             };
                           });
                         }}
@@ -1347,7 +1357,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 6,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: "#1f2937",
   },
