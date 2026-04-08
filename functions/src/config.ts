@@ -197,6 +197,17 @@ type Config = {
      * Same notion as dashboard “% from strike”: YES needs ≥ this; NO needs ≤ −this.
      */
     topUpMinSpotVsStrikePct: number;
+    /**
+     * If edge ≥ this (%) and market age < highEdgeDeferMaxMarketAgeMinutes and
+     * (spread ≥ highEdgeDeferMinSpread OR thin history OR opening-snipe path), skip this cycle. 0 = off.
+     */
+    highEdgeDeferMinEdgePct: number;
+    /** Only defer when minutes since `market.open_time` is below this (exclusive upper bound). */
+    highEdgeDeferMaxMarketAgeMinutes: number;
+    /** "Spread wide" for deferral: combined YES+NO spread (implied asks − 1) ≥ this. */
+    highEdgeDeferMinSpread: number;
+    /** Thin history: price snapshot count ≤ minSnapshots + this (0 = only at floor). */
+    highEdgeDeferThinHistoryExtraSnapshots: number;
   };
   coinbase: {
     enabled: boolean;
@@ -420,6 +431,22 @@ function buildConfig(): Config {
       topUpMinSpotVsStrikePct: optionalNum(
         "MOMENTUM_TOP_UP_MIN_SPOT_VS_STRIKE_PCT",
         0.2,
+      ),
+      highEdgeDeferMinEdgePct: optionalNum(
+        "MOMENTUM_HIGH_EDGE_DEFER_MIN_EDGE_PCT",
+        20,
+      ),
+      highEdgeDeferMaxMarketAgeMinutes: optionalNum(
+        "MOMENTUM_HIGH_EDGE_DEFER_MAX_MARKET_AGE_MINUTES",
+        3,
+      ),
+      highEdgeDeferMinSpread: optionalNum(
+        "MOMENTUM_HIGH_EDGE_DEFER_MIN_SPREAD",
+        0.04,
+      ),
+      highEdgeDeferThinHistoryExtraSnapshots: optionalNum(
+        "MOMENTUM_HIGH_EDGE_DEFER_THIN_HISTORY_EXTRA",
+        0,
       ),
     },
 

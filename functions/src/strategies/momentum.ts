@@ -19,6 +19,43 @@ const STRATEGY_ID = "custom" as const;
 
 const lastFavoriteSignalAt = new Map<string, number>();
 
+function minutesSinceMarketOpen(market: Market, nowMs: number): number | null {
+  const raw = market.open_time;
+  if (!raw?.trim()) return null;
+  const t = new Date(raw).getTime();
+  if (Number.isNaN(t)) return null;
+  return (nowMs - t) / 60_000;
+}
+
+/** Skip this scan cycle; conditions may clear on the next engine tick. */
+function shouldDeferHighEdgeEarlyCycle(
+  mc: typeof config.momentum,
+  args: {
+    edgePct: number;
+    spreadVal: number;
+    historyLen: number;
+    openingSnipePath: boolean;
+    market: Market;
+    nowMs: number;
+  },
+): boolean {
+  const minPct = mc.highEdgeDeferMinEdgePct;
+  if (minPct <= 0) return false;
+  if (args.edgePct < minPct) return false;
+  const ageMin = minutesSinceMarketOpen(args.market, args.nowMs);
+  if (
+    ageMin === null ||
+    ageMin >= mc.highEdgeDeferMaxMarketAgeMinutes
+  ) {
+    return false;
+  }
+  const spreadWide = args.spreadVal >= mc.highEdgeDeferMinSpread;
+  const thinHistory =
+    args.historyLen <=
+    mc.minSnapshots + mc.highEdgeDeferThinHistoryExtraSnapshots;
+  return spreadWide || thinHistory || args.openingSnipePath;
+}
+
 /**
  * Top-up only: block unless spot is far enough past strike in the trade direction.
  * Matches UI “% from strike”: ((spot − strike) / strike) * 100.
@@ -267,6 +304,7 @@ export const custom: Strategy = {
       emaCrossFail: 0,
       topUpVsStrike: 0,
       cheapEntryWeakTrend: 0,
+      highEdgeEarlyDefer: 0,
     };
     let evaluated = 0;
 
@@ -360,7 +398,10 @@ export const custom: Strategy = {
         }
       }
 
-      const tryFavorite = (reason: string): boolean => {
+      const tryFavorite = (
+        reason: string,
+        fromOpeningSnipe: boolean,
+      ): boolean => {
         if (dominance < mc.openingMinDominance) return false;
         const side: "yes" | "no" =
           impliedYesAsk >= impliedNoAsk ? "yes" : "no";
@@ -429,6 +470,26 @@ export const custom: Strategy = {
           minEdgeSnipe *= mc.cheapEntryMinEdgeMultiplier;
         }
         if (edgePct < minEdgeSnipe) return false;
+        const nowMsSnipe = Date.now();
+        if (
+          shouldDeferHighEdgeEarlyCycle(mc, {
+            edgePct,
+            spreadVal,
+            historyLen: history.length,
+            openingSnipePath: fromOpeningSnipe,
+            market,
+            nowMs: nowMsSnipe,
+          })
+        ) {
+          skipped.highEdgeEarlyDefer++;
+          log.debug(`${ticker} high-edge early-market defer (${reason})`, {
+            edgePct: edgePct.toFixed(2),
+            spread: spreadVal.toFixed(4),
+            historyLen: history.length,
+            openingSnipePath: fromOpeningSnipe,
+          });
+          return false;
+        }
         const atrFactor = spot ? spot.atr / spot.spotPrice : undefined;
         const posSize = computeConvictionSize(
           edgePct, mc.minEdgePct, mc.minPositionSize, config.risk.maxPositionSize, atrFactor,
@@ -446,13 +507,13 @@ export const custom: Strategy = {
         const last = lastFavoriteSignalAt.get(ticker) ?? 0;
         if (now - last >= mc.favoriteRetryCooldownMs) {
           lastFavoriteSignalAt.set(ticker, now);
-          tryFavorite("favorite (always-open)");
+          tryFavorite("favorite (always-open)", false);
         }
         continue;
       }
 
       if (mc.openingSnipeEnabled && history.length === 1) {
-        if (tryFavorite("opening favorite")) continue;
+        if (tryFavorite("opening favorite", true)) continue;
       }
 
       evaluated++;
@@ -601,6 +662,26 @@ export const custom: Strategy = {
           strength: strength.toFixed(2),
           hasSpot: !!spotInputs,
           isTopUp,
+        });
+        continue;
+      }
+
+      const nowMsMain = Date.now();
+      if (
+        shouldDeferHighEdgeEarlyCycle(mc, {
+          edgePct,
+          spreadVal,
+          historyLen: history.length,
+          openingSnipePath: false,
+          market,
+          nowMs: nowMsMain,
+        })
+      ) {
+        skipped.highEdgeEarlyDefer++;
+        log.debug(`${ticker} high-edge early-market defer (trend path)`, {
+          edgePct: edgePct.toFixed(2),
+          spread: spreadVal.toFixed(4),
+          historyLen: history.length,
         });
         continue;
       }
