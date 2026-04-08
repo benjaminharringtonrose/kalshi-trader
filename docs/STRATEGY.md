@@ -116,6 +116,57 @@ Counter: `skipped.atrSkip`. Default multiple is `0` (disabled).
 
 **Favorite path** (`tryFavorite`): requires `|impliedYesAsk − impliedNoAsk| >= MOMENTUM_OPENING_MIN_DOMINANCE`; side is the higher implied ask; trend strength for EV is `dominance / max(impliedYesAsk, impliedNoAsk)`.
 
+#### Top-up mode (add to an existing winner)
+
+If a position for the same ticker is already open, momentum can emit another
+directional signal (marked `isTopUp: true`) instead of skipping immediately.
+
+Top-up gates in `momentum.ts`:
+
+| Gate | Config | Default | Counter |
+| --- | --- | --- | --- |
+| Master switch | `MOMENTUM_TOP_UP_ENABLED` | `false` | `skipped.open` when off |
+| Max add count | `MOMENTUM_TOP_UP_MAX_COUNT` | `1` | `skipped.open` |
+| Too soon after first open | `MOMENTUM_TOP_UP_MIN_CYCLES_SINCE_OPEN` OR `MOMENTUM_TOP_UP_MIN_MS_SINCE_FIRST_OPEN` | `5 cycles` OR `300000 ms` | `skipped.topUpTooSoon` |
+| Too early in contract lifecycle | `MOMENTUM_TOP_UP_MAX_MINUTES_TO_CLOSE` | `8` | `skipped.topUpCloseWindow` |
+| Per-ticker re-entry cooldown | `MOMENTUM_TOP_UP_COOLDOWN_MS` | `60000 ms` | `skipped.cooldown` |
+| Side must match held side | — | — | `skipped.open` |
+| Spot vs strike confirmation (optional) | `MOMENTUM_TOP_UP_MIN_SPOT_VS_STRIKE_PCT` | `0.2` | `skipped.topUpVsStrike` |
+
+When top-up is active, trend and edge requirements are stricter:
+
+- Trend threshold becomes `MOMENTUM_MIN_TREND_STRENGTH * MOMENTUM_TOP_UP_TREND_MULTIPLIER` (default `1.3x`).
+- Edge threshold becomes `MOMENTUM_MIN_EDGE_PCT * MOMENTUM_TOP_UP_EDGE_MULTIPLIER` (default `1.5x`).
+
+#### High-edge early-market defer (new)
+
+After edge is computed (both favorite/opening-snipe and main trend paths), the
+strategy may skip **just this cycle** and re-check next tick.
+
+Rule (`shouldDeferHighEdgeEarlyCycle` in `momentum.ts`):
+
+```
+if enabled
+and edgePct >= MOMENTUM_HIGH_EDGE_DEFER_MIN_EDGE_PCT
+and minutesSinceOpen < MOMENTUM_HIGH_EDGE_DEFER_MAX_MARKET_AGE_MINUTES
+and (
+  spread >= MOMENTUM_HIGH_EDGE_DEFER_MIN_SPREAD
+  or historyLen <= MOMENTUM_MIN_SNAPSHOTS + MOMENTUM_HIGH_EDGE_DEFER_THIN_HISTORY_EXTRA
+  or openingSnipePath
+)
+=> skip this scan cycle
+```
+
+Defaults:
+
+- `MOMENTUM_HIGH_EDGE_DEFER_ENABLED = true`
+- `MOMENTUM_HIGH_EDGE_DEFER_MIN_EDGE_PCT = 20`
+- `MOMENTUM_HIGH_EDGE_DEFER_MAX_MARKET_AGE_MINUTES = 3`
+- `MOMENTUM_HIGH_EDGE_DEFER_MIN_SPREAD = 0.04`
+- `MOMENTUM_HIGH_EDGE_DEFER_THIN_HISTORY_EXTRA = 0`
+
+Counter: `skipped.highEdgeEarlyDefer`.
+
 #### Main trend path
 
 Counters: `evaluated` increments for candidates that reach the trend logic.
@@ -249,13 +300,15 @@ Peak ROI per ticker is stored in Firestore (`priceHistory` doc merge) and update
 
 Each check runs only if no exit reason is set yet (except reversal, which has a hedge side-path).
 
-| Step | Condition                  | Config                                                                                      | Default             |
-| ---- | -------------------------- | ------------------------------------------------------------------------------------------- | ------------------- |
-| 1    | **Time exit** (force sell) | `EXIT_CLOSE_DEADLINE_MINUTES`                                                               | `3`                 |
-| 2    | **Reversal**               | Multiple gates — §2.2.1                                                                      | —                   |
-| 3    | **Stop loss**              | `EXIT_STOP_LOSS_PCT`                                                                        | `18`                |
-| 4    | **Trailing stop**          | `EXIT_TRAIL_MIN_PEAK_PROFIT_PCT`, `EXIT_TRAIL_GIVEBACK_PCT_POINTS`                          | `2`, `5`            |
-| 5    | **Take profit**            | `EXIT_MIN_PROFIT_PCT`, `EXIT_TP_DECLINING_SNAPSHOTS`                                        | `1.5`, `4`          |
+| Step | Condition | Config | Default |
+| ---- | --------- | ------ | ------- |
+| 1 | **Time exit** (force sell) | `EXIT_CLOSE_DEADLINE_MINUTES` | `3` |
+| 2 | **Reversal** | Multiple gates — §2.2.1 | — |
+| 3 | **Early take-profit** (spot-confirmed) | `EXIT_EARLY_TP_*` — §2.2.2 | disabled by default |
+| 4 | **Early cut-loss** (spot-confirmed) | `EXIT_EARLY_CL_*` — §2.2.2 | disabled by default |
+| 5 | **Stop loss** | `EXIT_STOP_LOSS_PCT` | `18` |
+| 6 | **Trailing stop** | `EXIT_TRAIL_MIN_PEAK_PROFIT_PCT`, `EXIT_TRAIL_GIVEBACK_PCT_POINTS` | `2`, `5` |
+| 7 | **Take profit** | `EXIT_MIN_PROFIT_PCT`, `EXIT_TP_DECLINING_SNAPSHOTS` | `1.5`, `4` |
 
 #### 2.2.1 Reversal gates (all must pass)
 
@@ -268,6 +321,33 @@ Each check runs only if no exit reason is set yet (except reversal, which has a 
 | Net move | `EXIT_REVERSAL_MIN_DISPLACEMENT` | `0.012` | Implied YES must move at least this much **against** you over the window (`0` disables). YES held: `displacement ≤ −min`; NO held: `displacement ≥ +min`. |
 
 Reversal uses `impliedYesTrendStrength` from `strategies/momentum-trend.ts` with the exit-specific `EXIT_REVERSAL_MIN_PRICE_MOVE` and longer snapshot window.
+
+### 2.2.2 Early exits (new)
+
+These run **after reversal** and before stop-loss/trailing/take-profit.
+
+#### Early take-profit (`early_take_profit`)
+
+All must pass:
+
+- `EXIT_EARLY_TP_ENABLED = true`
+- Held-leg bid `sellPrice >= EXIT_EARLY_TP_PRICE` (default `0.95`)
+- Not too close to expiry:
+  `!isWithinCloseDeadline(marketCloseAt, EXIT_EARLY_TP_MIN_MINUTES_LEFT)` (default `8`)
+- Spot confirms likely winner and is near strike:
+  - side confirmation via strike (`spot > strike` for YES, `< strike` for NO)
+  - `abs(spot - strike)/strike * 100 <= EXIT_EARLY_TP_MAX_SPOT_DISTANCE_PCT`
+
+#### Early cut-loss (`early_cut_loss`)
+
+All must pass:
+
+- `EXIT_EARLY_CL_ENABLED = true`
+- Held-leg bid `sellPrice <= EXIT_EARLY_CL_PRICE` (default `0.05`)
+- Not too close to expiry:
+  `!isWithinCloseDeadline(marketCloseAt, EXIT_EARLY_CL_MIN_MINUTES_LEFT)` (default `8`)
+- Spot confirms likely loser (opposite of held side) and not near strike
+  (`EXIT_STOP_LOSS_SPOT_PROXIMITY_PCT` guard still applies).
 
 ### 2.3 Late-game hedge (inside reversal branch)
 
@@ -372,6 +452,32 @@ See `functions/.env.example` for commented templates.
 | `EXIT_HEDGE_ENABLED`              | `true`  | Turn late-game hedge on or off                           |
 | `EXIT_HEDGE_MAX_MINUTES_TO_CLOSE` | `5`     | Only hedge when this close to `marketCloseAt`            |
 | `EXIT_HEDGE_SIZE_MULTIPLIER`      | `1.5`   | Contracts above break-even (aim for recovery vs scratch) |
+
+### 5.1 New momentum + early-exit knobs
+
+| Env / config | Default | Role |
+| --- | --- | --- |
+| `MOMENTUM_TOP_UP_ENABLED` | `false` | Allow additional entries on an existing ticker |
+| `MOMENTUM_TOP_UP_COOLDOWN_MS` | `60000` | Cooldown between top-up entries |
+| `MOMENTUM_TOP_UP_MIN_CYCLES_SINCE_OPEN` | `5` | Min scan cycles after first open before top-up |
+| `MOMENTUM_TOP_UP_MIN_MS_SINCE_FIRST_OPEN` | `300000` | Time-based top-up unlock |
+| `MOMENTUM_TOP_UP_MAX_MINUTES_TO_CLOSE` | `8` | Only top-up late in market life (`0` = off) |
+| `MOMENTUM_TOP_UP_MAX_COUNT` | `1` | Max additional entries per position |
+| `MOMENTUM_TOP_UP_EDGE_MULTIPLIER` | `1.5` | Tighten edge requirement for top-ups |
+| `MOMENTUM_TOP_UP_TREND_MULTIPLIER` | `1.3` | Tighten trend requirement for top-ups |
+| `MOMENTUM_TOP_UP_MIN_SPOT_VS_STRIKE_PCT` | `0.2` | Require spot to clear strike by this % in trade direction |
+| `MOMENTUM_HIGH_EDGE_DEFER_ENABLED` | `true` | Master switch for early-market high-edge deferral |
+| `MOMENTUM_HIGH_EDGE_DEFER_MIN_EDGE_PCT` | `20` | Edge floor to consider deferral |
+| `MOMENTUM_HIGH_EDGE_DEFER_MAX_MARKET_AGE_MINUTES` | `3` | Only defer during opening minutes |
+| `MOMENTUM_HIGH_EDGE_DEFER_MIN_SPREAD` | `0.04` | "Wide spread" threshold for deferral |
+| `MOMENTUM_HIGH_EDGE_DEFER_THIN_HISTORY_EXTRA` | `0` | Extra snapshots above `MOMENTUM_MIN_SNAPSHOTS` to still treat as thin |
+| `EXIT_EARLY_TP_ENABLED` | `false` | Enable early take-profit branch |
+| `EXIT_EARLY_TP_PRICE` | `0.95` | Bid level that can trigger early TP |
+| `EXIT_EARLY_TP_MIN_MINUTES_LEFT` | `8` | Do not early-TP too close to close |
+| `EXIT_EARLY_TP_MAX_SPOT_DISTANCE_PCT` | `0.03` | Require spot to be very near strike for early TP |
+| `EXIT_EARLY_CL_ENABLED` | `false` | Enable early cut-loss branch |
+| `EXIT_EARLY_CL_PRICE` | `0.05` | Bid level that can trigger early CL |
+| `EXIT_EARLY_CL_MIN_MINUTES_LEFT` | `8` | Do not early-CL too close to close |
 
 ---
 
