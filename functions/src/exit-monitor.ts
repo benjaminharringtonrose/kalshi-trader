@@ -76,6 +76,36 @@ export interface ExitResult {
 
 type ExitReason = "take_profit" | "stop_loss" | "reversal" | "trailing_stop" | "time_exit" | "hedge" | "early_take_profit" | "early_cut_loss";
 
+function allocatePnlAcrossTrades(
+  openTrades: TradeRecord[],
+  totalPnl: number,
+): Array<{ trade: TradeRecord; pnl: number }> {
+  if (openTrades.length === 0) return [];
+  if (openTrades.length === 1) {
+    return [{ trade: openTrades[0]!, pnl: totalPnl }];
+  }
+
+  const totalCost = openTrades.reduce((s, t) => s + t.totalCost, 0);
+  const out: Array<{ trade: TradeRecord; pnl: number }> = [];
+  let allocated = 0;
+
+  for (let i = 0; i < openTrades.length; i++) {
+    const trade = openTrades[i]!;
+    const isLast = i === openTrades.length - 1;
+    if (isLast) {
+      const remainder = Math.round((totalPnl - allocated) * 100) / 100;
+      out.push({ trade, pnl: remainder });
+      continue;
+    }
+    const share = totalCost > 0 ? trade.totalCost / totalCost : 1 / openTrades.length;
+    const tradePnl = Math.round(totalPnl * share * 100) / 100;
+    out.push({ trade, pnl: tradePnl });
+    allocated = Math.round((allocated + tradePnl) * 100) / 100;
+  }
+
+  return out;
+}
+
 function assetPrefix(ticker: string): string {
   const first = ticker.split("-")[0] ?? ticker;
   return first.replace(/\d+[Mm]$/, "") || first;
@@ -150,7 +180,10 @@ export async function checkExits(
       const peakRoi = Math.max(prevPeak ?? netProfitPct, netProfitPct);
       await savePeakRoi(pos.ticker, peakRoi);
 
-      const openTrade = trades.find((t) => t.ticker === pos.ticker && t.status === "open");
+      const openTradesForTicker = trades.filter(
+        (t) => t.ticker === pos.ticker && t.status === "open",
+      );
+      const openTrade = openTradesForTicker[0];
       let exitReason: ExitReason | null = null;
 
       const nearClose = isWithinCloseDeadline(openTrade?.marketCloseAt, closeDeadlineMin);
@@ -379,15 +412,19 @@ export async function checkExits(
       await deletePeakRoi(pos.ticker);
       await deletePosition(pos.ticker);
 
-      if (openTrade) {
-        await updateTrade(openTrade.id, {
-          status: "settled",
-          pnl: exitPnl,
-          settledAt: new Date().toISOString(),
-        });
-        openTrade.status = "settled";
-        openTrade.pnl = exitPnl;
-        openTrade.settledAt = new Date().toISOString();
+      if (openTradesForTicker.length > 0) {
+        const settledAt = new Date().toISOString();
+        const allocations = allocatePnlAcrossTrades(openTradesForTicker, exitPnl);
+        for (const { trade, pnl } of allocations) {
+          await updateTrade(trade.id, {
+            status: "settled",
+            pnl,
+            settledAt,
+          });
+          trade.status = "settled";
+          trade.pnl = pnl;
+          trade.settledAt = settledAt;
+        }
       }
 
       await riskManager.recordSettlement(exitPnl, pos.totalCost);
