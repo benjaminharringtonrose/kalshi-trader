@@ -434,10 +434,14 @@ export const custom: Strategy = {
       const spreadVal = impliedYesAsk + impliedNoAsk - 1.0;
       if (mc.maxSpread > 0 && spreadVal > mc.maxSpread) {
         skipped.spread++;
-        logBuyDeferral(ticker, "spread too wide", {
+        logBuyDeferral(
+          ticker,
+          `spread too wide (spread=${spreadVal.toFixed(4)} max=${mc.maxSpread.toFixed(4)})`,
+          {
           spread: spreadVal.toFixed(4),
           maxSpread: mc.maxSpread,
-        });
+          },
+        );
         continue;
       }
 

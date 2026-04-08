@@ -13,8 +13,10 @@ import {
   deleteAllActivityLogs,
   prunePriceHistoryToEasternToday,
   saveConfigOverrides,
+  addAlert,
   type RiskOverrides,
 } from "./firestore-persistence";
+import { v4 as uuidv4 } from "uuid";
 import { createLogger } from "./logger";
 import { config, applyPaperTradeOverride, applyRiskOverrides } from "./config";
 
@@ -175,6 +177,16 @@ export const commandHandler = onCall(
           throw new HttpsError("invalid-argument", "overrides required");
         await saveConfigOverrides(overrides);
         applyRiskOverrides(overrides);
+        const changedKeys = Object.keys(overrides);
+        await addAlert({
+          id: uuidv4(),
+          severity: "info",
+          message:
+            changedKeys.length > 0
+              ? `Config updated via dashboard: ${changedKeys.join(", ")}`
+              : "Config updated via dashboard",
+          timestamp: new Date().toISOString(),
+        });
         return { success: true, message: "Config overrides saved" };
       }
 
