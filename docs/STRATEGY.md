@@ -90,7 +90,7 @@ Each candidate with a valid two-sided orderbook enters the loop.
 | -------------------- | -------------------------------------------------- | --------- | -------------------- |
 | Missing book         | —                                                  | —         | `skipped.noBook`     |
 | Already open         | —                                                  | —         | `skipped.open`       |
-| Eligible for trading | `MIN_MINUTES_AFTER_OPEN`                           | `5`       | `skipped.ineligible` |
+| Eligible for trading | `MIN_MINUTES_AFTER_OPEN`                           | `0`       | `skipped.ineligible` |
 | Time-to-close        | `MIN_MINUTES_BEFORE_CLOSE`, `MAX_MINUTES_TO_CLOSE` | `3`, `15` | `skipped.ttc`        |
 | Loss cooldown        | `MOMENTUM_LOSS_COOLDOWN_MS`                        | `120000`  | `skipped.cooldown` — blocks re-entry **same asset prefix + same side** after a settled loss (opposite side allowed)   |
 | Spread               | `MOMENTUM_MAX_SPREAD`                              | `0.06`    | `skipped.spread`     |
@@ -115,6 +115,12 @@ Counter: `skipped.atrSkip`. Default multiple is `0` (disabled).
 - **`MOMENTUM_OPENING_SNIPE_ENABLED`**: if price history has exactly one snapshot, try **opening favorite** once.
 
 **Favorite path** (`tryFavorite`): requires `|impliedYesAsk − impliedNoAsk| >= MOMENTUM_OPENING_MIN_DOMINANCE`; side is the higher implied ask; trend strength for EV is `dominance / max(impliedYesAsk, impliedNoAsk)`.
+
+Current defaults:
+
+- `MOMENTUM_OPENING_SNIPE_ENABLED = true`
+- `MOMENTUM_OPENING_MIN_DOMINANCE = 0.05`
+- `MOMENTUM_ALWAYS_OPEN_FAVORITE = false`
 
 #### Top-up mode (add to an existing winner)
 
@@ -173,13 +179,22 @@ Counters: `evaluated` increments for candidates that reach the trend logic.
 
 | Gate                          | Config                                | Default | Counter                   |
 | ----------------------------- | ------------------------------------- | ------- | ------------------------- |
-| Enough history                | `MOMENTUM_MIN_SNAPSHOTS`              | `5`     | `skipped.noTrend`         |
+| Enough history                | `MOMENTUM_MIN_SNAPSHOTS`              | `4`     | `skipped.noTrend`         |
 | Displacement                  | `MOMENTUM_MIN_DISPLACEMENT`           | `0.01`  | `skipped.lowDisp`         |
 | Direction strength            | `MOMENTUM_MIN_TREND_STRENGTH`         | `0.6`   | `skipped.noDirection`     |
 | Displacement agrees with side | —                                     | —       | `skipped.dirDispMismatch` |
 | Spot vs Kalshi (optional)     | `MOMENTUM_SPOT_CONFIRMATION_REQUIRED` | `false` | `skipped.spotConfirm`     |
 
 Spot confirmation: when enabled and `spotMomentumPct ≠ 0`, require `sign(spotMomentum)` to match the chosen side (YES if momentum > 0, NO if < 0).
+
+Additional active entry filters in current momentum code:
+
+| Gate | Config | Default | Counter |
+| --- | --- | --- | --- |
+| RSI exhaustion (spot-only) | `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY` | `78` | `skipped.rsiExhaustion` |
+| Spot volume trend floor (spot-only) | `MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY` | `0.6` | `skipped.volumeDecline` |
+| EMA cross alignment (spot-only) | `MOMENTUM_EMA_CROSS_CONFIRM_ENABLED` | `true` | `skipped.emaCrossFail` |
+| Cheap-entry trend tightening | `MOMENTUM_CHEAP_ENTRY_MAX_IMPLIED_ASK`, `MOMENTUM_CHEAP_ENTRY_MIN_TREND_MULT` | `0.65`, `1.2` | `skipped.cheapEntryWeakTrend` |
 
 #### EV-based edge calculation
 
@@ -239,7 +254,7 @@ Minimum edge: `MOMENTUM_MIN_EDGE_PCT` (default 3). Failures increment `skipped.l
 | Check              | Config                                                             | Default        |
 | ------------------ | ------------------------------------------------------------------ | -------------- |
 | Buy price range    | `MOMENTUM_MIN_ENTRY_IMPLIED_ASK`, `MOMENTUM_MAX_ENTRY_IMPLIED_ASK` | `0.55`, `0.88` |
-| Counterparty depth | `MOMENTUM_MIN_COUNTERPARTY_DEPTH`                                  | `12`           |
+| Counterparty depth | `MOMENTUM_MIN_COUNTERPARTY_DEPTH`                                  | `8`            |
 | Spread             | `MOMENTUM_MAX_SPREAD`                                              | `0.06`         |
 
 Failures increment `skipped.buildFail`.
@@ -273,7 +288,7 @@ Risk checks (`risk.ts`): max open positions, capital limit, daily loss limit, pa
 
 ### 1.6 Diagnostics
 
-Each cycle logs: `Evaluated X/Y candidates → N signals` plus the `skipped` object (all counters above). Entry reasons on trades include trend stats and, when spot is used, `spot=… strike=…`; when Polymarket matched, a short `polyY=… kMid=…` tag.
+Each cycle logs: `Evaluated X/Y candidates → N signals` plus the `skipped` object (all counters above). Entry reasons on trades include trend stats and, when spot is used, `spot=… strike=…`; when Polymarket matched, a short `polyY=… kMid=…` tag. The strategy also emits per-candidate warning logs prefixed with `[BUY-DEFERRAL-REASON]` for common rejection paths (edge too low, spread too wide, top-up/time-window gates, high-edge defer, etc.).
 
 ---
 
