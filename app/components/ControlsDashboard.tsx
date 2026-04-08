@@ -660,7 +660,7 @@ export default function ControlsDashboard() {
   const [sendCommand, { isLoading }] = useSendCommandMutation();
 
   const [locked, setLocked] = useState(true);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [sectionsOpen, setSectionsOpen] = useState<Record<SectionKey, boolean>>(
     {
       cashLimits: false,
@@ -829,8 +829,12 @@ export default function ControlsDashboard() {
   const positionLimitsDirty = POSITION_LIMIT_KEYS.some(
     (k) => local[k] !== savedValues[k],
   );
-  const timeWindowsDirty = TIME_WINDOW_KEYS.some((k) => local[k] !== savedValues[k]);
-  const entryGuardsDirty = ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]);
+  const timeWindowsDirty = TIME_WINDOW_KEYS.some(
+    (k) => local[k] !== savedValues[k],
+  );
+  const entryGuardsDirty = ENTRY_GUARD_KEYS.some(
+    (k) => local[k] !== savedValues[k],
+  );
 
   const highEdgeDeferSectionDirty =
     local.highEdgeDeferEnabled !== savedValues.highEdgeDeferEnabled ||
