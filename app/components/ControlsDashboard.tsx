@@ -35,6 +35,7 @@ interface ControlDef {
     | "maxMinutesToClose"
     | "minStrikeDistancePct"
     | "maxSpread"
+    | "minDisplacement"
     | "topUpCooldownSec"
     | "topUpMinCyclesSinceOpen"
     | "topUpMinMinutesSinceFirstOpen"
@@ -166,6 +167,15 @@ const RISK_CONTROLS: ControlDef[] = [
     min: 0,
     max: 0.2,
     step: 0.005,
+    prefix: "",
+    decimals: 3,
+  },
+  {
+    key: "minDisplacement",
+    label: "Min Displacement",
+    min: 0,
+    max: 0.05,
+    step: 0.001,
     prefix: "",
     decimals: 3,
   },
@@ -653,6 +663,7 @@ export default function ControlsDashboard() {
     maxMinutesToClose: 15,
     minStrikeDistancePct: 0.15,
     maxSpread: 0.06,
+    minDisplacement: 0.005,
     topUpEnabled: false,
     topUpCooldownSec: 60,
     topUpMinCyclesSinceOpen: 5,
@@ -697,6 +708,7 @@ export default function ControlsDashboard() {
         maxMinutesToClose: cfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         maxSpread: cfg.maxSpread ?? 0.06,
+        minDisplacement: cfg.minDisplacement ?? 0.005,
         topUpEnabled: cfg.topUpEnabled ?? false,
         topUpCooldownSec: cfg.topUpCooldownSec ?? 60,
         topUpMinCyclesSinceOpen: cfg.topUpMinCyclesSinceOpen ?? 5,
@@ -747,6 +759,7 @@ export default function ControlsDashboard() {
         maxMinutesToClose: cfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         maxSpread: cfg.maxSpread ?? 0.06,
+        minDisplacement: cfg.minDisplacement ?? 0.005,
         topUpEnabled: cfg.topUpEnabled ?? false,
         topUpCooldownSec: cfg.topUpCooldownSec ?? 60,
         topUpMinCyclesSinceOpen: cfg.topUpMinCyclesSinceOpen ?? 5,
@@ -814,6 +827,7 @@ export default function ControlsDashboard() {
     local.maxMinutesToClose !== savedValues.maxMinutesToClose ||
     local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
     local.maxSpread !== savedValues.maxSpread ||
+    local.minDisplacement !== savedValues.minDisplacement ||
     riskSectionDirty ||
     highEdgeDeferSectionDirty ||
     topUpSectionDirty ||
@@ -853,6 +867,7 @@ export default function ControlsDashboard() {
         maxMinutesToClose: cfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         maxSpread: cfg.maxSpread ?? 0.06,
+        minDisplacement: cfg.minDisplacement ?? 0.005,
         topUpEnabled: cfg.topUpEnabled ?? false,
         topUpCooldownSec: cfg.topUpCooldownSec ?? 60,
         topUpMinCyclesSinceOpen: cfg.topUpMinCyclesSinceOpen ?? 5,

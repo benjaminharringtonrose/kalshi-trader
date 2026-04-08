@@ -371,7 +371,7 @@ function buildConfig(): Config {
       ),
       maxSpread: optionalNum("MOMENTUM_MAX_SPREAD", 0.06),
       depthWeight: optionalNum("MOMENTUM_DEPTH_WEIGHT", 0.05),
-      minDisplacement: optionalNum("MOMENTUM_MIN_DISPLACEMENT", 0.01),
+      minDisplacement: optionalNum("MOMENTUM_MIN_DISPLACEMENT", 0.005),
       probBoostPerStrength: optionalNum(
         "MOMENTUM_PROB_BOOST_PER_STRENGTH",
         0.15,
@@ -536,6 +536,7 @@ export function applyRiskOverrides(overrides: {
   maxMinutesToClose?: number;
   minStrikeDistancePct?: number;
   maxSpread?: number;
+  minDisplacement?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;
   topUpCooldownSec?: number;
@@ -589,6 +590,8 @@ export function applyRiskOverrides(overrides: {
     _config.momentum.minStrikeDistancePct = overrides.minStrikeDistancePct;
   if (overrides.maxSpread !== undefined)
     _config.momentum.maxSpread = overrides.maxSpread;
+  if (overrides.minDisplacement !== undefined)
+    _config.momentum.minDisplacement = overrides.minDisplacement;
   if (overrides.topUpEnabled !== undefined)
     _config.momentum.topUpEnabled = overrides.topUpEnabled;
   if (overrides.topUpMinSpotVsStrikePct !== undefined)
