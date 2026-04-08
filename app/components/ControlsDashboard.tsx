@@ -681,6 +681,10 @@ export default function ControlsDashboard() {
       }
     : local;
 
+  const topUpSectionDirty =
+    local.topUpEnabled !== savedValues.topUpEnabled ||
+    TOP_UP_CONTROLS.some((def) => local[def.key] !== savedValues[def.key]);
+
   const hasChanges =
     local.maxPositionSize !== savedValues.maxPositionSize ||
     local.maxOpenPositions !== savedValues.maxOpenPositions ||
@@ -693,8 +697,7 @@ export default function ControlsDashboard() {
     local.minMinutesBeforeClose !== savedValues.minMinutesBeforeClose ||
     local.maxMinutesToClose !== savedValues.maxMinutesToClose ||
     local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
-    local.topUpEnabled !== savedValues.topUpEnabled ||
-    local.topUpMinSpotVsStrikePct !== savedValues.topUpMinSpotVsStrikePct ||
+    topUpSectionDirty ||
     local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
     local.earlyTakeProfitPrice !== savedValues.earlyTakeProfitPrice ||
     local.earlyTakeProfitMinMinutesLeft !==
@@ -853,11 +856,7 @@ export default function ControlsDashboard() {
                     </View>
                   </View>
                   <View style={styles.sectionToggleRight}>
-                    {(local.topUpEnabled !== savedValues.topUpEnabled ||
-                      local.topUpMinSpotVsStrikePct !==
-                        savedValues.topUpMinSpotVsStrikePct) && (
-                      <View style={styles.dirtyDot} />
-                    )}
+                    {topUpSectionDirty && <View style={styles.dirtyDot} />}
                     <Pressable
                       style={[
                         styles.toggleTrack,
