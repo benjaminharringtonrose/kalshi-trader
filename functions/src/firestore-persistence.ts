@@ -111,6 +111,7 @@ export interface RiskOverrides {
   exitMonitorEnabled?: boolean;
   stopLossPct?: number;
   stopLossSpotProximityPct?: number;
+  cryptoEventPrefixes?: string[];
 }
 
 export async function loadConfigOverrides(): Promise<RiskOverrides> {

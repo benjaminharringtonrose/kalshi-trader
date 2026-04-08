@@ -569,6 +569,7 @@ async function writeStatusDocs(
     exitMonitorEnabled: config.exit.enabled,
     stopLossPct: config.exit.stopLossPct,
     stopLossSpotProximityPct: config.exit.stopLossSpotProximityPct,
+    cryptoEventPrefixes: [...config.markets.cryptoEventPrefixes],
   });
 
   await saveSignalsAndScanned(signals, scannedMarkets);

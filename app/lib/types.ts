@@ -45,6 +45,8 @@ export interface RuntimeConfig {
   exitMonitorEnabled: boolean;
   stopLossPct: number;
   stopLossSpotProximityPct: number;
+  /** Crypto series/event prefixes included when fetching markets (optional until next engine write). */
+  cryptoEventPrefixes?: string[];
 }
 
 export interface BotStatus {

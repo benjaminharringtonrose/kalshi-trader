@@ -43,6 +43,7 @@ interface CommandPayload {
     exitMonitorEnabled?: boolean;
     stopLossPct?: number;
     stopLossSpotProximityPct?: number;
+    cryptoEventPrefixes?: string[];
   };
 }
 

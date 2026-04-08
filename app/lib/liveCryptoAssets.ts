@@ -1,0 +1,21 @@
+/**
+ * Single source for “live prices” tickers and Kalshi scan prefixes.
+ * Edit this list to add/remove markets (dashboard scan toggles follow it).
+ */
+export const LIVE_CRYPTO_ASSETS = [
+  { coinbaseId: "BTC-USD", symbol: "BTC", kalshiPrefix: "KXBTC", label: "Bitcoin" },
+  { coinbaseId: "ETH-USD", symbol: "ETH", kalshiPrefix: "KXETH", label: "Ethereum" },
+  { coinbaseId: "SOL-USD", symbol: "SOL", kalshiPrefix: "KXSOL", label: "Solana" },
+  { coinbaseId: "XRP-USD", symbol: "XRP", kalshiPrefix: "KXXRP", label: "XRP" },
+  { coinbaseId: "DOGE-USD", symbol: "DOGE", kalshiPrefix: "KXDOGE", label: "Dogecoin" },
+  { coinbaseId: "BNB-USD", symbol: "BNB", kalshiPrefix: "KXBNB", label: "BNB" },
+] as const;
+
+/** For `CryptoPrices` cards (Coinbase websocket + display symbol). */
+export const LIVE_PRICE_PRODUCTS: { id: string; symbol: string }[] =
+  LIVE_CRYPTO_ASSETS.map((a) => ({ id: a.coinbaseId, symbol: a.symbol }));
+
+/** Coinbase ticker channel product ids (websocket subscribe list). */
+export const LIVE_COINBASE_PRODUCT_IDS: string[] = LIVE_CRYPTO_ASSETS.map(
+  (a) => a.coinbaseId,
+);

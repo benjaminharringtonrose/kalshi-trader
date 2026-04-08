@@ -3,16 +3,9 @@ import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import type { TickerData } from "../store/cryptoPricesSlice";
+import { LIVE_PRICE_PRODUCTS } from "../lib/liveCryptoAssets";
 
-const PRODUCTS: { id: string; symbol: string }[] = [
-  { id: "BTC-USD", symbol: "BTC" },
-  { id: "ETH-USD", symbol: "ETH" },
-  { id: "SOL-USD", symbol: "SOL" },
-  { id: "XRP-USD", symbol: "XRP" },
-  { id: "DOGE-USD", symbol: "DOGE" },
-  { id: "BNB-USD", symbol: "BNB" },
-  { id: "HYPE-USD", symbol: "HYPE" },
-];
+const PRODUCTS = LIVE_PRICE_PRODUCTS;
 
 const SIX_DECIMAL_SYMBOLS = new Set(["XRP", "DOGE"]);
 

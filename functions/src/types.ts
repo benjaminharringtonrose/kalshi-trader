@@ -45,6 +45,7 @@ export interface RuntimeConfig {
   exitMonitorEnabled: boolean;
   stopLossPct: number;
   stopLossSpotProximityPct: number;
+  cryptoEventPrefixes?: string[];
 }
 
 export interface BotStatus {

@@ -1,3 +1,5 @@
+import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "./crypto-scan-prefixes";
+
 function requireEnv(key: string): string {
   const val = process.env[key];
   if (!val) {
@@ -439,25 +441,10 @@ function buildConfig(): Config {
         "CRYPTO_EXCLUDE_EVENT_PREFIXES",
         ["KXSOLAR"],
       ),
-      cryptoEventPrefixes: optionalCommaList("CRYPTO_EVENT_PREFIXES", [
-        "KXBTC",
-        "KXETH",
-        "KXSOL",
-        "KXXRP",
-        "KXBNB",
-        "KXHYPE",
-        "KXDOGE",
-        "KXLTC",
-        "KXBCH",
-        "KXADA",
-        "KXLINK",
-        "KXCRYPTO",
-        "KXAVAX",
-        "KXDOT",
-        "KXSHIB",
-        "KXTON",
-        "KXTRX",
-      ]),
+      cryptoEventPrefixes: optionalCommaList(
+        "CRYPTO_EVENT_PREFIXES",
+        [...DEFAULT_CRYPTO_EVENT_PREFIXES],
+      ),
       cryptoUseSeriesMarketFetch: optionalBool(
         "CRYPTO_USE_SERIES_MARKET_FETCH",
         true,
@@ -511,6 +498,8 @@ export function applyRiskOverrides(overrides: {
   exitMonitorEnabled?: boolean;
   stopLossPct?: number;
   stopLossSpotProximityPct?: number;
+  /** When set, replaces active crypto event/series prefixes for scanning. */
+  cryptoEventPrefixes?: string[];
 }): void {
   if (!_config) _config = buildConfig();
   if (overrides.maxPositionSize !== undefined)
@@ -584,6 +573,8 @@ export function applyRiskOverrides(overrides: {
   if (overrides.stopLossSpotProximityPct !== undefined)
     _config.exit.stopLossSpotProximityPct =
       overrides.stopLossSpotProximityPct;
+  if (overrides.cryptoEventPrefixes !== undefined)
+    _config.markets.cryptoEventPrefixes = [...overrides.cryptoEventPrefixes];
 }
 
 export function applyPaperTradeOverride(override: boolean | undefined): void {

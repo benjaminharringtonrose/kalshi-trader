@@ -14,6 +14,12 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import { useSendCommandMutation } from "../store/commandsApi";
+import {
+  SCAN_MARKET_ROWS,
+  DEFAULT_CRYPTO_EVENT_PREFIXES,
+  normalizeCryptoPrefixes,
+  cryptoPrefixesEqual,
+} from "../lib/scanMarkets";
 
 interface ControlDef {
   key:
@@ -525,7 +531,13 @@ function ControlRow({
   );
 }
 
-type SectionKey = "risk" | "topUp" | "stopLoss" | "earlyTp" | "earlyCl";
+type SectionKey =
+  | "risk"
+  | "scanMarkets"
+  | "topUp"
+  | "stopLoss"
+  | "earlyTp"
+  | "earlyCl";
 
 function SectionFoldHeader({
   title,
@@ -563,6 +575,7 @@ export default function ControlsDashboard() {
   const [sectionsOpen, setSectionsOpen] = useState<Record<SectionKey, boolean>>(
     {
       risk: false,
+      scanMarkets: false,
       topUp: false,
       stopLoss: false,
       earlyTp: false,
@@ -603,6 +616,7 @@ export default function ControlsDashboard() {
     exitMonitorEnabled: true,
     stopLossPct: 18,
     stopLossSpotProximityPct: 0.5,
+    cryptoEventPrefixes: [...DEFAULT_CRYPTO_EVENT_PREFIXES],
   });
 
   const [userEdited, setUserEdited] = useState(false);
@@ -641,6 +655,11 @@ export default function ControlsDashboard() {
         exitMonitorEnabled: cfg.exitMonitorEnabled ?? true,
         stopLossPct: cfg.stopLossPct ?? 18,
         stopLossSpotProximityPct: cfg.stopLossSpotProximityPct ?? 0.5,
+        cryptoEventPrefixes: normalizeCryptoPrefixes(
+          cfg.cryptoEventPrefixes?.length
+            ? cfg.cryptoEventPrefixes
+            : DEFAULT_CRYPTO_EVENT_PREFIXES,
+        ),
       });
     }
   }, [cfg, userEdited]);
@@ -678,12 +697,22 @@ export default function ControlsDashboard() {
         exitMonitorEnabled: cfg.exitMonitorEnabled ?? true,
         stopLossPct: cfg.stopLossPct ?? 18,
         stopLossSpotProximityPct: cfg.stopLossSpotProximityPct ?? 0.5,
+        cryptoEventPrefixes: normalizeCryptoPrefixes(
+          cfg.cryptoEventPrefixes?.length
+            ? cfg.cryptoEventPrefixes
+            : DEFAULT_CRYPTO_EVENT_PREFIXES,
+        ),
       }
     : local;
 
   const topUpSectionDirty =
     local.topUpEnabled !== savedValues.topUpEnabled ||
     TOP_UP_CONTROLS.some((def) => local[def.key] !== savedValues[def.key]);
+
+  const scanMarketsDirty = !cryptoPrefixesEqual(
+    local.cryptoEventPrefixes,
+    savedValues.cryptoEventPrefixes,
+  );
 
   const hasChanges =
     local.maxPositionSize !== savedValues.maxPositionSize ||
@@ -710,7 +739,8 @@ export default function ControlsDashboard() {
       savedValues.earlyCutLossMinMinutesLeft ||
     local.exitMonitorEnabled !== savedValues.exitMonitorEnabled ||
     local.stopLossPct !== savedValues.stopLossPct ||
-    local.stopLossSpotProximityPct !== savedValues.stopLossSpotProximityPct;
+    local.stopLossSpotProximityPct !== savedValues.stopLossSpotProximityPct ||
+    scanMarketsDirty;
 
   const handleSave = async () => {
     await sendCommand({ command: "update_config", overrides: { ...local } });
@@ -752,6 +782,11 @@ export default function ControlsDashboard() {
         exitMonitorEnabled: cfg.exitMonitorEnabled ?? true,
         stopLossPct: cfg.stopLossPct ?? 18,
         stopLossSpotProximityPct: cfg.stopLossSpotProximityPct ?? 0.5,
+        cryptoEventPrefixes: normalizeCryptoPrefixes(
+          cfg.cryptoEventPrefixes?.length
+            ? cfg.cryptoEventPrefixes
+            : DEFAULT_CRYPTO_EVENT_PREFIXES,
+        ),
       });
     }
     setUserEdited(false);
@@ -823,6 +858,73 @@ export default function ControlsDashboard() {
                   disabled={locked}
                 />
               ))}
+          </View>
+
+          <View style={styles.groupCard}>
+            <View style={styles.scanMarketsFoldRow}>
+              <View style={styles.scanMarketsFoldTitle}>
+                <SectionFoldHeader
+                  title="SCAN MARKETS"
+                  expanded={sectionsOpen.scanMarkets}
+                  onToggle={() => toggleSection("scanMarkets")}
+                />
+              </View>
+              {sectionsOpen.scanMarkets && scanMarketsDirty && (
+                <View style={styles.dirtyDot} />
+              )}
+            </View>
+            {sectionsOpen.scanMarkets && (
+              <Text style={styles.scanMarketsHint}>
+                Crypto series included when fetching open markets. Uncheck to
+                skip an asset entirely.
+              </Text>
+            )}
+            {sectionsOpen.scanMarkets &&
+              SCAN_MARKET_ROWS.map(({ prefix, label }) => {
+                const on = local.cryptoEventPrefixes.includes(prefix);
+                const savedOn = savedValues.cryptoEventPrefixes.includes(prefix);
+                return (
+                  <View key={prefix} style={styles.scanMarketRow}>
+                    <View style={styles.scanMarketLabelCol}>
+                      <Text style={styles.scanMarketLabel}>{label}</Text>
+                      <Text style={styles.scanMarketPrefix}>{prefix}</Text>
+                    </View>
+                    <View style={styles.sectionToggleRight}>
+                      {on !== savedOn && <View style={styles.dirtyDot} />}
+                      <Pressable
+                        style={[
+                          styles.toggleTrack,
+                          styles.toggleTrackSmall,
+                          on && styles.toggleTrackOn,
+                          locked && { opacity: 0.45 },
+                        ]}
+                        onPress={() => {
+                          if (locked) return;
+                          setUserEdited(true);
+                          setLocal((prev) => {
+                            const next = new Set(prev.cryptoEventPrefixes);
+                            if (next.has(prefix)) next.delete(prefix);
+                            else next.add(prefix);
+                            return {
+                              ...prev,
+                              cryptoEventPrefixes: normalizeCryptoPrefixes(next),
+                            };
+                          });
+                        }}
+                        disabled={locked}
+                      >
+                        <View
+                          style={[
+                            styles.toggleThumb,
+                            styles.toggleThumbSmall,
+                            on && styles.toggleThumbSmallOn,
+                          ]}
+                        />
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              })}
           </View>
 
           <View style={styles.groupCard}>
@@ -1223,6 +1325,47 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     marginTop: 10,
+  },
+  scanMarketsFoldRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  scanMarketsFoldTitle: {
+    flex: 1,
+    minWidth: 0,
+  },
+  scanMarketsHint: {
+    color: "#6b7280",
+    fontSize: 8,
+    fontFamily: "monospace",
+    marginBottom: 8,
+    lineHeight: 12,
+  },
+  scanMarketRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "#1f2937",
+  },
+  scanMarketLabelCol: {
+    flex: 1,
+    marginRight: 8,
+  },
+  scanMarketLabel: {
+    color: "#d1d5db",
+    fontSize: 10,
+    fontFamily: "monospace",
+    fontWeight: "600",
+  },
+  scanMarketPrefix: {
+    color: "#6b7280",
+    fontSize: 8,
+    fontFamily: "monospace",
+    marginTop: 1,
   },
   sectionFoldHeader: {
     flexDirection: "row",

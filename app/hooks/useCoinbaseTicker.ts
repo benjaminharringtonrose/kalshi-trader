@@ -1,18 +1,9 @@
 import { useEffect, useRef } from "react";
 import { useDispatch } from "react-redux";
 import { updateTicker, setConnected } from "../store/cryptoPricesSlice";
+import { LIVE_COINBASE_PRODUCT_IDS } from "../lib/liveCryptoAssets";
 
 const WS_URL = "wss://ws-feed.exchange.coinbase.com";
-
-const PRODUCT_IDS = [
-  "BTC-USD",
-  "ETH-USD",
-  "SOL-USD",
-  "XRP-USD",
-  "DOGE-USD",
-  "BNB-USD",
-  "HYPE-USD",
-];
 
 const MAX_RECONNECT_MS = 30_000;
 
@@ -38,7 +29,7 @@ export function useCoinbaseTicker() {
         ws.send(
           JSON.stringify({
             type: "subscribe",
-            product_ids: PRODUCT_IDS,
+            product_ids: LIVE_COINBASE_PRODUCT_IDS,
             channels: ["ticker"],
           }),
         );

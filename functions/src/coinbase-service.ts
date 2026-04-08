@@ -31,6 +31,7 @@ export const KALSHI_PREFIX_TO_COINBASE: Record<string, string> = {
   KXDOT: "DOT-USD",
   KXSHIB: "SHIB-USD",
   KXBNB: "BNB-USD",
+  KXHYPE: "HYPE-USD",
   KXTON: "TON-USD",
   KXTRX: "TRX-USD",
   KXBCH: "BCH-USD",
