@@ -262,8 +262,8 @@ function buildConfig(): Config {
     risk: {
       maxPositionSize: optionalNum("MAX_POSITION_SIZE", 50),
       maxOpenPositions: optionalNum("MAX_OPEN_POSITIONS", 7),
-      dailyLossLimit: optionalNum("DAILY_LOSS_LIMIT", 10_000),
-      totalCapitalLimit: optionalNum("TOTAL_CAPITAL_LIMIT", 10_000),
+      dailyLossLimit: optionalNum("DAILY_LOSS_LIMIT", 500),
+      totalCapitalLimit: optionalNum("TOTAL_CAPITAL_LIMIT", 250),
     },
 
     signal: {
@@ -275,11 +275,11 @@ function buildConfig(): Config {
       minCloseHours: optionalNum("MIN_CLOSE_HOURS", 24),
       shortTermOnly: optionalBool("SHORT_TERM_ONLY", true),
       shortTermMaxCloseHours: optionalNum("SHORT_TERM_MAX_CLOSE_HOURS", 12),
-      shortTermMinCloseMinutes: optionalNum("SHORT_TERM_MIN_CLOSE_MINUTES", 5),
+      shortTermMinCloseMinutes: optionalNum("SHORT_TERM_MIN_CLOSE_MINUTES", 1),
       minMinutesAfterOpen: optionalNum("MIN_MINUTES_AFTER_OPEN", 0),
       coinFlipMaxMidDeviation: optionalNum("COIN_FLIP_MAX_MID_DEVIATION", 0),
-      minMinutesBeforeClose: optionalNum("MIN_MINUTES_BEFORE_CLOSE", 2), // changed from 7 to 2
-      maxMinutesToClose: optionalNum("MAX_MINUTES_TO_CLOSE", 15),
+      minMinutesBeforeClose: optionalNum("MIN_MINUTES_BEFORE_CLOSE", 1),
+      maxMinutesToClose: optionalNum("MAX_MINUTES_TO_CLOSE", 16),
       minLegImpliedAsk: optionalNum("MIN_LEG_IMPLIED_ASK", 0.55),
     },
 
@@ -319,7 +319,7 @@ function buildConfig(): Config {
       hedgeEnabled: optionalBool("EXIT_HEDGE_ENABLED", true),
       hedgeMaxMinutesToClose: optionalNum("EXIT_HEDGE_MAX_MINUTES_TO_CLOSE", 5),
       hedgeSizeMultiplier: optionalNum("EXIT_HEDGE_SIZE_MULTIPLIER", 1.5),
-      earlyTakeProfitEnabled: optionalBool("EXIT_EARLY_TP_ENABLED", false),
+      earlyTakeProfitEnabled: optionalBool("EXIT_EARLY_TP_ENABLED", true),
       earlyTakeProfitPrice: optionalNum("EXIT_EARLY_TP_PRICE", 0.95),
       earlyTakeProfitMinMinutesLeft: optionalNum(
         "EXIT_EARLY_TP_MIN_MINUTES_LEFT",
@@ -330,10 +330,10 @@ function buildConfig(): Config {
         0.03,
       ),
       earlyCutLossEnabled: optionalBool("EXIT_EARLY_CL_ENABLED", false),
-      earlyCutLossPrice: optionalNum("EXIT_EARLY_CL_PRICE", 0.05),
+      earlyCutLossPrice: optionalNum("EXIT_EARLY_CL_PRICE", 0.09),
       earlyCutLossMinMinutesLeft: optionalNum(
         "EXIT_EARLY_CL_MIN_MINUTES_LEFT",
-        8,
+        9,
       ),
     },
 
@@ -380,7 +380,7 @@ function buildConfig(): Config {
       lossCooldownMs: optionalNum("MOMENTUM_LOSS_COOLDOWN_MS", 120_000),
       minStrikeDistancePct: optionalNum(
         "MOMENTUM_MIN_STRIKE_DISTANCE_PCT",
-        0.15,
+        0.2,
       ),
       spotDistanceWeight: optionalNum("MOMENTUM_SPOT_DISTANCE_WEIGHT", 0.1),
       spotMomentumWeight: optionalNum("MOMENTUM_SPOT_MOMENTUM_WEIGHT", 0.05),
@@ -410,29 +410,29 @@ function buildConfig(): Config {
         "MOMENTUM_POLY_CONFIRMATION_REQUIRED",
         false,
       ),
-      topUpEnabled: optionalBool("MOMENTUM_TOP_UP_ENABLED", false),
+      topUpEnabled: optionalBool("MOMENTUM_TOP_UP_ENABLED", true),
       topUpCooldownMs: optionalNum("MOMENTUM_TOP_UP_COOLDOWN_MS", 60_000),
       topUpMinCyclesSinceOpen: optionalNum(
         "MOMENTUM_TOP_UP_MIN_CYCLES_SINCE_OPEN",
-        5,
+        3,
       ),
       topUpMinMsSinceFirstOpen: optionalNum(
         "MOMENTUM_TOP_UP_MIN_MS_SINCE_FIRST_OPEN",
         300_000,
       ),
       topUpMaxCount: optionalNum("MOMENTUM_TOP_UP_MAX_COUNT", 1),
-      topUpEdgeMultiplier: optionalNum("MOMENTUM_TOP_UP_EDGE_MULTIPLIER", 1.5),
+      topUpEdgeMultiplier: optionalNum("MOMENTUM_TOP_UP_EDGE_MULTIPLIER", 1.3),
       topUpTrendMultiplier: optionalNum(
         "MOMENTUM_TOP_UP_TREND_MULTIPLIER",
-        1.3,
+        1.5,
       ),
       topUpMaxMinutesToClose: optionalNum(
         "MOMENTUM_TOP_UP_MAX_MINUTES_TO_CLOSE",
-        8,
+        10,
       ),
       topUpMinSpotVsStrikePct: optionalNum(
         "MOMENTUM_TOP_UP_MIN_SPOT_VS_STRIKE_PCT",
-        0.2,
+        0.15,
       ),
       highEdgeDeferMinEdgePct: optionalNum(
         "MOMENTUM_HIGH_EDGE_DEFER_MIN_EDGE_PCT",
@@ -440,7 +440,7 @@ function buildConfig(): Config {
       ),
       highEdgeDeferMaxMarketAgeMinutes: optionalNum(
         "MOMENTUM_HIGH_EDGE_DEFER_MAX_MARKET_AGE_MINUTES",
-        3,
+        1,
       ),
       highEdgeDeferMinSpread: optionalNum(
         "MOMENTUM_HIGH_EDGE_DEFER_MIN_SPREAD",
@@ -495,10 +495,12 @@ function buildConfig(): Config {
         "CRYPTO_EXCLUDE_EVENT_PREFIXES",
         ["KXSOLAR"],
       ),
-      cryptoEventPrefixes: optionalCommaList(
-        "CRYPTO_EVENT_PREFIXES",
-        [...DEFAULT_CRYPTO_EVENT_PREFIXES],
-      ),
+      cryptoEventPrefixes: optionalCommaList("CRYPTO_EVENT_PREFIXES", [
+        "KXBTC",
+        "KXSOL",
+        "KXXRP",
+        "KXBNB",
+      ]),
       cryptoUseSeriesMarketFetch: optionalBool(
         "CRYPTO_USE_SERIES_MARKET_FETCH",
         true,
@@ -574,7 +576,8 @@ export function applyRiskOverrides(overrides: {
   if (overrides.shortTermMaxCloseHours !== undefined)
     _config.signal.shortTermMaxCloseHours = overrides.shortTermMaxCloseHours;
   if (overrides.shortTermMinCloseMinutes !== undefined)
-    _config.signal.shortTermMinCloseMinutes = overrides.shortTermMinCloseMinutes;
+    _config.signal.shortTermMinCloseMinutes =
+      overrides.shortTermMinCloseMinutes;
   if (overrides.minMinutesAfterOpen !== undefined)
     _config.signal.minMinutesAfterOpen = overrides.minMinutesAfterOpen;
   if (overrides.minMinutesBeforeClose !== undefined)
@@ -606,8 +609,7 @@ export function applyRiskOverrides(overrides: {
   if (overrides.topUpTrendMultiplier !== undefined)
     _config.momentum.topUpTrendMultiplier = overrides.topUpTrendMultiplier;
   if (overrides.topUpMaxMinutesToClose !== undefined)
-    _config.momentum.topUpMaxMinutesToClose =
-      overrides.topUpMaxMinutesToClose;
+    _config.momentum.topUpMaxMinutesToClose = overrides.topUpMaxMinutesToClose;
   if (overrides.earlyTakeProfitEnabled !== undefined)
     _config.exit.earlyTakeProfitEnabled = overrides.earlyTakeProfitEnabled;
   if (overrides.earlyTakeProfitPrice !== undefined)
@@ -630,8 +632,7 @@ export function applyRiskOverrides(overrides: {
   if (overrides.stopLossPct !== undefined)
     _config.exit.stopLossPct = overrides.stopLossPct;
   if (overrides.stopLossSpotProximityPct !== undefined)
-    _config.exit.stopLossSpotProximityPct =
-      overrides.stopLossSpotProximityPct;
+    _config.exit.stopLossSpotProximityPct = overrides.stopLossSpotProximityPct;
   if (overrides.cryptoEventPrefixes !== undefined)
     _config.markets.cryptoEventPrefixes = [...overrides.cryptoEventPrefixes];
   if (overrides.highEdgeDeferEnabled !== undefined)
