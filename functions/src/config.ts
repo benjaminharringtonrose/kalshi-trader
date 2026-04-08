@@ -494,6 +494,13 @@ export function applyRiskOverrides(overrides: {
   minStrikeDistancePct?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;
+  topUpCooldownSec?: number;
+  topUpMinCyclesSinceOpen?: number;
+  topUpMinMinutesSinceFirstOpen?: number;
+  topUpMaxCount?: number;
+  topUpEdgeMultiplier?: number;
+  topUpTrendMultiplier?: number;
+  topUpMaxMinutesToClose?: number;
   earlyTakeProfitEnabled?: boolean;
   earlyTakeProfitPrice?: number;
   earlyTakeProfitMinMinutesLeft?: number;
@@ -533,6 +540,26 @@ export function applyRiskOverrides(overrides: {
   if (overrides.topUpMinSpotVsStrikePct !== undefined)
     _config.momentum.topUpMinSpotVsStrikePct =
       overrides.topUpMinSpotVsStrikePct;
+  if (overrides.topUpCooldownSec !== undefined)
+    _config.momentum.topUpCooldownMs = Math.round(
+      overrides.topUpCooldownSec * 1000,
+    );
+  if (overrides.topUpMinCyclesSinceOpen !== undefined)
+    _config.momentum.topUpMinCyclesSinceOpen =
+      overrides.topUpMinCyclesSinceOpen;
+  if (overrides.topUpMinMinutesSinceFirstOpen !== undefined)
+    _config.momentum.topUpMinMsSinceFirstOpen = Math.round(
+      overrides.topUpMinMinutesSinceFirstOpen * 60_000,
+    );
+  if (overrides.topUpMaxCount !== undefined)
+    _config.momentum.topUpMaxCount = overrides.topUpMaxCount;
+  if (overrides.topUpEdgeMultiplier !== undefined)
+    _config.momentum.topUpEdgeMultiplier = overrides.topUpEdgeMultiplier;
+  if (overrides.topUpTrendMultiplier !== undefined)
+    _config.momentum.topUpTrendMultiplier = overrides.topUpTrendMultiplier;
+  if (overrides.topUpMaxMinutesToClose !== undefined)
+    _config.momentum.topUpMaxMinutesToClose =
+      overrides.topUpMaxMinutesToClose;
   if (overrides.earlyTakeProfitEnabled !== undefined)
     _config.exit.earlyTakeProfitEnabled = overrides.earlyTakeProfitEnabled;
   if (overrides.earlyTakeProfitPrice !== undefined)

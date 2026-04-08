@@ -92,6 +92,15 @@ export interface RiskOverrides {
   minStrikeDistancePct?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;
+  /** UI: seconds; engine uses ms */
+  topUpCooldownSec?: number;
+  topUpMinCyclesSinceOpen?: number;
+  /** UI: minutes; engine uses ms */
+  topUpMinMinutesSinceFirstOpen?: number;
+  topUpMaxCount?: number;
+  topUpEdgeMultiplier?: number;
+  topUpTrendMultiplier?: number;
+  topUpMaxMinutesToClose?: number;
   earlyTakeProfitEnabled?: boolean;
   earlyTakeProfitPrice?: number;
   earlyTakeProfitMinMinutesLeft?: number;

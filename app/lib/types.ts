@@ -28,6 +28,13 @@ export interface RuntimeConfig {
   minStrikeDistancePct: number;
   topUpEnabled: boolean;
   topUpMinSpotVsStrikePct: number;
+  topUpCooldownSec: number;
+  topUpMinCyclesSinceOpen: number;
+  topUpMinMinutesSinceFirstOpen: number;
+  topUpMaxCount: number;
+  topUpEdgeMultiplier: number;
+  topUpTrendMultiplier: number;
+  topUpMaxMinutesToClose: number;
   earlyTakeProfitEnabled: boolean;
   earlyTakeProfitPrice: number;
   earlyTakeProfitMinMinutesLeft: number;

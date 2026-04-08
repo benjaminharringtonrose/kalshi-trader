@@ -28,6 +28,13 @@ interface ControlDef {
     | "minMinutesBeforeClose"
     | "maxMinutesToClose"
     | "minStrikeDistancePct"
+    | "topUpCooldownSec"
+    | "topUpMinCyclesSinceOpen"
+    | "topUpMinMinutesSinceFirstOpen"
+    | "topUpMaxMinutesToClose"
+    | "topUpMaxCount"
+    | "topUpEdgeMultiplier"
+    | "topUpTrendMultiplier"
     | "topUpMinSpotVsStrikePct"
     | "earlyTakeProfitPrice"
     | "earlyTakeProfitMinMinutesLeft"
@@ -198,6 +205,69 @@ const STOP_LOSS_CONTROLS: ControlDef[] = [
 ];
 
 const TOP_UP_CONTROLS: ControlDef[] = [
+  {
+    key: "topUpCooldownSec",
+    label: "Cooldown Between Top-Ups",
+    min: 0,
+    max: 600,
+    step: 5,
+    prefix: "",
+    suffix: " s",
+  },
+  {
+    key: "topUpMinCyclesSinceOpen",
+    label: "Min Cycles Since Open",
+    min: 0,
+    max: 50,
+    step: 1,
+    prefix: "",
+  },
+  {
+    key: "topUpMinMinutesSinceFirstOpen",
+    label: "Min Minutes Since First Open",
+    min: 0,
+    max: 60,
+    step: 1,
+    prefix: "",
+    suffix: " min",
+  },
+  {
+    key: "topUpMaxMinutesToClose",
+    label: "Top-Up Only Within (min to close)",
+    min: 0,
+    max: 30,
+    step: 1,
+    prefix: "",
+    suffix: " min",
+  },
+  {
+    key: "topUpMaxCount",
+    label: "Max Top-Ups / Position",
+    min: 0,
+    max: 10,
+    step: 1,
+    prefix: "",
+  },
+  {
+    key: "topUpEdgeMultiplier",
+    label: "Edge Multiplier",
+    min: 1,
+    max: 3,
+    step: 0.05,
+    prefix: "",
+    suffix: "×",
+    decimals: 2,
+  },
+  {
+    key: "topUpTrendMultiplier",
+    label: "Trend Multiplier",
+    min: 1,
+    max: 3,
+    step: 0.05,
+    prefix: "",
+    suffix: "×",
+    decimals: 2,
+  },
   {
     key: "topUpMinSpotVsStrikePct",
     label: "Min % From Strike",
@@ -515,6 +585,13 @@ export default function ControlsDashboard() {
     maxMinutesToClose: 15,
     minStrikeDistancePct: 0.15,
     topUpEnabled: false,
+    topUpCooldownSec: 60,
+    topUpMinCyclesSinceOpen: 5,
+    topUpMinMinutesSinceFirstOpen: 5,
+    topUpMaxMinutesToClose: 8,
+    topUpMaxCount: 1,
+    topUpEdgeMultiplier: 1.5,
+    topUpTrendMultiplier: 1.3,
     topUpMinSpotVsStrikePct: 0.2,
     earlyTakeProfitEnabled: false,
     earlyTakeProfitPrice: 0.95,
@@ -545,6 +622,13 @@ export default function ControlsDashboard() {
         maxMinutesToClose: cfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         topUpEnabled: cfg.topUpEnabled ?? false,
+        topUpCooldownSec: cfg.topUpCooldownSec ?? 60,
+        topUpMinCyclesSinceOpen: cfg.topUpMinCyclesSinceOpen ?? 5,
+        topUpMinMinutesSinceFirstOpen: cfg.topUpMinMinutesSinceFirstOpen ?? 5,
+        topUpMaxMinutesToClose: cfg.topUpMaxMinutesToClose ?? 8,
+        topUpMaxCount: cfg.topUpMaxCount ?? 1,
+        topUpEdgeMultiplier: cfg.topUpEdgeMultiplier ?? 1.5,
+        topUpTrendMultiplier: cfg.topUpTrendMultiplier ?? 1.3,
         topUpMinSpotVsStrikePct: cfg.topUpMinSpotVsStrikePct ?? 0.2,
         earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
         earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
@@ -575,6 +659,13 @@ export default function ControlsDashboard() {
         maxMinutesToClose: cfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         topUpEnabled: cfg.topUpEnabled ?? false,
+        topUpCooldownSec: cfg.topUpCooldownSec ?? 60,
+        topUpMinCyclesSinceOpen: cfg.topUpMinCyclesSinceOpen ?? 5,
+        topUpMinMinutesSinceFirstOpen: cfg.topUpMinMinutesSinceFirstOpen ?? 5,
+        topUpMaxMinutesToClose: cfg.topUpMaxMinutesToClose ?? 8,
+        topUpMaxCount: cfg.topUpMaxCount ?? 1,
+        topUpEdgeMultiplier: cfg.topUpEdgeMultiplier ?? 1.5,
+        topUpTrendMultiplier: cfg.topUpTrendMultiplier ?? 1.3,
         topUpMinSpotVsStrikePct: cfg.topUpMinSpotVsStrikePct ?? 0.2,
         earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
         earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
@@ -639,6 +730,13 @@ export default function ControlsDashboard() {
         maxMinutesToClose: cfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
         topUpEnabled: cfg.topUpEnabled ?? false,
+        topUpCooldownSec: cfg.topUpCooldownSec ?? 60,
+        topUpMinCyclesSinceOpen: cfg.topUpMinCyclesSinceOpen ?? 5,
+        topUpMinMinutesSinceFirstOpen: cfg.topUpMinMinutesSinceFirstOpen ?? 5,
+        topUpMaxMinutesToClose: cfg.topUpMaxMinutesToClose ?? 8,
+        topUpMaxCount: cfg.topUpMaxCount ?? 1,
+        topUpEdgeMultiplier: cfg.topUpEdgeMultiplier ?? 1.5,
+        topUpTrendMultiplier: cfg.topUpTrendMultiplier ?? 1.3,
         topUpMinSpotVsStrikePct: cfg.topUpMinSpotVsStrikePct ?? 0.2,
         earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
         earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
