@@ -23,6 +23,7 @@ import {
   kalshiSidePriceCentsError,
   priceDollarsToKalshiCents,
 } from "./kalshi-order-params";
+import { formatTickerAssetAbbrev } from "./ticker-display";
 
 const log = createLogger("exit-monitor");
 
@@ -425,7 +426,7 @@ export async function checkExits(
       alerts.push({
         id: uuidv4(),
         severity: exitPnl >= 0 ? "success" : "warning",
-        message: `Exit (${reasonTag}): sold ${contracts} ${holdingSide.toUpperCase()} of ${pos.ticker} @ $${sellPrice.toFixed(2)} | P&L: $${exitPnl.toFixed(2)} (${netProfitPct.toFixed(1)}%)`,
+        message: `Exit (${reasonTag}): sold ${contracts} ${holdingSide.toUpperCase()} of ${formatTickerAssetAbbrev(pos.ticker)} @ $${sellPrice.toFixed(2)} | P&L: $${exitPnl.toFixed(2)} (${netProfitPct.toFixed(1)}%)`,
         timestamp: new Date().toISOString(),
       });
     } catch (err) {
@@ -476,7 +477,7 @@ async function executeSell(
       alerts.push({
         id: uuidv4(),
         severity: "warning",
-        message: `Exit sell skipped for ${pos.ticker}: ${priceErr}`,
+        message: `Exit sell skipped for ${formatTickerAssetAbbrev(pos.ticker)}: ${priceErr}`,
         timestamp: new Date().toISOString(),
       });
       return null;
@@ -497,7 +498,7 @@ async function executeSell(
       alerts.push({
         id: uuidv4(),
         severity: "warning",
-        message: `Exit sell not filled for ${pos.ticker}: ${result.data.order.status}`,
+        message: `Exit sell not filled for ${formatTickerAssetAbbrev(pos.ticker)}: ${result.data.order.status}`,
         timestamp: new Date().toISOString(),
       });
       return null;
@@ -511,7 +512,7 @@ async function executeSell(
     alerts.push({
       id: uuidv4(),
       severity: "warning",
-      message: `Exit sell failed for ${pos.ticker}: ${detail}`,
+      message: `Exit sell failed for ${formatTickerAssetAbbrev(pos.ticker)}: ${detail}`,
       timestamp: new Date().toISOString(),
     });
     return null;
@@ -604,7 +605,7 @@ async function executeHedge(
         alerts.push({
           id: uuidv4(),
           severity: "warning",
-          message: `Hedge skipped for ${pos.ticker}: ${priceErr}`,
+          message: `Hedge skipped for ${formatTickerAssetAbbrev(pos.ticker)}: ${priceErr}`,
           timestamp: new Date().toISOString(),
         });
         return null;
@@ -625,7 +626,7 @@ async function executeHedge(
         alerts.push({
           id: uuidv4(),
           severity: "warning",
-          message: `Hedge buy not filled for ${pos.ticker}: ${result.data.order.status}`,
+          message: `Hedge buy not filled for ${formatTickerAssetAbbrev(pos.ticker)}: ${result.data.order.status}`,
           timestamp: new Date().toISOString(),
         });
         return null;
@@ -637,7 +638,7 @@ async function executeHedge(
       alerts.push({
         id: uuidv4(),
         severity: "warning",
-        message: `Hedge buy failed for ${pos.ticker}: ${detail}`,
+        message: `Hedge buy failed for ${formatTickerAssetAbbrev(pos.ticker)}: ${detail}`,
         timestamp: new Date().toISOString(),
       });
       return null;
@@ -729,7 +730,7 @@ async function executeHedge(
   alerts.push({
     id: uuidv4(),
     severity: "info",
-    message: `Hedge: bought ${targetContracts} ${hedgeSide.toUpperCase()} of ${pos.ticker} @ $${hedgeBuyPrice.toFixed(2)} (cost $${hedgeTotalCost.toFixed(2)}) to offset ${holdingSide.toUpperCase()} loss`,
+    message: `Hedge: bought ${targetContracts} ${hedgeSide.toUpperCase()} of ${formatTickerAssetAbbrev(pos.ticker)} @ $${hedgeBuyPrice.toFixed(2)} (cost $${hedgeTotalCost.toFixed(2)}) to offset ${holdingSide.toUpperCase()} loss`,
     timestamp: new Date().toISOString(),
   });
 
