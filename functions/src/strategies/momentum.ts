@@ -266,6 +266,7 @@ export const custom: Strategy = {
       volumeDecline: 0,
       emaCrossFail: 0,
       topUpVsStrike: 0,
+      cheapEntryWeakTrend: 0,
     };
     let evaluated = 0;
 
@@ -405,6 +406,7 @@ export const custom: Strategy = {
             return false;
           }
         }
+        const buyPriceSnipe = side === "yes" ? impliedYesAsk : impliedNoAsk;
         const strength = dominance / Math.max(impliedYesAsk, impliedNoAsk);
         const { edgePct } = computeEvEdge(
           side,
@@ -417,8 +419,16 @@ export const custom: Strategy = {
           spotInputs,
           poly,
         );
-        const minEdge = isTopUp ? mc.minEdgePct * mc.topUpEdgeMultiplier : mc.minEdgePct;
-        if (edgePct < minEdge) return false;
+        let minEdgeSnipe = isTopUp
+          ? mc.minEdgePct * mc.topUpEdgeMultiplier
+          : mc.minEdgePct;
+        if (
+          mc.cheapEntryMaxImpliedAsk > 0 &&
+          buyPriceSnipe < mc.cheapEntryMaxImpliedAsk
+        ) {
+          minEdgeSnipe *= mc.cheapEntryMinEdgeMultiplier;
+        }
+        if (edgePct < minEdgeSnipe) return false;
         const atrFactor = spot ? spot.atr / spot.spotPrice : undefined;
         const posSize = computeConvictionSize(
           edgePct, mc.minEdgePct, mc.minPositionSize, config.risk.maxPositionSize, atrFactor,
@@ -544,7 +554,25 @@ export const custom: Strategy = {
 
       if (impliedYesAsk <= 0 || impliedNoAsk <= 0) continue;
 
+      const buyPrice = side === "yes" ? impliedYesAsk : impliedNoAsk;
       const strength = side === "yes" ? trend.upStrength : trend.downStrength;
+      if (
+        mc.cheapEntryMaxImpliedAsk > 0 &&
+        buyPrice < mc.cheapEntryMaxImpliedAsk &&
+        mc.cheapEntryMinTrendStrengthMultiplier > 1
+      ) {
+        const minTrend = isTopUp
+          ? mc.minTrendStrength * mc.topUpTrendMultiplier
+          : mc.minTrendStrength;
+        if (
+          strength <
+          minTrend * mc.cheapEntryMinTrendStrengthMultiplier
+        ) {
+          skipped.cheapEntryWeakTrend++;
+          continue;
+        }
+      }
+
       const { edgePct } = computeEvEdge(
         side,
         impliedYesAsk,
@@ -556,7 +584,15 @@ export const custom: Strategy = {
         spotInputs,
         poly,
       );
-      const minEdge = isTopUp ? mc.minEdgePct * mc.topUpEdgeMultiplier : mc.minEdgePct;
+      let minEdge = isTopUp
+        ? mc.minEdgePct * mc.topUpEdgeMultiplier
+        : mc.minEdgePct;
+      if (
+        mc.cheapEntryMaxImpliedAsk > 0 &&
+        buyPrice < mc.cheapEntryMaxImpliedAsk
+      ) {
+        minEdge *= mc.cheapEntryMinEdgeMultiplier;
+      }
       if (edgePct < minEdge) {
         skipped.lowEdge++;
         log.debug(`${ticker} edge too low: ${edgePct.toFixed(2)}% < ${minEdge.toFixed(2)}%`, {

@@ -126,6 +126,15 @@ type Config = {
     minEdgePct: number;
     maxEntryImpliedAsk: number;
     minEntryImpliedAsk: number;
+    /**
+     * Directional buy (implied ask of chosen leg) below this — but still ≥ minEntryImpliedAsk —
+     * requires higher edge and trend (see cheapEntry* multipliers). 0 = off.
+     */
+    cheapEntryMaxImpliedAsk: number;
+    /** Extra minEdgePct factor when buy price is in the cheap band (e.g. 1.5 = 50% stricter). */
+    cheapEntryMinEdgeMultiplier: number;
+    /** Cheap entries need trend strength ≥ minTrend × this (main path only). 1 = no extra trend bar. */
+    cheapEntryMinTrendStrengthMultiplier: number;
     minCounterpartyDepth: number;
     openingSnipeEnabled: boolean;
     openingMinDominance: number;
@@ -322,6 +331,18 @@ function buildConfig(): Config {
       minEdgePct: optionalNum("MOMENTUM_MIN_EDGE_PCT", 3),
       maxEntryImpliedAsk: optionalNum("MOMENTUM_MAX_ENTRY_IMPLIED_ASK", 0.88),
       minEntryImpliedAsk: optionalNum("MOMENTUM_MIN_ENTRY_IMPLIED_ASK", 0.55),
+      cheapEntryMaxImpliedAsk: optionalNum(
+        "MOMENTUM_CHEAP_ENTRY_MAX_IMPLIED_ASK",
+        0.65,
+      ),
+      cheapEntryMinEdgeMultiplier: optionalNum(
+        "MOMENTUM_CHEAP_ENTRY_MIN_EDGE_MULT",
+        1.5,
+      ),
+      cheapEntryMinTrendStrengthMultiplier: optionalNum(
+        "MOMENTUM_CHEAP_ENTRY_MIN_TREND_MULT",
+        1.2,
+      ),
       minCounterpartyDepth: optionalNum("MOMENTUM_MIN_COUNTERPARTY_DEPTH", 8),
       openingSnipeEnabled: optionalBool("MOMENTUM_OPENING_SNIPE_ENABLED", true),
       openingMinDominance: optionalNum("MOMENTUM_OPENING_MIN_DOMINANCE", 0.05),
