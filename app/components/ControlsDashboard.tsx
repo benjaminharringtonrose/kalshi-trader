@@ -935,7 +935,7 @@ export default function ControlsDashboard() {
     local.exitMonitorEnabled !== savedValues.exitMonitorEnabled ||
     local.stopLossPct !== savedValues.stopLossPct ||
     local.stopLossSpotProximityPct !== savedValues.stopLossSpotProximityPct ||
-    scanMarketsDirty;
+    (isGlobalScope && scanMarketsDirty);
 
   const handleSave = async () => {
     const payload =
@@ -951,6 +951,7 @@ export default function ControlsDashboard() {
               minMinutesBeforeClose: _globalOnlyMinMinutesBeforeClose,
               maxMinutesToClose: _globalOnlyMaxMinutesToClose,
               totalCapitalLimit: _globalOnlyTotalCapitalLimit,
+              cryptoEventPrefixes: _globalOnlyScanMarkets,
               ...rest
             } = local;
             return rest;
@@ -1303,82 +1304,84 @@ export default function ControlsDashboard() {
             )}
           </View>
 
-          <View style={styles.groupCard}>
-            <View style={styles.scanMarketsFoldRow}>
-              <View style={styles.scanMarketsFoldTitle}>
-                <SectionFoldHeader
-                  title="SCAN MARKETS"
-                  expanded={sectionsOpen.scanMarkets}
-                  onToggle={() => toggleSection("scanMarkets")}
-                />
+          {isGlobalScope && (
+            <View style={styles.groupCard}>
+              <View style={styles.scanMarketsFoldRow}>
+                <View style={styles.scanMarketsFoldTitle}>
+                  <SectionFoldHeader
+                    title="SCAN MARKETS"
+                    expanded={sectionsOpen.scanMarkets}
+                    onToggle={() => toggleSection("scanMarkets")}
+                  />
+                </View>
+                {sectionsOpen.scanMarkets && scanMarketsDirty && (
+                  <View style={styles.dirtyDot} />
+                )}
               </View>
-              {sectionsOpen.scanMarkets && scanMarketsDirty && (
-                <View style={styles.dirtyDot} />
+              {sectionsOpen.scanMarkets && (
+                <Text style={styles.scanMarketsHint}>
+                  Crypto series included when fetching open markets. Uncheck to
+                  skip an asset entirely.
+                </Text>
               )}
-            </View>
-            {sectionsOpen.scanMarkets && (
-              <Text style={styles.scanMarketsHint}>
-                Crypto series included when fetching open markets. Uncheck to
-                skip an asset entirely.
-              </Text>
-            )}
-            {sectionsOpen.scanMarkets &&
-              SCAN_MARKET_ROWS.map(({ prefix, label }, idx) => {
-                const on = local.cryptoEventPrefixes.includes(prefix);
-                const savedOn =
-                  savedValues.cryptoEventPrefixes.includes(prefix);
-                return (
-                  <View
-                    key={prefix}
-                    style={[
-                      styles.scanMarketRow,
-                      SCAN_MARKET_ROWS.length - 1 === idx && {
-                        borderBottomWidth: 0,
-                      },
-                    ]}
-                  >
-                    <View style={styles.scanMarketLabelCol}>
-                      <Text style={styles.scanMarketLabel}>{label}</Text>
-                      <Text style={styles.scanMarketPrefix}>{prefix}</Text>
-                    </View>
-                    <View style={styles.sectionToggleRight}>
-                      {on !== savedOn && <View style={styles.dirtyDot} />}
-                      <Pressable
-                        style={[
-                          styles.toggleTrack,
-                          styles.toggleTrackSmall,
-                          on && styles.toggleTrackOn,
-                          locked && { opacity: 0.45 },
-                        ]}
-                        onPress={() => {
-                          if (locked) return;
-                          setUserEdited(true);
-                          setLocal((prev) => {
-                            const next = new Set(prev.cryptoEventPrefixes);
-                            if (next.has(prefix)) next.delete(prefix);
-                            else next.add(prefix);
-                            return {
-                              ...prev,
-                              cryptoEventPrefixes:
-                                normalizeCryptoPrefixes(next),
-                            };
-                          });
-                        }}
-                        disabled={locked}
-                      >
-                        <View
+              {sectionsOpen.scanMarkets &&
+                SCAN_MARKET_ROWS.map(({ prefix, label }, idx) => {
+                  const on = local.cryptoEventPrefixes.includes(prefix);
+                  const savedOn =
+                    savedValues.cryptoEventPrefixes.includes(prefix);
+                  return (
+                    <View
+                      key={prefix}
+                      style={[
+                        styles.scanMarketRow,
+                        SCAN_MARKET_ROWS.length - 1 === idx && {
+                          borderBottomWidth: 0,
+                        },
+                      ]}
+                    >
+                      <View style={styles.scanMarketLabelCol}>
+                        <Text style={styles.scanMarketLabel}>{label}</Text>
+                        <Text style={styles.scanMarketPrefix}>{prefix}</Text>
+                      </View>
+                      <View style={styles.sectionToggleRight}>
+                        {on !== savedOn && <View style={styles.dirtyDot} />}
+                        <Pressable
                           style={[
-                            styles.toggleThumb,
-                            styles.toggleThumbSmall,
-                            on && styles.toggleThumbSmallOn,
+                            styles.toggleTrack,
+                            styles.toggleTrackSmall,
+                            on && styles.toggleTrackOn,
+                            locked && { opacity: 0.45 },
                           ]}
-                        />
-                      </Pressable>
+                          onPress={() => {
+                            if (locked) return;
+                            setUserEdited(true);
+                            setLocal((prev) => {
+                              const next = new Set(prev.cryptoEventPrefixes);
+                              if (next.has(prefix)) next.delete(prefix);
+                              else next.add(prefix);
+                              return {
+                                ...prev,
+                                cryptoEventPrefixes:
+                                  normalizeCryptoPrefixes(next),
+                              };
+                            });
+                          }}
+                          disabled={locked}
+                        >
+                          <View
+                            style={[
+                              styles.toggleThumb,
+                              styles.toggleThumbSmall,
+                              on && styles.toggleThumbSmallOn,
+                            ]}
+                          />
+                        </Pressable>
+                      </View>
                     </View>
-                  </View>
-                );
-              })}
-          </View>
+                  );
+                })}
+            </View>
+          )}
 
           <View style={styles.groupCard}>
             <SectionFoldHeader
