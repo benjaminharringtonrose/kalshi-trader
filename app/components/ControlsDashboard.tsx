@@ -938,7 +938,7 @@ export default function ControlsDashboard() {
     (isGlobalScope && scanMarketsDirty);
 
   const handleSave = async () => {
-    const payload =
+    const payloadBase =
       editingScope === "global"
         ? { ...local }
         : (() => {
@@ -956,6 +956,22 @@ export default function ControlsDashboard() {
             } = local;
             return rest;
           })();
+    const payload = Object.fromEntries(
+      Object.entries(payloadBase).filter(([key, value]) => {
+        if (key === "cryptoEventPrefixes") {
+          return !cryptoPrefixesEqual(
+            value as unknown as string[],
+            savedValues.cryptoEventPrefixes,
+          );
+        }
+        return value !== (savedValues as Record<string, unknown>)[key];
+      }),
+    );
+    if (Object.keys(payload).length === 0) {
+      setUserEdited(false);
+      setLocked(true);
+      return;
+    }
     await sendCommand({
       command: "update_config",
       marketScope: editingScope,
