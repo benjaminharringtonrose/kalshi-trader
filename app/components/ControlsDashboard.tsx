@@ -895,12 +895,13 @@ export default function ControlsDashboard() {
     (isGlobalScope && local.maxOpenPositions !== savedValues.maxOpenPositions) ||
     local.dailyLossLimit !== savedValues.dailyLossLimit ||
     local.totalCapitalLimit !== savedValues.totalCapitalLimit ||
-    local.minCloseHours !== savedValues.minCloseHours ||
-    local.shortTermMaxCloseHours !== savedValues.shortTermMaxCloseHours ||
-    local.shortTermMinCloseMinutes !== savedValues.shortTermMinCloseMinutes ||
-    local.minMinutesAfterOpen !== savedValues.minMinutesAfterOpen ||
-    local.minMinutesBeforeClose !== savedValues.minMinutesBeforeClose ||
-    local.maxMinutesToClose !== savedValues.maxMinutesToClose ||
+    (isGlobalScope &&
+      (local.minCloseHours !== savedValues.minCloseHours ||
+        local.shortTermMaxCloseHours !== savedValues.shortTermMaxCloseHours ||
+        local.shortTermMinCloseMinutes !== savedValues.shortTermMinCloseMinutes ||
+        local.minMinutesAfterOpen !== savedValues.minMinutesAfterOpen ||
+        local.minMinutesBeforeClose !== savedValues.minMinutesBeforeClose ||
+        local.maxMinutesToClose !== savedValues.maxMinutesToClose)) ||
     local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
     local.maxSpread !== savedValues.maxSpread ||
     local.minDisplacement !== savedValues.minDisplacement ||
@@ -926,7 +927,16 @@ export default function ControlsDashboard() {
       editingScope === "global"
         ? { ...local }
         : (() => {
-            const { maxOpenPositions: _globalOnly, ...rest } = local;
+            const {
+              maxOpenPositions: _globalOnlyPosition,
+              minCloseHours: _globalOnlyMinCloseHours,
+              shortTermMaxCloseHours: _globalOnlyShortTermMaxCloseHours,
+              shortTermMinCloseMinutes: _globalOnlyShortTermMinCloseMinutes,
+              minMinutesAfterOpen: _globalOnlyMinMinutesAfterOpen,
+              minMinutesBeforeClose: _globalOnlyMinMinutesBeforeClose,
+              maxMinutesToClose: _globalOnlyMaxMinutesToClose,
+              ...rest
+            } = local;
             return rest;
           })();
     await sendCommand({
@@ -1135,35 +1145,37 @@ export default function ControlsDashboard() {
             </View>
           )}
 
-          <View style={styles.groupCard}>
-            <View style={styles.scanMarketsFoldRow}>
-              <View style={styles.scanMarketsFoldTitle}>
-                <SectionFoldHeader
-                  title="TIME WINDOWS"
-                  expanded={sectionsOpen.timeWindows}
-                  onToggle={() => toggleSection("timeWindows")}
-                />
-              </View>
-              {sectionsOpen.timeWindows && timeWindowsDirty && (
-                <View style={styles.dirtyDot} />
-              )}
-            </View>
-            {sectionsOpen.timeWindows &&
-              TIME_WINDOW_KEYS.map((key) => {
-                const def = RISK_CONTROL_MAP.get(key);
-                if (!def) return null;
-                return (
-                  <ControlRow
-                    key={def.key}
-                    def={def}
-                    value={local[def.key]}
-                    savedValue={savedValues[def.key]}
-                    onChange={update(def.key)}
-                    disabled={locked}
+          {isGlobalScope && (
+            <View style={styles.groupCard}>
+              <View style={styles.scanMarketsFoldRow}>
+                <View style={styles.scanMarketsFoldTitle}>
+                  <SectionFoldHeader
+                    title="TIME WINDOWS"
+                    expanded={sectionsOpen.timeWindows}
+                    onToggle={() => toggleSection("timeWindows")}
                   />
-                );
-              })}
-          </View>
+                </View>
+                {sectionsOpen.timeWindows && timeWindowsDirty && (
+                  <View style={styles.dirtyDot} />
+                )}
+              </View>
+              {sectionsOpen.timeWindows &&
+                TIME_WINDOW_KEYS.map((key) => {
+                  const def = RISK_CONTROL_MAP.get(key);
+                  if (!def) return null;
+                  return (
+                    <ControlRow
+                      key={def.key}
+                      def={def}
+                      value={local[def.key]}
+                      savedValue={savedValues[def.key]}
+                      onChange={update(def.key)}
+                      disabled={locked}
+                    />
+                  );
+                })}
+            </View>
+          )}
 
           <View style={styles.groupCard}>
             <View style={styles.scanMarketsFoldRow}>

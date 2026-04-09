@@ -184,7 +184,16 @@ export const commandHandler = onCall(
           applyRiskOverrides(overrides);
         } else {
           // Global-only knobs should never be persisted under per-market scope.
-          const { maxOpenPositions: _ignored, ...marketOverrides } = overrides;
+          const {
+            maxOpenPositions: _ignoredMaxOpenPositions,
+            minCloseHours: _ignoredMinCloseHours,
+            shortTermMaxCloseHours: _ignoredShortTermMaxCloseHours,
+            shortTermMinCloseMinutes: _ignoredShortTermMinCloseMinutes,
+            minMinutesAfterOpen: _ignoredMinMinutesAfterOpen,
+            minMinutesBeforeClose: _ignoredMinMinutesBeforeClose,
+            maxMinutesToClose: _ignoredMaxMinutesToClose,
+            ...marketOverrides
+          } = overrides;
           await saveConfigOverridesForMarket(scope, marketOverrides);
         }
         const changedKeys = Object.keys(overrides);

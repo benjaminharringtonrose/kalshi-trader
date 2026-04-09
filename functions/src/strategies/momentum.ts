@@ -123,24 +123,6 @@ function withMarketOverrides(
   return {
     signalCfg: {
       ...config.signal,
-      ...(ov.minCloseHours !== undefined
-        ? { minCloseHours: ov.minCloseHours }
-        : {}),
-      ...(ov.shortTermMaxCloseHours !== undefined
-        ? { shortTermMaxCloseHours: ov.shortTermMaxCloseHours }
-        : {}),
-      ...(ov.shortTermMinCloseMinutes !== undefined
-        ? { shortTermMinCloseMinutes: ov.shortTermMinCloseMinutes }
-        : {}),
-      ...(ov.minMinutesAfterOpen !== undefined
-        ? { minMinutesAfterOpen: ov.minMinutesAfterOpen }
-        : {}),
-      ...(ov.minMinutesBeforeClose !== undefined
-        ? { minMinutesBeforeClose: ov.minMinutesBeforeClose }
-        : {}),
-      ...(ov.maxMinutesToClose !== undefined
-        ? { maxMinutesToClose: ov.maxMinutesToClose }
-        : {}),
     },
     riskCfg: {
       ...config.risk,
