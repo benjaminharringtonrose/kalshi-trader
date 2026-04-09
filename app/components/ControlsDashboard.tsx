@@ -56,6 +56,7 @@ interface ControlDef {
     | "highEdgeDeferMinSpread"
     | "highEdgeDeferThinHistoryExtraSnapshots";
   label: string;
+  sublabel?: string;
   min: number;
   max: number;
   step: number;
@@ -154,6 +155,8 @@ const RISK_CONTROLS: ControlDef[] = [
   {
     key: "minStrikeDistancePct",
     label: "Min Strike Distance",
+    sublabel:
+      "Require spot to be this far past strike in trade direction before entry.",
     min: 0,
     max: 1,
     step: 0.01,
@@ -164,6 +167,8 @@ const RISK_CONTROLS: ControlDef[] = [
   {
     key: "maxSpread",
     label: "Max Spread",
+    sublabel:
+      "Blocks entries when the book is too wide (combined implied YES/NO spread).",
     min: 0,
     max: 0.2,
     step: 0.005,
@@ -173,6 +178,8 @@ const RISK_CONTROLS: ControlDef[] = [
   {
     key: "minDisplacement",
     label: "Min Displacement",
+    sublabel:
+      "Require minimum net move across recent snapshots to validate momentum.",
     min: 0,
     max: 0.05,
     step: 0.001,
@@ -552,7 +559,12 @@ function ControlRow({
   return (
     <View style={styles.controlRow}>
       <View style={styles.controlHeader}>
-        <Text style={styles.controlLabel}>{def.label}</Text>
+        <View style={styles.controlTitleWrap}>
+          <Text style={styles.controlLabel}>{def.label}</Text>
+          {def.sublabel ? (
+            <Text style={styles.controlSubLabel}>{def.sublabel}</Text>
+          ) : null}
+        </View>
         {isDirty && <View style={styles.dirtyDot} />}
         <View style={styles.controlValueBox}>
           {editing && !disabled ? (
@@ -1942,6 +1954,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: "monospace",
     fontWeight: "600",
+  },
+  controlTitleWrap: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  controlSubLabel: {
+    marginTop: 2,
+    color: "#94a3b8",
+    fontSize: 10,
+    lineHeight: 14,
   },
   dirtyDot: {
     width: 6,
