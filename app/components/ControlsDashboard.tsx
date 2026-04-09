@@ -864,6 +864,7 @@ export default function ControlsDashboard() {
   const cashLimitsDirty = CASH_LIMIT_KEYS.some(
     (k) => local[k] !== savedValues[k],
   );
+  const isGlobalScope = editingScope === "global";
   const positionLimitsDirty = POSITION_LIMIT_KEYS.some(
     (k) => local[k] !== savedValues[k],
   );
@@ -891,7 +892,7 @@ export default function ControlsDashboard() {
 
   const hasChanges =
     local.maxPositionSize !== savedValues.maxPositionSize ||
-    local.maxOpenPositions !== savedValues.maxOpenPositions ||
+    (isGlobalScope && local.maxOpenPositions !== savedValues.maxOpenPositions) ||
     local.dailyLossLimit !== savedValues.dailyLossLimit ||
     local.totalCapitalLimit !== savedValues.totalCapitalLimit ||
     local.minCloseHours !== savedValues.minCloseHours ||
@@ -921,10 +922,17 @@ export default function ControlsDashboard() {
     scanMarketsDirty;
 
   const handleSave = async () => {
+    const payload =
+      editingScope === "global"
+        ? { ...local }
+        : (() => {
+            const { maxOpenPositions: _globalOnly, ...rest } = local;
+            return rest;
+          })();
     await sendCommand({
       command: "update_config",
       marketScope: editingScope,
-      overrides: { ...local },
+      overrides: payload,
     });
     setUserEdited(false);
     setLocked(true);
@@ -1095,35 +1103,37 @@ export default function ControlsDashboard() {
               })}
           </View>
 
-          <View style={styles.groupCard}>
-            <View style={styles.scanMarketsFoldRow}>
-              <View style={styles.scanMarketsFoldTitle}>
-                <SectionFoldHeader
-                  title="POSITION LIMITS"
-                  expanded={sectionsOpen.positionLimits}
-                  onToggle={() => toggleSection("positionLimits")}
-                />
-              </View>
-              {sectionsOpen.positionLimits && positionLimitsDirty && (
-                <View style={styles.dirtyDot} />
-              )}
-            </View>
-            {sectionsOpen.positionLimits &&
-              POSITION_LIMIT_KEYS.map((key) => {
-                const def = RISK_CONTROL_MAP.get(key);
-                if (!def) return null;
-                return (
-                  <ControlRow
-                    key={def.key}
-                    def={def}
-                    value={local[def.key]}
-                    savedValue={savedValues[def.key]}
-                    onChange={update(def.key)}
-                    disabled={locked}
+          {isGlobalScope && (
+            <View style={styles.groupCard}>
+              <View style={styles.scanMarketsFoldRow}>
+                <View style={styles.scanMarketsFoldTitle}>
+                  <SectionFoldHeader
+                    title="POSITION LIMITS"
+                    expanded={sectionsOpen.positionLimits}
+                    onToggle={() => toggleSection("positionLimits")}
                   />
-                );
-              })}
-          </View>
+                </View>
+                {sectionsOpen.positionLimits && positionLimitsDirty && (
+                  <View style={styles.dirtyDot} />
+                )}
+              </View>
+              {sectionsOpen.positionLimits &&
+                POSITION_LIMIT_KEYS.map((key) => {
+                  const def = RISK_CONTROL_MAP.get(key);
+                  if (!def) return null;
+                  return (
+                    <ControlRow
+                      key={def.key}
+                      def={def}
+                      value={local[def.key]}
+                      savedValue={savedValues[def.key]}
+                      onChange={update(def.key)}
+                      disabled={locked}
+                    />
+                  );
+                })}
+            </View>
+          )}
 
           <View style={styles.groupCard}>
             <View style={styles.scanMarketsFoldRow}>

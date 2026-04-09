@@ -69,7 +69,8 @@ function riskCfgForTicker(
     ];
   return {
     maxPositionSize: ov?.maxPositionSize ?? config.risk.maxPositionSize,
-    maxOpenPositions: ov?.maxOpenPositions ?? config.risk.maxOpenPositions,
+    // Global-only: max open positions is bot-wide, not per-market.
+    maxOpenPositions: config.risk.maxOpenPositions,
     dailyLossLimit: ov?.dailyLossLimit ?? config.risk.dailyLossLimit,
     totalCapitalLimit: ov?.totalCapitalLimit ?? config.risk.totalCapitalLimit,
   };

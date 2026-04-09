@@ -183,7 +183,9 @@ export const commandHandler = onCall(
           await saveConfigOverrides(overrides);
           applyRiskOverrides(overrides);
         } else {
-          await saveConfigOverridesForMarket(scope, overrides);
+          // Global-only knobs should never be persisted under per-market scope.
+          const { maxOpenPositions: _ignored, ...marketOverrides } = overrides;
+          await saveConfigOverridesForMarket(scope, marketOverrides);
         }
         const changedKeys = Object.keys(overrides);
         await addAlert({

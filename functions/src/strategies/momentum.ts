@@ -147,9 +147,6 @@ function withMarketOverrides(
       ...(ov.maxPositionSize !== undefined
         ? { maxPositionSize: ov.maxPositionSize }
         : {}),
-      ...(ov.maxOpenPositions !== undefined
-        ? { maxOpenPositions: ov.maxOpenPositions }
-        : {}),
       ...(ov.dailyLossLimit !== undefined
         ? { dailyLossLimit: ov.dailyLossLimit }
         : {}),
