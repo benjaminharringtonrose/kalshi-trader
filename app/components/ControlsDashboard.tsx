@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -741,14 +741,18 @@ export default function ControlsDashboard() {
 
   const [userEdited, setUserEdited] = useState(false);
 
-  const scopedCfg = cfg
-    ? editingScope === "global"
-      ? cfg
-      : ({
-          ...cfg,
-          ...(cfg.perMarketOverrides?.[editingScope] ?? {}),
-        } as typeof cfg)
-    : null;
+  const scopedCfg = useMemo(
+    () =>
+      cfg
+        ? editingScope === "global"
+          ? cfg
+          : ({
+              ...cfg,
+              ...(cfg.perMarketOverrides?.[editingScope] ?? {}),
+            } as typeof cfg)
+        : null,
+    [cfg, editingScope],
+  );
 
   useEffect(() => {
     if (scopedCfg && !userEdited) {
