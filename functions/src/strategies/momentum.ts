@@ -132,9 +132,6 @@ function withMarketOverrides(
       ...(ov.dailyLossLimit !== undefined
         ? { dailyLossLimit: ov.dailyLossLimit }
         : {}),
-      ...(ov.totalCapitalLimit !== undefined
-        ? { totalCapitalLimit: ov.totalCapitalLimit }
-        : {}),
     },
     momentumCfg: {
       ...config.momentum,

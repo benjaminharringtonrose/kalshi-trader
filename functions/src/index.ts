@@ -192,6 +192,7 @@ export const commandHandler = onCall(
             minMinutesAfterOpen: _ignoredMinMinutesAfterOpen,
             minMinutesBeforeClose: _ignoredMinMinutesBeforeClose,
             maxMinutesToClose: _ignoredMaxMinutesToClose,
+            totalCapitalLimit: _ignoredTotalCapitalLimit,
             ...marketOverrides
           } = overrides;
           await saveConfigOverridesForMarket(scope, marketOverrides);

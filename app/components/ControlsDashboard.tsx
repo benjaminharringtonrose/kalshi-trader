@@ -861,10 +861,12 @@ export default function ControlsDashboard() {
       }
     : local;
 
-  const cashLimitsDirty = CASH_LIMIT_KEYS.some(
-    (k) => local[k] !== savedValues[k],
-  );
   const isGlobalScope = editingScope === "global";
+  const cashLimitsDirty = CASH_LIMIT_KEYS.some(
+    (k) =>
+      (isGlobalScope || k !== "totalCapitalLimit") &&
+      local[k] !== savedValues[k],
+  );
   const positionLimitsDirty = POSITION_LIMIT_KEYS.some(
     (k) => local[k] !== savedValues[k],
   );
@@ -894,7 +896,8 @@ export default function ControlsDashboard() {
     local.maxPositionSize !== savedValues.maxPositionSize ||
     (isGlobalScope && local.maxOpenPositions !== savedValues.maxOpenPositions) ||
     local.dailyLossLimit !== savedValues.dailyLossLimit ||
-    local.totalCapitalLimit !== savedValues.totalCapitalLimit ||
+    (isGlobalScope &&
+      local.totalCapitalLimit !== savedValues.totalCapitalLimit) ||
     (isGlobalScope &&
       (local.minCloseHours !== savedValues.minCloseHours ||
         local.shortTermMaxCloseHours !== savedValues.shortTermMaxCloseHours ||
@@ -935,6 +938,7 @@ export default function ControlsDashboard() {
               minMinutesAfterOpen: _globalOnlyMinMinutesAfterOpen,
               minMinutesBeforeClose: _globalOnlyMinMinutesBeforeClose,
               maxMinutesToClose: _globalOnlyMaxMinutesToClose,
+              totalCapitalLimit: _globalOnlyTotalCapitalLimit,
               ...rest
             } = local;
             return rest;
@@ -1097,7 +1101,9 @@ export default function ControlsDashboard() {
               )}
             </View>
             {sectionsOpen.cashLimits &&
-              CASH_LIMIT_KEYS.map((key) => {
+              CASH_LIMIT_KEYS.filter(
+                (key) => isGlobalScope || key !== "totalCapitalLimit",
+              ).map((key) => {
                 const def = RISK_CONTROL_MAP.get(key);
                 if (!def) return null;
                 return (
