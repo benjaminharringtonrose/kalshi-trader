@@ -628,6 +628,25 @@ type SectionKey =
   | "earlyTp"
   | "earlyCl";
 
+type DashboardScope =
+  | "global"
+  | "KXBTC"
+  | "KXETH"
+  | "KXSOL"
+  | "KXXRP"
+  | "KXDOGE"
+  | "KXBNB";
+
+const DASHBOARD_SCOPE_OPTIONS: Array<{ scope: DashboardScope; label: string }> = [
+  { scope: "global", label: "GLOBAL" },
+  { scope: "KXBTC", label: "BTC" },
+  { scope: "KXETH", label: "ETH" },
+  { scope: "KXSOL", label: "SOL" },
+  { scope: "KXXRP", label: "XRP" },
+  { scope: "KXDOGE", label: "DOGE" },
+  { scope: "KXBNB", label: "BNB" },
+];
+
 function SectionFoldHeader({
   title,
   expanded,
@@ -658,6 +677,7 @@ function SectionFoldHeader({
 export default function ControlsDashboard() {
   const cfg = useSelector((s: RootState) => s.bot.config);
   const [sendCommand, { isLoading }] = useSendCommandMutation();
+  const [editingScope, setEditingScope] = useState<DashboardScope>("global");
 
   const [locked, setLocked] = useState(true);
   const [collapsed, setCollapsed] = useState(true);
@@ -721,105 +741,119 @@ export default function ControlsDashboard() {
 
   const [userEdited, setUserEdited] = useState(false);
 
+  const scopedCfg = cfg
+    ? editingScope === "global"
+      ? cfg
+      : ({
+          ...cfg,
+          ...(cfg.perMarketOverrides?.[editingScope] ?? {}),
+        } as typeof cfg)
+    : null;
+
   useEffect(() => {
-    if (cfg && !userEdited) {
+    if (scopedCfg && !userEdited) {
       setLocal({
-        maxPositionSize: cfg.maxPositionSize,
-        maxOpenPositions: cfg.maxOpenPositions,
-        dailyLossLimit: cfg.dailyLossLimit,
-        totalCapitalLimit: cfg.totalCapitalLimit,
-        minCloseHours: cfg.minCloseHours ?? 24,
-        shortTermMaxCloseHours: cfg.shortTermMaxCloseHours ?? 12,
-        shortTermMinCloseMinutes: cfg.shortTermMinCloseMinutes ?? 5,
-        minMinutesAfterOpen: cfg.minMinutesAfterOpen ?? 0,
-        minMinutesBeforeClose: cfg.minMinutesBeforeClose ?? 2,
-        maxMinutesToClose: cfg.maxMinutesToClose ?? 15,
-        minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
-        maxSpread: cfg.maxSpread ?? 0.06,
-        minDisplacement: cfg.minDisplacement ?? 0.005,
-        topUpEnabled: cfg.topUpEnabled ?? false,
-        topUpCooldownSec: cfg.topUpCooldownSec ?? 60,
-        topUpMinCyclesSinceOpen: cfg.topUpMinCyclesSinceOpen ?? 5,
-        topUpMinMinutesSinceFirstOpen: cfg.topUpMinMinutesSinceFirstOpen ?? 5,
-        topUpMaxMinutesToClose: cfg.topUpMaxMinutesToClose ?? 8,
-        topUpMaxCount: cfg.topUpMaxCount ?? 1,
-        topUpEdgeMultiplier: cfg.topUpEdgeMultiplier ?? 1.5,
-        topUpTrendMultiplier: cfg.topUpTrendMultiplier ?? 1.3,
-        topUpMinSpotVsStrikePct: cfg.topUpMinSpotVsStrikePct ?? 0.2,
-        earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
-        earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
-        earlyTakeProfitMinMinutesLeft: cfg.earlyTakeProfitMinMinutesLeft ?? 8,
+        maxPositionSize: scopedCfg.maxPositionSize,
+        maxOpenPositions: scopedCfg.maxOpenPositions,
+        dailyLossLimit: scopedCfg.dailyLossLimit,
+        totalCapitalLimit: scopedCfg.totalCapitalLimit,
+        minCloseHours: scopedCfg.minCloseHours ?? 24,
+        shortTermMaxCloseHours: scopedCfg.shortTermMaxCloseHours ?? 12,
+        shortTermMinCloseMinutes: scopedCfg.shortTermMinCloseMinutes ?? 5,
+        minMinutesAfterOpen: scopedCfg.minMinutesAfterOpen ?? 0,
+        minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
+        maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
+        minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
+        maxSpread: scopedCfg.maxSpread ?? 0.06,
+        minDisplacement: scopedCfg.minDisplacement ?? 0.005,
+        topUpEnabled: scopedCfg.topUpEnabled ?? false,
+        topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
+        topUpMinCyclesSinceOpen: scopedCfg.topUpMinCyclesSinceOpen ?? 5,
+        topUpMinMinutesSinceFirstOpen:
+          scopedCfg.topUpMinMinutesSinceFirstOpen ?? 5,
+        topUpMaxMinutesToClose: scopedCfg.topUpMaxMinutesToClose ?? 8,
+        topUpMaxCount: scopedCfg.topUpMaxCount ?? 1,
+        topUpEdgeMultiplier: scopedCfg.topUpEdgeMultiplier ?? 1.5,
+        topUpTrendMultiplier: scopedCfg.topUpTrendMultiplier ?? 1.3,
+        topUpMinSpotVsStrikePct: scopedCfg.topUpMinSpotVsStrikePct ?? 0.2,
+        earlyTakeProfitEnabled: scopedCfg.earlyTakeProfitEnabled ?? false,
+        earlyTakeProfitPrice: scopedCfg.earlyTakeProfitPrice ?? 0.95,
+        earlyTakeProfitMinMinutesLeft:
+          scopedCfg.earlyTakeProfitMinMinutesLeft ?? 8,
         earlyTakeProfitMaxSpotDistancePct:
-          cfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
-        earlyCutLossEnabled: cfg.earlyCutLossEnabled ?? false,
-        earlyCutLossPrice: cfg.earlyCutLossPrice ?? 0.05,
-        earlyCutLossMinMinutesLeft: cfg.earlyCutLossMinMinutesLeft ?? 8,
-        exitMonitorEnabled: cfg.exitMonitorEnabled ?? true,
-        stopLossPct: cfg.stopLossPct ?? 18,
-        stopLossSpotProximityPct: cfg.stopLossSpotProximityPct ?? 0.5,
+          scopedCfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
+        earlyCutLossEnabled: scopedCfg.earlyCutLossEnabled ?? false,
+        earlyCutLossPrice: scopedCfg.earlyCutLossPrice ?? 0.05,
+        earlyCutLossMinMinutesLeft: scopedCfg.earlyCutLossMinMinutesLeft ?? 8,
+        exitMonitorEnabled: scopedCfg.exitMonitorEnabled ?? true,
+        stopLossPct: scopedCfg.stopLossPct ?? 18,
+        stopLossSpotProximityPct: scopedCfg.stopLossSpotProximityPct ?? 0.5,
         cryptoEventPrefixes: normalizeCryptoPrefixes(
-          cfg.cryptoEventPrefixes?.length
-            ? cfg.cryptoEventPrefixes
+          scopedCfg.cryptoEventPrefixes?.length
+            ? scopedCfg.cryptoEventPrefixes
             : DEFAULT_CRYPTO_EVENT_PREFIXES,
         ),
-        highEdgeDeferEnabled: cfg.highEdgeDeferEnabled ?? true,
-        highEdgeDeferMinEdgePct: cfg.highEdgeDeferMinEdgePct ?? 20,
+        highEdgeDeferEnabled: scopedCfg.highEdgeDeferEnabled ?? true,
+        highEdgeDeferMinEdgePct: scopedCfg.highEdgeDeferMinEdgePct ?? 20,
         highEdgeDeferMaxMarketAgeMinutes:
-          cfg.highEdgeDeferMaxMarketAgeMinutes ?? 3,
-        highEdgeDeferMinSpread: cfg.highEdgeDeferMinSpread ?? 0.04,
+          scopedCfg.highEdgeDeferMaxMarketAgeMinutes ?? 3,
+        highEdgeDeferMinSpread: scopedCfg.highEdgeDeferMinSpread ?? 0.04,
         highEdgeDeferThinHistoryExtraSnapshots:
-          cfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
+          scopedCfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
       });
     }
-  }, [cfg, userEdited]);
+  }, [scopedCfg, userEdited]);
 
-  const savedValues = cfg
+  const savedValues = scopedCfg
     ? {
-        maxPositionSize: cfg.maxPositionSize,
-        maxOpenPositions: cfg.maxOpenPositions,
-        dailyLossLimit: cfg.dailyLossLimit,
-        totalCapitalLimit: cfg.totalCapitalLimit,
-        minCloseHours: cfg.minCloseHours ?? 24,
-        shortTermMaxCloseHours: cfg.shortTermMaxCloseHours ?? 12,
-        shortTermMinCloseMinutes: cfg.shortTermMinCloseMinutes ?? 5,
-        minMinutesAfterOpen: cfg.minMinutesAfterOpen ?? 0,
-        minMinutesBeforeClose: cfg.minMinutesBeforeClose ?? 2,
-        maxMinutesToClose: cfg.maxMinutesToClose ?? 15,
-        minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
-        maxSpread: cfg.maxSpread ?? 0.06,
-        minDisplacement: cfg.minDisplacement ?? 0.005,
-        topUpEnabled: cfg.topUpEnabled ?? false,
-        topUpCooldownSec: cfg.topUpCooldownSec ?? 60,
-        topUpMinCyclesSinceOpen: cfg.topUpMinCyclesSinceOpen ?? 5,
-        topUpMinMinutesSinceFirstOpen: cfg.topUpMinMinutesSinceFirstOpen ?? 5,
-        topUpMaxMinutesToClose: cfg.topUpMaxMinutesToClose ?? 8,
-        topUpMaxCount: cfg.topUpMaxCount ?? 1,
-        topUpEdgeMultiplier: cfg.topUpEdgeMultiplier ?? 1.5,
-        topUpTrendMultiplier: cfg.topUpTrendMultiplier ?? 1.3,
-        topUpMinSpotVsStrikePct: cfg.topUpMinSpotVsStrikePct ?? 0.2,
-        earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
-        earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
-        earlyTakeProfitMinMinutesLeft: cfg.earlyTakeProfitMinMinutesLeft ?? 8,
+        maxPositionSize: scopedCfg.maxPositionSize,
+        maxOpenPositions: scopedCfg.maxOpenPositions,
+        dailyLossLimit: scopedCfg.dailyLossLimit,
+        totalCapitalLimit: scopedCfg.totalCapitalLimit,
+        minCloseHours: scopedCfg.minCloseHours ?? 24,
+        shortTermMaxCloseHours: scopedCfg.shortTermMaxCloseHours ?? 12,
+        shortTermMinCloseMinutes: scopedCfg.shortTermMinCloseMinutes ?? 5,
+        minMinutesAfterOpen: scopedCfg.minMinutesAfterOpen ?? 0,
+        minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
+        maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
+        minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
+        maxSpread: scopedCfg.maxSpread ?? 0.06,
+        minDisplacement: scopedCfg.minDisplacement ?? 0.005,
+        topUpEnabled: scopedCfg.topUpEnabled ?? false,
+        topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
+        topUpMinCyclesSinceOpen: scopedCfg.topUpMinCyclesSinceOpen ?? 5,
+        topUpMinMinutesSinceFirstOpen:
+          scopedCfg.topUpMinMinutesSinceFirstOpen ?? 5,
+        topUpMaxMinutesToClose: scopedCfg.topUpMaxMinutesToClose ?? 8,
+        topUpMaxCount: scopedCfg.topUpMaxCount ?? 1,
+        topUpEdgeMultiplier: scopedCfg.topUpEdgeMultiplier ?? 1.5,
+        topUpTrendMultiplier: scopedCfg.topUpTrendMultiplier ?? 1.3,
+        topUpMinSpotVsStrikePct: scopedCfg.topUpMinSpotVsStrikePct ?? 0.2,
+        earlyTakeProfitEnabled: scopedCfg.earlyTakeProfitEnabled ?? false,
+        earlyTakeProfitPrice: scopedCfg.earlyTakeProfitPrice ?? 0.95,
+        earlyTakeProfitMinMinutesLeft:
+          scopedCfg.earlyTakeProfitMinMinutesLeft ?? 8,
         earlyTakeProfitMaxSpotDistancePct:
-          cfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
-        earlyCutLossEnabled: cfg.earlyCutLossEnabled ?? false,
-        earlyCutLossPrice: cfg.earlyCutLossPrice ?? 0.05,
-        earlyCutLossMinMinutesLeft: cfg.earlyCutLossMinMinutesLeft ?? 8,
-        exitMonitorEnabled: cfg.exitMonitorEnabled ?? true,
-        stopLossPct: cfg.stopLossPct ?? 18,
-        stopLossSpotProximityPct: cfg.stopLossSpotProximityPct ?? 0.5,
+          scopedCfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
+        earlyCutLossEnabled: scopedCfg.earlyCutLossEnabled ?? false,
+        earlyCutLossPrice: scopedCfg.earlyCutLossPrice ?? 0.05,
+        earlyCutLossMinMinutesLeft:
+          scopedCfg.earlyCutLossMinMinutesLeft ?? 8,
+        exitMonitorEnabled: scopedCfg.exitMonitorEnabled ?? true,
+        stopLossPct: scopedCfg.stopLossPct ?? 18,
+        stopLossSpotProximityPct: scopedCfg.stopLossSpotProximityPct ?? 0.5,
         cryptoEventPrefixes: normalizeCryptoPrefixes(
-          cfg.cryptoEventPrefixes?.length
-            ? cfg.cryptoEventPrefixes
+          scopedCfg.cryptoEventPrefixes?.length
+            ? scopedCfg.cryptoEventPrefixes
             : DEFAULT_CRYPTO_EVENT_PREFIXES,
         ),
-        highEdgeDeferEnabled: cfg.highEdgeDeferEnabled ?? true,
-        highEdgeDeferMinEdgePct: cfg.highEdgeDeferMinEdgePct ?? 20,
+        highEdgeDeferEnabled: scopedCfg.highEdgeDeferEnabled ?? true,
+        highEdgeDeferMinEdgePct: scopedCfg.highEdgeDeferMinEdgePct ?? 20,
         highEdgeDeferMaxMarketAgeMinutes:
-          cfg.highEdgeDeferMaxMarketAgeMinutes ?? 3,
-        highEdgeDeferMinSpread: cfg.highEdgeDeferMinSpread ?? 0.04,
+          scopedCfg.highEdgeDeferMaxMarketAgeMinutes ?? 3,
+        highEdgeDeferMinSpread: scopedCfg.highEdgeDeferMinSpread ?? 0.04,
         highEdgeDeferThinHistoryExtraSnapshots:
-          cfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
+          scopedCfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
       }
     : local;
 
@@ -883,59 +917,66 @@ export default function ControlsDashboard() {
     scanMarketsDirty;
 
   const handleSave = async () => {
-    await sendCommand({ command: "update_config", overrides: { ...local } });
+    await sendCommand({
+      command: "update_config",
+      marketScope: editingScope,
+      overrides: { ...local },
+    });
     setUserEdited(false);
     setLocked(true);
   };
 
   const handleRevert = () => {
-    if (cfg) {
+    if (scopedCfg) {
       setLocal({
-        maxPositionSize: cfg.maxPositionSize,
-        maxOpenPositions: cfg.maxOpenPositions,
-        dailyLossLimit: cfg.dailyLossLimit,
-        totalCapitalLimit: cfg.totalCapitalLimit,
-        minCloseHours: cfg.minCloseHours ?? 24,
-        shortTermMaxCloseHours: cfg.shortTermMaxCloseHours ?? 12,
-        shortTermMinCloseMinutes: cfg.shortTermMinCloseMinutes ?? 5,
-        minMinutesAfterOpen: cfg.minMinutesAfterOpen ?? 0,
-        minMinutesBeforeClose: cfg.minMinutesBeforeClose ?? 2,
-        maxMinutesToClose: cfg.maxMinutesToClose ?? 15,
-        minStrikeDistancePct: cfg.minStrikeDistancePct ?? 0.15,
-        maxSpread: cfg.maxSpread ?? 0.06,
-        minDisplacement: cfg.minDisplacement ?? 0.005,
-        topUpEnabled: cfg.topUpEnabled ?? false,
-        topUpCooldownSec: cfg.topUpCooldownSec ?? 60,
-        topUpMinCyclesSinceOpen: cfg.topUpMinCyclesSinceOpen ?? 5,
-        topUpMinMinutesSinceFirstOpen: cfg.topUpMinMinutesSinceFirstOpen ?? 5,
-        topUpMaxMinutesToClose: cfg.topUpMaxMinutesToClose ?? 8,
-        topUpMaxCount: cfg.topUpMaxCount ?? 1,
-        topUpEdgeMultiplier: cfg.topUpEdgeMultiplier ?? 1.5,
-        topUpTrendMultiplier: cfg.topUpTrendMultiplier ?? 1.3,
-        topUpMinSpotVsStrikePct: cfg.topUpMinSpotVsStrikePct ?? 0.2,
-        earlyTakeProfitEnabled: cfg.earlyTakeProfitEnabled ?? false,
-        earlyTakeProfitPrice: cfg.earlyTakeProfitPrice ?? 0.95,
-        earlyTakeProfitMinMinutesLeft: cfg.earlyTakeProfitMinMinutesLeft ?? 8,
+        maxPositionSize: scopedCfg.maxPositionSize,
+        maxOpenPositions: scopedCfg.maxOpenPositions,
+        dailyLossLimit: scopedCfg.dailyLossLimit,
+        totalCapitalLimit: scopedCfg.totalCapitalLimit,
+        minCloseHours: scopedCfg.minCloseHours ?? 24,
+        shortTermMaxCloseHours: scopedCfg.shortTermMaxCloseHours ?? 12,
+        shortTermMinCloseMinutes: scopedCfg.shortTermMinCloseMinutes ?? 5,
+        minMinutesAfterOpen: scopedCfg.minMinutesAfterOpen ?? 0,
+        minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
+        maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
+        minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
+        maxSpread: scopedCfg.maxSpread ?? 0.06,
+        minDisplacement: scopedCfg.minDisplacement ?? 0.005,
+        topUpEnabled: scopedCfg.topUpEnabled ?? false,
+        topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
+        topUpMinCyclesSinceOpen: scopedCfg.topUpMinCyclesSinceOpen ?? 5,
+        topUpMinMinutesSinceFirstOpen:
+          scopedCfg.topUpMinMinutesSinceFirstOpen ?? 5,
+        topUpMaxMinutesToClose: scopedCfg.topUpMaxMinutesToClose ?? 8,
+        topUpMaxCount: scopedCfg.topUpMaxCount ?? 1,
+        topUpEdgeMultiplier: scopedCfg.topUpEdgeMultiplier ?? 1.5,
+        topUpTrendMultiplier: scopedCfg.topUpTrendMultiplier ?? 1.3,
+        topUpMinSpotVsStrikePct: scopedCfg.topUpMinSpotVsStrikePct ?? 0.2,
+        earlyTakeProfitEnabled: scopedCfg.earlyTakeProfitEnabled ?? false,
+        earlyTakeProfitPrice: scopedCfg.earlyTakeProfitPrice ?? 0.95,
+        earlyTakeProfitMinMinutesLeft:
+          scopedCfg.earlyTakeProfitMinMinutesLeft ?? 8,
         earlyTakeProfitMaxSpotDistancePct:
-          cfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
-        earlyCutLossEnabled: cfg.earlyCutLossEnabled ?? false,
-        earlyCutLossPrice: cfg.earlyCutLossPrice ?? 0.05,
-        earlyCutLossMinMinutesLeft: cfg.earlyCutLossMinMinutesLeft ?? 8,
-        exitMonitorEnabled: cfg.exitMonitorEnabled ?? true,
-        stopLossPct: cfg.stopLossPct ?? 18,
-        stopLossSpotProximityPct: cfg.stopLossSpotProximityPct ?? 0.5,
+          scopedCfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
+        earlyCutLossEnabled: scopedCfg.earlyCutLossEnabled ?? false,
+        earlyCutLossPrice: scopedCfg.earlyCutLossPrice ?? 0.05,
+        earlyCutLossMinMinutesLeft:
+          scopedCfg.earlyCutLossMinMinutesLeft ?? 8,
+        exitMonitorEnabled: scopedCfg.exitMonitorEnabled ?? true,
+        stopLossPct: scopedCfg.stopLossPct ?? 18,
+        stopLossSpotProximityPct: scopedCfg.stopLossSpotProximityPct ?? 0.5,
         cryptoEventPrefixes: normalizeCryptoPrefixes(
-          cfg.cryptoEventPrefixes?.length
-            ? cfg.cryptoEventPrefixes
+          scopedCfg.cryptoEventPrefixes?.length
+            ? scopedCfg.cryptoEventPrefixes
             : DEFAULT_CRYPTO_EVENT_PREFIXES,
         ),
-        highEdgeDeferEnabled: cfg.highEdgeDeferEnabled ?? true,
-        highEdgeDeferMinEdgePct: cfg.highEdgeDeferMinEdgePct ?? 20,
+        highEdgeDeferEnabled: scopedCfg.highEdgeDeferEnabled ?? true,
+        highEdgeDeferMinEdgePct: scopedCfg.highEdgeDeferMinEdgePct ?? 20,
         highEdgeDeferMaxMarketAgeMinutes:
-          cfg.highEdgeDeferMaxMarketAgeMinutes ?? 3,
-        highEdgeDeferMinSpread: cfg.highEdgeDeferMinSpread ?? 0.04,
+          scopedCfg.highEdgeDeferMaxMarketAgeMinutes ?? 3,
+        highEdgeDeferMinSpread: scopedCfg.highEdgeDeferMinSpread ?? 0.04,
         highEdgeDeferThinHistoryExtraSnapshots:
-          cfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
+          scopedCfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
       });
     }
     setUserEdited(false);
@@ -966,6 +1007,35 @@ export default function ControlsDashboard() {
           <Text style={styles.sectionFoldTitle}>CONTROLS</Text>
         </Pressable>
         <View style={styles.titleActions}>
+          {!locked && (
+            <View style={styles.scopeRow}>
+              {DASHBOARD_SCOPE_OPTIONS.map((opt) => {
+                const selected = editingScope === opt.scope;
+                return (
+                  <Pressable
+                    key={opt.scope}
+                    style={[
+                      styles.scopeChip,
+                      selected && styles.scopeChipSelected,
+                    ]}
+                    onPress={() => {
+                      setEditingScope(opt.scope);
+                      setUserEdited(false);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.scopeChipLabel,
+                        selected && styles.scopeChipLabelSelected,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
           <Pressable
             style={[styles.lockBtn, !locked && styles.lockBtnUnlocked]}
             onPress={() => {
@@ -1640,6 +1710,33 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+  },
+  scopeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+  },
+  scopeChip: {
+    borderWidth: 1,
+    borderColor: "#374151",
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+  },
+  scopeChipSelected: {
+    borderColor: "#10b981",
+    backgroundColor: "rgba(16, 185, 129, 0.12)",
+  },
+  scopeChipLabel: {
+    color: "#9ca3af",
+    fontSize: 9,
+    fontFamily: "monospace",
+    fontWeight: "700",
+  },
+  scopeChipLabelSelected: {
+    color: "#10b981",
   },
   /** Tap target for collapsing the whole dashboard; chevron/title match SectionFoldHeader. */
   dashboardTitleFold: {

@@ -24,6 +24,8 @@ const botStateRef = () => db.collection("bot").doc("state");
 const botRiskRef = () => db.collection("bot").doc("risk");
 const botConfigRef = () => db.collection("bot").doc("config");
 const botConfigOverridesRef = () => db.collection("bot").doc("configOverrides");
+const botConfigOverridesByMarketRef = () =>
+  db.collection("bot").doc("configOverridesByMarket");
 const botSignalsRef = () => db.collection("bot").doc("signals");
 const tradesCol = () => db.collection("trades");
 const positionsCol = () => db.collection("positions");
@@ -121,6 +123,9 @@ export interface RiskOverrides {
   highEdgeDeferThinHistoryExtraSnapshots?: number;
 }
 
+export type MarketScope = "KXBTC" | "KXETH" | "KXSOL" | "KXXRP" | "KXDOGE" | "KXBNB";
+export type RiskOverridesByMarket = Partial<Record<MarketScope, RiskOverrides>>;
+
 export async function loadConfigOverrides(): Promise<RiskOverrides> {
   const snap = await botConfigOverridesRef().get();
   return snap.exists ? (snap.data() as RiskOverrides) : {};
@@ -130,6 +135,18 @@ export async function saveConfigOverrides(
   overrides: RiskOverrides,
 ): Promise<void> {
   await botConfigOverridesRef().set(overrides);
+}
+
+export async function loadConfigOverridesByMarket(): Promise<RiskOverridesByMarket> {
+  const snap = await botConfigOverridesByMarketRef().get();
+  return snap.exists ? (snap.data() as RiskOverridesByMarket) : {};
+}
+
+export async function saveConfigOverridesForMarket(
+  market: MarketScope,
+  overrides: RiskOverrides,
+): Promise<void> {
+  await botConfigOverridesByMarketRef().set({ [market]: overrides }, { merge: true });
 }
 
 // ── Signals + Scanned Markets ──

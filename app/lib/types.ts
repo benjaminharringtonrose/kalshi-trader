@@ -55,6 +55,7 @@ export interface RuntimeConfig {
   highEdgeDeferMaxMarketAgeMinutes?: number;
   highEdgeDeferMinSpread?: number;
   highEdgeDeferThinHistoryExtraSnapshots?: number;
+  perMarketOverrides?: Record<string, Partial<RuntimeConfig>>;
 }
 
 export interface BotStatus {

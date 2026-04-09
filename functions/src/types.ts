@@ -58,6 +58,8 @@ export interface RuntimeConfig {
   highEdgeDeferMinSpread?: number;
   /** Thin history if snapshots ≤ minSnapshots + this. */
   highEdgeDeferThinHistoryExtraSnapshots?: number;
+  /** Market-specific dashboard overrides keyed by market prefix. */
+  perMarketOverrides?: Record<string, Partial<RuntimeConfig>>;
 }
 
 export interface BotStatus {

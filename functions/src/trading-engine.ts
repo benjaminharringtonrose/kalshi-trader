@@ -36,6 +36,8 @@ import {
   loadPriceHistory,
   savePriceHistory,
   loadConfigOverrides,
+  loadConfigOverridesByMarket,
+  type RiskOverridesByMarket,
 } from "./firestore-persistence";
 import { CoinbaseService } from "./coinbase-service";
 import { PolymarketService } from "./polymarket-service";
@@ -377,6 +379,7 @@ export async function runTradingCycle(): Promise<void> {
   const state: PersistedState = await loadState();
   applyPaperTradeOverride(state.paperTradeOverride);
   const riskOverrides = await loadConfigOverrides();
+  const riskOverridesByMarket = await loadConfigOverridesByMarket();
   applyRiskOverrides(riskOverrides);
   const positions = await loadPositions();
   const riskManager = new RiskManager(state, positions);
@@ -385,7 +388,7 @@ export async function runTradingCycle(): Promise<void> {
     log.info("Bot is paused, skipping cycle");
     await syncDailyNetRealizedPnlFromTrades(state);
     await saveState(state);
-    await writeStatusDocs(state, riskManager, [], []);
+    await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
     return;
   }
 
@@ -425,7 +428,7 @@ export async function runTradingCycle(): Promise<void> {
     log.info("No candidates with orderbooks");
     await syncDailyNetRealizedPnlFromTrades(state);
     await saveState(state);
-    await writeStatusDocs(state, riskManager, [], []);
+    await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
     return;
   }
 
@@ -480,6 +483,7 @@ export async function runTradingCycle(): Promise<void> {
     recentTrades,
     spotDataMap,
     polymarketMap,
+    riskOverridesByMarket,
     state.scanCount ?? 0,
   );
 
@@ -518,7 +522,13 @@ export async function runTradingCycle(): Promise<void> {
     }
   }
 
-  await writeStatusDocs(state, riskManager, signals, scannedMarkets);
+  await writeStatusDocs(
+    state,
+    riskManager,
+    signals,
+    scannedMarkets,
+    riskOverridesByMarket,
+  );
 
   if (allAlerts.length > 0) {
     await addAlerts(allAlerts);
@@ -537,6 +547,7 @@ async function writeStatusDocs(
   riskManager: RiskManager,
   signals: Signal[],
   scannedMarkets: ScannedMarket[],
+  riskOverridesByMarket: RiskOverridesByMarket,
 ): Promise<void> {
   await saveRisk(riskManager.getStatus());
 
@@ -594,6 +605,7 @@ async function writeStatusDocs(
     highEdgeDeferMinSpread: config.momentum.highEdgeDeferMinSpread,
     highEdgeDeferThinHistoryExtraSnapshots:
       config.momentum.highEdgeDeferThinHistoryExtraSnapshots,
+    perMarketOverrides: riskOverridesByMarket,
   });
 
   await saveSignalsAndScanned(signals, scannedMarkets);

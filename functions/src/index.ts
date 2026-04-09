@@ -13,7 +13,9 @@ import {
   deleteAllActivityLogs,
   prunePriceHistoryToEasternToday,
   saveConfigOverrides,
+  saveConfigOverridesForMarket,
   addAlert,
+  type MarketScope,
   type RiskOverrides,
 } from "./firestore-persistence";
 import { v4 as uuidv4 } from "uuid";
@@ -169,22 +171,28 @@ export const commandHandler = onCall(
       }
 
       case "update_config": {
-        const { overrides } = request.data as {
+        const { overrides, marketScope } = request.data as {
           command: string;
           overrides?: RiskOverrides;
+          marketScope?: "global" | MarketScope;
         };
         if (!overrides)
           throw new HttpsError("invalid-argument", "overrides required");
-        await saveConfigOverrides(overrides);
-        applyRiskOverrides(overrides);
+        const scope = marketScope ?? "global";
+        if (scope === "global") {
+          await saveConfigOverrides(overrides);
+          applyRiskOverrides(overrides);
+        } else {
+          await saveConfigOverridesForMarket(scope, overrides);
+        }
         const changedKeys = Object.keys(overrides);
         await addAlert({
           id: uuidv4(),
           severity: "info",
           message:
             changedKeys.length > 0
-              ? `Config updated via dashboard: ${changedKeys.join(", ")}`
-              : "Config updated via dashboard",
+              ? `Config updated via dashboard [${scope}]: ${changedKeys.join(", ")}`
+              : `Config updated via dashboard [${scope}]`,
           timestamp: new Date().toISOString(),
         });
         return { success: true, message: "Config overrides saved" };

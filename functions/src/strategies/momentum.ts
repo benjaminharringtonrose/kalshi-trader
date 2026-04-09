@@ -1,5 +1,9 @@
 import type { Market } from "kalshi-typescript";
-import { marketContractVolume, marketEligibleForTrading, type MarketCandidate } from "../scanner";
+import {
+  marketContractVolume,
+  marketEligibleForNewEntriesAfterOpen,
+  type MarketCandidate,
+} from "../scanner";
 import { config } from "../config";
 import type {
   OpenPosition,
@@ -13,6 +17,7 @@ import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { takerFeePerContract } from "./types";
 import { impliedYesTrendStrength } from "./momentum-trend";
 import { createLogger } from "../logger";
+import type { MarketScope, RiskOverrides } from "../firestore-persistence";
 
 const log = createLogger("strategy:custom");
 const STRATEGY_ID = "custom" as const;
@@ -79,6 +84,142 @@ function topUpBlockedBySpotVsStrike(
 function assetPrefix(ticker: string): string {
   const first = ticker.split("-")[0] ?? ticker;
   return first.replace(/\d+[Mm]$/, "") || first;
+}
+
+function marketScopeFromTicker(ticker: string): MarketScope | null {
+  const p = assetPrefix(ticker);
+  if (
+    p === "KXBTC" ||
+    p === "KXETH" ||
+    p === "KXSOL" ||
+    p === "KXXRP" ||
+    p === "KXDOGE" ||
+    p === "KXBNB"
+  ) {
+    return p;
+  }
+  return null;
+}
+
+function withMarketOverrides(
+  market: Market,
+  ctx: StrategyContext,
+): {
+  signalCfg: typeof config.signal;
+  momentumCfg: typeof config.momentum;
+  riskCfg: typeof config.risk;
+} {
+  const scope = marketScopeFromTicker(market.ticker);
+  const ov: RiskOverrides | undefined = scope
+    ? ctx.marketOverridesByPrefix[scope]
+    : undefined;
+  if (!ov) {
+    return {
+      signalCfg: config.signal,
+      momentumCfg: config.momentum,
+      riskCfg: config.risk,
+    };
+  }
+  return {
+    signalCfg: {
+      ...config.signal,
+      ...(ov.minCloseHours !== undefined
+        ? { minCloseHours: ov.minCloseHours }
+        : {}),
+      ...(ov.shortTermMaxCloseHours !== undefined
+        ? { shortTermMaxCloseHours: ov.shortTermMaxCloseHours }
+        : {}),
+      ...(ov.shortTermMinCloseMinutes !== undefined
+        ? { shortTermMinCloseMinutes: ov.shortTermMinCloseMinutes }
+        : {}),
+      ...(ov.minMinutesAfterOpen !== undefined
+        ? { minMinutesAfterOpen: ov.minMinutesAfterOpen }
+        : {}),
+      ...(ov.minMinutesBeforeClose !== undefined
+        ? { minMinutesBeforeClose: ov.minMinutesBeforeClose }
+        : {}),
+      ...(ov.maxMinutesToClose !== undefined
+        ? { maxMinutesToClose: ov.maxMinutesToClose }
+        : {}),
+    },
+    riskCfg: {
+      ...config.risk,
+      ...(ov.maxPositionSize !== undefined
+        ? { maxPositionSize: ov.maxPositionSize }
+        : {}),
+      ...(ov.maxOpenPositions !== undefined
+        ? { maxOpenPositions: ov.maxOpenPositions }
+        : {}),
+      ...(ov.dailyLossLimit !== undefined
+        ? { dailyLossLimit: ov.dailyLossLimit }
+        : {}),
+      ...(ov.totalCapitalLimit !== undefined
+        ? { totalCapitalLimit: ov.totalCapitalLimit }
+        : {}),
+    },
+    momentumCfg: {
+      ...config.momentum,
+      ...(ov.minStrikeDistancePct !== undefined
+        ? { minStrikeDistancePct: ov.minStrikeDistancePct }
+        : {}),
+      ...(ov.maxSpread !== undefined ? { maxSpread: ov.maxSpread } : {}),
+      ...(ov.minDisplacement !== undefined
+        ? { minDisplacement: ov.minDisplacement }
+        : {}),
+      ...(ov.topUpEnabled !== undefined
+        ? { topUpEnabled: ov.topUpEnabled }
+        : {}),
+      ...(ov.topUpMinSpotVsStrikePct !== undefined
+        ? { topUpMinSpotVsStrikePct: ov.topUpMinSpotVsStrikePct }
+        : {}),
+      ...(ov.topUpCooldownSec !== undefined
+        ? { topUpCooldownMs: Math.round(ov.topUpCooldownSec * 1000) }
+        : {}),
+      ...(ov.topUpMinCyclesSinceOpen !== undefined
+        ? { topUpMinCyclesSinceOpen: ov.topUpMinCyclesSinceOpen }
+        : {}),
+      ...(ov.topUpMinMinutesSinceFirstOpen !== undefined
+        ? {
+            topUpMinMsSinceFirstOpen: Math.round(
+              ov.topUpMinMinutesSinceFirstOpen * 60_000,
+            ),
+          }
+        : {}),
+      ...(ov.topUpMaxCount !== undefined
+        ? { topUpMaxCount: ov.topUpMaxCount }
+        : {}),
+      ...(ov.topUpEdgeMultiplier !== undefined
+        ? { topUpEdgeMultiplier: ov.topUpEdgeMultiplier }
+        : {}),
+      ...(ov.topUpTrendMultiplier !== undefined
+        ? { topUpTrendMultiplier: ov.topUpTrendMultiplier }
+        : {}),
+      ...(ov.topUpMaxMinutesToClose !== undefined
+        ? { topUpMaxMinutesToClose: ov.topUpMaxMinutesToClose }
+        : {}),
+      ...(ov.highEdgeDeferEnabled !== undefined
+        ? { highEdgeDeferEnabled: ov.highEdgeDeferEnabled }
+        : {}),
+      ...(ov.highEdgeDeferMinEdgePct !== undefined
+        ? { highEdgeDeferMinEdgePct: ov.highEdgeDeferMinEdgePct }
+        : {}),
+      ...(ov.highEdgeDeferMaxMarketAgeMinutes !== undefined
+        ? {
+            highEdgeDeferMaxMarketAgeMinutes:
+              ov.highEdgeDeferMaxMarketAgeMinutes,
+          }
+        : {}),
+      ...(ov.highEdgeDeferMinSpread !== undefined
+        ? { highEdgeDeferMinSpread: ov.highEdgeDeferMinSpread }
+        : {}),
+      ...(ov.highEdgeDeferThinHistoryExtraSnapshots !== undefined
+        ? {
+            highEdgeDeferThinHistoryExtraSnapshots:
+              ov.highEdgeDeferThinHistoryExtraSnapshots,
+          }
+        : {}),
+    },
+  };
 }
 
 /** Single-sided entry direction; null for dual-leg / ambiguous records (ignored for cooldown). */
@@ -205,13 +346,13 @@ function getStrikePrice(market: Market): number | null {
 function buildDirectionalSignal(
   market: Market,
   orderbook: ParsedOrderbook,
+  mc: typeof config.momentum,
   side: "yes" | "no",
   edgePct: number,
   reason: string,
   suggestedPositionSize?: number,
   topUp?: boolean,
 ): StrategySignal | null {
-  const mc = config.momentum;
   const { bestYesBid, bestNoBid } = orderbook;
   if (!bestYesBid || !bestNoBid) return null;
 
@@ -278,7 +419,6 @@ export const custom: Strategy = {
     const { candidates, openPositions, priceHistoryMap, recentTrades, spotDataMap, polymarketMap } =
       ctx;
     const signals: StrategySignal[] = [];
-    const mc = config.momentum;
 
     const skipped = {
       noBook: 0,
@@ -318,6 +458,8 @@ export const custom: Strategy = {
 
     for (const { market, orderbook } of candidates) {
       const ticker = market.ticker;
+      const { signalCfg, momentumCfg, riskCfg } = withMarketOverrides(market, ctx);
+      const mc = momentumCfg;
       const { bestYesBid, bestNoBid } = orderbook;
       if (!bestYesBid || !bestNoBid) {
         skipped.noBook++;
@@ -396,7 +538,13 @@ export const custom: Strategy = {
         }
         isTopUp = true;
       }
-      if (!marketEligibleForTrading(market, Date.now())) {
+      if (
+        !marketEligibleForNewEntriesAfterOpen(
+          market.open_time,
+          Date.now(),
+          signalCfg.minMinutesAfterOpen,
+        )
+      ) {
         skipped.ineligible++;
         logBuyDeferral(ticker, "market not eligible for trading window");
         continue;
@@ -408,7 +556,7 @@ export const custom: Strategy = {
           logBuyDeferral(ticker, "invalid minutes-to-close", { minsUntil });
           continue;
         }
-        const minB = config.signal.minMinutesBeforeClose;
+        const minB = signalCfg.minMinutesBeforeClose;
         if (minB > 0 && minsUntil < minB) {
           skipped.ttc++;
           logBuyDeferral(ticker, "too close to market close", {
@@ -417,7 +565,7 @@ export const custom: Strategy = {
           });
           continue;
         }
-        const maxC = config.signal.maxMinutesToClose;
+        const maxC = signalCfg.maxMinutesToClose;
         if (maxC > 0 && minsUntil > maxC) {
           skipped.ttc++;
           logBuyDeferral(ticker, "too far from market close", {
@@ -597,9 +745,18 @@ export const custom: Strategy = {
         }
         const atrFactor = spot ? spot.atr / spot.spotPrice : undefined;
         const posSize = computeConvictionSize(
-          edgePct, mc.minEdgePct, mc.minPositionSize, config.risk.maxPositionSize, atrFactor,
+          edgePct, mc.minEdgePct, mc.minPositionSize, riskCfg.maxPositionSize, atrFactor,
         );
-        const sig = buildDirectionalSignal(market, orderbook, side, edgePct, reason, posSize, isTopUp);
+        const sig = buildDirectionalSignal(
+          market,
+          orderbook,
+          mc,
+          side,
+          edgePct,
+          reason,
+          posSize,
+          isTopUp,
+        );
         if (sig) {
           signals.push(sig);
           return true;
@@ -836,7 +993,7 @@ export const custom: Strategy = {
 
       const atrFactor = spot ? spot.atr / spot.spotPrice : undefined;
       const posSize = computeConvictionSize(
-        edgePct, mc.minEdgePct, mc.minPositionSize, config.risk.maxPositionSize, atrFactor,
+        edgePct, mc.minEdgePct, mc.minPositionSize, riskCfg.maxPositionSize, atrFactor,
       );
 
       const spotTag = spotInputs
@@ -849,7 +1006,16 @@ export const custom: Strategy = {
         side === "yes"
           ? `trend up=${trend.upStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}${polyTag}`
           : `trend dn=${trend.downStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}${polyTag}`;
-      const sig = buildDirectionalSignal(market, orderbook, side, edgePct, trendLabel, posSize, isTopUp);
+      const sig = buildDirectionalSignal(
+        market,
+        orderbook,
+        mc,
+        side,
+        edgePct,
+        trendLabel,
+        posSize,
+        isTopUp,
+      );
       if (sig) signals.push(sig);
       else skipped.buildFail++;
     }

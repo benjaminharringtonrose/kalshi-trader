@@ -7,6 +7,7 @@ import type {
   PolymarketSnapshot,
 } from "../types";
 import type { MarketCandidate } from "../scanner";
+import type { RiskOverridesByMarket } from "../firestore-persistence";
 
 export type TradeMode = "arb" | "directional";
 export type TradeSide = "yes" | "no" | "both";
@@ -26,6 +27,7 @@ export interface StrategyContext {
   recentTrades: TradeRecord[];
   spotDataMap: Map<string, SpotSnapshot>;
   polymarketMap: Map<string, PolymarketSnapshot>;
+  marketOverridesByPrefix: RiskOverridesByMarket;
   /** Persisted scan count at start of this cycle (before end-of-cycle increment). */
   scanCount: number;
 }

@@ -9,6 +9,7 @@ import type {
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { custom } from "./momentum";
 import { createLogger } from "../logger";
+import type { RiskOverridesByMarket } from "../firestore-persistence";
 
 const log = createLogger("strategy-registry");
 
@@ -47,6 +48,7 @@ export class StrategyRegistry {
     recentTrades: TradeRecord[],
     spotDataMap?: Map<string, SpotSnapshot>,
     polymarketMap?: Map<string, PolymarketSnapshot>,
+    marketOverridesByPrefix?: RiskOverridesByMarket,
     scanCount = 0,
   ): StrategySignal[] {
     const seenTickers = new Set<string>();
@@ -59,6 +61,7 @@ export class StrategyRegistry {
       recentTrades,
       spotDataMap: spotDataMap ?? new Map(),
       polymarketMap: polymarketMap ?? new Map(),
+      marketOverridesByPrefix: marketOverridesByPrefix ?? {},
       scanCount,
     };
 
