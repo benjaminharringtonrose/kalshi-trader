@@ -13,6 +13,7 @@ import {
   savePeakRoi,
   deletePeakRoi,
 } from "./firestore-persistence";
+import type { RiskOverridesByMarket } from "./firestore-persistence";
 import type { RiskManager } from "./risk";
 import type { OpenPosition, TradeRecord, Alert, ParsedOrderbook, PriceSnapshot, SpotSnapshot } from "./types";
 import { impliedYesTrendStrength } from "./strategies/momentum-trend";
@@ -111,6 +112,24 @@ function assetPrefix(ticker: string): string {
   return first.replace(/\d+[Mm]$/, "") || first;
 }
 
+function riskCfgForTicker(
+  ticker: string,
+  riskOverridesByMarket?: RiskOverridesByMarket,
+): {
+  maxPositionSize: number;
+  maxOpenPositions: number;
+  dailyLossLimit: number;
+  totalCapitalLimit: number;
+} {
+  const ov = riskOverridesByMarket?.[assetPrefix(ticker) as keyof RiskOverridesByMarket];
+  return {
+    maxPositionSize: ov?.maxPositionSize ?? config.risk.maxPositionSize,
+    maxOpenPositions: ov?.maxOpenPositions ?? config.risk.maxOpenPositions,
+    dailyLossLimit: ov?.dailyLossLimit ?? config.risk.dailyLossLimit,
+    totalCapitalLimit: ov?.totalCapitalLimit ?? config.risk.totalCapitalLimit,
+  };
+}
+
 function parseStrikePrice(title: string): number | null {
   const m = title.match(/\$([\d,]+\.?\d*)/);
   if (!m) return null;
@@ -141,6 +160,7 @@ export async function checkExits(
   riskManager: RiskManager,
   priceHistoryMap: Map<string, PriceSnapshot[]>,
   spotDataMap?: Map<string, SpotSnapshot>,
+  riskOverridesByMarket?: RiskOverridesByMarket,
 ): Promise<ExitResult> {
   const positions = await loadPositions();
   const trades = await loadTrades();
@@ -292,6 +312,7 @@ export async function checkExits(
                   alerts,
                   openTrade?.entryReason,
                   netProfitPct,
+                  riskOverridesByMarket,
                 );
                 if (hedgeResult) {
                   log.info("Hedge placed — holding both sides to settlement", {
@@ -579,6 +600,7 @@ async function executeHedge(
   alerts: Alert[],
   originalEntryReason: string | undefined,
   netProfitPctBefore: number,
+  riskOverridesByMarket?: RiskOverridesByMarket,
 ): Promise<{ contracts: number; cost: number } | null> {
   const hedgeSide: "yes" | "no" = holdingSide === "yes" ? "no" : "yes";
   const hedgeBestBid = hedgeSide === "yes" ? ob.bestNoBid : ob.bestYesBid;
@@ -599,7 +621,10 @@ async function executeHedge(
   const hedgeTotalCost = targetContracts * costPerHedge;
   const priorTotalCost = pos.totalCost;
 
-  const riskCheck = riskManager.canTrade(hedgeTotalCost);
+  const riskCheck = riskManager.canTrade(hedgeTotalCost, {
+    ticker: pos.ticker,
+    riskCfg: riskCfgForTicker(pos.ticker, riskOverridesByMarket),
+  });
   if (!riskCheck.allowed) {
     log.info(`Hedge skipped: ${riskCheck.reason}`, { ticker: pos.ticker });
     return null;

@@ -14,6 +14,7 @@ export class RiskManager {
   private state: PersistedState;
   private openPositions: OpenPosition[];
   private _kalshiBalance: number | null = null;
+  private dailyRealizedPnlByPrefix = new Map<string, number>();
 
   constructor(state: PersistedState, positions: OpenPosition[]) {
     this.state = state;
@@ -31,6 +32,10 @@ export class RiskManager {
 
   setPositions(positions: OpenPosition[]): void {
     this.openPositions = positions;
+  }
+
+  setDailyRealizedPnlByPrefix(map: Map<string, number>): void {
+    this.dailyRealizedPnlByPrefix = map;
   }
 
   addPosition(pos: OpenPosition): void {
@@ -53,24 +58,47 @@ export class RiskManager {
     }
   }
 
+  private assetPrefix(ticker: string): string {
+    const first = ticker.split("-")[0] ?? ticker;
+    return first.replace(/\d+[Mm]$/, "") || first;
+  }
+
+  private dailyLossUsedForTicker(ticker?: string): number {
+    if (!ticker) return lossBudgetUsed(this.state.dailyNetRealizedPnl);
+    const prefix = this.assetPrefix(ticker);
+    const byPrefix = this.dailyRealizedPnlByPrefix.get(prefix);
+    if (typeof byPrefix === "number") return lossBudgetUsed(byPrefix);
+    return lossBudgetUsed(this.state.dailyNetRealizedPnl);
+  }
+
   canTrade(
     cost: number,
-    opts?: { dualLegArb?: boolean },
+    opts?: {
+      dualLegArb?: boolean;
+      ticker?: string;
+      riskCfg?: {
+        maxPositionSize: number;
+        maxOpenPositions: number;
+        dailyLossLimit: number;
+        totalCapitalLimit: number;
+      };
+    },
   ): { allowed: boolean; reason?: string } {
     this.maybeResetDailyLoss();
+    const rc = opts?.riskCfg ?? config.risk;
 
     if (this.state.paused) {
       return { allowed: false, reason: "Bot is paused" };
     }
 
-    if (this.openPositions.length >= config.risk.maxOpenPositions) {
+    if (this.openPositions.length >= rc.maxOpenPositions) {
       return {
         allowed: false,
-        reason: `Max open positions reached (${this.openPositions.length}/${config.risk.maxOpenPositions})`,
+        reason: `Max open positions reached (${this.openPositions.length}/${rc.maxOpenPositions})`,
       };
     }
 
-    const perLeg = config.risk.maxPositionSize;
+    const perLeg = rc.maxPositionSize;
     const maxTradeCost = opts?.dualLegArb ? perLeg * 2 + 25 : perLeg + 10;
     if (cost > maxTradeCost) {
       return {
@@ -80,18 +108,18 @@ export class RiskManager {
     }
 
     const deployed = this.getCapitalDeployed();
-    if (deployed + cost > config.risk.totalCapitalLimit) {
+    if (deployed + cost > rc.totalCapitalLimit) {
       return {
         allowed: false,
         reason: `Would exceed capital limit`,
       };
     }
 
-    const used = lossBudgetUsed(this.state.dailyNetRealizedPnl);
-    if (used >= config.risk.dailyLossLimit) {
+    const used = this.dailyLossUsedForTicker(opts?.ticker);
+    if (used >= rc.dailyLossLimit) {
       return {
         allowed: false,
-        reason: `Daily loss limit hit`,
+        reason: `Daily loss limit hit${opts?.ticker ? ` (${this.assetPrefix(opts.ticker)})` : ""}`,
       };
     }
 

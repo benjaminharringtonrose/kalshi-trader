@@ -58,23 +58,42 @@ export async function executeTrade(
   riskManager: RiskManager,
   /** Persisted `scanCount` at cycle start; stored on new positions for top-up timing. */
   scanCountAtCycleStart?: number,
+  riskCfgOverride?: {
+    maxPositionSize: number;
+    maxOpenPositions: number;
+    dailyLossLimit: number;
+    totalCapitalLimit: number;
+  },
 ): Promise<ExecutionResult> {
   const tradeMode = (signal as { tradeMode?: string }).tradeMode ?? "arb";
   const side = (signal as { side?: TradeSide }).side ?? "both";
 
   if (tradeMode === "directional" && side !== "both") {
-    return executeDirectional(signal, riskManager, side, scanCountAtCycleStart);
+    return executeDirectional(
+      signal,
+      riskManager,
+      side,
+      scanCountAtCycleStart,
+      riskCfgOverride,
+    );
   }
-  return executeArb(signal, riskManager, scanCountAtCycleStart);
+  return executeArb(signal, riskManager, scanCountAtCycleStart, riskCfgOverride);
 }
 
 async function executeArb(
   signal: Signal,
   riskManager: RiskManager,
   scanCountAtCycleStart?: number,
+  riskCfgOverride?: {
+    maxPositionSize: number;
+    maxOpenPositions: number;
+    dailyLossLimit: number;
+    totalCapitalLimit: number;
+  },
 ): Promise<ExecutionResult> {
   const alerts: Alert[] = [];
-  const posSize = config.risk.maxPositionSize;
+  const rc = riskCfgOverride ?? config.risk;
+  const posSize = rc.maxPositionSize;
 
   let yesContracts = Math.floor(posSize / signal.impliedYesAsk);
   let noContracts = Math.floor(posSize / signal.impliedNoAsk);
@@ -90,7 +109,11 @@ async function executeArb(
     yesContracts * signal.takerFeeYes +
     noContracts * signal.takerFeeNo;
 
-  const riskCheck = riskManager.canTrade(totalCost, { dualLegArb: true });
+  const riskCheck = riskManager.canTrade(totalCost, {
+    dualLegArb: true,
+    ticker: signal.ticker,
+    riskCfg: rc,
+  });
   if (!riskCheck.allowed) {
     alerts.push({
       id: uuidv4(),
@@ -136,6 +159,12 @@ async function executeDirectional(
   riskManager: RiskManager,
   side: "yes" | "no",
   scanCountAtCycleStart?: number,
+  riskCfgOverride?: {
+    maxPositionSize: number;
+    maxOpenPositions: number;
+    dailyLossLimit: number;
+    totalCapitalLimit: number;
+  },
 ): Promise<ExecutionResult> {
   const alerts: Alert[] = [];
   const positions = riskManager.getPositions();
@@ -144,7 +173,8 @@ async function executeDirectional(
     return { trade: null, position: null, alerts, shouldPause: false };
   }
 
-  const posSize = signal.suggestedPositionSize ?? config.risk.maxPositionSize;
+  const rc = riskCfgOverride ?? config.risk;
+  const posSize = signal.suggestedPositionSize ?? rc.maxPositionSize;
   const buyPrice = side === "yes" ? signal.impliedYesAsk : signal.impliedNoAsk;
   const fee = side === "yes" ? signal.takerFeeYes : signal.takerFeeNo;
   const restingDepth = side === "yes" ? signal.yesDepth : signal.noDepth;
@@ -159,7 +189,10 @@ async function executeDirectional(
   }
   const totalCost = contracts * buyPrice + contracts * fee;
 
-  const riskCheck = riskManager.canTrade(totalCost);
+  const riskCheck = riskManager.canTrade(totalCost, {
+    ticker: signal.ticker,
+    riskCfg: rc,
+  });
   if (!riskCheck.allowed) {
     alerts.push({
       id: uuidv4(),

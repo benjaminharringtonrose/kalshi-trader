@@ -49,6 +49,45 @@ import { formatTickerShort } from "./ticker-display";
 
 const log = createLogger("trading-engine");
 
+function assetPrefixFromTicker(ticker: string): string {
+  const first = ticker.split("-")[0] ?? ticker;
+  return first.replace(/\d+[Mm]$/, "") || first;
+}
+
+function riskCfgForTicker(
+  ticker: string,
+  riskOverridesByMarket: RiskOverridesByMarket,
+): {
+  maxPositionSize: number;
+  maxOpenPositions: number;
+  dailyLossLimit: number;
+  totalCapitalLimit: number;
+} {
+  const ov =
+    riskOverridesByMarket[
+      assetPrefixFromTicker(ticker) as keyof RiskOverridesByMarket
+    ];
+  return {
+    maxPositionSize: ov?.maxPositionSize ?? config.risk.maxPositionSize,
+    maxOpenPositions: ov?.maxOpenPositions ?? config.risk.maxOpenPositions,
+    dailyLossLimit: ov?.dailyLossLimit ?? config.risk.dailyLossLimit,
+    totalCapitalLimit: ov?.totalCapitalLimit ?? config.risk.totalCapitalLimit,
+  };
+}
+
+function dailyRealizedPnlByPrefix(trades: TradeRecord[]): Map<string, number> {
+  const today = new Date().toISOString().slice(0, 10);
+  const out = new Map<string, number>();
+  for (const t of trades) {
+    if (t.status !== "settled" || t.pnl === null || !t.settledAt) continue;
+    const settledDay = new Date(t.settledAt).toISOString().slice(0, 10);
+    if (settledDay !== today) continue;
+    const p = assetPrefixFromTicker(t.ticker);
+    out.set(p, (out.get(p) ?? 0) + t.pnl);
+  }
+  return out;
+}
+
 let coinbaseService: CoinbaseService | null = null;
 
 function getCoinbaseService(): CoinbaseService | null {
@@ -63,11 +102,6 @@ function getPolymarketService(): PolymarketService | null {
   if (!config.polymarket.enabled) return null;
   if (!polymarketService) polymarketService = new PolymarketService();
   return polymarketService;
-}
-
-function assetPrefixFromTicker(ticker: string): string {
-  const first = ticker.split("-")[0] ?? ticker;
-  return first.replace(/\d+[Mm]$/, "") || first;
 }
 
 /** Firestore may still list legacy `momentum` after strategy rename. */
@@ -475,6 +509,7 @@ export async function runTradingCycle(): Promise<void> {
   }
 
   const recentTrades = await loadTrades();
+  riskManager.setDailyRealizedPnlByPrefix(dailyRealizedPnlByPrefix(recentTrades));
   state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(recentTrades);
   const signals: Signal[] = strategyRegistry.evaluate(
     candidates,
@@ -491,7 +526,12 @@ export async function runTradingCycle(): Promise<void> {
 
   for (const signal of signals) {
     if (riskManager.isPaused()) break;
-    const result = await executeTrade(signal, riskManager, state.scanCount ?? 0);
+    const result = await executeTrade(
+      signal,
+      riskManager,
+      state.scanCount ?? 0,
+      riskCfgForTicker(signal.ticker, riskOverridesByMarket),
+    );
     allAlerts.push(...result.alerts);
     if (result.shouldPause) {
       await riskManager.setPaused(true);
@@ -500,7 +540,12 @@ export async function runTradingCycle(): Promise<void> {
   }
 
   if (config.exit.enabled && !riskManager.isPaused()) {
-    const exitResult = await checkExits(riskManager, priceHistoryMap, spotDataMap);
+    const exitResult = await checkExits(
+      riskManager,
+      priceHistoryMap,
+      spotDataMap,
+      riskOverridesByMarket,
+    );
     allAlerts.push(...exitResult.alerts);
   }
 
