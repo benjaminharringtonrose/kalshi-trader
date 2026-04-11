@@ -184,7 +184,7 @@ const RISK_CONTROLS: ControlDef[] = [
     sublabel:
       "Used when max directional spread is 0: blocks when combined YES+NO implied spread is too wide.",
     min: 0,
-    max: 0.2,
+    max: 0.6,
     step: 0.005,
     prefix: "",
     decimals: 3,
