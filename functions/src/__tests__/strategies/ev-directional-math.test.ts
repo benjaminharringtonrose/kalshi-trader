@@ -7,7 +7,7 @@ import {
   lossCooldownBlocksSide,
   shouldDeferHighEdgeEarlyCycle,
   topUpBlockedBySpotVsStrike,
-} from "../../strategies/momentum";
+} from "../../strategies/ev-directional";
 import type { Market } from "kalshi-typescript";
 
 const mc = (): typeof config.momentum => ({ ...config.momentum });

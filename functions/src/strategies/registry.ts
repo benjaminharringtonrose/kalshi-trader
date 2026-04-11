@@ -8,7 +8,7 @@ import type {
   BuyDeferralRecord,
 } from "../types";
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
-import { custom } from "./momentum";
+import { custom } from "./ev-directional";
 import { createLogger } from "../logger";
 import type { RiskOverridesByMarket } from "../firestore-persistence";
 

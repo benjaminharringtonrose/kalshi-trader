@@ -1,6 +1,6 @@
 # Momentum strategy — gate execution order
 
-This document describes the **order in which checks run** in `functions/src/strategies/momentum.ts` (`custom` strategy). Earlier gates run first; if one fails, later gates are **not** evaluated for that candidate in that cycle.
+This document describes the **order in which checks run** in `functions/src/strategies/ev-directional.ts` (`custom` strategy). Earlier gates run first; if one fails, later gates are **not** evaluated for that candidate in that cycle.
 
 Per-market and global settings are merged in `withMarketOverrides()` before this loop; see `RiskOverrides` / dashboard scope keys (`KXBTC`, `KXETH`, `KXSOL`, etc.).
 
@@ -66,7 +66,7 @@ Runs when **not** taking the always-open branch and **not** continuing after a s
 
 ## After signals leave the strategy
 
-The trading engine runs **risk** (`canTrade`), then **executor** (balance checks in live mode), etc. Those are **not** part of `momentum.ts` but apply before an order hits Kalshi.
+The trading engine runs **risk** (`canTrade`), then **executor** (balance checks in live mode), etc. Those are **not** part of `ev-directional.ts` but apply before an order hits Kalshi.
 
 ---
 

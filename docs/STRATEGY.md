@@ -30,7 +30,7 @@ until **Settle**.
 
 ## 1. Entry Pipeline (How We Buy)
 
-Every scan cycle, each candidate market must pass the gates below. The custom strategy lives in `strategies/momentum.ts`.
+Every scan cycle, each candidate market must pass the gates below. The custom strategy lives in `strategies/ev-directional.ts`.
 
 ### 1.1 Market Discovery (`scanner.ts`)
 
@@ -80,7 +80,7 @@ The trio of API credentials matches the [TypeScript client setup](https://docs.p
 
 If Polymarket is disabled or the fetch fails, `polymarketMap` is empty and momentum behaves like the pre-Polymarket path for poly-specific gates and EV terms.
 
-### 1.4 Strategy evaluation (`strategies/momentum.ts`)
+### 1.4 Strategy evaluation (`strategies/ev-directional.ts`)
 
 Each candidate with a valid two-sided orderbook enters the loop.
 
@@ -97,7 +97,7 @@ Each candidate with a valid two-sided orderbook enters the loop.
 | Poly vs Kalshi (optional) | `MOMENTUM_POLY_MAX_DISAGREEMENT`              | `0` (off) | `skipped.polyDisagree` |
 | Poly direction (optional) | `MOMENTUM_POLY_CONFIRMATION_REQUIRED`       | `false`   | `skipped.polyConfirm`  |
 
-When a `PolymarketSnapshot` exists for the ticker and `MOMENTUM_POLY_MAX_DISAGREEMENT` > 0, skip if `|poly.impliedYesMid − kalshiYesMid|` exceeds that threshold. When `MOMENTUM_POLY_CONFIRMATION_REQUIRED` is true, require Polymarket’s YES mid to sit on the same side of `0.5` as the Kalshi YES mid relative to the chosen trade side (see `strategies/momentum.ts`).
+When a `PolymarketSnapshot` exists for the ticker and `MOMENTUM_POLY_MAX_DISAGREEMENT` > 0, skip if `|poly.impliedYesMid − kalshiYesMid|` exceeds that threshold. When `MOMENTUM_POLY_CONFIRMATION_REQUIRED` is true, require Polymarket’s YES mid to sit on the same side of `0.5` as the Kalshi YES mid relative to the chosen trade side (see `strategies/ev-directional.ts`).
 
 #### Optional ATR skip
 
@@ -127,7 +127,7 @@ Current defaults:
 If a position for the same ticker is already open, momentum can emit another
 directional signal (marked `isTopUp: true`) instead of skipping immediately.
 
-Top-up gates in `momentum.ts`:
+Top-up gates in `ev-directional.ts`:
 
 | Gate | Config | Default | Counter |
 | --- | --- | --- | --- |
@@ -149,7 +149,7 @@ When top-up is active, trend and edge requirements are stricter:
 After edge is computed (both favorite/opening-snipe and main trend paths), the
 strategy may skip **just this cycle** and re-check next tick.
 
-Rule (`shouldDeferHighEdgeEarlyCycle` in `momentum.ts`):
+Rule (`shouldDeferHighEdgeEarlyCycle` in `ev-directional.ts`):
 
 ```
 if enabled

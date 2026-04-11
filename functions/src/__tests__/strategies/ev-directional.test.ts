@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { custom } from "../../strategies/momentum";
+import { custom } from "../../strategies/ev-directional";
 import type { StrategyContext } from "../../strategies/types";
 
 function emptyCtx(): StrategyContext {

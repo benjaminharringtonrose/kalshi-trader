@@ -19,7 +19,7 @@ import { impliedYesTrendStrength } from "./momentum-trend";
 import { createLogger } from "../logger";
 import type { MarketScope, RiskOverrides } from "../firestore-persistence";
 
-const log = createLogger("strategy:custom");
+const log = createLogger("strategy:ev-directional");
 const STRATEGY_ID = "custom" as const;
 
 /** Combined YES+NO spread vs maxSpread: reject only if clearly above cap (avoids FP false rejects at boundary). */
