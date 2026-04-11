@@ -480,6 +480,7 @@ export const custom: Strategy = {
       topUpVsStrike: 0,
       cheapEntryWeakTrend: 0,
       highEdgeEarlyDefer: 0,
+      invalidImplied: 0,
     };
     const logBuyDeferral = (
       ticker: string,
@@ -727,27 +728,72 @@ export const custom: Strategy = {
           )
         ) {
           skipped.topUpVsStrike++;
+          const distPctTop =
+            spot && strikePrice != null && strikePrice > 0
+              ? ((spot.spotPrice - strikePrice) / strikePrice) * 100
+              : null;
+          logBuyDeferral(ticker, `${reason}: top-up spot vs strike gate`, {
+            side,
+            isTopUp,
+            distPct: distPctTop !== null ? distPctTop.toFixed(4) : undefined,
+            minSpotVsStrikePct: mc.topUpMinSpotVsStrikePct,
+          });
           return false;
         }
         if (lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)) {
           skipped.cooldown++;
+          logBuyDeferral(ticker, `${reason}: loss cooldown after prior loss`, {
+            side,
+            lossCooldownMs: mc.lossCooldownMs,
+          });
           return false;
         }
         if (spot && mc.rsiExhaustionMaxEntry > 0) {
-          if (side === "yes" && spot.rsi > mc.rsiExhaustionMaxEntry) { skipped.rsiExhaustion++; return false; }
-          if (side === "no" && spot.rsi < 100 - mc.rsiExhaustionMaxEntry) { skipped.rsiExhaustion++; return false; }
+          if (side === "yes" && spot.rsi > mc.rsiExhaustionMaxEntry) {
+            skipped.rsiExhaustion++;
+            logBuyDeferral(ticker, `${reason}: RSI exhaustion (YES side)`, {
+              rsi: spot.rsi.toFixed(2),
+              rsiExhaustionMaxEntry: mc.rsiExhaustionMaxEntry,
+              side,
+            });
+            return false;
+          }
+          if (side === "no" && spot.rsi < 100 - mc.rsiExhaustionMaxEntry) {
+            skipped.rsiExhaustion++;
+            logBuyDeferral(ticker, `${reason}: RSI exhaustion (NO side)`, {
+              rsi: spot.rsi.toFixed(2),
+              rsiExhaustionMinForNo: 100 - mc.rsiExhaustionMaxEntry,
+              side,
+            });
+            return false;
+          }
         }
         if (spot && mc.volumeMinTrendForEntry > 0 && spot.volumeTrend < mc.volumeMinTrendForEntry) {
           skipped.volumeDecline++;
+          logBuyDeferral(ticker, `${reason}: volume trend below minimum`, {
+            volumeTrend: spot.volumeTrend.toFixed(4),
+            volumeMinTrendForEntry: mc.volumeMinTrendForEntry,
+            side,
+          });
           return false;
         }
         if (mc.polymarketConfirmationRequired && poly) {
           if (side === "yes" && poly.impliedYesMid < kalshiYesMid) {
             skipped.polyConfirm++;
+            logBuyDeferral(ticker, `${reason}: polymarket confirmation failed (YES)`, {
+              polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
+              kalshiYesMid: kalshiYesMid.toFixed(4),
+              side,
+            });
             return false;
           }
           if (side === "no" && poly.impliedYesMid > kalshiYesMid) {
             skipped.polyConfirm++;
+            logBuyDeferral(ticker, `${reason}: polymarket confirmation failed (NO)`, {
+              polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
+              kalshiYesMid: kalshiYesMid.toFixed(4),
+              side,
+            });
             return false;
           }
         }
@@ -794,12 +840,6 @@ export const custom: Strategy = {
         ) {
           skipped.highEdgeEarlyDefer++;
           logBuyDeferral(ticker, `${reason}: high-edge early-market defer`, {
-            edgePct: edgePct.toFixed(2),
-            spread: spreadVal.toFixed(4),
-            historyLen: history.length,
-            openingSnipePath: fromOpeningSnipe,
-          });
-          log.debug(`${ticker} high-edge early-market defer (${reason})`, {
             edgePct: edgePct.toFixed(2),
             spread: spreadVal.toFixed(4),
             historyLen: history.length,
@@ -924,11 +964,25 @@ export const custom: Strategy = {
         )
       ) {
         skipped.topUpVsStrike++;
+        const distPctMain =
+          spot && strikePrice != null && strikePrice > 0
+            ? ((spot.spotPrice - strikePrice) / strikePrice) * 100
+            : null;
+        logBuyDeferral(ticker, "top-up spot vs strike gate", {
+          side,
+          isTopUp,
+          distPct: distPctMain !== null ? distPctMain.toFixed(4) : undefined,
+          minSpotVsStrikePct: mc.topUpMinSpotVsStrikePct,
+        });
         continue;
       }
 
       if (lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)) {
         skipped.cooldown++;
+        logBuyDeferral(ticker, "loss cooldown after prior loss", {
+          side,
+          lossCooldownMs: mc.lossCooldownMs,
+        });
         continue;
       }
 
@@ -936,26 +990,53 @@ export const custom: Strategy = {
         const spotDir = spot.spotMomentumPct > 0 ? "yes" : spot.spotMomentumPct < 0 ? "no" : null;
         if (spotDir !== null && spotDir !== side) {
           skipped.spotConfirm++;
-          log.debug(`${ticker} spot confirmation failed: Kalshi=${side}, spot=${spotDir}`, {
-            spotMomentum: spot.spotMomentumPct.toFixed(3),
+          logBuyDeferral(ticker, "spot momentum confirmation failed", {
+            kalshiSide: side,
+            spotSide: spotDir,
+            spotMomentumPct: spot.spotMomentumPct.toFixed(4),
           });
           continue;
         }
       }
 
       if (spot && mc.rsiExhaustionMaxEntry > 0) {
-        if (side === "yes" && spot.rsi > mc.rsiExhaustionMaxEntry) { skipped.rsiExhaustion++; continue; }
-        if (side === "no" && spot.rsi < 100 - mc.rsiExhaustionMaxEntry) { skipped.rsiExhaustion++; continue; }
+        if (side === "yes" && spot.rsi > mc.rsiExhaustionMaxEntry) {
+          skipped.rsiExhaustion++;
+          logBuyDeferral(ticker, "RSI exhaustion (YES side)", {
+            rsi: spot.rsi.toFixed(2),
+            rsiExhaustionMaxEntry: mc.rsiExhaustionMaxEntry,
+            side,
+          });
+          continue;
+        }
+        if (side === "no" && spot.rsi < 100 - mc.rsiExhaustionMaxEntry) {
+          skipped.rsiExhaustion++;
+          logBuyDeferral(ticker, "RSI exhaustion (NO side)", {
+            rsi: spot.rsi.toFixed(2),
+            rsiExhaustionMinForNo: 100 - mc.rsiExhaustionMaxEntry,
+            side,
+          });
+          continue;
+        }
       }
 
       if (spot && mc.volumeMinTrendForEntry > 0 && spot.volumeTrend < mc.volumeMinTrendForEntry) {
         skipped.volumeDecline++;
+        logBuyDeferral(ticker, "volume trend below minimum", {
+          volumeTrend: spot.volumeTrend.toFixed(4),
+          volumeMinTrendForEntry: mc.volumeMinTrendForEntry,
+          side,
+        });
         continue;
       }
 
       if (spot && mc.emaCrossConfirmEnabled) {
         if ((side === "yes" && !spot.emaCrossUp) || (side === "no" && spot.emaCrossUp)) {
           skipped.emaCrossFail++;
+          logBuyDeferral(ticker, "EMA cross confirmation failed", {
+            side,
+            emaCrossUp: spot.emaCrossUp,
+          });
           continue;
         }
       }
@@ -963,15 +1044,32 @@ export const custom: Strategy = {
       if (mc.polymarketConfirmationRequired && poly) {
         if (side === "yes" && poly.impliedYesMid < kalshiYesMid) {
           skipped.polyConfirm++;
+          logBuyDeferral(ticker, "polymarket confirmation failed (YES)", {
+            polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
+            kalshiYesMid: kalshiYesMid.toFixed(4),
+            side,
+          });
           continue;
         }
         if (side === "no" && poly.impliedYesMid > kalshiYesMid) {
           skipped.polyConfirm++;
+          logBuyDeferral(ticker, "polymarket confirmation failed (NO)", {
+            polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
+            kalshiYesMid: kalshiYesMid.toFixed(4),
+            side,
+          });
           continue;
         }
       }
 
-      if (impliedYesAsk <= 0 || impliedNoAsk <= 0) continue;
+      if (impliedYesAsk <= 0 || impliedNoAsk <= 0) {
+        skipped.invalidImplied++;
+        logBuyDeferral(ticker, "invalid implied ask (non-positive)", {
+          impliedYesAsk,
+          impliedNoAsk,
+        });
+        continue;
+      }
 
       const buyPrice = side === "yes" ? impliedYesAsk : impliedNoAsk;
       const strength = side === "yes" ? trend.upStrength : trend.downStrength;
@@ -988,6 +1086,18 @@ export const custom: Strategy = {
           minTrend * mc.cheapEntryMinTrendStrengthMultiplier
         ) {
           skipped.cheapEntryWeakTrend++;
+          logBuyDeferral(ticker, "cheap entry: trend strength too weak vs multiplier", {
+            side,
+            strength: strength.toFixed(4),
+            minTrendRequired: (
+              minTrend * mc.cheapEntryMinTrendStrengthMultiplier
+            ).toFixed(4),
+            minTrend,
+            cheapEntryMinTrendStrengthMultiplier:
+              mc.cheapEntryMinTrendStrengthMultiplier,
+            buyPrice: buyPrice.toFixed(4),
+            cheapEntryMaxImpliedAsk: mc.cheapEntryMaxImpliedAsk,
+          });
           continue;
         }
       }
@@ -1024,13 +1134,6 @@ export const custom: Strategy = {
           hasSpot: !!spotInputs,
           isTopUp,
         });
-        log.debug(`${ticker} edge too low: ${edgePct.toFixed(2)}% < ${minEdge.toFixed(2)}%`, {
-          side, spread: spreadVal.toFixed(3),
-          displacement: trend.displacement.toFixed(3),
-          strength: strength.toFixed(2),
-          hasSpot: !!spotInputs,
-          isTopUp,
-        });
         continue;
       }
 
@@ -1052,11 +1155,6 @@ export const custom: Strategy = {
           historyLen: history.length,
           minEdgePct: mc.highEdgeDeferMinEdgePct,
           maxMarketAgeMinutes: mc.highEdgeDeferMaxMarketAgeMinutes,
-        });
-        log.debug(`${ticker} high-edge early-market defer (trend path)`, {
-          edgePct: edgePct.toFixed(2),
-          spread: spreadVal.toFixed(4),
-          historyLen: history.length,
         });
         continue;
       }
@@ -1086,8 +1184,16 @@ export const custom: Strategy = {
         posSize,
         isTopUp,
       );
-      if (sig) signals.push(sig);
-      else skipped.buildFail++;
+      if (sig) {
+        signals.push(sig);
+      } else {
+        skipped.buildFail++;
+        logBuyDeferral(ticker, "buildDirectionalSignal failed", {
+          side,
+          edgePct: edgePct.toFixed(2),
+          trendLabel,
+        });
+      }
     }
 
     if (candidates.length > 0) {
