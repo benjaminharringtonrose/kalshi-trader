@@ -161,11 +161,27 @@ async function fetchRealSettlementPnl(
     const s = settlements.find((x) => x.ticker === ticker);
     if (!s) return null;
 
-    const revenueDollars = s.revenue / 100;
-    const costDollars =
-      parseFloat(s.yes_total_cost_dollars) +
-      parseFloat(s.no_total_cost_dollars);
+    const revRaw = s.revenue;
+    if (typeof revRaw !== "number" || !Number.isFinite(revRaw)) {
+      log.warn("Kalshi settlement missing revenue — ignoring", { ticker });
+      return null;
+    }
+    const revenueDollars = revRaw / 100;
+    const y = parseFloat(String(s.yes_total_cost_dollars ?? ""));
+    const n = parseFloat(String(s.no_total_cost_dollars ?? ""));
+    if (!Number.isFinite(y) || !Number.isFinite(n)) {
+      log.warn("Kalshi settlement missing cost fields — ignoring", {
+        ticker,
+        yes_total_cost_dollars: s.yes_total_cost_dollars,
+        no_total_cost_dollars: s.no_total_cost_dollars,
+      });
+      return null;
+    }
+    const costDollars = y + n;
     const pnl = Math.round((revenueDollars - costDollars) * 100) / 100;
+    if (!Number.isFinite(pnl)) {
+      return null;
+    }
     return { pnl, revenueDollars, costDollars };
   } catch (err) {
     log.warn("Failed to fetch real settlement from Kalshi", {
@@ -231,6 +247,13 @@ async function checkSettlements(
       log.info("Position settled", { ticker: pos.ticker, result, pnl: pnl.toFixed(2), pnlSource });
 
       const openTrades = trades.filter((t) => t.ticker === pos.ticker && t.status === "open");
+      if (openTrades.length === 0) {
+        log.error(
+          "Settlement: Kalshi shows result but no open trades for ticker — skip delete to avoid orphan trades",
+          { ticker: pos.ticker },
+        );
+        continue;
+      }
       const totalTradesCost = openTrades.reduce((sum, t) => sum + t.totalCost, 0);
 
       for (const trade of openTrades) {
