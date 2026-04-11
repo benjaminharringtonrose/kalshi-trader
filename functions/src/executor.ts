@@ -347,10 +347,11 @@ async function executeDirectionalPaper(
     isTopUp,
   });
 
+  const maxWinPnl = contracts * 1.0 - totalCost;
   alerts.push({
     id: uuidv4(),
     severity: "success",
-    message: `${isTopUp ? "Top-up: " : ""}${formatTickerShort(signal.ticker)} — ${contracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)} [${signal.entryReason ?? `Directional ${side.toUpperCase()} entry`}] — pp $${(contracts - totalCost).toFixed(2)}`,
+    message: `${isTopUp ? "Top-up: " : ""}${formatTickerShort(signal.ticker)} — ${contracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)} [${signal.entryReason ?? `Directional ${side.toUpperCase()} entry`}] — max win P&L $${maxWinPnl.toFixed(2)}`,
     timestamp: new Date().toISOString(),
   });
 
@@ -582,10 +583,11 @@ async function executeDirectionalLive(
       },
     });
 
+    const maxWinPnl = actualContracts * 1.0 - actualCost;
     alerts.push({
       id: uuidv4(),
       severity: "success",
-      message: `${isTopUp ? "Top-up: " : ""}${formatTickerShort(signal.ticker)} — ${actualContracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)} [${signal.entryReason ?? `Directional ${side.toUpperCase()} entry`}] — pp $${(actualContracts - actualCost).toFixed(2)}`,
+      message: `${isTopUp ? "Top-up: " : ""}${formatTickerShort(signal.ticker)} — ${actualContracts} ${side.toUpperCase()} @ $${buyPrice.toFixed(2)} [${signal.entryReason ?? `Directional ${side.toUpperCase()} entry`}] — max win P&L $${maxWinPnl.toFixed(2)}`,
       timestamp: new Date().toISOString(),
     });
 
