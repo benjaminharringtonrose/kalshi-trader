@@ -312,6 +312,19 @@ export async function appendBuyDeferrals(
   }
 }
 
+export async function deleteAllBuyDeferrals(): Promise<void> {
+  const snap = await buyDeferralsCol().get();
+  const docs = snap.docs;
+  const chunk = 450;
+  for (let i = 0; i < docs.length; i += chunk) {
+    const batch = db.batch();
+    for (const d of docs.slice(i, i + chunk)) {
+      batch.delete(d.ref);
+    }
+    await batch.commit();
+  }
+}
+
 // ── Price History ──
 
 const MAX_SNAPSHOTS = 20;
@@ -363,6 +376,24 @@ export async function deletePeakRoi(ticker: string): Promise<void> {
   await priceHistoryCol()
     .doc(ticker)
     .set({ peakRoiPct: admin.firestore.FieldValue.delete() }, { merge: true });
+}
+
+/** Remove trailing-stop peak from all tickers (e.g. after paper reset). */
+export async function clearPeakRoiFromAllPriceHistory(): Promise<void> {
+  const snap = await priceHistoryCol().get();
+  const chunk = 450;
+  for (let i = 0; i < snap.docs.length; i += chunk) {
+    const batch = db.batch();
+    let ops = 0;
+    for (const d of snap.docs.slice(i, i + chunk)) {
+      const data = d.data();
+      if (data && typeof (data as { peakRoiPct?: unknown }).peakRoiPct === "number") {
+        batch.set(d.ref, { peakRoiPct: admin.firestore.FieldValue.delete() }, { merge: true });
+        ops++;
+      }
+    }
+    if (ops > 0) await batch.commit();
+  }
 }
 
 const EASTERN_TZ = "America/New_York";

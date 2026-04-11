@@ -11,6 +11,8 @@ import {
   deleteAllPositions,
   deleteAllAlerts,
   deleteAllActivityLogs,
+  deleteAllBuyDeferrals,
+  clearPeakRoiFromAllPriceHistory,
   prunePriceHistoryToEasternToday,
   saveConfigOverrides,
   saveConfigOverridesForMarket,
@@ -124,6 +126,8 @@ export const commandHandler = onCall(
         await deleteAllPositions();
         await deleteAllAlerts();
         await deleteAllActivityLogs();
+        await deleteAllBuyDeferrals();
+        await clearPeakRoiFromAllPriceHistory();
         await saveRisk({
           dailyNetRealizedPnl: 0,
           dailyLossUsed: 0,
