@@ -95,6 +95,8 @@ export interface RiskOverrides {
   maxMinutesToClose?: number;
   minStrikeDistancePct?: number;
   maxSpread?: number;
+  /** When > 0, directional leg spread gate replaces combined `maxSpread` for entries. */
+  maxDirectionalSpread?: number;
   minDisplacement?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;

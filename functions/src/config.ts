@@ -144,6 +144,11 @@ type Config = {
     favoriteRetryCooldownMs: number;
     /** Skip markets with bid-ask spread above this (e.g. 0.06 = 6¢). */
     maxSpread: number;
+    /**
+     * When > 0, directional entry uses one-sided spread (implied ask − best bid on chosen leg)
+     * vs this cap instead of combined YES+NO spread vs `maxSpread`. 0 = use combined only (legacy).
+     */
+    maxDirectionalSpread: number;
     /** How much orderbook depth asymmetry shifts the probability estimate (0–1). */
     depthWeight: number;
     /** Minimum absolute net price displacement over the trend window. */
@@ -375,6 +380,7 @@ function buildConfig(): Config {
         8_000,
       ),
       maxSpread: optionalNum("MOMENTUM_MAX_SPREAD", 0.06),
+      maxDirectionalSpread: optionalNum("MOMENTUM_MAX_DIRECTIONAL_SPREAD", 0),
       depthWeight: optionalNum("MOMENTUM_DEPTH_WEIGHT", 0.05),
       minDisplacement: optionalNum("MOMENTUM_MIN_DISPLACEMENT", 0.005),
       probBoostPerStrength: optionalNum(
@@ -541,6 +547,7 @@ export function applyRiskOverrides(overrides: {
   maxMinutesToClose?: number;
   minStrikeDistancePct?: number;
   maxSpread?: number;
+  maxDirectionalSpread?: number;
   minDisplacement?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;
@@ -595,6 +602,8 @@ export function applyRiskOverrides(overrides: {
     _config.momentum.minStrikeDistancePct = overrides.minStrikeDistancePct;
   if (overrides.maxSpread !== undefined)
     _config.momentum.maxSpread = overrides.maxSpread;
+  if (overrides.maxDirectionalSpread !== undefined)
+    _config.momentum.maxDirectionalSpread = overrides.maxDirectionalSpread;
   if (overrides.minDisplacement !== undefined)
     _config.momentum.minDisplacement = overrides.minDisplacement;
   if (overrides.topUpEnabled !== undefined)

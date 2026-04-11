@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { config } from "../../config";
 import type { PolymarketSnapshot } from "../../types";
 import {
+  combinedSpread,
   computeConvictionSize,
   computeEvEdge,
+  directionalLegSpread,
   lossCooldownBlocksSide,
   shouldDeferHighEdgeEarlyCycle,
   topUpBlockedBySpotVsStrike,
@@ -66,9 +68,9 @@ describe("lossCooldownBlocksSide", () => {
         createdAt: "",
       },
     ];
-    expect(
-      lossCooldownBlocksSide(trades, "KXBTC15M-Y", "yes", 60_000),
-    ).toBe(true);
+    expect(lossCooldownBlocksSide(trades, "KXBTC15M-Y", "yes", 60_000)).toBe(
+      true,
+    );
   });
 });
 
@@ -137,5 +139,28 @@ describe("computeConvictionSize", () => {
     const s = computeConvictionSize(25, 3, 20, 80, undefined);
     expect(s).toBeGreaterThanOrEqual(20);
     expect(s).toBeLessThanOrEqual(80);
+  });
+});
+
+describe("spread helpers", () => {
+  it("combinedSpread matches YES+NO asks minus 1", () => {
+    expect(combinedSpread(0.58, 0.55)).toBeCloseTo(0.13, 5);
+  });
+
+  it("directionalLegSpread is ask minus bid on chosen side", () => {
+    const ob = {
+      bestYesBid: { price: 0.5, count: 10 },
+      bestNoBid: { price: 0.42, count: 10 },
+    };
+    const iy = 1.0 - 0.42;
+    const ino = 1.0 - 0.5;
+    expect(directionalLegSpread("yes", ob as any, iy, ino)).toBeCloseTo(
+      iy - 0.5,
+      5,
+    );
+    expect(directionalLegSpread("no", ob as any, iy, ino)).toBeCloseTo(
+      ino - 0.42,
+      5,
+    );
   });
 });

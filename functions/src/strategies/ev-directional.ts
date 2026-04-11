@@ -25,6 +25,30 @@ const STRATEGY_ID = "custom" as const;
 /** Combined YES+NO spread vs maxSpread: reject only if clearly above cap (avoids FP false rejects at boundary). */
 const SPREAD_MAX_EPS = 1e-8;
 
+/** Combined YES+NO implied asks minus 1 (legacy spread metric). */
+export function combinedSpread(
+  impliedYesAsk: number,
+  impliedNoAsk: number,
+): number {
+  return impliedYesAsk + impliedNoAsk - 1.0;
+}
+
+/**
+ * One-sided spread for the leg we buy: implied ask minus best bid on that contract.
+ * YES: impliedYesAsk − bestYesBid; NO: impliedNoAsk − bestNoBid.
+ */
+export function directionalLegSpread(
+  side: "yes" | "no",
+  ob: ParsedOrderbook,
+  impliedYesAsk: number,
+  impliedNoAsk: number,
+): number | null {
+  const { bestYesBid, bestNoBid } = ob;
+  if (!bestYesBid || !bestNoBid) return null;
+  if (side === "yes") return impliedYesAsk - bestYesBid.price;
+  return impliedNoAsk - bestNoBid.price;
+}
+
 const lastFavoriteSignalAt = new Map<string, number>();
 
 export function minutesSinceMarketOpen(market: Market, nowMs: number): number | null {
@@ -142,6 +166,9 @@ function withMarketOverrides(
         ? { minStrikeDistancePct: ov.minStrikeDistancePct }
         : {}),
       ...(ov.maxSpread !== undefined ? { maxSpread: ov.maxSpread } : {}),
+      ...(ov.maxDirectionalSpread !== undefined
+        ? { maxDirectionalSpread: ov.maxDirectionalSpread }
+        : {}),
       ...(ov.minDisplacement !== undefined
         ? { minDisplacement: ov.minDisplacement }
         : {}),
@@ -351,8 +378,23 @@ function buildDirectionalSignal(
   const counterDepth = side === "yes" ? bestNoBid.count : bestYesBid.count;
   if (counterDepth < mc.minCounterpartyDepth) return null;
 
-  const spread = impliedYesAsk + impliedNoAsk - 1.0;
-  if (mc.maxSpread > 0 && spread - mc.maxSpread > SPREAD_MAX_EPS) return null;
+  const spreadCombined = combinedSpread(impliedYesAsk, impliedNoAsk);
+  const legSpread = directionalLegSpread(
+    side,
+    orderbook,
+    impliedYesAsk,
+    impliedNoAsk,
+  );
+  if (legSpread === null) return null;
+
+  if (mc.maxDirectionalSpread > 0) {
+    if (legSpread - mc.maxDirectionalSpread > SPREAD_MAX_EPS) return null;
+  } else if (
+    mc.maxSpread > 0 &&
+    spreadCombined - mc.maxSpread > SPREAD_MAX_EPS
+  ) {
+    return null;
+  }
 
   const fee = takerFeePerContract(buyPrice);
   const title = market.yes_sub_title
@@ -364,7 +406,13 @@ function buildDirectionalSignal(
     ticker: market.ticker,
     side,
     edgePct: edgePct.toFixed(2),
-    spread: spread.toFixed(3),
+    spreadCombined: spreadCombined.toFixed(3),
+    ...(mc.maxDirectionalSpread > 0
+      ? {
+          legSpread: legSpread.toFixed(3),
+          maxDirectionalSpread: mc.maxDirectionalSpread,
+        }
+      : { spread: spreadCombined.toFixed(3) }),
   });
 
   return {
@@ -567,15 +615,34 @@ export const custom: Strategy = {
       const impliedYesAsk = 1.0 - bestNoBid.price;
       const impliedNoAsk = 1.0 - bestYesBid.price;
 
-      const spreadVal = impliedYesAsk + impliedNoAsk - 1.0;
-      if (mc.maxSpread > 0 && spreadVal - mc.maxSpread > SPREAD_MAX_EPS) {
+      const spreadVal = combinedSpread(impliedYesAsk, impliedNoAsk);
+
+      if (mc.maxDirectionalSpread > 0) {
+        const legY = impliedYesAsk - bestYesBid.price;
+        const legN = impliedNoAsk - bestNoBid.price;
+        const minLeg = Math.min(legY, legN);
+        if (minLeg - mc.maxDirectionalSpread > SPREAD_MAX_EPS) {
+          skipped.spread++;
+          logBuyDeferral(
+            ticker,
+            `directional spread too wide on both legs (yesLeg=${legY.toFixed(4)} noLeg=${legN.toFixed(4)} max=${mc.maxDirectionalSpread.toFixed(4)})`,
+            {
+              legSpreadYes: legY.toFixed(4),
+              legSpreadNo: legN.toFixed(4),
+              combinedSpread: spreadVal.toFixed(4),
+              maxDirectionalSpread: mc.maxDirectionalSpread,
+            },
+          );
+          continue;
+        }
+      } else if (mc.maxSpread > 0 && spreadVal - mc.maxSpread > SPREAD_MAX_EPS) {
         skipped.spread++;
         logBuyDeferral(
           ticker,
           `spread too wide (spread=${spreadVal.toFixed(4)} max=${mc.maxSpread.toFixed(4)})`,
           {
-          spread: spreadVal.toFixed(4),
-          maxSpread: mc.maxSpread,
+            spread: spreadVal.toFixed(4),
+            maxSpread: mc.maxSpread,
           },
         );
         continue;

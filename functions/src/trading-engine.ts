@@ -660,6 +660,7 @@ async function writeStatusDocs(
     paperTrade: config.paperTrade,
     minStrikeDistancePct: config.momentum.minStrikeDistancePct,
     maxSpread: config.momentum.maxSpread,
+    maxDirectionalSpread: config.momentum.maxDirectionalSpread,
     minDisplacement: config.momentum.minDisplacement,
     topUpEnabled: config.momentum.topUpEnabled,
     topUpMinSpotVsStrikePct: config.momentum.topUpMinSpotVsStrikePct,
