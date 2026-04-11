@@ -708,6 +708,12 @@ export const custom: Strategy = {
           const required = side === "yes" ? mc.minStrikeDistancePct : -mc.minStrikeDistancePct;
           if (side === "yes" ? distPct < required : distPct > required) {
             skipped.strikeDistance++;
+            logBuyDeferral(ticker, `${reason}: min strike distance not met`, {
+              side,
+              distPct: distPct.toFixed(4),
+              required,
+              minStrikeDistancePct: mc.minStrikeDistancePct,
+            });
             return false;
           }
         }
@@ -898,6 +904,12 @@ export const custom: Strategy = {
         const required = side === "yes" ? mc.minStrikeDistancePct : -mc.minStrikeDistancePct;
         if (side === "yes" ? distPct < required : distPct > required) {
           skipped.strikeDistance++;
+          logBuyDeferral(ticker, "min strike distance not met", {
+            side,
+            distPct: distPct.toFixed(4),
+            required,
+            minStrikeDistancePct: mc.minStrikeDistancePct,
+          });
           continue;
         }
       }
