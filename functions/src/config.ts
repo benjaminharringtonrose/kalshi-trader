@@ -248,6 +248,11 @@ type Config = {
 
 let _config: Config | null = null;
 
+/** Clears cached config so the next read rebuilds from `process.env` (Vitest only). */
+export function resetConfigCacheForTests(): void {
+  _config = null;
+}
+
 function buildConfig(): Config {
   return {
     kalshi: {

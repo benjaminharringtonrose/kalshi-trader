@@ -27,7 +27,7 @@ const SPREAD_MAX_EPS = 1e-8;
 
 const lastFavoriteSignalAt = new Map<string, number>();
 
-function minutesSinceMarketOpen(market: Market, nowMs: number): number | null {
+export function minutesSinceMarketOpen(market: Market, nowMs: number): number | null {
   const raw = market.open_time;
   if (!raw?.trim()) return null;
   const t = new Date(raw).getTime();
@@ -36,7 +36,7 @@ function minutesSinceMarketOpen(market: Market, nowMs: number): number | null {
 }
 
 /** Skip this scan cycle; conditions may clear on the next engine tick. */
-function shouldDeferHighEdgeEarlyCycle(
+export function shouldDeferHighEdgeEarlyCycle(
   mc: typeof config.momentum,
   args: {
     edgePct: number;
@@ -69,7 +69,7 @@ function shouldDeferHighEdgeEarlyCycle(
  * Top-up only: block unless spot is far enough past strike in the trade direction.
  * Matches UI “% from strike”: ((spot − strike) / strike) * 100.
  */
-function topUpBlockedBySpotVsStrike(
+export function topUpBlockedBySpotVsStrike(
   isTopUp: boolean,
   side: "yes" | "no",
   spot: SpotSnapshot | undefined,
@@ -209,7 +209,7 @@ function directionalEntrySide(t: TradeRecord): "yes" | "no" | null {
 }
 
 /** True if we should skip this entry side: recent settled loss on same asset prefix *and* same direction. */
-function lossCooldownBlocksSide(
+export function lossCooldownBlocksSide(
   recentTrades: TradeRecord[],
   ticker: string,
   side: "yes" | "no",
@@ -234,7 +234,7 @@ interface SpotEdgeInputs {
   strikePrice: number;
 }
 
-function computeEvEdge(
+export function computeEvEdge(
   side: "yes" | "no",
   impliedYesAsk: number,
   impliedNoAsk: number,
@@ -298,7 +298,7 @@ function computeEvEdge(
   return { edgePct, adjustedProb };
 }
 
-function computeConvictionSize(
+export function computeConvictionSize(
   edgePct: number,
   minEdge: number,
   minSize: number,
