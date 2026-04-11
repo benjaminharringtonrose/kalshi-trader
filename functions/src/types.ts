@@ -30,6 +30,8 @@ export interface RuntimeConfig {
   /** 0 = use combined spread only; > 0 = gate on chosen leg (ask − bid). */
   maxDirectionalSpread?: number;
   minDisplacement: number;
+  /** Minimum up/down strength (0–1) from implied YES trend to allow entry. */
+  minTrendStrength?: number;
   topUpEnabled: boolean;
   topUpMinSpotVsStrikePct: number;
   topUpCooldownSec: number;

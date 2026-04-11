@@ -172,6 +172,9 @@ function withMarketOverrides(
       ...(ov.minDisplacement !== undefined
         ? { minDisplacement: ov.minDisplacement }
         : {}),
+      ...(ov.minTrendStrength !== undefined
+        ? { minTrendStrength: ov.minTrendStrength }
+        : {}),
       ...(ov.topUpEnabled !== undefined
         ? { topUpEnabled: ov.topUpEnabled }
         : {}),

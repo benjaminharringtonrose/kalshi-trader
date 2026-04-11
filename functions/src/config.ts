@@ -549,6 +549,7 @@ export function applyRiskOverrides(overrides: {
   maxSpread?: number;
   maxDirectionalSpread?: number;
   minDisplacement?: number;
+  minTrendStrength?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;
   topUpCooldownSec?: number;
@@ -606,6 +607,8 @@ export function applyRiskOverrides(overrides: {
     _config.momentum.maxDirectionalSpread = overrides.maxDirectionalSpread;
   if (overrides.minDisplacement !== undefined)
     _config.momentum.minDisplacement = overrides.minDisplacement;
+  if (overrides.minTrendStrength !== undefined)
+    _config.momentum.minTrendStrength = overrides.minTrendStrength;
   if (overrides.topUpEnabled !== undefined)
     _config.momentum.topUpEnabled = overrides.topUpEnabled;
   if (overrides.topUpMinSpotVsStrikePct !== undefined)

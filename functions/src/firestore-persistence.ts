@@ -98,6 +98,8 @@ export interface RiskOverrides {
   /** When > 0, directional leg spread gate replaces combined `maxSpread` for entries. */
   maxDirectionalSpread?: number;
   minDisplacement?: number;
+  /** Minimum up/down strength (0–1) from implied YES trend to allow entry. */
+  minTrendStrength?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;
   /** UI: seconds; engine uses ms */
