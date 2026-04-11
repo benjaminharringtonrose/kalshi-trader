@@ -4,19 +4,22 @@ This document describes the **order in which checks run** in `functions/src/stra
 
 Per-market and global settings are merged in `withMarketOverrides()` before this loop; see `RiskOverrides` / dashboard scope keys (`KXBTC`, `KXETH`, `KXSOL`, etc.).
 
+Deferrals that use `logBuyDeferral` emit **`[BUY-DEFERRAL-REASON]`** at **warning** severity and append to the cycle’s `buyDeferrals` list (unless noted otherwise).
+
 ---
 
 ## Shared prefix (every candidate)
 
 These run **before** any branch that builds a directional signal.
 
-| # | Gate | Deferral / skip reason (typical) |
-|---|------|-----------------------------------|
+| # | Gate | Deferral / skip reason (`logBuyDeferral` message) |
+|---|------|---------------------------------------------------|
 | 1 | Both sides have a best bid | `missing best bid(s)` |
 | 2 | **Existing position** → top-up rules (only if `existingPos`) | `position already open and top-up disabled`, `top-up max count reached`, `top-up too soon`, `top-up outside close window`, `top-up cooldown active`, `top-up side mismatch` |
 | 3 | Market open-time window | `market not eligible for trading window` |
 | 4 | Minutes-to-close | `invalid minutes-to-close`, `too close to market close`, `too far from market close` |
-| 5 | Combined implied spread | `spread too wide (spread=… max=…)` |
+| 5a | **If** `maxDirectionalSpread > 0`: directional leg spread on **both** legs vs threshold | `directional spread too wide on both legs (yesLeg=… noLeg=… max=…)` |
+| 5b | **Else if** `maxSpread > 0`: combined YES+NO implied spread | `spread too wide (spread=… max=…)` |
 | 6 | Polymarket vs Kalshi mid (if Poly enabled + `polymarketMaxDisagreement > 0`) | `polymarket disagreement too high` |
 | 7 | ATR vs buy estimate (if Coinbase spot + `atrMaxSkipMultiple > 0`) | `atr skip gate` |
 
@@ -26,7 +29,7 @@ These run **before** any branch that builds a directional signal.
 
 If `momentum.alwaysOpenFavorite` is **true**, the loop calls `tryFavorite("favorite (always-open)", false)` (subject to `favoriteRetryCooldownMs`) and **`continue`** — the **main trend path below does not run** for that ticker on that cycle.
 
-`tryFavorite` applies its **own** internal order (dominance → strike distance → top-up vs strike → loss cooldown → RSI → volume → Poly confirm → edge → high-edge defer → `buildDirectionalSignal`). See **Appendix: `tryFavorite` internal order**.
+`tryFavorite` applies its **own** internal order (see **Appendix: `tryFavorite` internal order**). Reason strings are prefixed with the `reason` argument (e.g. `favorite (always-open): …`, `opening favorite: …`).
 
 ---
 
@@ -40,27 +43,27 @@ If `alwaysOpenFavorite` is false **and** `openingSnipeEnabled` **and** `priceHis
 
 Runs when **not** taking the always-open branch and **not** continuing after a successful opening snipe. Requires `evaluated++` — see code after the opening-snipe block.
 
-| # | Gate | Deferral reason (logged) |
-|---|------|--------------------------|
+`minStrikeDistancePct` is in **the same units as the dashboard** (percentage **points**: e.g. `0.2` means **0.2%** clearance past strike, not 20%). Spot vs strike uses `((spot − strike) / strike) × 100` as `distPct`. When **`autoStrikeDistance`** is on, the threshold is `max(minStrikeDistancePct, autoStrikeDistanceAtrMultiple × ATR%)` where **ATR%** = `(ATR / spot) × 100` from Coinbase (1m ATR vs spot).
+
+| # | Gate | `logBuyDeferral` reason |
+|---|------|-------------------------|
 | 1 | Trend object from `impliedYesTrendStrength` | `insufficient trend history` |
 | 2 | `minDisplacement` vs `abs(displacement)` | `displacement too low` |
 | 3 | `minTrendStrength` (× top-up multiplier if top-up) | `trend strength below threshold` |
-| 4 | Chosen side vs displacement sign | `direction vs displacement mismatch` |
-| 5 | Spot vs strike (`minStrikeDistancePct`) | *(no `logBuyDeferral`; `skipped.strikeDistance`)* |
-| 6 | Top-up blocked by spot vs strike | *(no deferral string; `skipped.topUpVsStrike`)* |
-| 7 | Loss cooldown on side | *(no deferral; `skipped.cooldown`)* |
-| 8 | `spotConfirmationRequired` | *(debug only; `skipped.spotConfirm`)* |
-| 9 | RSI exhaustion | *(no deferral; `skipped.rsiExhaustion`)* |
-| 10 | `volumeMinTrendForEntry` | *(no deferral; `skipped.volumeDecline`)* |
-| 11 | EMA cross confirmation | *(no deferral; `skipped.emaCrossFail`)* |
-| 12 | `polymarketConfirmationRequired` | *(no deferral; `skipped.polyConfirm`)* |
-| 13 | Invalid implied asks `<= 0` | silent `continue` |
-| 14 | Cheap-entry extra trend bar | *(no deferral; `skipped.cheapEntryWeakTrend`)* |
+| 4 | Chosen side vs **net** displacement sign | `direction vs displacement mismatch` — if both `upStrength` and `downStrength` meet the threshold, **side** is the **stronger** of the two; then `displacement` (last − first implied YES in the window) must not contradict that side (YES ⇒ displacement ≥ 0, NO ⇒ displacement ≤ 0). |
+| 5 | Spot vs strike (fixed or auto ATR-scaled; see above) | `min strike distance not met` |
+| 6 | Top-up blocked by spot vs strike (`topUpMinSpotVsStrikePct`) | `top-up spot vs strike gate` |
+| 7 | Loss cooldown on side | `loss cooldown after prior loss` |
+| 8 | `spotConfirmationRequired` | `spot momentum confirmation failed` |
+| 9 | RSI exhaustion | `RSI exhaustion (YES side)` / `RSI exhaustion (NO side)` |
+| 10 | `volumeMinTrendForEntry` | `volume trend below minimum` |
+| 11 | EMA cross confirmation | `EMA cross confirmation failed` |
+| 12 | `polymarketConfirmationRequired` | `polymarket confirmation failed (YES)` / `(NO)` |
+| 13 | Invalid implied asks `<= 0` | `invalid implied ask (non-positive)` (`skipped.invalidImplied`) |
+| 14 | Cheap-entry extra trend bar | `cheap entry: trend strength too weak vs multiplier` |
 | 15 | `edgePct` vs `minEdge` (incl. cheap/top-up multipliers) | `edge too low` |
 | 16 | `shouldDeferHighEdgeEarlyCycle` | `high-edge early-market defer` |
-| 17 | `buildDirectionalSignal` | `buildDirectionalSignal failed` only in `tryFavorite`; main path pushes signal or increments `skipped.buildFail` with no deferral log |
-
-**Note:** Steps 5–12 on the main path **do not** all call `logBuyDeferral` today; only some produce `[BUY-DEFERRAL-REASON]` lines. Counters in `skipped` still increment.
+| 17 | `buildDirectionalSignal` returns null | `buildDirectionalSignal failed` (`skipped.buildFail`) |
 
 ---
 
@@ -72,18 +75,18 @@ The trading engine runs **risk** (`canTrade`), then **executor** (balance checks
 
 ## Appendix — `tryFavorite` internal order
 
-Used by **always-open favorite** and **opening snipe** paths. Order inside the helper:
+Used by **always-open favorite** and **opening snipe** paths. Order inside the helper (each failure logs with prefix `${reason}:` except where noted):
 
 1. Opening dominance vs `openingMinDominance` → `${reason}: dominance too low`
-2. Strike distance (`minStrikeDistancePct`) — returns false, `skipped.strikeDistance`
-3. `topUpBlockedBySpotVsStrike` — `skipped.topUpVsStrike`
-4. `lossCooldownBlocksSide` — `skipped.cooldown`
-5. RSI exhaustion — `skipped.rsiExhaustion`
-6. Volume trend — `skipped.volumeDecline`
-7. Polymarket confirmation (if required) — `skipped.polyConfirm`
+2. Strike distance (`minStrikeDistancePct`) → `${reason}: min strike distance not met`
+3. `topUpBlockedBySpotVsStrike` → `${reason}: top-up spot vs strike gate`
+4. `lossCooldownBlocksSide` → `${reason}: loss cooldown after prior loss`
+5. RSI exhaustion → `${reason}: RSI exhaustion (YES side)` / `(NO side)`
+6. Volume trend → `${reason}: volume trend below minimum`
+7. Polymarket confirmation (if required) → `${reason}: polymarket confirmation failed (YES)` / `(NO)`
 8. Edge vs `minEdge` (cheap entry multiplier) → `${reason}: edge too low`
 9. High-edge early defer → `${reason}: high-edge early-market defer`
-10. `buildDirectionalSignal` → `${reason}: buildDirectionalSignal failed` or signal
+10. `buildDirectionalSignal` → `${reason}: buildDirectionalSignal failed` or signal pushed
 
 ---
 

@@ -25,6 +25,8 @@ interface CommandPayload {
     minMinutesBeforeClose?: number;
     maxMinutesToClose?: number;
     minStrikeDistancePct?: number;
+    autoStrikeDistance?: boolean;
+    autoStrikeDistanceAtrMultiple?: number;
     maxSpread?: number;
     maxDirectionalSpread?: number;
     minDisplacement?: number;

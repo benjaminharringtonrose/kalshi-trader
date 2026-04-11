@@ -26,6 +26,9 @@ export interface RuntimeConfig {
   minMinutesAfterOpen: number;
   paperTrade: boolean;
   minStrikeDistancePct: number;
+  /** When true, effective min strike distance scales with Coinbase ATR% (see momentum config). */
+  autoStrikeDistance?: boolean;
+  autoStrikeDistanceAtrMultiple?: number;
   maxSpread: number;
   /** 0 = use combined spread only; > 0 = gate on chosen leg (ask − bid). */
   maxDirectionalSpread?: number;

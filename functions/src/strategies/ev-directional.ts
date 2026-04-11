@@ -165,6 +165,12 @@ function withMarketOverrides(
       ...(ov.minStrikeDistancePct !== undefined
         ? { minStrikeDistancePct: ov.minStrikeDistancePct }
         : {}),
+      ...(ov.autoStrikeDistance !== undefined
+        ? { autoStrikeDistance: ov.autoStrikeDistance }
+        : {}),
+      ...(ov.autoStrikeDistanceAtrMultiple !== undefined
+        ? { autoStrikeDistanceAtrMultiple: ov.autoStrikeDistanceAtrMultiple }
+        : {}),
       ...(ov.maxSpread !== undefined ? { maxSpread: ov.maxSpread } : {}),
       ...(ov.maxDirectionalSpread !== undefined
         ? { maxDirectionalSpread: ov.maxDirectionalSpread }
@@ -354,6 +360,34 @@ function getStrikePrice(market: Market): number | null {
     return strike;
   }
   return null;
+}
+
+/**
+ * Effective min strike distance (% points): fixed `minStrikeDistancePct`, or when `autoStrikeDistance`
+ * is on, max of that floor and (ATR / spot × 100) × `autoStrikeDistanceAtrMultiple` from Coinbase.
+ */
+export function resolveMinStrikeDistancePct(
+  mc: typeof config.momentum,
+  spot: SpotSnapshot | undefined,
+): {
+  threshold: number;
+  atrPct: number | null;
+  dynamicPct: number | null;
+} {
+  const floor = mc.minStrikeDistancePct;
+  if (!mc.autoStrikeDistance) {
+    return { threshold: floor, atrPct: null, dynamicPct: null };
+  }
+  if (!spot || spot.spotPrice <= 0 || spot.atr <= 0) {
+    return { threshold: floor, atrPct: null, dynamicPct: null };
+  }
+  const atrPct = (spot.atr / spot.spotPrice) * 100;
+  const dynamicPct = mc.autoStrikeDistanceAtrMultiple * atrPct;
+  return {
+    threshold: Math.max(floor, dynamicPct),
+    atrPct,
+    dynamicPct,
+  };
 }
 
 function buildDirectionalSignal(
@@ -704,9 +738,11 @@ export const custom: Strategy = {
         }
         const side: "yes" | "no" =
           impliedYesAsk >= impliedNoAsk ? "yes" : "no";
-        if (spot && strikePrice && mc.minStrikeDistancePct > 0) {
+        const strikeDist = resolveMinStrikeDistancePct(mc, spot);
+        if (spot && strikePrice && strikeDist.threshold > 0) {
           const distPct = ((spot.spotPrice - strikePrice) / strikePrice) * 100;
-          const required = side === "yes" ? mc.minStrikeDistancePct : -mc.minStrikeDistancePct;
+          const required =
+            side === "yes" ? strikeDist.threshold : -strikeDist.threshold;
           if (side === "yes" ? distPct < required : distPct > required) {
             skipped.strikeDistance++;
             logBuyDeferral(ticker, `${reason}: min strike distance not met`, {
@@ -714,6 +750,13 @@ export const custom: Strategy = {
               distPct: distPct.toFixed(4),
               required,
               minStrikeDistancePct: mc.minStrikeDistancePct,
+              effectiveMinStrikeDistancePct: strikeDist.threshold,
+              autoStrikeDistance: mc.autoStrikeDistance,
+              atrPct:
+                strikeDist.atrPct !== null
+                  ? strikeDist.atrPct.toFixed(6)
+                  : undefined,
+              autoStrikeDistanceAtrMultiple: mc.autoStrikeDistanceAtrMultiple,
             });
             return false;
           }
@@ -915,8 +958,16 @@ export const custom: Strategy = {
 
       const minTrend = isTopUp ? mc.minTrendStrength * mc.topUpTrendMultiplier : mc.minTrendStrength;
       let side: "yes" | "no" | null = null;
-      if (trend.upStrength >= minTrend) side = "yes";
-      else if (trend.downStrength >= minTrend) side = "no";
+      const upOk = trend.upStrength >= minTrend;
+      const dnOk = trend.downStrength >= minTrend;
+      if (upOk && dnOk) {
+        /* Both legs qualify: pick the stronger step-count direction (old code always chose YES). */
+        side = trend.upStrength >= trend.downStrength ? "yes" : "no";
+      } else if (upOk) {
+        side = "yes";
+      } else if (dnOk) {
+        side = "no";
+      }
       if (!side) {
         skipped.noDirection++;
         logBuyDeferral(ticker, "trend strength below threshold", {
@@ -935,13 +986,20 @@ export const custom: Strategy = {
         logBuyDeferral(ticker, "direction vs displacement mismatch", {
           side,
           displacement: trend.displacement.toFixed(4),
+          upStrength: trend.upStrength.toFixed(4),
+          downStrength: trend.downStrength.toFixed(4),
+          minTrend,
+          note:
+            "Step-count trend picked this side, but net implied-YES move over the window disagrees (displacement = last − first impliedYesAsk).",
         });
         continue;
       }
 
-      if (spot && strikePrice && mc.minStrikeDistancePct > 0) {
+      const strikeDistMain = resolveMinStrikeDistancePct(mc, spot);
+      if (spot && strikePrice && strikeDistMain.threshold > 0) {
         const distPct = ((spot.spotPrice - strikePrice) / strikePrice) * 100;
-        const required = side === "yes" ? mc.minStrikeDistancePct : -mc.minStrikeDistancePct;
+        const required =
+          side === "yes" ? strikeDistMain.threshold : -strikeDistMain.threshold;
         if (side === "yes" ? distPct < required : distPct > required) {
           skipped.strikeDistance++;
           logBuyDeferral(ticker, "min strike distance not met", {
@@ -949,6 +1007,13 @@ export const custom: Strategy = {
             distPct: distPct.toFixed(4),
             required,
             minStrikeDistancePct: mc.minStrikeDistancePct,
+            effectiveMinStrikeDistancePct: strikeDistMain.threshold,
+            autoStrikeDistance: mc.autoStrikeDistance,
+            atrPct:
+              strikeDistMain.atrPct !== null
+                ? strikeDistMain.atrPct.toFixed(6)
+                : undefined,
+            autoStrikeDistanceAtrMultiple: mc.autoStrikeDistanceAtrMultiple,
           });
           continue;
         }

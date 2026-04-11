@@ -34,6 +34,7 @@ interface ControlDef {
     | "minMinutesBeforeClose"
     | "maxMinutesToClose"
     | "minStrikeDistancePct"
+    | "autoStrikeDistanceAtrMultiple"
     | "maxSpread"
     | "maxDirectionalSpread"
     | "minDisplacement"
@@ -167,6 +168,17 @@ const RISK_CONTROLS: ControlDef[] = [
     decimals: 2,
   },
   {
+    key: "autoStrikeDistanceAtrMultiple",
+    label: "Auto Strike Distance (ATR ×)",
+    sublabel:
+      "When Auto Strike Distance is on: effective min = max(Min Strike Distance, this × ATR%). Requires Coinbase.",
+    min: 0.25,
+    max: 3,
+    step: 0.05,
+    prefix: "",
+    decimals: 2,
+  },
+  {
     key: "maxSpread",
     label: "Max Spread (combined)",
     sublabel:
@@ -230,6 +242,7 @@ const TIME_WINDOW_KEYS = [
 ] as const;
 const ENTRY_GUARD_KEYS = [
   "minStrikeDistancePct",
+  "autoStrikeDistanceAtrMultiple",
   "maxSpread",
   "maxDirectionalSpread",
   "minDisplacement",
@@ -748,6 +761,8 @@ export default function ControlsDashboard() {
     minMinutesBeforeClose: 2,
     maxMinutesToClose: 15,
     minStrikeDistancePct: 0.15,
+    autoStrikeDistance: false,
+    autoStrikeDistanceAtrMultiple: 1,
     maxSpread: 0.06,
     maxDirectionalSpread: 0,
     minDisplacement: 0.005,
@@ -808,6 +823,9 @@ export default function ControlsDashboard() {
         minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
         maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
+        autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
+        autoStrikeDistanceAtrMultiple:
+          scopedCfg.autoStrikeDistanceAtrMultiple ?? 1,
         maxSpread: scopedCfg.maxSpread ?? 0.06,
         maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
         minDisplacement: scopedCfg.minDisplacement ?? 0.005,
@@ -863,6 +881,9 @@ export default function ControlsDashboard() {
         minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
         maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
+        autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
+        autoStrikeDistanceAtrMultiple:
+          scopedCfg.autoStrikeDistanceAtrMultiple ?? 1,
         maxSpread: scopedCfg.maxSpread ?? 0.06,
         maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
         minDisplacement: scopedCfg.minDisplacement ?? 0.005,
@@ -917,9 +938,9 @@ export default function ControlsDashboard() {
   const timeWindowsDirty = TIME_WINDOW_KEYS.some(
     (k) => local[k] !== savedValues[k],
   );
-  const entryGuardsDirty = ENTRY_GUARD_KEYS.some(
-    (k) => local[k] !== savedValues[k],
-  );
+  const entryGuardsDirty =
+    ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]) ||
+    local.autoStrikeDistance !== savedValues.autoStrikeDistance;
 
   const highEdgeDeferSectionDirty =
     local.highEdgeDeferEnabled !== savedValues.highEdgeDeferEnabled ||
@@ -950,6 +971,9 @@ export default function ControlsDashboard() {
         local.minMinutesBeforeClose !== savedValues.minMinutesBeforeClose ||
         local.maxMinutesToClose !== savedValues.maxMinutesToClose)) ||
     local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
+    local.autoStrikeDistance !== savedValues.autoStrikeDistance ||
+    local.autoStrikeDistanceAtrMultiple !==
+      savedValues.autoStrikeDistanceAtrMultiple ||
     local.maxSpread !== savedValues.maxSpread ||
     local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
     local.minDisplacement !== savedValues.minDisplacement ||
@@ -1029,6 +1053,9 @@ export default function ControlsDashboard() {
         minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
         maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
+        autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
+        autoStrikeDistanceAtrMultiple:
+          scopedCfg.autoStrikeDistanceAtrMultiple ?? 1,
         maxSpread: scopedCfg.maxSpread ?? 0.06,
         maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
         minDisplacement: scopedCfg.minDisplacement ?? 0.005,
@@ -1261,21 +1288,77 @@ export default function ControlsDashboard() {
                 <View style={styles.dirtyDot} />
               )}
             </View>
-            {sectionsOpen.entryGuards &&
-              ENTRY_GUARD_KEYS.map((key) => {
-                const def = RISK_CONTROL_MAP.get(key);
-                if (!def) return null;
-                return (
-                  <ControlRow
-                    key={def.key}
-                    def={def}
-                    value={local[def.key]}
-                    savedValue={savedValues[def.key]}
-                    onChange={update(def.key)}
-                    disabled={locked}
-                  />
-                );
-              })}
+            {sectionsOpen.entryGuards && (
+              <>
+                <Text style={styles.scanMarketsHint}>
+                  Auto strike distance uses Coinbase 1m ATR as % of spot (recent
+                  volatility). Effective min distance = max(Min Strike Distance, ATR
+                  multiple × ATR%). Requires Coinbase enabled.
+                </Text>
+                <View style={styles.sectionToggleRow}>
+                  <View style={styles.sectionTitleWithBadge}>
+                    <View style={styles.toggleTitleCol}>
+                      <Text style={styles.sectionHeaderInline}>
+                        Auto strike distance
+                      </Text>
+                      <Text style={styles.toggleRowSublabel}>
+                        Off: fixed Min Strike Distance only. On: also scale with ATR.
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.sectionToggleRight}>
+                    {local.autoStrikeDistance !==
+                      savedValues.autoStrikeDistance && (
+                      <View style={styles.dirtyDot} />
+                    )}
+                    <Pressable
+                      style={[
+                        styles.toggleTrack,
+                        styles.toggleTrackSmall,
+                        local.autoStrikeDistance && styles.toggleTrackOn,
+                        locked && { opacity: 0.45 },
+                      ]}
+                      onPress={() => {
+                        if (locked) return;
+                        setUserEdited(true);
+                        setLocal((prev) => ({
+                          ...prev,
+                          autoStrikeDistance: !prev.autoStrikeDistance,
+                        }));
+                      }}
+                      disabled={locked}
+                    >
+                      <View
+                        style={[
+                          styles.toggleThumb,
+                          styles.toggleThumbSmall,
+                          local.autoStrikeDistance &&
+                            styles.toggleThumbSmallOn,
+                        ]}
+                      />
+                    </Pressable>
+                  </View>
+                </View>
+                {ENTRY_GUARD_KEYS.map((key) => {
+                  const def = RISK_CONTROL_MAP.get(key);
+                  if (!def) return null;
+                  return (
+                    <ControlRow
+                      key={def.key}
+                      def={def}
+                      value={local[def.key]}
+                      savedValue={savedValues[def.key]}
+                      onChange={update(def.key)}
+                      disabled={
+                        locked ||
+                        (def.key === "autoStrikeDistanceAtrMultiple" &&
+                          !local.autoStrikeDistance)
+                      }
+                    />
+                  );
+                })}
+              </>
+            )}
           </View>
 
           <View style={styles.groupCard}>

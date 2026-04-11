@@ -659,6 +659,8 @@ async function writeStatusDocs(
     totalCapitalLimit: config.risk.totalCapitalLimit,
     paperTrade: config.paperTrade,
     minStrikeDistancePct: config.momentum.minStrikeDistancePct,
+    autoStrikeDistance: config.momentum.autoStrikeDistance,
+    autoStrikeDistanceAtrMultiple: config.momentum.autoStrikeDistanceAtrMultiple,
     maxSpread: config.momentum.maxSpread,
     maxDirectionalSpread: config.momentum.maxDirectionalSpread,
     minDisplacement: config.momentum.minDisplacement,

@@ -94,6 +94,9 @@ export interface RiskOverrides {
   minMinutesBeforeClose?: number;
   maxMinutesToClose?: number;
   minStrikeDistancePct?: number;
+  /** When true, strike-distance gate uses max(minStrikeDistancePct, ATR mult × ATR%). */
+  autoStrikeDistance?: boolean;
+  autoStrikeDistanceAtrMultiple?: number;
   maxSpread?: number;
   /** When > 0, directional leg spread gate replaces combined `maxSpread` for entries. */
   maxDirectionalSpread?: number;
