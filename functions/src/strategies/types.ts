@@ -5,6 +5,7 @@ import type {
   TradeRecord,
   SpotSnapshot,
   PolymarketSnapshot,
+  BuyDeferralRecord,
 } from "../types";
 import type { MarketCandidate } from "../scanner";
 import type { RiskOverridesByMarket } from "../firestore-persistence";
@@ -30,6 +31,8 @@ export interface StrategyContext {
   marketOverridesByPrefix: RiskOverridesByMarket;
   /** Persisted scan count at start of this cycle (before end-of-cycle increment). */
   scanCount: number;
+  /** Accumulates buy deferrals this cycle for Firestore (`buyDeferrals`). */
+  buyDeferrals: BuyDeferralRecord[];
 }
 
 export interface Strategy {

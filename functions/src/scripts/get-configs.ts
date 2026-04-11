@@ -1,8 +1,9 @@
 /**
  * Fetch runtime config overrides from Firestore and write them to JSON.
  *
- * Source doc:
- * - bot/configOverrides
+ * Source docs:
+ * - bot/configOverrides — global dashboard overrides
+ * - bot/configOverridesByMarket — per-market (prefix) overrides, e.g. KXBTC, KXETH
  *
  * Auth:
  * - GOOGLE_APPLICATION_CREDENTIALS, or
@@ -67,22 +68,54 @@ async function main(): Promise<void> {
   const db = admin.firestore();
   const out = outputPath();
 
-  const snap = await db.collection("bot").doc("configOverrides").get();
-  const overrides = snap.exists ? (snap.data() ?? {}) : {};
+  const globalRef = db.collection("bot").doc("configOverrides");
+  const perMarketRef = db.collection("bot").doc("configOverridesByMarket");
+
+  const [globalSnap, perMarketSnap] = await Promise.all([
+    globalRef.get(),
+    perMarketRef.get(),
+  ]);
+
+  const globalOverrides = globalSnap.exists ? (globalSnap.data() ?? {}) : {};
+  const perMarketRaw = perMarketSnap.exists ? (perMarketSnap.data() ?? {}) : {};
+
+  const perMarketOverrides = perMarketRaw as Record<string, Record<string, unknown>>;
 
   const payload = {
     fetchedAt: new Date().toISOString(),
     projectId,
+    global: {
+      docPath: "bot/configOverrides",
+      exists: globalSnap.exists,
+      overrides: globalOverrides,
+    },
+    perMarket: {
+      docPath: "bot/configOverridesByMarket",
+      exists: perMarketSnap.exists,
+      /** Keys are market prefixes (KXBTC, KXETH, …); values are override objects. */
+      overrides: perMarketOverrides,
+    },
+    /**
+     * @deprecated Same as `global.overrides` — kept for older tooling that expected top-level `overrides`.
+     */
+    overrides: globalOverrides,
     docPath: "bot/configOverrides",
-    exists: snap.exists,
-    overrides,
+    exists: globalSnap.exists,
   };
 
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
 
+  const globalKeyCount = Object.keys(globalOverrides).length;
+  const marketPrefixes = Object.keys(perMarketOverrides);
   console.log(
-    `[get:configs] Wrote ${out} (exists=${payload.exists}, keys=${Object.keys(overrides).length})`,
+    `[get:configs] Wrote ${out}\n` +
+      `  global: exists=${globalSnap.exists} keys=${globalKeyCount} (bot/configOverrides)\n` +
+      `  perMarket: exists=${perMarketSnap.exists} markets=${marketPrefixes.length}` +
+      (marketPrefixes.length
+        ? ` [${marketPrefixes.join(", ")}]`
+        : "") +
+      ` (bot/configOverridesByMarket)`,
   );
 }
 
@@ -90,4 +123,3 @@ main().catch((err) => {
   console.error("[get:configs] Failed:", err);
   process.exitCode = 1;
 });
-

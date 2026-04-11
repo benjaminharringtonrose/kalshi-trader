@@ -10,6 +10,7 @@ import type {
   PriceSnapshot,
   RuntimeConfig,
   ActivityLogEntry,
+  BuyDeferralRecord,
 } from "./types";
 
 if (!admin.apps.length) {
@@ -32,6 +33,7 @@ const positionsCol = () => db.collection("positions");
 const alertsCol = () => db.collection("alerts");
 const priceHistoryCol = () => db.collection("priceHistory");
 const activityLogsCol = () => db.collection("activityLogs");
+const buyDeferralsCol = () => db.collection("buyDeferrals");
 
 const DEFAULT_STATE: PersistedState = {
   paused: false,
@@ -259,6 +261,52 @@ export async function deleteAllActivityLogs(): Promise<void> {
     const batch = db.batch();
     for (const d of docs.slice(i, i + chunk)) {
       batch.delete(d.ref);
+    }
+    await batch.commit();
+  }
+}
+
+/** JSON-safe copy for Firestore `details` map (drops undefined, avoids invalid values). */
+function sanitizeDeferralDetails(
+  fields: Record<string, unknown> | undefined,
+): Record<string, unknown> | null {
+  if (!fields || Object.keys(fields).length === 0) return null;
+  try {
+    return JSON.parse(JSON.stringify(fields)) as Record<string, unknown>;
+  } catch {
+    return { _error: "unserializable_details" };
+  }
+}
+
+/**
+ * Persist momentum buy deferrals for analytics (collection `buyDeferrals`).
+ * Batched in chunks to stay under Firestore batch limits.
+ */
+export async function appendBuyDeferrals(
+  records: BuyDeferralRecord[],
+  meta: {
+    scanCount: number;
+    paperTrade: boolean;
+    strategyId?: string;
+  },
+): Promise<void> {
+  if (records.length === 0) return;
+  const CHUNK = 400;
+  const strategyId = meta.strategyId ?? "custom";
+  for (let i = 0; i < records.length; i += CHUNK) {
+    const slice = records.slice(i, i + CHUNK);
+    const batch = db.batch();
+    for (const r of slice) {
+      const ref = buyDeferralsCol().doc();
+      batch.set(ref, {
+        ticker: r.ticker,
+        reason: r.reason,
+        details: sanitizeDeferralDetails(r.fields),
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        scanCount: meta.scanCount,
+        paperTrade: meta.paperTrade,
+        strategyId,
+      });
     }
     await batch.commit();
   }
