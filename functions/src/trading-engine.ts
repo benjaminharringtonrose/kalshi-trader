@@ -662,6 +662,7 @@ async function writeStatusDocs(
     maxSpread: config.momentum.maxSpread,
     maxDirectionalSpread: config.momentum.maxDirectionalSpread,
     minDisplacement: config.momentum.minDisplacement,
+    minTrendStrength: config.momentum.minTrendStrength,
     topUpEnabled: config.momentum.topUpEnabled,
     topUpMinSpotVsStrikePct: config.momentum.topUpMinSpotVsStrikePct,
     topUpCooldownSec: Math.max(

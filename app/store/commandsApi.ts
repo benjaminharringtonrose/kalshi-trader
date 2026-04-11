@@ -28,6 +28,7 @@ interface CommandPayload {
     maxSpread?: number;
     maxDirectionalSpread?: number;
     minDisplacement?: number;
+    minTrendStrength?: number;
     topUpEnabled?: boolean;
     topUpMinSpotVsStrikePct?: number;
     topUpCooldownSec?: number;

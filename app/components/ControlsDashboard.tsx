@@ -37,6 +37,7 @@ interface ControlDef {
     | "maxSpread"
     | "maxDirectionalSpread"
     | "minDisplacement"
+    | "minTrendStrength"
     | "topUpCooldownSec"
     | "topUpMinCyclesSinceOpen"
     | "topUpMinMinutesSinceFirstOpen"
@@ -198,6 +199,17 @@ const RISK_CONTROLS: ControlDef[] = [
     prefix: "",
     decimals: 3,
   },
+  {
+    key: "minTrendStrength",
+    label: "Min Trend Strength",
+    sublabel:
+      "Require implied YES up/down strength to be at least this (0–1) before entry.",
+    min: 0,
+    max: 1,
+    step: 0.05,
+    prefix: "",
+    decimals: 2,
+  },
 ];
 
 const RISK_CONTROL_MAP = new Map(RISK_CONTROLS.map((def) => [def.key, def]));
@@ -221,6 +233,7 @@ const ENTRY_GUARD_KEYS = [
   "maxSpread",
   "maxDirectionalSpread",
   "minDisplacement",
+  "minTrendStrength",
 ] as const;
 
 const HIGH_EDGE_DEFER_CONTROLS: ControlDef[] = [
@@ -738,6 +751,7 @@ export default function ControlsDashboard() {
     maxSpread: 0.06,
     maxDirectionalSpread: 0,
     minDisplacement: 0.005,
+    minTrendStrength: 0.6,
     topUpEnabled: false,
     topUpCooldownSec: 60,
     topUpMinCyclesSinceOpen: 5,
@@ -797,6 +811,7 @@ export default function ControlsDashboard() {
         maxSpread: scopedCfg.maxSpread ?? 0.06,
         maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
         minDisplacement: scopedCfg.minDisplacement ?? 0.005,
+        minTrendStrength: scopedCfg.minTrendStrength ?? 0.6,
         topUpEnabled: scopedCfg.topUpEnabled ?? false,
         topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
         topUpMinCyclesSinceOpen: scopedCfg.topUpMinCyclesSinceOpen ?? 5,
@@ -851,6 +866,7 @@ export default function ControlsDashboard() {
         maxSpread: scopedCfg.maxSpread ?? 0.06,
         maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
         minDisplacement: scopedCfg.minDisplacement ?? 0.005,
+        minTrendStrength: scopedCfg.minTrendStrength ?? 0.6,
         topUpEnabled: scopedCfg.topUpEnabled ?? false,
         topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
         topUpMinCyclesSinceOpen: scopedCfg.topUpMinCyclesSinceOpen ?? 5,
@@ -937,6 +953,7 @@ export default function ControlsDashboard() {
     local.maxSpread !== savedValues.maxSpread ||
     local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
     local.minDisplacement !== savedValues.minDisplacement ||
+    local.minTrendStrength !== savedValues.minTrendStrength ||
     highEdgeDeferSectionDirty ||
     topUpSectionDirty ||
     local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
@@ -1015,6 +1032,7 @@ export default function ControlsDashboard() {
         maxSpread: scopedCfg.maxSpread ?? 0.06,
         maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
         minDisplacement: scopedCfg.minDisplacement ?? 0.005,
+        minTrendStrength: scopedCfg.minTrendStrength ?? 0.6,
         topUpEnabled: scopedCfg.topUpEnabled ?? false,
         topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
         topUpMinCyclesSinceOpen: scopedCfg.topUpMinCyclesSinceOpen ?? 5,
