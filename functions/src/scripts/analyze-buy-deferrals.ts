@@ -4,6 +4,7 @@
  * Auth: GOOGLE_APPLICATION_CREDENTIALS, or functions/service-account.json, or ADC.
  * Output: functions/reports/buy-deferral-analysis.json (override with BUY_DEFERRAL_ANALYSIS_OUT)
  * Optional: BUY_DEFERRALS_MAX (default 50000) — cap query size (latest by createdAt).
+ * Optional: BUY_DEFERRALS_DISPLACEMENT_LOG_MAX (default 60) — max individual "displacement too low" lines in console.
  *
  * Run: cd functions && npm run analyze:buy:deferrals
  */
@@ -42,6 +43,31 @@ interface TickerCountRow {
   count: number;
 }
 
+interface DisplacementTooLowEvent {
+  ticker: string;
+  /** Signed displacement from strategy (Kalshi implied trend). */
+  displacement: number | null;
+  /** Config threshold at defer time. */
+  minDisplacement: number | null;
+  createdAt: string | null;
+}
+
+interface DisplacementTooLowBreakdown {
+  total: number;
+  /** Per market (ticker): counts and displacement stats. */
+  byTicker: Array<{
+    ticker: string;
+    count: number;
+    minDisplacementThresholdMin: number | null;
+    minDisplacementThresholdMax: number | null;
+    displacementMin: number | null;
+    displacementMax: number | null;
+    displacementMean: number | null;
+  }>;
+  /** Newest-first (same order as query); full list for JSON. */
+  events: DisplacementTooLowEvent[];
+}
+
 interface BuyDeferralAnalysisReport {
   generatedAt: string;
   projectId: string;
@@ -75,11 +101,103 @@ interface BuyDeferralAnalysisReport {
       details: Record<string, unknown> | null;
     }>;
   }>;
+  /** Present when any row has reason `displacement too low`. */
+  displacementTooLow: DisplacementTooLowBreakdown | null;
   interpretation: string[];
 }
 
 const SAMPLE_REASONS = 8;
 const SAMPLES_PER_REASON = 3;
+
+const REASON_DISPLACEMENT_TOO_LOW = "displacement too low";
+
+function parseDetailNumber(x: unknown): number | null {
+  if (typeof x === "number" && Number.isFinite(x)) return x;
+  if (typeof x === "string") {
+    const n = parseFloat(x);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function parseDisplacementDetails(
+  details: Record<string, unknown> | null,
+): { displacement: number | null; minDisplacement: number | null } {
+  if (!details) return { displacement: null, minDisplacement: null };
+  return {
+    displacement: parseDetailNumber(details["displacement"]),
+    minDisplacement: parseDetailNumber(details["minDisplacement"]),
+  };
+}
+
+function buildDisplacementTooLowBreakdown(
+  rows: BuyDeferralRow[],
+): DisplacementTooLowBreakdown | null {
+  const dispRows = rows.filter((r) => r.reason === REASON_DISPLACEMENT_TOO_LOW);
+  if (dispRows.length === 0) return null;
+
+  const events: DisplacementTooLowEvent[] = dispRows.map((r) => {
+    const p = parseDisplacementDetails(r.details);
+    return {
+      ticker: r.ticker,
+      displacement: p.displacement,
+      minDisplacement: p.minDisplacement,
+      createdAt: r.createdAt,
+    };
+  });
+
+  const byTickerMap = new Map<
+    string,
+    {
+      displacements: number[];
+      thresh: number[];
+    }
+  >();
+  for (const e of events) {
+    let g = byTickerMap.get(e.ticker);
+    if (!g) {
+      g = { displacements: [], thresh: [] };
+      byTickerMap.set(e.ticker, g);
+    }
+    if (e.displacement !== null && Number.isFinite(e.displacement)) {
+      g.displacements.push(e.displacement);
+    }
+    if (e.minDisplacement !== null && Number.isFinite(e.minDisplacement)) {
+      g.thresh.push(e.minDisplacement);
+    }
+  }
+
+  const byTicker = [...byTickerMap.entries()]
+    .map(([ticker, g]) => {
+      const vals = g.displacements;
+      const displacementMean =
+        vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      const displacementMin = vals.length > 0 ? Math.min(...vals) : null;
+      const displacementMax = vals.length > 0 ? Math.max(...vals) : null;
+      const th = g.thresh;
+      const minDisplacementThresholdMin =
+        th.length > 0 ? Math.min(...th) : null;
+      const minDisplacementThresholdMax =
+        th.length > 0 ? Math.max(...th) : null;
+      const count = events.filter((e) => e.ticker === ticker).length;
+      return {
+        ticker,
+        count,
+        minDisplacementThresholdMin,
+        minDisplacementThresholdMax,
+        displacementMin,
+        displacementMax,
+        displacementMean,
+      };
+    })
+    .sort((a, b) => b.count - a.count);
+
+  return {
+    total: events.length,
+    byTicker,
+    events,
+  };
+}
 
 function defaultServiceAccountPath(): string {
   return path.resolve(__dirname, "..", "..", "service-account.json");
@@ -324,6 +442,7 @@ function buildReport(rows: BuyDeferralRow[]): BuyDeferralAnalysisReport {
     topTickers,
     byStrategyId,
     samplesByTopReasons,
+    displacementTooLow: buildDisplacementTooLowBreakdown(rows),
     interpretation,
   };
 }
@@ -380,6 +499,70 @@ function printReport(report: BuyDeferralAnalysisReport): void {
     console.log("\n--- By strategyId ---");
     for (const r of report.byStrategyId) {
       console.log(`  ${r.strategyId}: ${r.count}`);
+    }
+  }
+
+  if (report.displacementTooLow) {
+    const d = report.displacementTooLow;
+    const maxEvRaw = process.env.BUY_DEFERRALS_DISPLACEMENT_LOG_MAX;
+    const maxEv =
+      maxEvRaw !== undefined && maxEvRaw !== ""
+        ? Math.max(0, parseInt(maxEvRaw, 10) || 0)
+        : 60;
+
+    console.log("\n--- displacement too low (per market + values) ---");
+    console.log(`  Total rows: ${d.total}`);
+    console.log(
+      "  By ticker: count | displacement min … max (mean) | minDisplacement threshold range",
+    );
+    for (const t of d.byTicker.slice(0, 30)) {
+      const meanStr =
+        t.displacementMean !== null ? t.displacementMean.toFixed(4) : "n/a";
+      const loStr =
+        t.displacementMin !== null ? t.displacementMin.toFixed(4) : "n/a";
+      const hiStr =
+        t.displacementMax !== null ? t.displacementMax.toFixed(4) : "n/a";
+      let thStr = "n/a";
+      if (
+        t.minDisplacementThresholdMin !== null &&
+        t.minDisplacementThresholdMax !== null
+      ) {
+        thStr =
+          t.minDisplacementThresholdMin === t.minDisplacementThresholdMax
+            ? t.minDisplacementThresholdMin.toFixed(4)
+            : `${t.minDisplacementThresholdMin.toFixed(4)}…${t.minDisplacementThresholdMax.toFixed(4)}`;
+      }
+      console.log(
+        `    ${String(t.count).padStart(4)}  ${t.ticker.slice(0, 58).padEnd(58)}  disp [${loStr}, ${hiStr}] μ=${meanStr}  need |disp|≥${thStr}`,
+      );
+    }
+    if (d.byTicker.length > 30) {
+      console.log(`    … ${d.byTicker.length - 30} more tickers in JSON`);
+    }
+
+    if (maxEv > 0) {
+      console.log(
+        `\n  Each event (up to ${maxEv}; set BUY_DEFERRALS_DISPLACEMENT_LOG_MAX=0 to skip):`,
+      );
+      for (const e of d.events.slice(0, maxEv)) {
+        const dispStr =
+          e.displacement !== null ? e.displacement.toFixed(4) : "?";
+        const absStr =
+          e.displacement !== null
+            ? Math.abs(e.displacement).toFixed(4)
+            : "?";
+        const needStr =
+          e.minDisplacement !== null ? e.minDisplacement.toFixed(4) : "?";
+        const ts = e.createdAt ?? "";
+        console.log(
+          `    ${e.ticker.slice(0, 62).padEnd(62)}  displacement=${dispStr}  |disp|=${absStr}  minDisp≥${needStr}  ${ts}`,
+        );
+      }
+      if (d.events.length > maxEv) {
+        console.log(
+          `    … ${d.events.length - maxEv} more rows in JSON (displacementTooLow.events)`,
+        );
+      }
     }
   }
 
