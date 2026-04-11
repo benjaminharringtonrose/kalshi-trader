@@ -279,7 +279,11 @@ export function computeEvEdge(
   }
 
   let polyAdj = 0;
-  if (poly && mc.polymarketSpreadWeight !== 0) {
+  if (
+    poly &&
+    mc.polymarketSpreadWeight !== 0 &&
+    Number.isFinite(poly.impliedYesMid)
+  ) {
     polyAdj = (poly.impliedYesMid - mid) * mc.polymarketSpreadWeight;
   }
 

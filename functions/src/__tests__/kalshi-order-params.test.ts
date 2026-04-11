@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   kalshiSidePriceCentsError,
+  parseKalshiOrderDollars,
   priceDollarsToKalshiCents,
 } from "../kalshi-order-params";
 
@@ -27,5 +28,18 @@ describe("kalshiSidePriceCentsError", () => {
     expect(kalshiSidePriceCentsError(Number.NaN, "yes_price")).toContain(
       "non-finite",
     );
+  });
+});
+
+describe("parseKalshiOrderDollars", () => {
+  it("parses numeric strings and numbers", () => {
+    expect(parseKalshiOrderDollars("1.23")).toBe(1.23);
+    expect(parseKalshiOrderDollars(0.5)).toBe(0.5);
+  });
+
+  it("returns 0 for missing or invalid", () => {
+    expect(parseKalshiOrderDollars(undefined)).toBe(0);
+    expect(parseKalshiOrderDollars("")).toBe(0);
+    expect(parseKalshiOrderDollars("x")).toBe(0);
   });
 });

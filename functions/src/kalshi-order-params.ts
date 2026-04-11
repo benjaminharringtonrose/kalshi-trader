@@ -28,3 +28,9 @@ export function kalshiSidePriceCentsError(
   }
   return null;
 }
+
+/** Parse dollar fields from Kalshi order API responses; missing or invalid → 0 (avoids NaN in Firestore). */
+export function parseKalshiOrderDollars(raw: unknown): number {
+  const n = parseFloat(String(raw ?? ""));
+  return Number.isFinite(n) ? n : 0;
+}

@@ -22,6 +22,7 @@ import { createLogger } from "./logger";
 import { apiErrorLogFields, formatApiError } from "./kalshi-api-error";
 import {
   kalshiSidePriceCentsError,
+  parseKalshiOrderDollars,
   priceDollarsToKalshiCents,
 } from "./kalshi-order-params";
 import { formatTickerAssetAbbrev } from "./ticker-display";
@@ -564,7 +565,7 @@ async function executeSell(
       return null;
     }
 
-    const actualFees = parseFloat(result.data.order.taker_fees_dollars);
+    const actualFees = parseKalshiOrderDollars(result.data.order.taker_fees_dollars);
     return grossProceeds - actualFees - pos.totalCost;
   } catch (err) {
     const detail = formatApiError(err);

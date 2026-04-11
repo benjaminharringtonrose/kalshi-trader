@@ -11,6 +11,7 @@ import { apiErrorLogFields, formatApiError } from "./kalshi-api-error";
 import { formatTickerShort, formatTickerShortPadded } from "./ticker-display";
 import {
   kalshiSidePriceCentsError,
+  parseKalshiOrderDollars,
   priceDollarsToKalshiCents,
 } from "./kalshi-order-params";
 
@@ -483,9 +484,9 @@ async function executeDirectionalLive(
       : (order.status === "executed" ? contracts : 0);
 
     const actualContracts = filledCount;
-    const totalFees = parseFloat(order.taker_fees_dollars);
+    const totalFees = parseKalshiOrderDollars(order.taker_fees_dollars);
     const actualCost = order.taker_fill_cost_dollars
-      ? parseFloat(order.taker_fill_cost_dollars) + totalFees
+      ? parseKalshiOrderDollars(order.taker_fill_cost_dollars) + totalFees
       : actualContracts * buyPrice + totalFees;
 
     log.info("IOC order filled", {
@@ -801,7 +802,9 @@ async function executeLive(
       yesContracts,
       noContracts,
       totalCost,
-      totalFees: parseFloat(yesOrder.taker_fees_dollars) + parseFloat(noOrder.taker_fees_dollars),
+      totalFees:
+        parseKalshiOrderDollars(yesOrder.taker_fees_dollars) +
+        parseKalshiOrderDollars(noOrder.taker_fees_dollars),
       edgePct: signal.edgePct,
       status: "open",
       pnl: null,
@@ -846,7 +849,9 @@ async function executeLive(
       yesPrice: signal.impliedYesAsk,
       noPrice: signal.impliedNoAsk,
       totalCost,
-      totalFees: parseFloat(yesOrder.taker_fees_dollars) + parseFloat(noOrder.taker_fees_dollars),
+      totalFees:
+        parseKalshiOrderDollars(yesOrder.taker_fees_dollars) +
+        parseKalshiOrderDollars(noOrder.taker_fees_dollars),
       edgePct: signal.edgePct,
       marketCloseAt: signal.marketCloseAt ?? null,
       context: {
