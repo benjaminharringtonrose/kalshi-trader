@@ -22,6 +22,9 @@ import type { MarketScope, RiskOverrides } from "../firestore-persistence";
 const log = createLogger("strategy:custom");
 const STRATEGY_ID = "custom" as const;
 
+/** Combined YES+NO spread vs maxSpread: reject only if clearly above cap (avoids FP false rejects at boundary). */
+const SPREAD_MAX_EPS = 1e-8;
+
 const lastFavoriteSignalAt = new Map<string, number>();
 
 function minutesSinceMarketOpen(market: Market, nowMs: number): number | null {
@@ -345,7 +348,7 @@ function buildDirectionalSignal(
   if (counterDepth < mc.minCounterpartyDepth) return null;
 
   const spread = impliedYesAsk + impliedNoAsk - 1.0;
-  if (mc.maxSpread > 0 && spread > mc.maxSpread) return null;
+  if (mc.maxSpread > 0 && spread - mc.maxSpread > SPREAD_MAX_EPS) return null;
 
   const fee = takerFeePerContract(buyPrice);
   const title = market.yes_sub_title
@@ -561,7 +564,7 @@ export const custom: Strategy = {
       const impliedNoAsk = 1.0 - bestYesBid.price;
 
       const spreadVal = impliedYesAsk + impliedNoAsk - 1.0;
-      if (mc.maxSpread > 0 && spreadVal > mc.maxSpread) {
+      if (mc.maxSpread > 0 && spreadVal - mc.maxSpread > SPREAD_MAX_EPS) {
         skipped.spread++;
         logBuyDeferral(
           ticker,
