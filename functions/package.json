@@ -10,6 +10,7 @@
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
     "analyze:trades": "npm run build && node lib/scripts/analyze-trades.js",
+    "analyze:buy:deferrals": "npm run build && node lib/scripts/analyze-buy-deferrals.js",
     "get:configs": "npm run build && node lib/scripts/get-configs.js",
     "reset:paper:trades": "npm run build && node lib/scripts/reset-paper-trades.js"
   },
