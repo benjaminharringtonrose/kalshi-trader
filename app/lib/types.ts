@@ -27,6 +27,8 @@ export interface RuntimeConfig {
   paperTrade: boolean;
   minStrikeDistancePct: number;
   maxSpread: number;
+  /** 0 = use combined spread only; > 0 = gate on chosen leg (ask − bid). */
+  maxDirectionalSpread?: number;
   minDisplacement: number;
   topUpEnabled: boolean;
   topUpMinSpotVsStrikePct: number;

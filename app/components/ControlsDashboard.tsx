@@ -35,6 +35,7 @@ interface ControlDef {
     | "maxMinutesToClose"
     | "minStrikeDistancePct"
     | "maxSpread"
+    | "maxDirectionalSpread"
     | "minDisplacement"
     | "topUpCooldownSec"
     | "topUpMinCyclesSinceOpen"
@@ -166,11 +167,22 @@ const RISK_CONTROLS: ControlDef[] = [
   },
   {
     key: "maxSpread",
-    label: "Max Spread",
+    label: "Max Spread (combined)",
     sublabel:
-      "Blocks entries when the book is too wide (combined implied YES/NO spread).",
+      "Used when max directional spread is 0: blocks when combined YES+NO implied spread is too wide.",
     min: 0,
     max: 0.2,
+    step: 0.005,
+    prefix: "",
+    decimals: 3,
+  },
+  {
+    key: "maxDirectionalSpread",
+    label: "Max Directional Spread",
+    sublabel:
+      "If > 0, entry uses one-sided spread (implied ask − best bid on the leg you buy) instead of combined max spread. Set 0 for legacy combined-only mode.",
+    min: 0,
+    max: 0.25,
     step: 0.005,
     prefix: "",
     decimals: 3,
@@ -207,6 +219,7 @@ const TIME_WINDOW_KEYS = [
 const ENTRY_GUARD_KEYS = [
   "minStrikeDistancePct",
   "maxSpread",
+  "maxDirectionalSpread",
   "minDisplacement",
 ] as const;
 
@@ -723,6 +736,7 @@ export default function ControlsDashboard() {
     maxMinutesToClose: 15,
     minStrikeDistancePct: 0.15,
     maxSpread: 0.06,
+    maxDirectionalSpread: 0,
     minDisplacement: 0.005,
     topUpEnabled: false,
     topUpCooldownSec: 60,
@@ -781,6 +795,7 @@ export default function ControlsDashboard() {
         maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
         maxSpread: scopedCfg.maxSpread ?? 0.06,
+        maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
         minDisplacement: scopedCfg.minDisplacement ?? 0.005,
         topUpEnabled: scopedCfg.topUpEnabled ?? false,
         topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
@@ -834,6 +849,7 @@ export default function ControlsDashboard() {
         maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
         maxSpread: scopedCfg.maxSpread ?? 0.06,
+        maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
         minDisplacement: scopedCfg.minDisplacement ?? 0.005,
         topUpEnabled: scopedCfg.topUpEnabled ?? false,
         topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
@@ -919,6 +935,7 @@ export default function ControlsDashboard() {
         local.maxMinutesToClose !== savedValues.maxMinutesToClose)) ||
     local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
     local.maxSpread !== savedValues.maxSpread ||
+    local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
     local.minDisplacement !== savedValues.minDisplacement ||
     highEdgeDeferSectionDirty ||
     topUpSectionDirty ||
@@ -996,6 +1013,7 @@ export default function ControlsDashboard() {
         maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
         minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
         maxSpread: scopedCfg.maxSpread ?? 0.06,
+        maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
         minDisplacement: scopedCfg.minDisplacement ?? 0.005,
         topUpEnabled: scopedCfg.topUpEnabled ?? false,
         topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
