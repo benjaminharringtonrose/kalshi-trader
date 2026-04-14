@@ -25,6 +25,8 @@ interface CommandPayload {
     minMinutesBeforeClose?: number;
     maxMinutesToClose?: number;
     disabledEntryHoursEt?: number[];
+    entryHoursStrictModeEnabled?: boolean;
+    entryHoursStrictMinStrikeDistancePct?: number;
     minStrikeDistancePct?: number;
     autoStrikeDistance?: boolean;
     autoStrikeDistanceAtrMultiple?: number;

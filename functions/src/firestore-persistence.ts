@@ -94,6 +94,8 @@ export interface RiskOverrides {
   minMinutesBeforeClose?: number;
   maxMinutesToClose?: number;
   disabledEntryHoursEt?: number[];
+  entryHoursStrictModeEnabled?: boolean;
+  entryHoursStrictMinStrikeDistancePct?: number;
   minStrikeDistancePct?: number;
   /** When true, strike-distance gate uses max(minStrikeDistancePct, ATR mult × ATR%). */
   autoStrikeDistance?: boolean;

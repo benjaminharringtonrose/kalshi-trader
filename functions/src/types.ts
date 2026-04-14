@@ -27,6 +27,8 @@ export interface RuntimeConfig {
   paperTrade: boolean;
   /** ET clock hours (0-23) where new entries are disabled. */
   disabledEntryHoursEt?: number[];
+  entryHoursStrictModeEnabled?: boolean;
+  entryHoursStrictMinStrikeDistancePct?: number;
   minStrikeDistancePct: number;
   /** When true, effective min strike distance scales with Coinbase ATR% (see momentum config). */
   autoStrikeDistance?: boolean;

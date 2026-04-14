@@ -197,6 +197,9 @@ export const commandHandler = onCall(
             minMinutesBeforeClose: _ignoredMinMinutesBeforeClose,
             maxMinutesToClose: _ignoredMaxMinutesToClose,
             disabledEntryHoursEt: _ignoredDisabledEntryHoursEt,
+            entryHoursStrictModeEnabled: _ignoredEntryHoursStrictModeEnabled,
+            entryHoursStrictMinStrikeDistancePct:
+              _ignoredEntryHoursStrictMinStrikeDistancePct,
             totalCapitalLimit: _ignoredTotalCapitalLimit,
             cryptoEventPrefixes: _ignoredCryptoEventPrefixes,
             ...marketOverrides

@@ -671,6 +671,9 @@ async function writeStatusDocs(
     maxMinutesToClose: config.signal.maxMinutesToClose,
     minLegImpliedAsk: config.signal.minLegImpliedAsk,
     disabledEntryHoursEt: [...config.signal.disabledEntryHoursEt],
+    entryHoursStrictModeEnabled: config.signal.entryHoursStrictModeEnabled,
+    entryHoursStrictMinStrikeDistancePct:
+      config.signal.entryHoursStrictMinStrikeDistancePct,
     maxPositionSize: config.risk.maxPositionSize,
     maxOpenPositions: config.risk.maxOpenPositions,
     dailyLossLimit: config.risk.dailyLossLimit,

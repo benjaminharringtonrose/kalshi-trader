@@ -92,6 +92,10 @@ type Config = {
     minLegImpliedAsk: number;
     /** Block new entries during these ET clock hours (0-23). */
     disabledEntryHoursEt: number[];
+    /** If true, toggled ET hours are tradable but use stricter strike-distance threshold. */
+    entryHoursStrictModeEnabled: boolean;
+    /** Absolute strike-distance threshold (% points) applied during strict toggled ET hours. */
+    entryHoursStrictMinStrikeDistancePct: number;
   };
   paperTrade: boolean;
   paperInitialBalance: number;
@@ -484,6 +488,14 @@ function buildConfig(): Config {
           Number(h),
         ),
       ),
+      entryHoursStrictModeEnabled: optionalBool(
+        "ENTRY_HOURS_STRICT_MODE_ENABLED",
+        false,
+      ),
+      entryHoursStrictMinStrikeDistancePct: optionalNum(
+        "ENTRY_HOURS_STRICT_MIN_STRIKE_DISTANCE_PCT",
+        0.5,
+      ),
     },
 
     paperTrade: optionalBool("PAPER_TRADE", false),
@@ -621,6 +633,8 @@ export function applyRiskOverrides(overrides: {
   minMinutesBeforeClose?: number;
   maxMinutesToClose?: number;
   disabledEntryHoursEt?: number[];
+  entryHoursStrictModeEnabled?: boolean;
+  entryHoursStrictMinStrikeDistancePct?: number;
   minStrikeDistancePct?: number;
   autoStrikeDistance?: boolean;
   autoStrikeDistanceAtrMultiple?: number;
@@ -684,6 +698,12 @@ export function applyRiskOverrides(overrides: {
     _config.signal.disabledEntryHoursEt = normalizeHoursEt(
       overrides.disabledEntryHoursEt,
     );
+  if (overrides.entryHoursStrictModeEnabled !== undefined)
+    _config.signal.entryHoursStrictModeEnabled =
+      overrides.entryHoursStrictModeEnabled;
+  if (overrides.entryHoursStrictMinStrikeDistancePct !== undefined)
+    _config.signal.entryHoursStrictMinStrikeDistancePct =
+      overrides.entryHoursStrictMinStrikeDistancePct;
   if (overrides.minStrikeDistancePct !== undefined)
     _config.momentum.minStrikeDistancePct = overrides.minStrikeDistancePct;
   if (overrides.autoStrikeDistance !== undefined)

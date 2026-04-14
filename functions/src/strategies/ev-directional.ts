@@ -720,19 +720,18 @@ export const custom: Strategy = {
         }
       }
 
-      if (signalCfg.disabledEntryHoursEt.length > 0) {
-        const hourEt = currentEtHour(nowMs);
-        if (
-          hourEt !== null &&
-          signalCfg.disabledEntryHoursEt.includes(hourEt)
-        ) {
-          skipped.hourDisabled++;
-          logBuyDeferral(ticker, "entry hour disabled (ET)", {
-            hourEt,
-            disabledEntryHoursEt: signalCfg.disabledEntryHoursEt,
-          });
-          continue;
-        }
+      const hourEt = currentEtHour(nowMs);
+      const toggledHourEt =
+        hourEt !== null && signalCfg.disabledEntryHoursEt.includes(hourEt);
+      const strictHoursActive =
+        toggledHourEt && signalCfg.entryHoursStrictModeEnabled;
+      if (toggledHourEt && !strictHoursActive) {
+        skipped.hourDisabled++;
+        logBuyDeferral(ticker, "entry hour disabled (ET)", {
+          hourEt,
+          disabledEntryHoursEt: signalCfg.disabledEntryHoursEt,
+        });
+        continue;
       }
 
       const impliedYesAsk = 1.0 - bestNoBid.price;
@@ -824,10 +823,16 @@ export const custom: Strategy = {
         const side: "yes" | "no" =
           impliedYesAsk >= impliedNoAsk ? "yes" : "no";
         const strikeDist = resolveMinStrikeDistancePct(mc, spot);
-        if (spot && strikePrice && strikeDist.threshold > 0) {
+        const strikeThresholdEff = strictHoursActive
+          ? Math.max(
+              strikeDist.threshold,
+              signalCfg.entryHoursStrictMinStrikeDistancePct,
+            )
+          : strikeDist.threshold;
+        if (spot && strikePrice && strikeThresholdEff > 0) {
           const distPct = ((spot.spotPrice - strikePrice) / strikePrice) * 100;
           const required =
-            side === "yes" ? strikeDist.threshold : -strikeDist.threshold;
+            side === "yes" ? strikeThresholdEff : -strikeThresholdEff;
           if (side === "yes" ? distPct < required : distPct > required) {
             skipped.strikeDistance++;
             logBuyDeferral(ticker, `${reason}: min strike distance not met`, {
@@ -835,8 +840,15 @@ export const custom: Strategy = {
               distPct: distPct.toFixed(4),
               required,
               minStrikeDistancePct: mc.minStrikeDistancePct,
-              effectiveMinStrikeDistancePct: strikeDist.threshold,
+              effectiveMinStrikeDistancePct: strikeThresholdEff,
+              baseResolvedMinStrikeDistancePct: strikeDist.threshold,
               autoStrikeDistance: mc.autoStrikeDistance,
+              strictEntryHoursModeEnabled:
+                signalCfg.entryHoursStrictModeEnabled,
+              strictEntryHoursApplied: strictHoursActive,
+              strictEntryHoursMinStrikeDistancePct:
+                signalCfg.entryHoursStrictMinStrikeDistancePct,
+              strictHourEt: hourEt ?? undefined,
               atrPct:
                 strikeDist.atrPct !== null
                   ? strikeDist.atrPct.toFixed(6)
@@ -1088,10 +1100,16 @@ export const custom: Strategy = {
       }
 
       const strikeDistMain = resolveMinStrikeDistancePct(mc, spot);
-      if (spot && strikePrice && strikeDistMain.threshold > 0) {
+      const strikeThresholdMainEff = strictHoursActive
+        ? Math.max(
+            strikeDistMain.threshold,
+            signalCfg.entryHoursStrictMinStrikeDistancePct,
+          )
+        : strikeDistMain.threshold;
+      if (spot && strikePrice && strikeThresholdMainEff > 0) {
         const distPct = ((spot.spotPrice - strikePrice) / strikePrice) * 100;
         const required =
-          side === "yes" ? strikeDistMain.threshold : -strikeDistMain.threshold;
+          side === "yes" ? strikeThresholdMainEff : -strikeThresholdMainEff;
         if (side === "yes" ? distPct < required : distPct > required) {
           skipped.strikeDistance++;
           logBuyDeferral(ticker, "min strike distance not met", {
@@ -1099,8 +1117,14 @@ export const custom: Strategy = {
             distPct: distPct.toFixed(4),
             required,
             minStrikeDistancePct: mc.minStrikeDistancePct,
-            effectiveMinStrikeDistancePct: strikeDistMain.threshold,
+            effectiveMinStrikeDistancePct: strikeThresholdMainEff,
+            baseResolvedMinStrikeDistancePct: strikeDistMain.threshold,
             autoStrikeDistance: mc.autoStrikeDistance,
+            strictEntryHoursModeEnabled: signalCfg.entryHoursStrictModeEnabled,
+            strictEntryHoursApplied: strictHoursActive,
+            strictEntryHoursMinStrikeDistancePct:
+              signalCfg.entryHoursStrictMinStrikeDistancePct,
+            strictHourEt: hourEt ?? undefined,
             atrPct:
               strikeDistMain.atrPct !== null
                 ? strikeDistMain.atrPct.toFixed(6)

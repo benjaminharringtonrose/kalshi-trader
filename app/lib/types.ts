@@ -21,6 +21,8 @@ export interface RuntimeConfig {
   maxMinutesToClose: number;
   /** ET clock hours (0-23) where new entries are disabled. */
   disabledEntryHoursEt?: number[];
+  entryHoursStrictModeEnabled?: boolean;
+  entryHoursStrictMinStrikeDistancePct?: number;
   minLegImpliedAsk: number;
   maxPositionSize: number;
   maxOpenPositions: number;

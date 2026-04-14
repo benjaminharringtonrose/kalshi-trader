@@ -59,7 +59,8 @@ interface ControlDef {
     | "highEdgeDeferMinSpread"
     | "highEdgeDeferThinHistoryExtraSnapshots"
     | "positionSizingTrendWeight"
-    | "positionSizingSpreadRef";
+    | "positionSizingSpreadRef"
+    | "entryHoursStrictMinStrikeDistancePct";
   label: string;
   sublabel?: string;
   min: number;
@@ -165,6 +166,18 @@ const RISK_CONTROLS: ControlDef[] = [
     min: 0,
     max: 1,
     step: 0.01,
+    prefix: "",
+    suffix: "%",
+    decimals: 2,
+  },
+  {
+    key: "entryHoursStrictMinStrikeDistancePct",
+    label: "Strict Min Strike Distance",
+    sublabel:
+      "When strict mode is enabled for toggled ET hours, effective min strike distance becomes max(base, this).",
+    min: 0,
+    max: 2,
+    step: 0.05,
     prefix: "",
     suffix: "%",
     decimals: 2,
@@ -816,6 +829,8 @@ export default function ControlsDashboard() {
     minMinutesBeforeClose: 2,
     maxMinutesToClose: 15,
     disabledEntryHoursEt: [] as number[],
+    entryHoursStrictModeEnabled: false,
+    entryHoursStrictMinStrikeDistancePct: 0.5,
     minStrikeDistancePct: 0.15,
     autoStrikeDistance: false,
     autoStrikeDistanceAtrMultiple: 1,
@@ -884,6 +899,10 @@ export default function ControlsDashboard() {
         disabledEntryHoursEt: normalizeEntryHoursEt(
           scopedCfg.disabledEntryHoursEt,
         ),
+        entryHoursStrictModeEnabled:
+          scopedCfg.entryHoursStrictModeEnabled ?? false,
+        entryHoursStrictMinStrikeDistancePct:
+          scopedCfg.entryHoursStrictMinStrikeDistancePct ?? 0.5,
         minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
         autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
         autoStrikeDistanceAtrMultiple:
@@ -948,6 +967,10 @@ export default function ControlsDashboard() {
         disabledEntryHoursEt: normalizeEntryHoursEt(
           scopedCfg.disabledEntryHoursEt,
         ),
+        entryHoursStrictModeEnabled:
+          scopedCfg.entryHoursStrictModeEnabled ?? false,
+        entryHoursStrictMinStrikeDistancePct:
+          scopedCfg.entryHoursStrictMinStrikeDistancePct ?? 0.5,
         minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
         autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
         autoStrikeDistanceAtrMultiple:
@@ -1013,6 +1036,11 @@ export default function ControlsDashboard() {
     local.disabledEntryHoursEt,
     savedValues.disabledEntryHoursEt,
   );
+  const strictHoursConfigDirty =
+    local.entryHoursStrictModeEnabled !==
+      savedValues.entryHoursStrictModeEnabled ||
+    local.entryHoursStrictMinStrikeDistancePct !==
+      savedValues.entryHoursStrictMinStrikeDistancePct;
   const entryGuardsDirty =
     ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]) ||
     local.autoStrikeDistance !== savedValues.autoStrikeDistance;
@@ -1051,6 +1079,10 @@ export default function ControlsDashboard() {
         local.minMinutesAfterOpen !== savedValues.minMinutesAfterOpen ||
         local.minMinutesBeforeClose !== savedValues.minMinutesBeforeClose ||
         local.maxMinutesToClose !== savedValues.maxMinutesToClose ||
+        local.entryHoursStrictModeEnabled !==
+          savedValues.entryHoursStrictModeEnabled ||
+        local.entryHoursStrictMinStrikeDistancePct !==
+          savedValues.entryHoursStrictMinStrikeDistancePct ||
         !entryHoursEqual(
           local.disabledEntryHoursEt,
           savedValues.disabledEntryHoursEt,
@@ -1095,6 +1127,9 @@ export default function ControlsDashboard() {
               minMinutesBeforeClose: _globalOnlyMinMinutesBeforeClose,
               maxMinutesToClose: _globalOnlyMaxMinutesToClose,
               disabledEntryHoursEt: _globalOnlyDisabledEntryHoursEt,
+              entryHoursStrictModeEnabled: _globalOnlyEntryHoursStrictModeEnabled,
+              entryHoursStrictMinStrikeDistancePct:
+                _globalOnlyEntryHoursStrictMinStrikeDistancePct,
               totalCapitalLimit: _globalOnlyTotalCapitalLimit,
               cryptoEventPrefixes: _globalOnlyScanMarkets,
               ...rest
@@ -1148,6 +1183,10 @@ export default function ControlsDashboard() {
         disabledEntryHoursEt: normalizeEntryHoursEt(
           scopedCfg.disabledEntryHoursEt,
         ),
+        entryHoursStrictModeEnabled:
+          scopedCfg.entryHoursStrictModeEnabled ?? false,
+        entryHoursStrictMinStrikeDistancePct:
+          scopedCfg.entryHoursStrictMinStrikeDistancePct ?? 0.5,
         minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
         autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
         autoStrikeDistanceAtrMultiple:
@@ -1384,16 +1423,80 @@ export default function ControlsDashboard() {
                     onToggle={() => toggleSection("disabledHours")}
                   />
                 </View>
-                {sectionsOpen.disabledHours && disabledHoursDirty && (
+                {sectionsOpen.disabledHours &&
+                  (disabledHoursDirty || strictHoursConfigDirty) && (
                   <View style={styles.dirtyDot} />
                 )}
               </View>
               {sectionsOpen.disabledHours && (
                 <>
                   <Text style={styles.scanMarketsHint}>
-                    Block new entries during selected ET clock hours. This is
-                    DST-aware and only affects entry timing.
+                    Toggled ET hours are blocked by default. Enable strict mode
+                    to allow entries in those hours but require a stricter min
+                    strike distance.
                   </Text>
+                  <View style={styles.sectionToggleRow}>
+                    <View style={styles.sectionTitleWithBadge}>
+                      <View style={styles.toggleTitleCol}>
+                        <Text style={styles.sectionHeaderInline}>
+                          Enable strict mode for toggled hours
+                        </Text>
+                        <Text style={styles.toggleRowSublabel}>
+                          Off: toggled hours are fully disabled. On: toggled
+                          hours can trade if strict strike distance is met.
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.sectionToggleRight}>
+                      {local.entryHoursStrictModeEnabled !==
+                        savedValues.entryHoursStrictModeEnabled && (
+                        <View style={styles.dirtyDot} />
+                      )}
+                      <Pressable
+                        style={[
+                          styles.toggleTrack,
+                          styles.toggleTrackSmall,
+                          local.entryHoursStrictModeEnabled &&
+                            styles.toggleTrackOn,
+                          locked && { opacity: 0.45 },
+                        ]}
+                        onPress={() => {
+                          if (locked) return;
+                          setUserEdited(true);
+                          setLocal((prev) => ({
+                            ...prev,
+                            entryHoursStrictModeEnabled:
+                              !prev.entryHoursStrictModeEnabled,
+                          }));
+                        }}
+                        disabled={locked}
+                      >
+                        <View
+                          style={[
+                            styles.toggleThumb,
+                            styles.toggleThumbSmall,
+                            local.entryHoursStrictModeEnabled &&
+                              styles.toggleThumbSmallOn,
+                          ]}
+                        />
+                      </Pressable>
+                    </View>
+                  </View>
+                  {(() => {
+                    const def = RISK_CONTROL_MAP.get(
+                      "entryHoursStrictMinStrikeDistancePct",
+                    );
+                    if (!def) return null;
+                    return (
+                      <ControlRow
+                        def={def}
+                        value={local.entryHoursStrictMinStrikeDistancePct}
+                        savedValue={savedValues.entryHoursStrictMinStrikeDistancePct}
+                        onChange={update(def.key)}
+                        disabled={locked || !local.entryHoursStrictModeEnabled}
+                      />
+                    );
+                  })()}
                   <View style={styles.scopeRow}>
                     {ET_HOUR_OPTIONS.map((h) => {
                       const selected = local.disabledEntryHoursEt.includes(h);

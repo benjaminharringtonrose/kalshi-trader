@@ -18,7 +18,7 @@ These run **before** any branch that builds a directional signal.
 | 2 | **Existing position** → top-up rules (only if `existingPos`) | `position already open and top-up disabled`, `top-up max count reached`, `top-up too soon`, `top-up outside close window`, `top-up cooldown active`, `top-up side mismatch` |
 | 3 | Market open-time window | `market not eligible for trading window` |
 | 4 | Minutes-to-close | `invalid minutes-to-close`, `too close to market close`, `too far from market close` |
-| 5 | ET-hour blocklist (`disabledEntryHoursEt`) | `entry hour disabled (ET)` |
+| 5 | ET-hour toggle list (`disabledEntryHoursEt`) with strict-mode branch | `entry hour disabled (ET)` only when strict mode is OFF for that hour |
 | 6a | **If** `maxDirectionalSpread > 0`: directional leg spread on **both** legs vs threshold | `directional spread too wide on both legs (yesLeg=… noLeg=… max=…)` |
 | 6b | **Else if** `maxSpread > 0`: combined YES+NO implied spread | `spread too wide (spread=… max=…)` |
 | 7 | Polymarket vs Kalshi mid (if Poly enabled + `polymarketMaxDisagreement > 0`) | `polymarket disagreement too high` |
@@ -44,7 +44,7 @@ If `alwaysOpenFavorite` is false **and** `openingSnipeEnabled` **and** `priceHis
 
 Runs when **not** taking the always-open branch and **not** continuing after a successful opening snipe. Requires `evaluated++` — see code after the opening-snipe block.
 
-`minStrikeDistancePct` is in **the same units as the dashboard** (percentage **points**: e.g. `0.2` means **0.2%** clearance past strike, not 20%). Spot vs strike uses `((spot − strike) / strike) × 100` as `distPct`. When **`autoStrikeDistance`** is on, the threshold is `max(minStrikeDistancePct, autoStrikeDistanceAtrMultiple × ATR%)` where **ATR%** = `(ATR / spot) × 100` from Coinbase (1m ATR vs spot).
+`minStrikeDistancePct` is in **the same units as the dashboard** (percentage **points**: e.g. `0.2` means **0.2%** clearance past strike, not 20%). Spot vs strike uses `((spot − strike) / strike) × 100` as `distPct`. When **`autoStrikeDistance`** is on, the threshold is `max(minStrikeDistancePct, autoStrikeDistanceAtrMultiple × ATR%)` where **ATR%** = `(ATR / spot) × 100` from Coinbase (1m ATR vs spot). During toggled ET hours, if `entryHoursStrictModeEnabled` is true, the effective threshold becomes `max(baseResolvedThreshold, entryHoursStrictMinStrikeDistancePct)`.
 
 | # | Gate | `logBuyDeferral` reason |
 |---|------|-------------------------|
@@ -81,7 +81,7 @@ The trading engine runs **risk** (`canTrade`), then **executor** (balance checks
 Used by **always-open favorite** and **opening snipe** paths. Order inside the helper (each failure logs with prefix `${reason}:` except where noted):
 
 1. Opening dominance vs `openingMinDominance` → `${reason}: dominance too low`
-2. Strike distance (`minStrikeDistancePct`) → `${reason}: min strike distance not met`
+2. Strike distance (`minStrikeDistancePct`, optional auto ATR scaling, optional strict-hour override) → `${reason}: min strike distance not met`
 3. `topUpBlockedBySpotVsStrike` → `${reason}: top-up spot vs strike gate`
 4. `lossCooldownBlocksSide` → `${reason}: loss cooldown after prior loss`
 5. RSI exhaustion → `${reason}: RSI exhaustion (YES side)` / `(NO side)`
