@@ -375,7 +375,7 @@ function hourEt(iso: string): number | null {
 function hourOfDayEtLabel(iso: string): string {
   const h = hourEt(iso);
   if (h === null || h < 0) return "unknown";
-  return `ET ${String(h).padStart(2, "0")}:00`;
+  return `ET ${hour12AmPm(h)}`;
 }
 
 function entryDateEt(iso: string): string {
@@ -419,10 +419,17 @@ function ttcBucket(min: number | null): string {
 
 function hourBlockEt(h: number | null): string {
   if (h === null || h < 0) return "unknown";
-  if (h < 6) return "ET 00–05";
-  if (h < 12) return "ET 06–11";
-  if (h < 18) return "ET 12–17";
-  return "ET 18–23";
+  if (h < 6) return "ET 12 AM–5 AM";
+  if (h < 12) return "ET 6 AM–11 AM";
+  if (h < 18) return "ET 12 PM–5 PM";
+  return "ET 6 PM–11 PM";
+}
+
+function hour12AmPm(hour24: number): string {
+  const h = ((hour24 % 24) + 24) % 24;
+  const ampm = h < 12 ? "AM" : "PM";
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12} ${ampm}`;
 }
 
 function heldSide(t: TradeRecord): "yes" | "no" | "both" {
@@ -1527,37 +1534,37 @@ function buildReport(
     "unknown",
   ];
   const HOUR_ORDER = [
-    "ET 00–05",
-    "ET 06–11",
-    "ET 12–17",
-    "ET 18–23",
+    "ET 12 AM–5 AM",
+    "ET 6 AM–11 AM",
+    "ET 12 PM–5 PM",
+    "ET 6 PM–11 PM",
     "unknown",
   ];
   const HOUR_OF_DAY_ORDER = [
-    "ET 00:00",
-    "ET 01:00",
-    "ET 02:00",
-    "ET 03:00",
-    "ET 04:00",
-    "ET 05:00",
-    "ET 06:00",
-    "ET 07:00",
-    "ET 08:00",
-    "ET 09:00",
-    "ET 10:00",
-    "ET 11:00",
-    "ET 12:00",
-    "ET 13:00",
-    "ET 14:00",
-    "ET 15:00",
-    "ET 16:00",
-    "ET 17:00",
-    "ET 18:00",
-    "ET 19:00",
-    "ET 20:00",
-    "ET 21:00",
-    "ET 22:00",
-    "ET 23:00",
+    "ET 12 AM",
+    "ET 1 AM",
+    "ET 2 AM",
+    "ET 3 AM",
+    "ET 4 AM",
+    "ET 5 AM",
+    "ET 6 AM",
+    "ET 7 AM",
+    "ET 8 AM",
+    "ET 9 AM",
+    "ET 10 AM",
+    "ET 11 AM",
+    "ET 12 PM",
+    "ET 1 PM",
+    "ET 2 PM",
+    "ET 3 PM",
+    "ET 4 PM",
+    "ET 5 PM",
+    "ET 6 PM",
+    "ET 7 PM",
+    "ET 8 PM",
+    "ET 9 PM",
+    "ET 10 PM",
+    "ET 11 PM",
     "unknown",
   ];
 

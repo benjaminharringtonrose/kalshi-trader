@@ -265,6 +265,13 @@ function entryHoursEqual(a: number[] | undefined, b: number[] | undefined): bool
   return na.every((v, i) => v === nb[i]);
 }
 
+function formatEtHourLabel(hour24: number): string {
+  const h = ((hour24 % 24) + 24) % 24;
+  const ampm = h < 12 ? "AM" : "PM";
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `ET ${hour12} ${ampm}`;
+}
+
 const CASH_LIMIT_KEYS = [
   "maxPositionSize",
   "dailyLossLimit",
@@ -1421,7 +1428,7 @@ export default function ControlsDashboard() {
                               selected && styles.scopeChipLabelSelected,
                             ]}
                           >
-                            {`ET ${String(h).padStart(2, "0")}:00`}
+                            {formatEtHourLabel(h)}
                           </Text>
                           {selected !== saved ? <View style={styles.dirtyDot} /> : null}
                         </Pressable>

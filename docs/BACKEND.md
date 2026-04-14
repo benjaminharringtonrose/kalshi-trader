@@ -263,7 +263,7 @@ are defined in `src/config.ts`.
 | `MIN_MINUTES_AFTER_OPEN`   | `5`     | Wait N minutes after market opens before entering                 |
 | `MIN_MINUTES_BEFORE_CLOSE` | `2`     | Do not enter if fewer than N minutes until close                  |
 | `MAX_MINUTES_TO_CLOSE`     | `15`    | Do not enter if more than N minutes until close (0 = no limit)    |
-| `DISABLED_ENTRY_HOURS_ET`  | *(empty)* | Comma-separated ET clock hours (0-23) to block new entries (example: `0,17`) |
+| `DISABLED_ENTRY_HOURS_ET`  | *(empty)* | Comma-separated ET clock hours (0-23) to block new entries (example: `0,17`; dashboard displays these as 12-hour AM/PM labels) |
 | `MIN_LEG_IMPLIED_ASK`      | `0.55`  | Both implied asks must be ≥ this (filters cheap-tail risk)        |
 
 ### Momentum / Custom Strategy
