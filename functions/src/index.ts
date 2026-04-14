@@ -14,6 +14,7 @@ import {
   deleteAllBuyDeferrals,
   clearPeakRoiFromAllPriceHistory,
   prunePriceHistoryToEasternToday,
+  pruneBuyDeferralsToEasternToday,
   saveConfigOverrides,
   saveConfigOverridesForMarket,
   addAlert,
@@ -78,6 +79,28 @@ export const prunePriceHistoryDaily = onSchedule(
       log.info("Price history prune complete", result);
     } catch (err) {
       log.error("Price history prune failed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      throw err;
+    }
+  },
+);
+
+/** Once per day at 1:40 PM Eastern: delete `buyDeferrals` that are not from today (America/New_York). */
+export const pruneBuyDeferralsDaily = onSchedule(
+  {
+    schedule: "40 13 * * *",
+    timeZone: "America/New_York",
+    timeoutSeconds: 300,
+    memory: "256MiB",
+  },
+  async () => {
+    log.info("Buy deferrals prune started");
+    try {
+      const result = await pruneBuyDeferralsToEasternToday();
+      log.info("Buy deferrals prune complete", result);
+    } catch (err) {
+      log.error("Buy deferrals prune failed", {
         error: err instanceof Error ? err.message : String(err),
       });
       throw err;

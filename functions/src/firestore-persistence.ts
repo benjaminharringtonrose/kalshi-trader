@@ -338,6 +338,34 @@ export async function deleteAllBuyDeferrals(): Promise<void> {
   }
 }
 
+/** Normalize Firestore-like timestamp values (Timestamp, ISO string, or epoch ms). */
+function firestoreTimestampMs(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return raw;
+  }
+  if (typeof raw === "string") {
+    const ms = Date.parse(raw);
+    return Number.isFinite(ms) ? ms : null;
+  }
+  if (raw && typeof raw === "object") {
+    const o = raw as Record<string, unknown>;
+    if (typeof o.toMillis === "function") {
+      const ms = (o.toMillis as () => number)();
+      return Number.isFinite(ms) ? ms : null;
+    }
+    if (typeof o.seconds === "number") {
+      const nanos = typeof o.nanoseconds === "number" ? o.nanoseconds : 0;
+      return o.seconds * 1000 + Math.floor(nanos / 1e6);
+    }
+    if (typeof o._seconds === "number") {
+      const nanos =
+        typeof o._nanoseconds === "number" ? o._nanoseconds : 0;
+      return o._seconds * 1000 + Math.floor(nanos / 1e6);
+    }
+  }
+  return null;
+}
+
 // ── Price History ──
 
 const MAX_SNAPSHOTS = 20;
@@ -415,30 +443,7 @@ const EASTERN_TZ = "America/New_York";
  * Normalize snapshot `timestamp` from Firestore (number ms, ISO string, or Timestamp-like).
  */
 function snapshotTimestampMs(raw: unknown): number | null {
-  if (typeof raw === "number" && Number.isFinite(raw)) {
-    return raw;
-  }
-  if (typeof raw === "string") {
-    const ms = Date.parse(raw);
-    return Number.isFinite(ms) ? ms : null;
-  }
-  if (raw && typeof raw === "object") {
-    const o = raw as Record<string, unknown>;
-    if (typeof o.toMillis === "function") {
-      const ms = (o.toMillis as () => number)();
-      return Number.isFinite(ms) ? ms : null;
-    }
-    if (typeof o.seconds === "number") {
-      const nanos = typeof o.nanoseconds === "number" ? o.nanoseconds : 0;
-      return o.seconds * 1000 + Math.floor(nanos / 1e6);
-    }
-    if (typeof o._seconds === "number") {
-      const nanos =
-        typeof o._nanoseconds === "number" ? o._nanoseconds : 0;
-      return o._seconds * 1000 + Math.floor(nanos / 1e6);
-    }
-  }
-  return null;
+  return firestoreTimestampMs(raw);
 }
 
 /** Coerce loaded snapshot row to numeric `timestamp` for strategy code. */
@@ -628,5 +633,65 @@ export async function prunePriceHistoryToEasternToday(): Promise<{
     documentsUpdated,
     documentsDeleted,
     snapshotsRemoved,
+  };
+}
+
+/**
+ * Deletes buy deferrals outside the current America/New_York calendar day.
+ * Also deletes rows with missing/invalid `createdAt`.
+ */
+export async function pruneBuyDeferralsToEasternToday(): Promise<{
+  documentsProcessed: number;
+  documentsDeleted: number;
+  documentsKept: number;
+  missingOrInvalidCreatedAt: number;
+}> {
+  const { start, end } = easternDayBoundsMs(Date.now());
+  const snap = await buyDeferralsCol().get();
+
+  let documentsProcessed = 0;
+  let documentsDeleted = 0;
+  let documentsKept = 0;
+  let missingOrInvalidCreatedAt = 0;
+
+  let batch = db.batch();
+  let batchOps = 0;
+
+  const commitBatch = async (): Promise<void> => {
+    if (batchOps === 0) return;
+    await batch.commit();
+    batch = db.batch();
+    batchOps = 0;
+  };
+
+  for (const doc of snap.docs) {
+    documentsProcessed++;
+    const data = doc.data() as { createdAt?: unknown };
+    const createdAtMs = firestoreTimestampMs(data.createdAt);
+    if (createdAtMs === null) {
+      missingOrInvalidCreatedAt++;
+      documentsDeleted++;
+      batch.delete(doc.ref);
+      batchOps++;
+      if (batchOps >= 500) await commitBatch();
+      continue;
+    }
+    if (createdAtMs >= start && createdAtMs < end) {
+      documentsKept++;
+      continue;
+    }
+    documentsDeleted++;
+    batch.delete(doc.ref);
+    batchOps++;
+    if (batchOps >= 500) await commitBatch();
+  }
+
+  await commitBatch();
+
+  return {
+    documentsProcessed,
+    documentsDeleted,
+    documentsKept,
+    missingOrInvalidCreatedAt,
   };
 }
