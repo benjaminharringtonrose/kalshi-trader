@@ -7,11 +7,17 @@
  * Optional: ACTIVITY_LOGS_MAX (default 20000) — cap activityLogs query size.
  *
  * Run: cd functions && npm run analyze:trades
+ *
+ * Includes `positionSizingRetro`: counterfactual contract counts for `edge` vs `trend_spread`
+ * using current config and entry activity `context` (`impliedYesAsk` / `impliedNoAsk`,
+ * optional `sizingStrength`, `combinedSpreadAtEntry`).
  */
 
 import * as fs from "fs";
 import * as path from "path";
 import * as admin from "firebase-admin";
+import { config } from "../config";
+import { combinedSpread, resolvePositionSize } from "../strategies/ev-directional";
 import type { TradeRecord, ActivityLogEntry, ActivityLogKind } from "../types";
 
 const DEFAULT_PROJECT = "kalshi-trader-1476b";
@@ -142,6 +148,53 @@ interface TradeAnalysisReport {
     losingExits: number;
     avgPeakWinners: number | null;
     avgPeakLosers: number | null;
+  };
+  /**
+   * Counterfactual position sizes: `edge` vs `trend_spread` modes using **current**
+   * `config` (env / defaults) and entry `activityLogs` context. Not historical engine state.
+   */
+  positionSizingRetro: null | {
+    note: string;
+    configUsed: {
+      positionSizingMode: string;
+      minEdgePct: number;
+      maxSpread: number;
+      positionSizingTrendWeight: number;
+      positionSizingSpreadRef: number;
+      minPositionSize: number;
+      maxPositionSize: number;
+    };
+    matchedForCompare: number;
+    skipped: {
+      noEntryRow: number;
+      notDirectionalStrategy: number;
+      missingImpliedBook: number;
+    };
+    strengthSource: {
+      fromSignalContext: number;
+      fromParsedReason: number;
+      imputedNeutral: number;
+    };
+    aggregates: {
+      avgContractsActual: number | null;
+      avgSizeEdgeMode: number | null;
+      avgSizeTrendSpreadMode: number | null;
+      avgAbsDeltaEdgeMinusTrend: number | null;
+      countTrendLarger: number;
+      countEdgeLarger: number;
+      countEqual: number;
+    };
+    /** Exploratory: realized P&L when counterfactual trend size &gt; edge size vs not. */
+    exploratoryPnLWhenTrendSizeGtEdge: null | {
+      count: number;
+      totalPnl: number;
+      avgPnl: number;
+    };
+    exploratoryPnLWhenTrendSizeLteEdge: null | {
+      count: number;
+      totalPnl: number;
+      avgPnl: number;
+    };
   };
   open: {
     count: number;
@@ -675,6 +728,199 @@ function ctxNum(
   return null;
 }
 
+/** Parses `trend up=0.62` / `trend dn=0.58` from directional `entryReason` (main path). */
+function parseStrengthFromEntryReason(reason: string): number | null {
+  const up = /trend\s+up=([0-9.]+)/i.exec(reason);
+  if (up) {
+    const v = parseFloat(up[1]);
+    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null;
+  }
+  const dn = /trend\s+dn=([0-9.]+)/i.exec(reason);
+  if (dn) {
+    const v = parseFloat(dn[1]);
+    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null;
+  }
+  return null;
+}
+
+function buildPositionSizingRetro(
+  settled: Settled[],
+  activityLogRows: ActivityLogEntry[],
+): TradeAnalysisReport["positionSizingRetro"] {
+  const note =
+    "Uses current functions config (env) for minEdge, maxSpread, trend weight, spread ref, min/max contracts — not the exact overrides at trade time. Strength: `context.sizingStrength` (new logs), else regex on entry reason, else 0.5 neutral. ATR shrink omitted (no ATR in logs).";
+
+  const cfgSnap = {
+    positionSizingMode: config.momentum.positionSizingMode,
+    minEdgePct: config.momentum.minEdgePct,
+    maxSpread: config.momentum.maxSpread,
+    positionSizingTrendWeight: config.momentum.positionSizingTrendWeight,
+    positionSizingSpreadRef: config.momentum.positionSizingSpreadRef,
+    minPositionSize: config.momentum.minPositionSize,
+    maxPositionSize: config.risk.maxPositionSize,
+  };
+
+  const mcEdge = { ...config.momentum, positionSizingMode: "edge" as const };
+  const mcTrend = {
+    ...config.momentum,
+    positionSizingMode: "trend_spread" as const,
+  };
+
+  const entryByTradeId = new Map<string, ActivityLogEntry>();
+  for (const l of activityLogRows) {
+    if (l.kind === "entry" && l.tradeId) entryByTradeId.set(l.tradeId, l);
+  }
+
+  const skipped = {
+    noEntryRow: 0,
+    notDirectionalStrategy: 0,
+    missingImpliedBook: 0,
+  };
+  const strengthSource = {
+    fromSignalContext: 0,
+    fromParsedReason: 0,
+    imputedNeutral: 0,
+  };
+
+  const contractsList: number[] = [];
+  const sizeEdgeList: number[] = [];
+  const sizeTrendList: number[] = [];
+  const absDeltaList: number[] = [];
+
+  let countTrendLarger = 0;
+  let countEdgeLarger = 0;
+  let countEqual = 0;
+
+  const pnlTrendGt: number[] = [];
+  const pnlTrendLte: number[] = [];
+
+  for (const t of settled) {
+    if (heldSide(t) === "both") {
+      skipped.notDirectionalStrategy++;
+      continue;
+    }
+    if (t.strategy && t.strategy !== "custom") {
+      skipped.notDirectionalStrategy++;
+      continue;
+    }
+
+    const entry = entryByTradeId.get(t.id);
+    if (!entry?.context) {
+      skipped.noEntryRow++;
+      continue;
+    }
+    const ctx = entry.context;
+    const iy = ctxNum(ctx, "impliedYesAsk");
+    const ino = ctxNum(ctx, "impliedNoAsk");
+    if (iy === null || ino === null) {
+      skipped.missingImpliedBook++;
+      continue;
+    }
+
+    const spreadStored = ctxNum(ctx, "combinedSpreadAtEntry");
+    const spreadVal =
+      spreadStored !== null ? spreadStored : combinedSpread(iy, ino);
+
+    let strength = ctxNum(ctx, "sizingStrength");
+    let src: "context" | "parsed" | "neutral" = "neutral";
+    if (strength !== null) {
+      src = "context";
+    } else {
+      const parsed = parseStrengthFromEntryReason(entry.reason);
+      if (parsed !== null) {
+        strength = parsed;
+        src = "parsed";
+      } else {
+        strength = 0.5;
+        src = "neutral";
+      }
+    }
+    if (src === "context") strengthSource.fromSignalContext++;
+    else if (src === "parsed") strengthSource.fromParsedReason++;
+    else strengthSource.imputedNeutral++;
+
+    const sizeE = resolvePositionSize(
+      mcEdge,
+      t.edgePct,
+      strength,
+      spreadVal,
+      cfgSnap.minPositionSize,
+      cfgSnap.maxPositionSize,
+      undefined,
+    );
+    const sizeT = resolvePositionSize(
+      mcTrend,
+      t.edgePct,
+      strength,
+      spreadVal,
+      cfgSnap.minPositionSize,
+      cfgSnap.maxPositionSize,
+      undefined,
+    );
+
+    const c =
+      t.yesContracts > 0 ? t.yesContracts : t.noContracts > 0 ? t.noContracts : 0;
+    contractsList.push(c);
+    sizeEdgeList.push(sizeE);
+    sizeTrendList.push(sizeT);
+    absDeltaList.push(Math.abs(sizeE - sizeT));
+
+    if (sizeT > sizeE) {
+      countTrendLarger++;
+      pnlTrendGt.push(t.pnl);
+    } else if (sizeE > sizeT) {
+      countEdgeLarger++;
+      pnlTrendLte.push(t.pnl);
+    } else {
+      countEqual++;
+      pnlTrendLte.push(t.pnl);
+    }
+  }
+
+  const nMatch = sizeEdgeList.length;
+  const avg = (arr: number[]) =>
+    arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+
+  const exploratoryPnLWhenTrendSizeGtEdge =
+    pnlTrendGt.length > 0
+      ? {
+          count: pnlTrendGt.length,
+          totalPnl: pnlTrendGt.reduce((a, b) => a + b, 0),
+          avgPnl: pnlTrendGt.reduce((a, b) => a + b, 0) / pnlTrendGt.length,
+        }
+      : null;
+
+  const pnlLteCombined = [...pnlTrendLte];
+  const exploratoryPnLWhenTrendSizeLteEdge =
+    pnlLteCombined.length > 0
+      ? {
+          count: pnlLteCombined.length,
+          totalPnl: pnlLteCombined.reduce((a, b) => a + b, 0),
+          avgPnl:
+            pnlLteCombined.reduce((a, b) => a + b, 0) / pnlLteCombined.length,
+        }
+      : null;
+
+  return {
+    note,
+    configUsed: cfgSnap,
+    matchedForCompare: nMatch,
+    skipped,
+    strengthSource,
+    aggregates: {
+      avgContractsActual: avg(contractsList),
+      avgSizeEdgeMode: avg(sizeEdgeList),
+      avgSizeTrendSpreadMode: avg(sizeTrendList),
+      avgAbsDeltaEdgeMinusTrend: avg(absDeltaList),
+      countTrendLarger,
+      countEdgeLarger,
+      countEqual,
+    },
+    exploratoryPnLWhenTrendSizeGtEdge,
+    exploratoryPnLWhenTrendSizeLteEdge,
+  };
+}
+
 function exitTagFromReason(reason: string): string {
   if (reason.startsWith("exit:")) return reason.slice(5);
   return reason || "unknown";
@@ -1019,6 +1265,51 @@ function printReport(report: TradeAnalysisReport): void {
     );
   }
 
+  if (report.positionSizingRetro) {
+    const ps = report.positionSizingRetro;
+    console.log("\n--- Position sizing retro (edge vs trend+spread) ---");
+    console.log(`  ${ps.note}`);
+    console.log(
+      `  Matched (custom strategy, entry row + book): ${ps.matchedForCompare}`,
+    );
+    const sk = ps.skipped;
+    console.log(
+      `  Skipped: no entry ${sk.noEntryRow}  non-custom / arb ${sk.notDirectionalStrategy}  missing book ${sk.missingImpliedBook}`,
+    );
+    const ss = ps.strengthSource;
+    console.log(
+      `  Strength source: context ${ss.fromSignalContext}  parsed reason ${ss.fromParsedReason}  imputed 0.5 ${ss.imputedNeutral}`,
+    );
+    const cu = ps.configUsed;
+    console.log(
+      `  Config (current env): mode=${cu.positionSizingMode} minEdge=${cu.minEdgePct}% maxSpread=${cu.maxSpread} trendWt=${cu.positionSizingTrendWeight} spreadRef=${cu.positionSizingSpreadRef} contracts [${cu.minPositionSize}, ${cu.maxPositionSize}]`,
+    );
+    const ag = ps.aggregates;
+    if (ps.matchedForCompare > 0) {
+      console.log(
+        `  Avg contracts (actual): ${ag.avgContractsActual?.toFixed(2) ?? "—"}`,
+      );
+      console.log(
+        `  Avg size if edge mode: ${ag.avgSizeEdgeMode?.toFixed(2) ?? "—"}  |  if trend_spread: ${ag.avgSizeTrendSpreadMode?.toFixed(2) ?? "—"}`,
+      );
+      console.log(
+        `  Avg |edge − trend| contracts: ${ag.avgAbsDeltaEdgeMinusTrend?.toFixed(2) ?? "—"}  (trend>edge ${ag.countTrendLarger}  edge>trend ${ag.countEdgeLarger}  tie ${ag.countEqual})`,
+      );
+    }
+    if (ps.exploratoryPnLWhenTrendSizeGtEdge) {
+      const x = ps.exploratoryPnLWhenTrendSizeGtEdge;
+      console.log(
+        `  Exploratory P&L when counterfactual trend size > edge: n=${x.count} total ${fmtMoney(x.totalPnl)} avg ${fmtMoney(x.avgPnl)}`,
+      );
+    }
+    if (ps.exploratoryPnLWhenTrendSizeLteEdge) {
+      const x = ps.exploratoryPnLWhenTrendSizeLteEdge;
+      console.log(
+        `  Exploratory P&L when trend size ≤ edge (or tie): n=${x.count} total ${fmtMoney(x.totalPnl)} avg ${fmtMoney(x.avgPnl)}`,
+      );
+    }
+  }
+
   if (report.byEntryReason.length > 0) {
     console.log("\n--- By entry reason (settled) ---");
     for (const r of report.byEntryReason) {
@@ -1340,6 +1631,11 @@ function buildReport(
     trades,
   );
 
+  const positionSizingRetro =
+    settled.length > 0
+      ? buildPositionSizingRetro(settled, activityLogRows)
+      : null;
+
   const interpretation: string[] = [];
   if (settled.length >= 3) {
     const feeRatio =
@@ -1425,6 +1721,21 @@ function buildReport(
     );
   }
 
+  if (positionSizingRetro && positionSizingRetro.matchedForCompare >= 5) {
+    const { aggregates } = positionSizingRetro;
+    const ad = aggregates.avgAbsDeltaEdgeMinusTrend;
+    if (ad !== null && ad >= 1) {
+      interpretation.push(
+        `Position sizing retro: avg |edge-mode − trend_spread mode| ≈ ${ad.toFixed(2)} contracts (${positionSizingRetro.matchedForCompare} matched entries). See positionSizingRetro in JSON; exploratory P&L splits are not causal.`,
+      );
+    }
+    if (positionSizingRetro.strengthSource.imputedNeutral >= 3) {
+      interpretation.push(
+        "Many entry rows lack `sizingStrength` in context and no `trend up=` / `trend dn=` in reason — strength was imputed as 0.5 for retro. New entries log `sizingStrength` for tighter counterfactuals.",
+      );
+    }
+  }
+
   return {
     generatedAt: new Date().toISOString(),
     projectId,
@@ -1458,6 +1769,7 @@ function buildReport(
     failedCount: failed.length,
     activityTradeCorrelations,
     activityLogs,
+    positionSizingRetro,
     interpretation,
   };
 }

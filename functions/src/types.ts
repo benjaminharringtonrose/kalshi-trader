@@ -133,6 +133,10 @@ export interface Signal {
   entryReason?: string;
   suggestedPositionSize?: number;
   isTopUp?: boolean;
+  /** Strength (0–1) used for `trend_spread` position sizing; also logged on activity entries for analyze:trades. */
+  sizingStrength?: number;
+  /** Combined YES+NO implied spread at signal time (`impliedYesAsk + impliedNoAsk - 1`). */
+  combinedSpreadAtEntry?: number;
 }
 
 export interface TradeRecord {

@@ -33,6 +33,8 @@ export function signalContext(signal: Signal): Record<string, unknown> {
     noDepth: signal.noDepth,
     volume: signal.volume,
     suggestedPositionSize: signal.suggestedPositionSize,
+    sizingStrength: signal.sizingStrength,
+    combinedSpreadAtEntry: signal.combinedSpreadAtEntry,
     detectedAt: signal.detectedAt,
     totalCostPerContract: signal.totalCostPerContract,
   };

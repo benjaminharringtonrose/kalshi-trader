@@ -450,6 +450,7 @@ function buildDirectionalSignal(
   side: "yes" | "no",
   edgePct: number,
   reason: string,
+  sizingStrength: number,
   suggestedPositionSize?: number,
   topUp?: boolean,
 ): StrategySignal | null {
@@ -527,6 +528,8 @@ function buildDirectionalSignal(
     entryReason: reason,
     suggestedPositionSize,
     isTopUp: topUp ?? false,
+    sizingStrength,
+    combinedSpreadAtEntry: spreadCombined,
   };
 }
 
@@ -960,6 +963,7 @@ export const custom: Strategy = {
           side,
           edgePct,
           reason,
+          strength,
           posSize,
           isTopUp,
         );
@@ -1311,6 +1315,7 @@ export const custom: Strategy = {
         side,
         edgePct,
         trendLabel,
+        strength,
         posSize,
         isTopUp,
       );

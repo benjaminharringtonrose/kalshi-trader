@@ -41,7 +41,7 @@ commandHandler  (HTTPS callable from frontend)
 | File                            | Purpose                                                                                                                |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `src/index.ts`                  | Exports `tradingEngine`, `prunePriceHistoryDaily` (scheduled), and `commandHandler` (callable).                        |
-| `src/scripts/analyze-trades.ts` | Offline CLI (`npm run analyze:trades`) — reads Firestore `trades` + `activityLogs`, prints performance + exit/hedge/settlement diagnostics, writes JSON to `reports/`. Optional `ACTIVITY_LOGS_MAX`. |
+| `src/scripts/analyze-trades.ts` | Offline CLI (`npm run analyze:trades`) — reads Firestore `trades` + `activityLogs`, prints performance + exit/hedge/settlement diagnostics, **`positionSizingRetro`** (counterfactual `edge` vs `trend_spread` contract counts from current config + entry context), writes JSON to `reports/`. Optional `ACTIVITY_LOGS_MAX`. |
 
 ### Core Engine
 
@@ -377,7 +377,7 @@ timestamps. See `firestore-persistence.ts`.
 | `npm run serve`          | Build + start Firebase emulators (functions only)                                         |
 | `npm run deploy`         | Deploy Cloud Functions to Firebase                                                        |
 | `npm run logs`           | Stream Cloud Functions logs                                                               |
-| `npm run analyze:trades` | Build + run trade analysis report (`trades` + `activityLogs` → `reports/trade-analysis.json`; env `ACTIVITY_LOGS_MAX`) |
+| `npm run analyze:trades` | Build + run trade analysis report (`trades` + `activityLogs` → `reports/trade-analysis.json`; includes `positionSizingRetro`; env `ACTIVITY_LOGS_MAX`) |
 
 ---
 

@@ -272,6 +272,8 @@ size  = MOMENTUM_MIN_POSITION_SIZE + scale * (MAX_POSITION_SIZE − MOMENTUM_MIN
 
 - **`trend_spread`:** blend **trend strength** (0–1, same strength passed into EV on the main path) and **inverse combined spread** normalized by `MOMENTUM_MAX_SPREAD` when it is &gt; 0, else by `MOMENTUM_POSITION_SIZING_SPREAD_REF` (default `0.15`). Weights: `MOMENTUM_POSITION_SIZING_TREND_WEIGHT` vs spread. On the opening-snipe / always-open favorite path, strength is **dominance over max(implied YES ask, implied NO ask)**, not the main path’s `upStrength` / `downStrength`.
 
+Entry **`activityLogs`** rows include `context.sizingStrength` and `context.combinedSpreadAtEntry` for offline `npm run analyze:trades` counterfactuals (`positionSizingRetro` in `trade-analysis.json`).
+
 If Coinbase spot exists for the prefix, **ATR scaling**:
 
 ```

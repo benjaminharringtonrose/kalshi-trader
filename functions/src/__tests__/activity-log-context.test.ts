@@ -35,11 +35,15 @@ describe("signalContext", () => {
       noDepth: 12,
       volume: 100,
       suggestedPositionSize: 40,
+      sizingStrength: 0.72,
+      combinedSpreadAtEntry: 0.02,
       detectedAt: "t",
       totalCostPerContract: 1.02,
     } as Signal;
     const ctx = signalContext(sig);
     expect(ctx.impliedYesAsk).toBe(0.6);
     expect(ctx.suggestedPositionSize).toBe(40);
+    expect(ctx.sizingStrength).toBe(0.72);
+    expect(ctx.combinedSpreadAtEntry).toBe(0.02);
   });
 });
