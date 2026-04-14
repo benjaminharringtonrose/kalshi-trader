@@ -57,7 +57,9 @@ interface ControlDef {
     | "highEdgeDeferMinEdgePct"
     | "highEdgeDeferMaxMarketAgeMinutes"
     | "highEdgeDeferMinSpread"
-    | "highEdgeDeferThinHistoryExtraSnapshots";
+    | "highEdgeDeferThinHistoryExtraSnapshots"
+    | "positionSizingTrendWeight"
+    | "positionSizingSpreadRef";
   label: string;
   sublabel?: string;
   min: number;
@@ -222,6 +224,28 @@ const RISK_CONTROLS: ControlDef[] = [
     prefix: "",
     decimals: 2,
   },
+  {
+    key: "positionSizingTrendWeight",
+    label: "Trend vs spread weight",
+    sublabel:
+      "In Trend+spread mode: blend weight on trend strength (rest is inverse combined spread).",
+    min: 0,
+    max: 1,
+    step: 0.05,
+    prefix: "",
+    decimals: 2,
+  },
+  {
+    key: "positionSizingSpreadRef",
+    label: "Spread ref (maxSpread=0)",
+    sublabel:
+      "When Max Spread is 0, normalizes combined spread for sizing (tighter book → larger size).",
+    min: 0.02,
+    max: 0.5,
+    step: 0.01,
+    prefix: "",
+    decimals: 3,
+  },
 ];
 
 const RISK_CONTROL_MAP = new Map(RISK_CONTROLS.map((def) => [def.key, def]));
@@ -247,6 +271,11 @@ const ENTRY_GUARD_KEYS = [
   "maxDirectionalSpread",
   "minDisplacement",
   "minTrendStrength",
+] as const;
+
+const POSITION_SIZING_SLIDER_KEYS = [
+  "positionSizingTrendWeight",
+  "positionSizingSpreadRef",
 ] as const;
 
 const HIGH_EDGE_DEFER_CONTROLS: ControlDef[] = [
@@ -672,6 +701,7 @@ type SectionKey =
   | "positionLimits"
   | "timeWindows"
   | "entryGuards"
+  | "positionSizing"
   | "highEdgeDefer"
   | "scanMarkets"
   | "topUp"
@@ -738,6 +768,7 @@ export default function ControlsDashboard() {
       positionLimits: false,
       timeWindows: false,
       entryGuards: false,
+      positionSizing: false,
       highEdgeDefer: false,
       scanMarkets: false,
       topUp: false,
@@ -792,6 +823,9 @@ export default function ControlsDashboard() {
     highEdgeDeferMaxMarketAgeMinutes: 3,
     highEdgeDeferMinSpread: 0.04,
     highEdgeDeferThinHistoryExtraSnapshots: 0,
+    positionSizingMode: "edge" as "edge" | "trend_spread",
+    positionSizingTrendWeight: 0.5,
+    positionSizingSpreadRef: 0.15,
   });
 
   const [userEdited, setUserEdited] = useState(false);
@@ -864,6 +898,9 @@ export default function ControlsDashboard() {
         highEdgeDeferMinSpread: scopedCfg.highEdgeDeferMinSpread ?? 0.04,
         highEdgeDeferThinHistoryExtraSnapshots:
           scopedCfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
+        positionSizingMode: scopedCfg.positionSizingMode ?? "edge",
+        positionSizingTrendWeight: scopedCfg.positionSizingTrendWeight ?? 0.5,
+        positionSizingSpreadRef: scopedCfg.positionSizingSpreadRef ?? 0.15,
       });
     }
   }, [scopedCfg, userEdited]);
@@ -923,6 +960,9 @@ export default function ControlsDashboard() {
         highEdgeDeferMinSpread: scopedCfg.highEdgeDeferMinSpread ?? 0.04,
         highEdgeDeferThinHistoryExtraSnapshots:
           scopedCfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
+        positionSizingMode: scopedCfg.positionSizingMode ?? "edge",
+        positionSizingTrendWeight: scopedCfg.positionSizingTrendWeight ?? 0.5,
+        positionSizingSpreadRef: scopedCfg.positionSizingSpreadRef ?? 0.15,
       }
     : local;
 
@@ -946,6 +986,12 @@ export default function ControlsDashboard() {
     local.highEdgeDeferEnabled !== savedValues.highEdgeDeferEnabled ||
     HIGH_EDGE_DEFER_CONTROLS.some(
       (def) => local[def.key] !== savedValues[def.key],
+    );
+
+  const positionSizingSectionDirty =
+    local.positionSizingMode !== savedValues.positionSizingMode ||
+    POSITION_SIZING_SLIDER_KEYS.some(
+      (k) => local[k] !== savedValues[k],
     );
 
   const topUpSectionDirty =
@@ -978,6 +1024,7 @@ export default function ControlsDashboard() {
     local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
     local.minDisplacement !== savedValues.minDisplacement ||
     local.minTrendStrength !== savedValues.minTrendStrength ||
+    positionSizingSectionDirty ||
     highEdgeDeferSectionDirty ||
     topUpSectionDirty ||
     local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
@@ -1095,6 +1142,9 @@ export default function ControlsDashboard() {
         highEdgeDeferMinSpread: scopedCfg.highEdgeDeferMinSpread ?? 0.04,
         highEdgeDeferThinHistoryExtraSnapshots:
           scopedCfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
+        positionSizingMode: scopedCfg.positionSizingMode ?? "edge",
+        positionSizingTrendWeight: scopedCfg.positionSizingTrendWeight ?? 0.5,
+        positionSizingSpreadRef: scopedCfg.positionSizingSpreadRef ?? 0.15,
       });
     }
     setUserEdited(false);
@@ -1354,6 +1404,85 @@ export default function ControlsDashboard() {
                         (def.key === "autoStrikeDistanceAtrMultiple" &&
                           !local.autoStrikeDistance)
                       }
+                    />
+                  );
+                })}
+              </>
+            )}
+          </View>
+
+          <View style={styles.groupCard}>
+            <View style={styles.scanMarketsFoldRow}>
+              <View style={styles.scanMarketsFoldTitle}>
+                <SectionFoldHeader
+                  title="POSITION SIZING"
+                  expanded={sectionsOpen.positionSizing}
+                  onToggle={() => toggleSection("positionSizing")}
+                />
+              </View>
+              {sectionsOpen.positionSizing && positionSizingSectionDirty && (
+                <View style={styles.dirtyDot} />
+              )}
+            </View>
+            {sectionsOpen.positionSizing && (
+              <>
+                <Text style={styles.scanMarketsHint}>
+                  Min edge still gates entries. Legacy mode scales contracts from
+                  model edge above min; Trend+spread uses trend strength and
+                  inverse combined spread (when Max Spread is 0, Spread ref
+                  normalizes spread for sizing).
+                </Text>
+                <View style={styles.scopeRow}>
+                  {(
+                    [
+                      { mode: "edge" as const, label: "Edge (legacy)" },
+                      { mode: "trend_spread" as const, label: "Trend + spread" },
+                    ] as const
+                  ).map(({ mode, label }) => {
+                    const selected = local.positionSizingMode === mode;
+                    return (
+                      <Pressable
+                        key={mode}
+                        style={[
+                          styles.scopeChip,
+                          selected && styles.scopeChipSelected,
+                          locked && { opacity: 0.45 },
+                        ]}
+                        onPress={() => {
+                          if (locked) return;
+                          setUserEdited(true);
+                          setLocal((prev) => ({
+                            ...prev,
+                            positionSizingMode: mode,
+                          }));
+                        }}
+                        disabled={locked}
+                      >
+                        <Text
+                          style={[
+                            styles.scopeChipLabel,
+                            selected && styles.scopeChipLabelSelected,
+                          ]}
+                        >
+                          {label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {POSITION_SIZING_SLIDER_KEYS.map((key) => {
+                  const def = RISK_CONTROL_MAP.get(key);
+                  if (!def) return null;
+                  const trendSpread =
+                    local.positionSizingMode === "trend_spread";
+                  return (
+                    <ControlRow
+                      key={def.key}
+                      def={def}
+                      value={local[def.key]}
+                      savedValue={savedValues[def.key]}
+                      onChange={update(def.key)}
+                      disabled={locked || !trendSpread}
                     />
                   );
                 })}

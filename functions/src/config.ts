@@ -39,6 +39,17 @@ function optionalCommaList(key: string, fallback: string[]): string[] {
     .filter(Boolean);
 }
 
+function optionalPositionSizingMode(
+  key: string,
+  fallback: "edge" | "trend_spread",
+): "edge" | "trend_spread" {
+  const raw = process.env[key];
+  if (!raw?.trim()) return fallback;
+  const s = raw.trim().toLowerCase();
+  if (s === "trend_spread" || s === "trend-spread") return "trend_spread";
+  return "edge";
+}
+
 function envDefined(key: string): boolean {
   return (
     process.env[key] !== undefined && String(process.env[key]).trim() !== ""
@@ -157,6 +168,14 @@ type Config = {
     probBoostPerStrength: number;
     /** Minimum position size ($) for conviction-based scaling. */
     minPositionSize: number;
+    /**
+     * `edge`: scale size from model edgePct (legacy). `trend_spread`: blend trend strength + inverse combined spread; edge only gates via minEdge.
+     */
+    positionSizingMode: "edge" | "trend_spread";
+    /** Weight on trend factor in `trend_spread` mode; spread weight is 1 − this. */
+    positionSizingTrendWeight: number;
+    /** When `maxSpread` is 0, use this as spread normalization cap for `trend_spread` sizing. */
+    positionSizingSpreadRef: number;
     /** Per-asset-prefix cooldown (ms) after a loss before re-entering. */
     lossCooldownMs: number;
     /** Hard-block entries unless spot is this % past the strike in the trade direction (0 = off). */
@@ -395,6 +414,18 @@ function buildConfig(): Config {
         0.15,
       ),
       minPositionSize: optionalNum("MOMENTUM_MIN_POSITION_SIZE", 20),
+      positionSizingMode: optionalPositionSizingMode(
+        "MOMENTUM_POSITION_SIZING_MODE",
+        "edge",
+      ),
+      positionSizingTrendWeight: optionalNum(
+        "MOMENTUM_POSITION_SIZING_TREND_WEIGHT",
+        0.5,
+      ),
+      positionSizingSpreadRef: optionalNum(
+        "MOMENTUM_POSITION_SIZING_SPREAD_REF",
+        0.15,
+      ),
       lossCooldownMs: optionalNum("MOMENTUM_LOSS_COOLDOWN_MS", 120_000),
       minStrikeDistancePct: optionalNum(
         "MOMENTUM_MIN_STRIKE_DISTANCE_PCT",
@@ -590,6 +621,9 @@ export function applyRiskOverrides(overrides: {
   highEdgeDeferMaxMarketAgeMinutes?: number;
   highEdgeDeferMinSpread?: number;
   highEdgeDeferThinHistoryExtraSnapshots?: number;
+  positionSizingMode?: "edge" | "trend_spread";
+  positionSizingTrendWeight?: number;
+  positionSizingSpreadRef?: number;
 }): void {
   if (!_config) _config = buildConfig();
   if (overrides.maxPositionSize !== undefined)
@@ -690,6 +724,14 @@ export function applyRiskOverrides(overrides: {
   if (overrides.highEdgeDeferThinHistoryExtraSnapshots !== undefined)
     _config.momentum.highEdgeDeferThinHistoryExtraSnapshots =
       overrides.highEdgeDeferThinHistoryExtraSnapshots;
+  if (overrides.positionSizingMode !== undefined)
+    _config.momentum.positionSizingMode = overrides.positionSizingMode;
+  if (overrides.positionSizingTrendWeight !== undefined)
+    _config.momentum.positionSizingTrendWeight =
+      overrides.positionSizingTrendWeight;
+  if (overrides.positionSizingSpreadRef !== undefined)
+    _config.momentum.positionSizingSpreadRef =
+      overrides.positionSizingSpreadRef;
 }
 
 export function applyPaperTradeOverride(override: boolean | undefined): void {

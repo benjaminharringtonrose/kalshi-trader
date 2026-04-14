@@ -233,6 +233,15 @@ function withMarketOverrides(
               ov.highEdgeDeferThinHistoryExtraSnapshots,
           }
         : {}),
+      ...(ov.positionSizingMode !== undefined
+        ? { positionSizingMode: ov.positionSizingMode }
+        : {}),
+      ...(ov.positionSizingTrendWeight !== undefined
+        ? { positionSizingTrendWeight: ov.positionSizingTrendWeight }
+        : {}),
+      ...(ov.positionSizingSpreadRef !== undefined
+        ? { positionSizingSpreadRef: ov.positionSizingSpreadRef }
+        : {}),
     },
   };
 }
@@ -351,6 +360,50 @@ export function computeConvictionSize(
     size *= Math.max(0.3, 1.0 / (1.0 + atrFactor));
   }
   return Math.round(size);
+}
+
+function applyAtrShrink(
+  size: number,
+  atrFactor: number | undefined,
+): number {
+  if (atrFactor !== undefined && atrFactor > 0) {
+    return size * Math.max(0.3, 1.0 / (1.0 + atrFactor));
+  }
+  return size;
+}
+
+/**
+ * Position size: legacy edge-based scaling, or `trend_spread` (trend strength + inverse combined spread).
+ * Edge still gates entries via `minEdge`; this only chooses contracts between min and max.
+ */
+export function resolvePositionSize(
+  mc: typeof config.momentum,
+  edgePct: number,
+  strength: number,
+  spreadVal: number,
+  minSize: number,
+  maxSize: number,
+  atrFactor?: number,
+): number {
+  if (mc.positionSizingMode !== "trend_spread") {
+    return computeConvictionSize(
+      edgePct,
+      mc.minEdgePct,
+      minSize,
+      maxSize,
+      atrFactor,
+    );
+  }
+  const tw = Math.min(1, Math.max(0, mc.positionSizingTrendWeight));
+  const sw = 1 - tw;
+  const trendFactor = Math.min(1, Math.max(0, strength));
+  const spreadRefEff =
+    mc.maxSpread > 0 ? mc.maxSpread : mc.positionSizingSpreadRef;
+  const denom = Math.max(spreadRefEff, 1e-9);
+  const spreadFactor = Math.min(1, Math.max(0, 1 - spreadVal / denom));
+  const scale = tw * trendFactor + sw * spreadFactor;
+  const raw = minSize + scale * (maxSize - minSize);
+  return Math.round(applyAtrShrink(raw, atrFactor));
 }
 
 function getStrikePrice(market: Market): number | null {
@@ -891,8 +944,14 @@ export const custom: Strategy = {
           return false;
         }
         const atrFactor = spot ? spot.atr / spot.spotPrice : undefined;
-        const posSize = computeConvictionSize(
-          edgePct, mc.minEdgePct, mc.minPositionSize, riskCfg.maxPositionSize, atrFactor,
+        const posSize = resolvePositionSize(
+          mc,
+          edgePct,
+          strength,
+          spreadVal,
+          mc.minPositionSize,
+          riskCfg.maxPositionSize,
+          atrFactor,
         );
         const sig = buildDirectionalSignal(
           market,
@@ -1225,8 +1284,14 @@ export const custom: Strategy = {
       }
 
       const atrFactor = spot ? spot.atr / spot.spotPrice : undefined;
-      const posSize = computeConvictionSize(
-        edgePct, mc.minEdgePct, mc.minPositionSize, riskCfg.maxPositionSize, atrFactor,
+      const posSize = resolvePositionSize(
+        mc,
+        edgePct,
+        strength,
+        spreadVal,
+        mc.minPositionSize,
+        riskCfg.maxPositionSize,
+        atrFactor,
       );
 
       const spotTag = spotInputs

@@ -65,6 +65,8 @@ Runs when **not** taking the always-open branch and **not** continuing after a s
 | 16 | `shouldDeferHighEdgeEarlyCycle` | `high-edge early-market defer` |
 | 17 | `buildDirectionalSignal` returns null | `buildDirectionalSignal failed` (`skipped.buildFail`) |
 
+**Position sizing (after the edge gate):** `minEdge` only gates; contract count uses either legacy edge-based scaling or **`trend_spread`** (trend strength + inverse combined spread). See **Position sizing** under `STRATEGY.md` §1.4.
+
 ---
 
 ## After signals leave the strategy
@@ -87,6 +89,8 @@ Used by **always-open favorite** and **opening snipe** paths. Order inside the h
 8. Edge vs `minEdge` (cheap entry multiplier) → `${reason}: edge too low`
 9. High-edge early defer → `${reason}: high-edge early-market defer`
 10. `buildDirectionalSignal` → `${reason}: buildDirectionalSignal failed` or signal pushed
+
+In **`trend_spread`** position-sizing mode, strength for sizing is **dominance / max(impliedYesAsk, impliedNoAsk)** (not main-path `upStrength` / `downStrength`).
 
 ---
 

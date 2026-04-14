@@ -130,6 +130,9 @@ export interface RiskOverrides {
   highEdgeDeferMaxMarketAgeMinutes?: number;
   highEdgeDeferMinSpread?: number;
   highEdgeDeferThinHistoryExtraSnapshots?: number;
+  positionSizingMode?: "edge" | "trend_spread";
+  positionSizingTrendWeight?: number;
+  positionSizingSpreadRef?: number;
 }
 
 export type MarketScope = "KXBTC" | "KXETH" | "KXSOL" | "KXXRP" | "KXDOGE" | "KXBNB";

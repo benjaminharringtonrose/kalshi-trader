@@ -261,10 +261,16 @@ Failures increment `skipped.buildFail`.
 
 #### Position sizing
 
+**Entry still requires** `edgePct ≥ minEdge` (plus cheap-entry / top-up multipliers where applicable). **How many contracts** between `MOMENTUM_MIN_POSITION_SIZE` and `MAX_POSITION_SIZE` is configurable:
+
+- **`edge` (default, legacy):** scale from excess edge above min:
+
 ```
 scale = clamp((edgePct − minEdgePct) / 20, 0, 1)
 size  = MOMENTUM_MIN_POSITION_SIZE + scale * (MAX_POSITION_SIZE − MOMENTUM_MIN_POSITION_SIZE)
 ```
+
+- **`trend_spread`:** blend **trend strength** (0–1, same strength passed into EV on the main path) and **inverse combined spread** normalized by `MOMENTUM_MAX_SPREAD` when it is &gt; 0, else by `MOMENTUM_POSITION_SIZING_SPREAD_REF` (default `0.15`). Weights: `MOMENTUM_POSITION_SIZING_TREND_WEIGHT` vs spread. On the opening-snipe / always-open favorite path, strength is **dominance over max(implied YES ask, implied NO ask)**, not the main path’s `upStrength` / `downStrength`.
 
 If Coinbase spot exists for the prefix, **ATR scaling**:
 

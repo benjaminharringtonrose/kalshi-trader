@@ -8,6 +8,7 @@ import {
   directionalLegSpread,
   lossCooldownBlocksSide,
   resolveMinStrikeDistancePct,
+  resolvePositionSize,
   shouldDeferHighEdgeEarlyCycle,
   topUpBlockedBySpotVsStrike,
 } from "../../strategies/ev-directional";
@@ -197,6 +198,51 @@ describe("computeConvictionSize", () => {
     const s = computeConvictionSize(25, 3, 20, 80, undefined);
     expect(s).toBeGreaterThanOrEqual(20);
     expect(s).toBeLessThanOrEqual(80);
+  });
+});
+
+describe("resolvePositionSize", () => {
+  it("matches computeConvictionSize in edge mode", () => {
+    const m = mc();
+    m.positionSizingMode = "edge";
+    const minEdge = m.minEdgePct;
+    const edge = 25;
+    const atr = 0.02;
+    expect(
+      resolvePositionSize(m, edge, 0.5, 0.1, 20, 80, atr),
+    ).toBe(computeConvictionSize(edge, minEdge, 20, 80, atr));
+  });
+
+  it("trend_spread: tight spread and high strength yields larger size than wide spread", () => {
+    const m = mc();
+    m.positionSizingMode = "trend_spread";
+    m.positionSizingTrendWeight = 0.5;
+    m.maxSpread = 0.06;
+    const tight = resolvePositionSize(m, 25, 1, 0.01, 20, 80, undefined);
+    const wide = resolvePositionSize(m, 25, 1, 0.06, 20, 80, undefined);
+    expect(tight).toBeGreaterThan(wide);
+  });
+
+  it("trend_spread: higher strength increases size when spread held fixed", () => {
+    const m = mc();
+    m.positionSizingMode = "trend_spread";
+    m.positionSizingTrendWeight = 0.7;
+    m.maxSpread = 0.1;
+    const lowS = resolvePositionSize(m, 25, 0.2, 0.03, 10, 100, undefined);
+    const highS = resolvePositionSize(m, 25, 0.95, 0.03, 10, 100, undefined);
+    expect(highS).toBeGreaterThan(lowS);
+  });
+
+  it("trend_spread: uses positionSizingSpreadRef when maxSpread is 0", () => {
+    const m = mc();
+    m.positionSizingMode = "trend_spread";
+    m.positionSizingTrendWeight = 0;
+    m.maxSpread = 0;
+    m.positionSizingSpreadRef = 0.15;
+    const ref = resolvePositionSize(m, 25, 0, 0.05, 20, 80, undefined);
+    m.positionSizingSpreadRef = 0.3;
+    const widerRef = resolvePositionSize(m, 25, 0, 0.05, 20, 80, undefined);
+    expect(ref).toBeLessThan(widerRef);
   });
 });
 
