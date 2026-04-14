@@ -83,7 +83,9 @@ interface TradeAnalysisReport {
     byReportedEdgePct: BucketRow[];
     byEffectiveEntryPrice: BucketRow[];
     byTimeToCloseAtEntry: BucketRow[];
-    byEntryHourUtc: BucketRow[];
+    byEntryHourEt: BucketRow[];
+    byEntryHourOfDayEt: BucketRow[];
+    byEntryDateEt: BucketRow[];
   };
   edgeHighLowNote: string | null;
   edgeDeciles: null | Array<{
@@ -352,10 +354,39 @@ function minutesToClose(t: TradeRecord): number | null {
   return (closeMs - openMs) / 60_000;
 }
 
-function hourUtc(iso: string): number | null {
+const ET_PARTS_FMT = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  hour: "2-digit",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hourCycle: "h23",
+});
+
+function hourEt(iso: string): number | null {
   const ms = new Date(iso).getTime();
   if (!Number.isFinite(ms)) return null;
-  return new Date(ms).getUTCHours();
+  const parts = ET_PARTS_FMT.formatToParts(new Date(ms));
+  const hourPart = parts.find((p) => p.type === "hour")?.value;
+  const h = hourPart ? Number(hourPart) : NaN;
+  return Number.isFinite(h) ? h : null;
+}
+
+function hourOfDayEtLabel(iso: string): string {
+  const h = hourEt(iso);
+  if (h === null || h < 0) return "unknown";
+  return `ET ${String(h).padStart(2, "0")}:00`;
+}
+
+function entryDateEt(iso: string): string {
+  const ms = new Date(iso).getTime();
+  if (!Number.isFinite(ms)) return "unknown";
+  const parts = ET_PARTS_FMT.formatToParts(new Date(ms));
+  const year = parts.find((p) => p.type === "year")?.value;
+  const month = parts.find((p) => p.type === "month")?.value;
+  const day = parts.find((p) => p.type === "day")?.value;
+  if (!year || !month || !day) return "unknown";
+  return `${year}-${month}-${day}`;
 }
 
 function edgeBucket(edge: number): string {
@@ -386,12 +417,12 @@ function ttcBucket(min: number | null): string {
   return "60m+";
 }
 
-function hourBlock(h: number | null): string {
+function hourBlockEt(h: number | null): string {
   if (h === null || h < 0) return "unknown";
-  if (h < 6) return "UTC 00–05";
-  if (h < 12) return "UTC 06–11";
-  if (h < 18) return "UTC 12–17";
-  return "UTC 18–23";
+  if (h < 6) return "ET 00–05";
+  if (h < 12) return "ET 06–11";
+  if (h < 18) return "ET 12–17";
+  return "ET 18–23";
 }
 
 function heldSide(t: TradeRecord): "yes" | "no" | "both" {
@@ -1240,7 +1271,12 @@ function printReport(report: TradeAnalysisReport): void {
       "By time to market close at entry (settled)",
       report.buckets.byTimeToCloseAtEntry,
     );
-    printBuckets("By entry hour (settled)", report.buckets.byEntryHourUtc);
+    printBuckets("By entry hour (ET, settled)", report.buckets.byEntryHourEt);
+    printBuckets(
+      "By entry hour-of-day ET (settled)",
+      report.buckets.byEntryHourOfDayEt,
+    );
+    printBuckets("By entry date ET (settled)", report.buckets.byEntryDateEt);
 
     console.log("\n--- Edge deciles (settled, D1 = lowest edge) ---");
     if (!report.edgeDeciles) {
@@ -1491,10 +1527,37 @@ function buildReport(
     "unknown",
   ];
   const HOUR_ORDER = [
-    "UTC 00–05",
-    "UTC 06–11",
-    "UTC 12–17",
-    "UTC 18–23",
+    "ET 00–05",
+    "ET 06–11",
+    "ET 12–17",
+    "ET 18–23",
+    "unknown",
+  ];
+  const HOUR_OF_DAY_ORDER = [
+    "ET 00:00",
+    "ET 01:00",
+    "ET 02:00",
+    "ET 03:00",
+    "ET 04:00",
+    "ET 05:00",
+    "ET 06:00",
+    "ET 07:00",
+    "ET 08:00",
+    "ET 09:00",
+    "ET 10:00",
+    "ET 11:00",
+    "ET 12:00",
+    "ET 13:00",
+    "ET 14:00",
+    "ET 15:00",
+    "ET 16:00",
+    "ET 17:00",
+    "ET 18:00",
+    "ET 19:00",
+    "ET 20:00",
+    "ET 21:00",
+    "ET 22:00",
+    "ET 23:00",
     "unknown",
   ];
 
@@ -1524,12 +1587,25 @@ function buildReport(
       settled.filter((t) => ttcBucket(minutesToClose(t)) === b),
     ),
   );
-  const byEntryHourUtc = HOUR_ORDER.map((b) =>
+  const byEntryHourEt = HOUR_ORDER.map((b) =>
     rowFromList(
       b,
-      settled.filter((t) => hourBlock(hourUtc(t.createdAt)) === b),
+      settled.filter((t) => hourBlockEt(hourEt(t.createdAt)) === b),
     ),
   );
+  const byEntryHourOfDayEt = HOUR_OF_DAY_ORDER.map((b) =>
+    rowFromList(
+      b,
+      settled.filter((t) => hourOfDayEtLabel(t.createdAt) === b),
+    ),
+  );
+  const byEntryDateEt = [...bucketBy(settled, (t) => entryDateEt(t.createdAt)).entries()]
+    .sort((a, b) => {
+      if (a[0] === "unknown" && b[0] !== "unknown") return 1;
+      if (b[0] === "unknown" && a[0] !== "unknown") return -1;
+      return a[0].localeCompare(b[0]);
+    })
+    .map(([d, arr]) => rowFromList(d, arr));
 
   let settledBlock: TradeAnalysisReport["settled"] = null;
   if (settled.length > 0) {
@@ -1752,7 +1828,9 @@ function buildReport(
       byReportedEdgePct,
       byEffectiveEntryPrice: entryRows,
       byTimeToCloseAtEntry,
-      byEntryHourUtc,
+      byEntryHourEt,
+      byEntryHourOfDayEt,
+      byEntryDateEt,
     },
     edgeHighLowNote: settled.length ? edgeHighLowNote(edgeMap) : null,
     edgeDeciles: settled.length ? buildEdgeDeciles(settled) : null,
