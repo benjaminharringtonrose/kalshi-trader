@@ -284,6 +284,160 @@ export function resetConfigCacheForTests(): void {
   _config = null;
 }
 
+/**
+ * Momentum block from env only (no Kalshi / third-party API keys).
+ * Used by offline tools such as `npm run analyze:trades` so they run without trading credentials.
+ */
+export function buildMomentumConfigFromEnv(): Config["momentum"] {
+  return {
+    minSnapshots: optionalNum("MOMENTUM_MIN_SNAPSHOTS", 4),
+    minTrendStrength: optionalNum("MOMENTUM_MIN_TREND_STRENGTH", 0.6),
+    minPriceMove: optionalNum("MOMENTUM_MIN_PRICE_MOVE", 0.001),
+    minEdgePct: optionalNum("MOMENTUM_MIN_EDGE_PCT", 3),
+    maxEntryImpliedAsk: optionalNum("MOMENTUM_MAX_ENTRY_IMPLIED_ASK", 0.88),
+    minEntryImpliedAsk: optionalNum("MOMENTUM_MIN_ENTRY_IMPLIED_ASK", 0.55),
+    cheapEntryMaxImpliedAsk: optionalNum(
+      "MOMENTUM_CHEAP_ENTRY_MAX_IMPLIED_ASK",
+      0.65,
+    ),
+    cheapEntryMinEdgeMultiplier: optionalNum(
+      "MOMENTUM_CHEAP_ENTRY_MIN_EDGE_MULT",
+      1.5,
+    ),
+    cheapEntryMinTrendStrengthMultiplier: optionalNum(
+      "MOMENTUM_CHEAP_ENTRY_MIN_TREND_MULT",
+      1.2,
+    ),
+    minCounterpartyDepth: optionalNum("MOMENTUM_MIN_COUNTERPARTY_DEPTH", 8),
+    openingSnipeEnabled: optionalBool("MOMENTUM_OPENING_SNIPE_ENABLED", true),
+    openingMinDominance: optionalNum("MOMENTUM_OPENING_MIN_DOMINANCE", 0.05),
+    useLooseListingFilter: optionalBool(
+      "MOMENTUM_LOOSE_LISTING_FILTER",
+      true,
+    ),
+    minListingVolume: optionalNum("MOMENTUM_MIN_LISTING_VOLUME", 0),
+    alwaysOpenFavorite: optionalBool("MOMENTUM_ALWAYS_OPEN_FAVORITE", false),
+    favoriteRetryCooldownMs: optionalNum(
+      "MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS",
+      8_000,
+    ),
+    maxSpread: optionalNum("MOMENTUM_MAX_SPREAD", 0.06),
+    maxDirectionalSpread: optionalNum("MOMENTUM_MAX_DIRECTIONAL_SPREAD", 0),
+    depthWeight: optionalNum("MOMENTUM_DEPTH_WEIGHT", 0.05),
+    minDisplacement: optionalNum("MOMENTUM_MIN_DISPLACEMENT", 0.005),
+    probBoostPerStrength: optionalNum(
+      "MOMENTUM_PROB_BOOST_PER_STRENGTH",
+      0.15,
+    ),
+    minPositionSize: optionalNum("MOMENTUM_MIN_POSITION_SIZE", 20),
+    positionSizingMode: optionalPositionSizingMode(
+      "MOMENTUM_POSITION_SIZING_MODE",
+      "edge",
+    ),
+    positionSizingTrendWeight: optionalNum(
+      "MOMENTUM_POSITION_SIZING_TREND_WEIGHT",
+      0.5,
+    ),
+    positionSizingSpreadRef: optionalNum(
+      "MOMENTUM_POSITION_SIZING_SPREAD_REF",
+      0.15,
+    ),
+    lossCooldownMs: optionalNum("MOMENTUM_LOSS_COOLDOWN_MS", 120_000),
+    minStrikeDistancePct: optionalNum(
+      "MOMENTUM_MIN_STRIKE_DISTANCE_PCT",
+      0.2,
+    ),
+    autoStrikeDistance: optionalBool("MOMENTUM_AUTO_STRIKE_DISTANCE", false),
+    autoStrikeDistanceAtrMultiple: optionalNum(
+      "MOMENTUM_AUTO_STRIKE_DISTANCE_ATR_MULT",
+      1,
+    ),
+    spotDistanceWeight: optionalNum("MOMENTUM_SPOT_DISTANCE_WEIGHT", 0.1),
+    spotMomentumWeight: optionalNum("MOMENTUM_SPOT_MOMENTUM_WEIGHT", 0.05),
+    atrMaxSkipMultiple: optionalNum("MOMENTUM_ATR_MAX_SKIP_MULTIPLE", 0),
+    spotConfirmationRequired: optionalBool(
+      "MOMENTUM_SPOT_CONFIRMATION_REQUIRED",
+      false,
+    ),
+    rsiExhaustionMaxEntry: optionalNum(
+      "MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY",
+      78,
+    ),
+    volumeMinTrendForEntry: optionalNum(
+      "MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY",
+      0.6,
+    ),
+    emaCrossConfirmEnabled: optionalBool(
+      "MOMENTUM_EMA_CROSS_CONFIRM_ENABLED",
+      true,
+    ),
+    polymarketSpreadWeight: optionalNum("MOMENTUM_POLY_SPREAD_WEIGHT", 0.12),
+    polymarketMaxDisagreement: optionalNum(
+      "MOMENTUM_POLY_MAX_DISAGREEMENT",
+      0,
+    ),
+    polymarketConfirmationRequired: optionalBool(
+      "MOMENTUM_POLY_CONFIRMATION_REQUIRED",
+      false,
+    ),
+    topUpEnabled: optionalBool("MOMENTUM_TOP_UP_ENABLED", true),
+    topUpCooldownMs: optionalNum("MOMENTUM_TOP_UP_COOLDOWN_MS", 60_000),
+    topUpMinCyclesSinceOpen: optionalNum(
+      "MOMENTUM_TOP_UP_MIN_CYCLES_SINCE_OPEN",
+      3,
+    ),
+    topUpMinMsSinceFirstOpen: optionalNum(
+      "MOMENTUM_TOP_UP_MIN_MS_SINCE_FIRST_OPEN",
+      300_000,
+    ),
+    topUpMaxCount: optionalNum("MOMENTUM_TOP_UP_MAX_COUNT", 1),
+    topUpEdgeMultiplier: optionalNum("MOMENTUM_TOP_UP_EDGE_MULTIPLIER", 1.3),
+    topUpTrendMultiplier: optionalNum(
+      "MOMENTUM_TOP_UP_TREND_MULTIPLIER",
+      1.5,
+    ),
+    topUpMaxMinutesToClose: optionalNum(
+      "MOMENTUM_TOP_UP_MAX_MINUTES_TO_CLOSE",
+      10,
+    ),
+    topUpMinSpotVsStrikePct: optionalNum(
+      "MOMENTUM_TOP_UP_MIN_SPOT_VS_STRIKE_PCT",
+      0.15,
+    ),
+    highEdgeDeferMinEdgePct: optionalNum(
+      "MOMENTUM_HIGH_EDGE_DEFER_MIN_EDGE_PCT",
+      20,
+    ),
+    highEdgeDeferMaxMarketAgeMinutes: optionalNum(
+      "MOMENTUM_HIGH_EDGE_DEFER_MAX_MARKET_AGE_MINUTES",
+      1,
+    ),
+    highEdgeDeferMinSpread: optionalNum(
+      "MOMENTUM_HIGH_EDGE_DEFER_MIN_SPREAD",
+      0.04,
+    ),
+    highEdgeDeferThinHistoryExtraSnapshots: optionalNum(
+      "MOMENTUM_HIGH_EDGE_DEFER_THIN_HISTORY_EXTRA",
+      0,
+    ),
+    highEdgeDeferEnabled: optionalBool(
+      "MOMENTUM_HIGH_EDGE_DEFER_ENABLED",
+      true,
+    ),
+  };
+}
+
+/** Momentum + max position size from env only — for `analyze:trades` without API keys. */
+export function tradeAnalysisSizingFromEnv(): {
+  momentum: Config["momentum"];
+  maxPositionSize: number;
+} {
+  return {
+    momentum: buildMomentumConfigFromEnv(),
+    maxPositionSize: optionalNum("MAX_POSITION_SIZE", 50),
+  };
+}
+
 function buildConfig(): Config {
   return {
     kalshi: {
@@ -373,142 +527,7 @@ function buildConfig(): Config {
       ),
     },
 
-    momentum: {
-      minSnapshots: optionalNum("MOMENTUM_MIN_SNAPSHOTS", 4),
-      minTrendStrength: optionalNum("MOMENTUM_MIN_TREND_STRENGTH", 0.6),
-      minPriceMove: optionalNum("MOMENTUM_MIN_PRICE_MOVE", 0.001),
-      minEdgePct: optionalNum("MOMENTUM_MIN_EDGE_PCT", 3),
-      maxEntryImpliedAsk: optionalNum("MOMENTUM_MAX_ENTRY_IMPLIED_ASK", 0.88),
-      minEntryImpliedAsk: optionalNum("MOMENTUM_MIN_ENTRY_IMPLIED_ASK", 0.55),
-      cheapEntryMaxImpliedAsk: optionalNum(
-        "MOMENTUM_CHEAP_ENTRY_MAX_IMPLIED_ASK",
-        0.65,
-      ),
-      cheapEntryMinEdgeMultiplier: optionalNum(
-        "MOMENTUM_CHEAP_ENTRY_MIN_EDGE_MULT",
-        1.5,
-      ),
-      cheapEntryMinTrendStrengthMultiplier: optionalNum(
-        "MOMENTUM_CHEAP_ENTRY_MIN_TREND_MULT",
-        1.2,
-      ),
-      minCounterpartyDepth: optionalNum("MOMENTUM_MIN_COUNTERPARTY_DEPTH", 8),
-      openingSnipeEnabled: optionalBool("MOMENTUM_OPENING_SNIPE_ENABLED", true),
-      openingMinDominance: optionalNum("MOMENTUM_OPENING_MIN_DOMINANCE", 0.05),
-      useLooseListingFilter: optionalBool(
-        "MOMENTUM_LOOSE_LISTING_FILTER",
-        true,
-      ),
-      minListingVolume: optionalNum("MOMENTUM_MIN_LISTING_VOLUME", 0),
-      alwaysOpenFavorite: optionalBool("MOMENTUM_ALWAYS_OPEN_FAVORITE", false),
-      favoriteRetryCooldownMs: optionalNum(
-        "MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS",
-        8_000,
-      ),
-      maxSpread: optionalNum("MOMENTUM_MAX_SPREAD", 0.06),
-      maxDirectionalSpread: optionalNum("MOMENTUM_MAX_DIRECTIONAL_SPREAD", 0),
-      depthWeight: optionalNum("MOMENTUM_DEPTH_WEIGHT", 0.05),
-      minDisplacement: optionalNum("MOMENTUM_MIN_DISPLACEMENT", 0.005),
-      probBoostPerStrength: optionalNum(
-        "MOMENTUM_PROB_BOOST_PER_STRENGTH",
-        0.15,
-      ),
-      minPositionSize: optionalNum("MOMENTUM_MIN_POSITION_SIZE", 20),
-      positionSizingMode: optionalPositionSizingMode(
-        "MOMENTUM_POSITION_SIZING_MODE",
-        "edge",
-      ),
-      positionSizingTrendWeight: optionalNum(
-        "MOMENTUM_POSITION_SIZING_TREND_WEIGHT",
-        0.5,
-      ),
-      positionSizingSpreadRef: optionalNum(
-        "MOMENTUM_POSITION_SIZING_SPREAD_REF",
-        0.15,
-      ),
-      lossCooldownMs: optionalNum("MOMENTUM_LOSS_COOLDOWN_MS", 120_000),
-      minStrikeDistancePct: optionalNum(
-        "MOMENTUM_MIN_STRIKE_DISTANCE_PCT",
-        0.2,
-      ),
-      autoStrikeDistance: optionalBool("MOMENTUM_AUTO_STRIKE_DISTANCE", false),
-      autoStrikeDistanceAtrMultiple: optionalNum(
-        "MOMENTUM_AUTO_STRIKE_DISTANCE_ATR_MULT",
-        1,
-      ),
-      spotDistanceWeight: optionalNum("MOMENTUM_SPOT_DISTANCE_WEIGHT", 0.1),
-      spotMomentumWeight: optionalNum("MOMENTUM_SPOT_MOMENTUM_WEIGHT", 0.05),
-      atrMaxSkipMultiple: optionalNum("MOMENTUM_ATR_MAX_SKIP_MULTIPLE", 0),
-      spotConfirmationRequired: optionalBool(
-        "MOMENTUM_SPOT_CONFIRMATION_REQUIRED",
-        false,
-      ),
-      rsiExhaustionMaxEntry: optionalNum(
-        "MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY",
-        78,
-      ),
-      volumeMinTrendForEntry: optionalNum(
-        "MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY",
-        0.6,
-      ),
-      emaCrossConfirmEnabled: optionalBool(
-        "MOMENTUM_EMA_CROSS_CONFIRM_ENABLED",
-        true,
-      ),
-      polymarketSpreadWeight: optionalNum("MOMENTUM_POLY_SPREAD_WEIGHT", 0.12),
-      polymarketMaxDisagreement: optionalNum(
-        "MOMENTUM_POLY_MAX_DISAGREEMENT",
-        0,
-      ),
-      polymarketConfirmationRequired: optionalBool(
-        "MOMENTUM_POLY_CONFIRMATION_REQUIRED",
-        false,
-      ),
-      topUpEnabled: optionalBool("MOMENTUM_TOP_UP_ENABLED", true),
-      topUpCooldownMs: optionalNum("MOMENTUM_TOP_UP_COOLDOWN_MS", 60_000),
-      topUpMinCyclesSinceOpen: optionalNum(
-        "MOMENTUM_TOP_UP_MIN_CYCLES_SINCE_OPEN",
-        3,
-      ),
-      topUpMinMsSinceFirstOpen: optionalNum(
-        "MOMENTUM_TOP_UP_MIN_MS_SINCE_FIRST_OPEN",
-        300_000,
-      ),
-      topUpMaxCount: optionalNum("MOMENTUM_TOP_UP_MAX_COUNT", 1),
-      topUpEdgeMultiplier: optionalNum("MOMENTUM_TOP_UP_EDGE_MULTIPLIER", 1.3),
-      topUpTrendMultiplier: optionalNum(
-        "MOMENTUM_TOP_UP_TREND_MULTIPLIER",
-        1.5,
-      ),
-      topUpMaxMinutesToClose: optionalNum(
-        "MOMENTUM_TOP_UP_MAX_MINUTES_TO_CLOSE",
-        10,
-      ),
-      topUpMinSpotVsStrikePct: optionalNum(
-        "MOMENTUM_TOP_UP_MIN_SPOT_VS_STRIKE_PCT",
-        0.15,
-      ),
-      highEdgeDeferMinEdgePct: optionalNum(
-        "MOMENTUM_HIGH_EDGE_DEFER_MIN_EDGE_PCT",
-        20,
-      ),
-      highEdgeDeferMaxMarketAgeMinutes: optionalNum(
-        "MOMENTUM_HIGH_EDGE_DEFER_MAX_MARKET_AGE_MINUTES",
-        1,
-      ),
-      highEdgeDeferMinSpread: optionalNum(
-        "MOMENTUM_HIGH_EDGE_DEFER_MIN_SPREAD",
-        0.04,
-      ),
-      highEdgeDeferThinHistoryExtraSnapshots: optionalNum(
-        "MOMENTUM_HIGH_EDGE_DEFER_THIN_HISTORY_EXTRA",
-        0,
-      ),
-      highEdgeDeferEnabled: optionalBool(
-        "MOMENTUM_HIGH_EDGE_DEFER_ENABLED",
-        true,
-      ),
-    },
+    momentum: buildMomentumConfigFromEnv(),
 
     coinbase: {
       enabled: optionalBool(

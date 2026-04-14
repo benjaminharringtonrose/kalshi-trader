@@ -377,7 +377,7 @@ timestamps. See `firestore-persistence.ts`.
 | `npm run serve`          | Build + start Firebase emulators (functions only)                                         |
 | `npm run deploy`         | Deploy Cloud Functions to Firebase                                                        |
 | `npm run logs`           | Stream Cloud Functions logs                                                               |
-| `npm run analyze:trades` | Build + run trade analysis report (`trades` + `activityLogs` → `reports/trade-analysis.json`; includes `positionSizingRetro`; env `ACTIVITY_LOGS_MAX`) |
+| `npm run analyze:trades` | Build + run trade analysis report (`trades` + `activityLogs` → `reports/trade-analysis.json`; includes `positionSizingRetro`; env `ACTIVITY_LOGS_MAX`). Does **not** require `KALSHI_API_KEY` (sizing retro uses `tradeAnalysisSizingFromEnv()`); still needs Firebase credentials to read Firestore. |
 
 ---
 

@@ -9,14 +9,15 @@
  * Run: cd functions && npm run analyze:trades
  *
  * Includes `positionSizingRetro`: counterfactual contract counts for `edge` vs `trend_spread`
- * using current config and entry activity `context` (`impliedYesAsk` / `impliedNoAsk`,
- * optional `sizingStrength`, `combinedSpreadAtEntry`).
+ * using `tradeAnalysisSizingFromEnv()` (momentum env vars + `MAX_POSITION_SIZE` — **no `KALSHI_API_KEY`**
+ * required) and entry activity `context` (`impliedYesAsk` / `impliedNoAsk`, optional `sizingStrength`,
+ * `combinedSpreadAtEntry`).
  */
 
 import * as fs from "fs";
 import * as path from "path";
 import * as admin from "firebase-admin";
-import { config } from "../config";
+import { tradeAnalysisSizingFromEnv } from "../config";
 import { combinedSpread, resolvePositionSize } from "../strategies/ev-directional";
 import type { TradeRecord, ActivityLogEntry, ActivityLogKind } from "../types";
 
@@ -748,21 +749,23 @@ function buildPositionSizingRetro(
   activityLogRows: ActivityLogEntry[],
 ): TradeAnalysisReport["positionSizingRetro"] {
   const note =
-    "Uses current functions config (env) for minEdge, maxSpread, trend weight, spread ref, min/max contracts — not the exact overrides at trade time. Strength: `context.sizingStrength` (new logs), else regex on entry reason, else 0.5 neutral. ATR shrink omitted (no ATR in logs).";
+    "Uses momentum + MAX_POSITION_SIZE from env via `tradeAnalysisSizingFromEnv()` (no Kalshi API key). Not live Firestore overrides at trade time. Strength: `context.sizingStrength` (new logs), else regex on entry reason, else 0.5 neutral. ATR shrink omitted (no ATR in logs).";
+
+  const { momentum: baseMc, maxPositionSize } = tradeAnalysisSizingFromEnv();
 
   const cfgSnap = {
-    positionSizingMode: config.momentum.positionSizingMode,
-    minEdgePct: config.momentum.minEdgePct,
-    maxSpread: config.momentum.maxSpread,
-    positionSizingTrendWeight: config.momentum.positionSizingTrendWeight,
-    positionSizingSpreadRef: config.momentum.positionSizingSpreadRef,
-    minPositionSize: config.momentum.minPositionSize,
-    maxPositionSize: config.risk.maxPositionSize,
+    positionSizingMode: baseMc.positionSizingMode,
+    minEdgePct: baseMc.minEdgePct,
+    maxSpread: baseMc.maxSpread,
+    positionSizingTrendWeight: baseMc.positionSizingTrendWeight,
+    positionSizingSpreadRef: baseMc.positionSizingSpreadRef,
+    minPositionSize: baseMc.minPositionSize,
+    maxPositionSize,
   };
 
-  const mcEdge = { ...config.momentum, positionSizingMode: "edge" as const };
+  const mcEdge = { ...baseMc, positionSizingMode: "edge" as const };
   const mcTrend = {
-    ...config.momentum,
+    ...baseMc,
     positionSizingMode: "trend_spread" as const,
   };
 
