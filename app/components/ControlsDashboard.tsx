@@ -1418,7 +1418,7 @@ export default function ControlsDashboard() {
               <View style={styles.scanMarketsFoldRow}>
                 <View style={styles.scanMarketsFoldTitle}>
                   <SectionFoldHeader
-                    title="DISABLED ENTRY HOURS (ET)"
+                    title="RESTRICTED ENTRY HOURS (ET)"
                     expanded={sectionsOpen.disabledHours}
                     onToggle={() => toggleSection("disabledHours")}
                   />
