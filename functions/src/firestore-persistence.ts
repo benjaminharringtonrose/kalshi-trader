@@ -93,6 +93,7 @@ export interface RiskOverrides {
   minMinutesAfterOpen?: number;
   minMinutesBeforeClose?: number;
   maxMinutesToClose?: number;
+  disabledEntryHoursEt?: number[];
   minStrikeDistancePct?: number;
   /** When true, strike-distance gate uses max(minStrikeDistancePct, ATR mult × ATR%). */
   autoStrikeDistance?: boolean;

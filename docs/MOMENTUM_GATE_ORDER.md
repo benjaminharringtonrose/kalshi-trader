@@ -18,10 +18,11 @@ These run **before** any branch that builds a directional signal.
 | 2 | **Existing position** → top-up rules (only if `existingPos`) | `position already open and top-up disabled`, `top-up max count reached`, `top-up too soon`, `top-up outside close window`, `top-up cooldown active`, `top-up side mismatch` |
 | 3 | Market open-time window | `market not eligible for trading window` |
 | 4 | Minutes-to-close | `invalid minutes-to-close`, `too close to market close`, `too far from market close` |
-| 5a | **If** `maxDirectionalSpread > 0`: directional leg spread on **both** legs vs threshold | `directional spread too wide on both legs (yesLeg=… noLeg=… max=…)` |
-| 5b | **Else if** `maxSpread > 0`: combined YES+NO implied spread | `spread too wide (spread=… max=…)` |
-| 6 | Polymarket vs Kalshi mid (if Poly enabled + `polymarketMaxDisagreement > 0`) | `polymarket disagreement too high` |
-| 7 | ATR vs buy estimate (if Coinbase spot + `atrMaxSkipMultiple > 0`) | `atr skip gate` |
+| 5 | ET-hour blocklist (`disabledEntryHoursEt`) | `entry hour disabled (ET)` |
+| 6a | **If** `maxDirectionalSpread > 0`: directional leg spread on **both** legs vs threshold | `directional spread too wide on both legs (yesLeg=… noLeg=… max=…)` |
+| 6b | **Else if** `maxSpread > 0`: combined YES+NO implied spread | `spread too wide (spread=… max=…)` |
+| 7 | Polymarket vs Kalshi mid (if Poly enabled + `polymarketMaxDisagreement > 0`) | `polymarket disagreement too high` |
+| 8 | ATR vs buy estimate (if Coinbase spot + `atrMaxSkipMultiple > 0`) | `atr skip gate` |
 
 ---
 

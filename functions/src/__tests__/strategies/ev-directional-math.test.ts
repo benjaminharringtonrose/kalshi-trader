@@ -4,6 +4,7 @@ import type { PolymarketSnapshot } from "../../types";
 import {
   combinedSpread,
   computeConvictionSize,
+  currentEtHour,
   computeEvEdge,
   directionalLegSpread,
   lossCooldownBlocksSide,
@@ -243,6 +244,14 @@ describe("resolvePositionSize", () => {
     m.positionSizingSpreadRef = 0.3;
     const widerRef = resolvePositionSize(m, 25, 0, 0.05, 20, 80, undefined);
     expect(ref).toBeLessThan(widerRef);
+  });
+});
+
+describe("currentEtHour", () => {
+  it("converts UTC timestamps into ET clock hour", () => {
+    // 2026-01-15T22:30:00Z => 17:30 ET (standard time)
+    const ms = Date.parse("2026-01-15T22:30:00.000Z");
+    expect(currentEtHour(ms)).toBe(17);
   });
 });
 

@@ -249,6 +249,21 @@ const RISK_CONTROLS: ControlDef[] = [
 ];
 
 const RISK_CONTROL_MAP = new Map(RISK_CONTROLS.map((def) => [def.key, def]));
+const ET_HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => h);
+
+function normalizeEntryHoursEt(hours: number[] | undefined): number[] {
+  if (!hours) return [];
+  return [...new Set(hours)]
+    .filter((h) => Number.isInteger(h) && h >= 0 && h <= 23)
+    .sort((a, b) => a - b);
+}
+
+function entryHoursEqual(a: number[] | undefined, b: number[] | undefined): boolean {
+  const na = normalizeEntryHoursEt(a);
+  const nb = normalizeEntryHoursEt(b);
+  if (na.length !== nb.length) return false;
+  return na.every((v, i) => v === nb[i]);
+}
 
 const CASH_LIMIT_KEYS = [
   "maxPositionSize",
@@ -700,6 +715,7 @@ type SectionKey =
   | "cashLimits"
   | "positionLimits"
   | "timeWindows"
+  | "disabledHours"
   | "entryGuards"
   | "positionSizing"
   | "highEdgeDefer"
@@ -767,6 +783,7 @@ export default function ControlsDashboard() {
       cashLimits: false,
       positionLimits: false,
       timeWindows: false,
+      disabledHours: false,
       entryGuards: false,
       positionSizing: false,
       highEdgeDefer: false,
@@ -791,6 +808,7 @@ export default function ControlsDashboard() {
     minMinutesAfterOpen: 0,
     minMinutesBeforeClose: 2,
     maxMinutesToClose: 15,
+    disabledEntryHoursEt: [] as number[],
     minStrikeDistancePct: 0.15,
     autoStrikeDistance: false,
     autoStrikeDistanceAtrMultiple: 1,
@@ -856,6 +874,9 @@ export default function ControlsDashboard() {
         minMinutesAfterOpen: scopedCfg.minMinutesAfterOpen ?? 0,
         minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
         maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
+        disabledEntryHoursEt: normalizeEntryHoursEt(
+          scopedCfg.disabledEntryHoursEt,
+        ),
         minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
         autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
         autoStrikeDistanceAtrMultiple:
@@ -917,6 +938,9 @@ export default function ControlsDashboard() {
         minMinutesAfterOpen: scopedCfg.minMinutesAfterOpen ?? 0,
         minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
         maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
+        disabledEntryHoursEt: normalizeEntryHoursEt(
+          scopedCfg.disabledEntryHoursEt,
+        ),
         minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
         autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
         autoStrikeDistanceAtrMultiple:
@@ -978,6 +1002,10 @@ export default function ControlsDashboard() {
   const timeWindowsDirty = TIME_WINDOW_KEYS.some(
     (k) => local[k] !== savedValues[k],
   );
+  const disabledHoursDirty = !entryHoursEqual(
+    local.disabledEntryHoursEt,
+    savedValues.disabledEntryHoursEt,
+  );
   const entryGuardsDirty =
     ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]) ||
     local.autoStrikeDistance !== savedValues.autoStrikeDistance;
@@ -1015,7 +1043,11 @@ export default function ControlsDashboard() {
         local.shortTermMinCloseMinutes !== savedValues.shortTermMinCloseMinutes ||
         local.minMinutesAfterOpen !== savedValues.minMinutesAfterOpen ||
         local.minMinutesBeforeClose !== savedValues.minMinutesBeforeClose ||
-        local.maxMinutesToClose !== savedValues.maxMinutesToClose)) ||
+        local.maxMinutesToClose !== savedValues.maxMinutesToClose ||
+        !entryHoursEqual(
+          local.disabledEntryHoursEt,
+          savedValues.disabledEntryHoursEt,
+        ))) ||
     local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
     local.autoStrikeDistance !== savedValues.autoStrikeDistance ||
     local.autoStrikeDistanceAtrMultiple !==
@@ -1055,6 +1087,7 @@ export default function ControlsDashboard() {
               minMinutesAfterOpen: _globalOnlyMinMinutesAfterOpen,
               minMinutesBeforeClose: _globalOnlyMinMinutesBeforeClose,
               maxMinutesToClose: _globalOnlyMaxMinutesToClose,
+              disabledEntryHoursEt: _globalOnlyDisabledEntryHoursEt,
               totalCapitalLimit: _globalOnlyTotalCapitalLimit,
               cryptoEventPrefixes: _globalOnlyScanMarkets,
               ...rest
@@ -1067,6 +1100,12 @@ export default function ControlsDashboard() {
           return !cryptoPrefixesEqual(
             value as unknown as string[],
             savedValues.cryptoEventPrefixes,
+          );
+        }
+        if (key === "disabledEntryHoursEt") {
+          return !entryHoursEqual(
+            value as unknown as number[],
+            savedValues.disabledEntryHoursEt,
           );
         }
         return value !== (savedValues as Record<string, unknown>)[key];
@@ -1099,6 +1138,9 @@ export default function ControlsDashboard() {
         minMinutesAfterOpen: scopedCfg.minMinutesAfterOpen ?? 0,
         minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
         maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
+        disabledEntryHoursEt: normalizeEntryHoursEt(
+          scopedCfg.disabledEntryHoursEt,
+        ),
         minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
         autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
         autoStrikeDistanceAtrMultiple:
@@ -1322,6 +1364,72 @@ export default function ControlsDashboard() {
                     />
                   );
                 })}
+            </View>
+          )}
+
+          {isGlobalScope && (
+            <View style={styles.groupCard}>
+              <View style={styles.scanMarketsFoldRow}>
+                <View style={styles.scanMarketsFoldTitle}>
+                  <SectionFoldHeader
+                    title="DISABLED ENTRY HOURS (ET)"
+                    expanded={sectionsOpen.disabledHours}
+                    onToggle={() => toggleSection("disabledHours")}
+                  />
+                </View>
+                {sectionsOpen.disabledHours && disabledHoursDirty && (
+                  <View style={styles.dirtyDot} />
+                )}
+              </View>
+              {sectionsOpen.disabledHours && (
+                <>
+                  <Text style={styles.scanMarketsHint}>
+                    Block new entries during selected ET clock hours. This is
+                    DST-aware and only affects entry timing.
+                  </Text>
+                  <View style={styles.scopeRow}>
+                    {ET_HOUR_OPTIONS.map((h) => {
+                      const selected = local.disabledEntryHoursEt.includes(h);
+                      const saved = savedValues.disabledEntryHoursEt.includes(h);
+                      return (
+                        <Pressable
+                          key={`et-hour-${h}`}
+                          style={[
+                            styles.scopeChip,
+                            selected && styles.scopeChipSelected,
+                            locked && { opacity: 0.45 },
+                          ]}
+                          onPress={() => {
+                            if (locked) return;
+                            setUserEdited(true);
+                            setLocal((prev) => {
+                              const has = prev.disabledEntryHoursEt.includes(h);
+                              const next = has
+                                ? prev.disabledEntryHoursEt.filter((x) => x !== h)
+                                : [...prev.disabledEntryHoursEt, h];
+                              return {
+                                ...prev,
+                                disabledEntryHoursEt: normalizeEntryHoursEt(next),
+                              };
+                            });
+                          }}
+                          disabled={locked}
+                        >
+                          <Text
+                            style={[
+                              styles.scopeChipLabel,
+                              selected && styles.scopeChipLabelSelected,
+                            ]}
+                          >
+                            {`ET ${String(h).padStart(2, "0")}:00`}
+                          </Text>
+                          {selected !== saved ? <View style={styles.dirtyDot} /> : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
             </View>
           )}
 

@@ -19,6 +19,8 @@ export interface RuntimeConfig {
   coinFlipMaxMidDeviation: number;
   minMinutesBeforeClose: number;
   maxMinutesToClose: number;
+  /** ET clock hours (0-23) where new entries are disabled. */
+  disabledEntryHoursEt?: number[];
   minLegImpliedAsk: number;
   maxPositionSize: number;
   maxOpenPositions: number;

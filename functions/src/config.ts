@@ -39,6 +39,12 @@ function optionalCommaList(key: string, fallback: string[]): string[] {
     .filter(Boolean);
 }
 
+function normalizeHoursEt(hours: number[]): number[] {
+  return [...new Set(hours)]
+    .filter((h) => Number.isInteger(h) && h >= 0 && h <= 23)
+    .sort((a, b) => a - b);
+}
+
 function optionalPositionSizingMode(
   key: string,
   fallback: "edge" | "trend_spread",
@@ -84,6 +90,8 @@ type Config = {
     maxMinutesToClose: number;
     /** Arb / scan: both legs must be at least this implied ask (filters cheap-tail risk). */
     minLegImpliedAsk: number;
+    /** Block new entries during these ET clock hours (0-23). */
+    disabledEntryHoursEt: number[];
   };
   paperTrade: boolean;
   paperInitialBalance: number;
@@ -471,6 +479,11 @@ function buildConfig(): Config {
       minMinutesBeforeClose: optionalNum("MIN_MINUTES_BEFORE_CLOSE", 1),
       maxMinutesToClose: optionalNum("MAX_MINUTES_TO_CLOSE", 16),
       minLegImpliedAsk: optionalNum("MIN_LEG_IMPLIED_ASK", 0.55),
+      disabledEntryHoursEt: normalizeHoursEt(
+        optionalCommaList("DISABLED_ENTRY_HOURS_ET", []).map((h) =>
+          Number(h),
+        ),
+      ),
     },
 
     paperTrade: optionalBool("PAPER_TRADE", false),
@@ -607,6 +620,7 @@ export function applyRiskOverrides(overrides: {
   minMinutesAfterOpen?: number;
   minMinutesBeforeClose?: number;
   maxMinutesToClose?: number;
+  disabledEntryHoursEt?: number[];
   minStrikeDistancePct?: number;
   autoStrikeDistance?: boolean;
   autoStrikeDistanceAtrMultiple?: number;
@@ -666,6 +680,10 @@ export function applyRiskOverrides(overrides: {
     _config.signal.minMinutesBeforeClose = overrides.minMinutesBeforeClose;
   if (overrides.maxMinutesToClose !== undefined)
     _config.signal.maxMinutesToClose = overrides.maxMinutesToClose;
+  if (overrides.disabledEntryHoursEt !== undefined)
+    _config.signal.disabledEntryHoursEt = normalizeHoursEt(
+      overrides.disabledEntryHoursEt,
+    );
   if (overrides.minStrikeDistancePct !== undefined)
     _config.momentum.minStrikeDistancePct = overrides.minStrikeDistancePct;
   if (overrides.autoStrikeDistance !== undefined)

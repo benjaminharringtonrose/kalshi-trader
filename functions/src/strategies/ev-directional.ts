@@ -24,6 +24,18 @@ const STRATEGY_ID = "custom" as const;
 
 /** Combined YES+NO spread vs maxSpread: reject only if clearly above cap (avoids FP false rejects at boundary). */
 const SPREAD_MAX_EPS = 1e-8;
+const ET_HOUR_FMT = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+export function currentEtHour(nowMs: number): number | null {
+  const parts = ET_HOUR_FMT.formatToParts(new Date(nowMs));
+  const raw = parts.find((p) => p.type === "hour")?.value;
+  const h = raw !== undefined ? Number(raw) : NaN;
+  return Number.isInteger(h) && h >= 0 && h <= 23 ? h : null;
+}
 
 /** Combined YES+NO implied asks minus 1 (legacy spread metric). */
 export function combinedSpread(
@@ -551,6 +563,7 @@ export const custom: Strategy = {
       topUpCloseWindow: 0,
       ineligible: 0,
       ttc: 0,
+      hourDisabled: 0,
       cooldown: 0,
       spread: 0,
       noTrend: 0,
@@ -590,6 +603,7 @@ export const custom: Strategy = {
       const ticker = market.ticker;
       const { signalCfg, momentumCfg, riskCfg } = withMarketOverrides(market, ctx);
       const mc = momentumCfg;
+      const nowMs = Date.now();
       const { bestYesBid, bestNoBid } = orderbook;
       if (!bestYesBid || !bestNoBid) {
         skipped.noBook++;
@@ -597,7 +611,7 @@ export const custom: Strategy = {
         continue;
       }
       const closeMs = new Date(market.close_time).getTime();
-      const minsUntil = (closeMs - Date.now()) / 60_000;
+      const minsUntil = (closeMs - nowMs) / 60_000;
 
       const existingPos = openPositions.find((p) => p.ticker === ticker);
       let isTopUp = false;
@@ -671,7 +685,7 @@ export const custom: Strategy = {
       if (
         !marketEligibleForNewEntriesAfterOpen(
           market.open_time,
-          Date.now(),
+          nowMs,
           signalCfg.minMinutesAfterOpen,
         )
       ) {
@@ -701,6 +715,21 @@ export const custom: Strategy = {
           logBuyDeferral(ticker, "too far from market close", {
             minsUntil,
             maxMinutesToClose: maxC,
+          });
+          continue;
+        }
+      }
+
+      if (signalCfg.disabledEntryHoursEt.length > 0) {
+        const hourEt = currentEtHour(nowMs);
+        if (
+          hourEt !== null &&
+          signalCfg.disabledEntryHoursEt.includes(hourEt)
+        ) {
+          skipped.hourDisabled++;
+          logBuyDeferral(ticker, "entry hour disabled (ET)", {
+            hourEt,
+            disabledEntryHoursEt: signalCfg.disabledEntryHoursEt,
           });
           continue;
         }

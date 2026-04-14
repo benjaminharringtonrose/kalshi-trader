@@ -550,6 +550,7 @@ export async function runTradingCycle(): Promise<void> {
     state.scanCount ?? 0,
     buyDeferrals,
   );
+  const allAlerts: Alert[] = [];
 
   if (buyDeferrals.length > 0) {
     try {
@@ -564,9 +565,25 @@ export async function runTradingCycle(): Promise<void> {
         error: err instanceof Error ? err.message : String(err),
       });
     }
-  }
 
-  const allAlerts: Alert[] = [];
+    const hourBlocked = buyDeferrals.filter((d) =>
+      d.reason.includes("entry hour disabled (ET)"),
+    );
+    if (hourBlocked.length > 0) {
+      const tickers = [...new Set(hourBlocked.map((d) => d.ticker))];
+      const preview = tickers.slice(0, 3).join(", ");
+      const suffix =
+        tickers.length > 3
+          ? ` +${tickers.length - 3} more`
+          : "";
+      allAlerts.push({
+        id: uuidv4(),
+        severity: "warning",
+        message: `ET hour blocklist skipped ${hourBlocked.length} candidate buys across ${tickers.length} ticker(s): ${preview}${suffix}`,
+        timestamp: new Date().toISOString(),
+      });
+    }
+  }
 
   for (const signal of signals) {
     if (riskManager.isPaused()) break;
@@ -653,6 +670,7 @@ async function writeStatusDocs(
     minMinutesBeforeClose: config.signal.minMinutesBeforeClose,
     maxMinutesToClose: config.signal.maxMinutesToClose,
     minLegImpliedAsk: config.signal.minLegImpliedAsk,
+    disabledEntryHoursEt: [...config.signal.disabledEntryHoursEt],
     maxPositionSize: config.risk.maxPositionSize,
     maxOpenPositions: config.risk.maxOpenPositions,
     dailyLossLimit: config.risk.dailyLossLimit,
