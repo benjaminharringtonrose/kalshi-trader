@@ -16,7 +16,8 @@
     "analyze:mm-changes": "npm run build && node lib/scripts/infer-mm-changes.js",
     "analyze:spreads": "npm run build && node lib/scripts/analyze-spreads.js",
     "get:configs": "npm run build && node lib/scripts/get-configs.js",
-    "reset:paper:trades": "npm run build && node lib/scripts/reset-paper-trades.js"
+    "reset:paper:trades": "npm run build && node lib/scripts/reset-paper-trades.js",
+    "backfill:paper:flag": "npm run build && node lib/scripts/backfill-paper-flag.js"
   },
   "engines": {
     "node": "22"

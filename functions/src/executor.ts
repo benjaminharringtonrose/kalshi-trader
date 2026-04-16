@@ -274,6 +274,7 @@ async function executeDirectionalPaper(
     settledAt: null,
     marketCloseAt: signal.marketCloseAt ?? null,
     createdAt: now,
+    paperTrade: true,
   };
 
   let position: OpenPosition;
@@ -516,6 +517,7 @@ async function executeDirectionalLive(
       settledAt: null,
       marketCloseAt: signal.marketCloseAt ?? null,
       createdAt: now,
+      paperTrade: false,
     };
 
     let position: OpenPosition;
@@ -648,6 +650,7 @@ async function executePaper(
     settledAt: null,
     marketCloseAt: signal.marketCloseAt ?? null,
     createdAt: new Date().toISOString(),
+    paperTrade: true,
   };
 
   const position: OpenPosition = {
@@ -811,6 +814,7 @@ async function executeLive(
       settledAt: null,
       marketCloseAt: signal.marketCloseAt ?? null,
       createdAt: new Date().toISOString(),
+      paperTrade: false,
     };
 
     const position: OpenPosition = {
@@ -922,6 +926,7 @@ async function executeLive(
     settledAt: null,
     marketCloseAt: signal.marketCloseAt ?? null,
     createdAt: new Date().toISOString(),
+    paperTrade: false,
   };
 
   await saveTrade(failedTrade);

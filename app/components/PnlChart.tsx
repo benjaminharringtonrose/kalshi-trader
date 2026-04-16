@@ -36,6 +36,7 @@ function currentUtcDatePrefix(): string {
 
 function buildTodayPnlSeries(
   trades: RootState["trades"]["trades"],
+  isPaper: boolean,
 ): DataPoint[] {
   const day = currentUtcDatePrefix();
   const settled = trades
@@ -44,7 +45,8 @@ function buildTodayPnlSeries(
         t.status === "settled" &&
         t.pnl !== null &&
         t.settledAt &&
-        utcDatePrefix(t.settledAt) === day,
+        utcDatePrefix(t.settledAt) === day &&
+        (t.paperTrade === undefined || t.paperTrade === isPaper),
     )
     .sort(
       (a, b) =>
@@ -105,10 +107,18 @@ function filterDataForWindow(
   return inWindow;
 }
 
-function sumAllTimeSettledPnl(trades: RootState["trades"]["trades"]): number {
+function sumAllTimeSettledPnl(
+  trades: RootState["trades"]["trades"],
+  isPaper: boolean,
+): number {
   let s = 0;
   for (const t of trades) {
-    if (t.status === "settled" && t.pnl !== null) s += t.pnl;
+    if (
+      t.status === "settled" &&
+      t.pnl !== null &&
+      (t.paperTrade === undefined || t.paperTrade === isPaper)
+    )
+      s += t.pnl;
   }
   return Math.round(s * 100) / 100;
 }
@@ -141,8 +151,20 @@ const Y_AXIS_WIDTH = 50;
 
 export default function PnlChart() {
   const trades = useSelector((s: RootState) => s.trades.trades);
-  const fullData = useMemo(() => buildTodayPnlSeries(trades), [trades]);
-  const allTimeTotal = useMemo(() => sumAllTimeSettledPnl(trades), [trades]);
+  const status = useSelector((s: RootState) => s.bot.status);
+  const cfg = useSelector((s: RootState) => s.bot.config);
+  const isPaper =
+    typeof status?.paperTradeOverride === "boolean"
+      ? status.paperTradeOverride
+      : (cfg?.paperTrade ?? true);
+  const fullData = useMemo(
+    () => buildTodayPnlSeries(trades, isPaper),
+    [trades, isPaper],
+  );
+  const allTimeTotal = useMemo(
+    () => sumAllTimeSettledPnl(trades, isPaper),
+    [trades, isPaper],
+  );
   const [selectedRange, setSelectedRange] = useState<TimeRange>("6h");
   const [containerWidth, setContainerWidth] = useState(0);
   const [pointerIdx, setPointerIdx] = useState(-1);

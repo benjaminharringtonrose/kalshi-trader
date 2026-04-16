@@ -163,6 +163,8 @@ export interface TradeRecord {
   settledAt: string | null;
   marketCloseAt: string | null;
   createdAt: string;
+  /** True when the trade was placed in paper mode. Missing on legacy trades. */
+  paperTrade?: boolean;
 }
 
 export interface OpenPosition {

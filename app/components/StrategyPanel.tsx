@@ -5,10 +5,19 @@ import type { RootState } from "../store/store";
 
 export default function StrategyPanel() {
   const trades = useSelector((s: RootState) => s.trades.trades);
+  const status = useSelector((s: RootState) => s.bot.status);
+  const cfg = useSelector((s: RootState) => s.bot.config);
+  const isPaper =
+    typeof status?.paperTradeOverride === "boolean"
+      ? status.paperTradeOverride
+      : (cfg?.paperTrade ?? true);
 
   const stats = useMemo(() => {
     const settled = trades.filter(
-      (t) => t.status === "settled" && t.pnl !== null,
+      (t) =>
+        t.status === "settled" &&
+        t.pnl !== null &&
+        (t.paperTrade === undefined || t.paperTrade === isPaper),
     );
     if (settled.length === 0) return null;
     const wins = settled.filter((t) => t.pnl! > 0).length;
@@ -23,7 +32,7 @@ export default function StrategyPanel() {
       totalPnl,
       avgPnl,
     };
-  }, [trades]);
+  }, [trades, isPaper]);
 
   return (
     <View style={styles.container}>
