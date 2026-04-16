@@ -198,6 +198,23 @@ async function fetchRealSettlementPnl(
   }
 }
 
+function computePositionSettlementPnl(
+  pos: OpenPosition,
+  result: "yes" | "no",
+): number {
+  return Math.round(
+    ((result === "yes" ? pos.yesContracts : pos.noContracts) - pos.totalCost) * 100,
+  ) / 100;
+}
+
+function computeTradeSettlementPnl(
+  trade: TradeRecord,
+  result: "yes" | "no",
+): number {
+  const payout = result === "yes" ? trade.yesContracts : trade.noContracts;
+  return Math.round((payout - trade.totalCost) * 100) / 100;
+}
+
 async function checkSettlements(
   riskManager: RiskManager,
 ): Promise<{ alerts: Alert[] }> {
@@ -220,10 +237,7 @@ async function checkSettlements(
       const result = market.result;
       if (result !== "yes" && result !== "no") continue;
 
-      const computedPnl =
-        result === "yes"
-          ? pos.yesContracts * 1.0 - pos.totalCost
-          : pos.noContracts * 1.0 - pos.totalCost;
+      const computedPnl = computePositionSettlementPnl(pos, result);
 
       let pnl = computedPnl;
       let pnlSource = "computed";
@@ -231,12 +245,10 @@ async function checkSettlements(
       if (!config.paperTrade) {
         const real = await fetchRealSettlementPnl(pos.ticker);
         if (real) {
-          pnl = real.pnl;
-          pnlSource = "kalshi";
           if (Math.abs(pnl - computedPnl) > 0.01) {
             log.warn("Settlement P&L mismatch — using Kalshi value", {
               ticker: pos.ticker,
-              kalshiPnl: pnl.toFixed(2),
+              kalshiPnl: real.pnl.toFixed(2),
               computedPnl: computedPnl.toFixed(2),
               kalshiRevenue: real.revenueDollars.toFixed(2),
               kalshiCost: real.costDollars.toFixed(2),
@@ -350,37 +362,7 @@ async function checkSettlements(
           if (result) marketCache.set(trade.ticker, result);
         }
         if (result === "yes" || result === "no") {
-          let tradePnl: number | null = null;
-
-          if (!config.paperTrade) {
-            const real = await fetchRealSettlementPnl(trade.ticker);
-            if (real) {
-              const matchingTrades = nullPnlTrades.filter(
-                (t) => t.ticker === trade.ticker,
-              );
-              if (matchingTrades.length === 1) {
-                tradePnl = real.pnl;
-              } else {
-                const totalCost = matchingTrades.reduce(
-                  (s, t) => s + t.totalCost,
-                  0,
-                );
-                const share =
-                  totalCost > 0
-                    ? trade.totalCost / totalCost
-                    : 1 / matchingTrades.length;
-                tradePnl = Math.round(real.pnl * share * 100) / 100;
-              }
-            }
-          }
-
-          if (tradePnl === null) {
-            const payout =
-              result === "yes"
-                ? trade.yesContracts * 1.0
-                : trade.noContracts * 1.0;
-            tradePnl = payout - trade.totalCost;
-          }
+          const tradePnl = computeTradeSettlementPnl(trade, result);
 
           await updateTrade(trade.id, { pnl: tradePnl });
           log.info("Backfilled P&L for settled trade", {
@@ -403,8 +385,8 @@ async function checkSettlements(
 }
 
 /**
- * Reconcile P&L for all settled trades against Kalshi's real settlement data.
- * Updates Firestore trade docs where the stored P&L differs from reality.
+ * Reconcile P&L for all settled trades against market result + stored trade cost.
+ * Updates Firestore trade docs where the stored P&L differs from expected payout-minus-cost.
  */
 export async function reconcileSettlementPnl(): Promise<{
   checked: number;
@@ -439,25 +421,27 @@ export async function reconcileSettlementPnl(): Promise<{
 
   for (const [ticker, tickerTrades] of tickerGroups) {
     checked += tickerTrades.length;
-
-    const real = await fetchRealSettlementPnl(ticker);
-    if (!real) {
+    let result: string | null = null;
+    try {
+      const resp = await getMarketApi().getMarket(ticker);
+      const { market } = validateGetMarketResponse(resp.data);
+      result = market.result ?? null;
+    } catch (err) {
       skipped += tickerTrades.length;
-      log.debug("Reconcile: no Kalshi settlement data", { ticker });
+      log.debug("Reconcile: failed to load market result", {
+        ticker,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      continue;
+    }
+    if (result !== "yes" && result !== "no") {
+      skipped += tickerTrades.length;
+      log.debug("Reconcile: market result unavailable", { ticker, result });
       continue;
     }
 
-    const totalCost = tickerTrades.reduce((s, t) => s + t.totalCost, 0);
-
     for (const trade of tickerTrades) {
-      let newPnl: number;
-      if (tickerTrades.length === 1) {
-        newPnl = real.pnl;
-      } else {
-        const share =
-          totalCost > 0 ? trade.totalCost / totalCost : 1 / tickerTrades.length;
-        newPnl = Math.round(real.pnl * share * 100) / 100;
-      }
+      const newPnl = computeTradeSettlementPnl(trade, result);
 
       const oldPnl = trade.pnl ?? 0;
       if (Math.abs(newPnl - oldPnl) < 0.005) continue;
