@@ -152,10 +152,16 @@ async function buildPriceHistoryMap(
  */
 async function fetchRealSettlementPnl(
   ticker: string,
-): Promise<{ pnl: number; revenueDollars: number; costDollars: number } | null> {
+): Promise<{
+  pnl: number;
+  revenueDollars: number;
+  costDollars: number;
+} | null> {
   try {
     const res = await getPortfolioApi().getSettlements(
-      undefined, undefined, ticker,
+      undefined,
+      undefined,
+      ticker,
     );
     const settlements = res.data.settlements ?? [];
     const s = settlements.find((x) => x.ticker === ticker);
@@ -214,9 +220,10 @@ async function checkSettlements(
       const result = market.result;
       if (result !== "yes" && result !== "no") continue;
 
-      const computedPnl = result === "yes"
-        ? pos.yesContracts * 1.0 - pos.totalCost
-        : pos.noContracts * 1.0 - pos.totalCost;
+      const computedPnl =
+        result === "yes"
+          ? pos.yesContracts * 1.0 - pos.totalCost
+          : pos.noContracts * 1.0 - pos.totalCost;
 
       let pnl = computedPnl;
       let pnlSource = "computed";
@@ -237,16 +244,26 @@ async function checkSettlements(
             });
           }
         } else {
-          log.warn("Kalshi settlement data not available — falling back to computed P&L", {
-            ticker: pos.ticker,
-            computedPnl: computedPnl.toFixed(2),
-          });
+          log.warn(
+            "Kalshi settlement data not available — falling back to computed P&L",
+            {
+              ticker: pos.ticker,
+              computedPnl: computedPnl.toFixed(2),
+            },
+          );
         }
       }
 
-      log.info("Position settled", { ticker: pos.ticker, result, pnl: pnl.toFixed(2), pnlSource });
+      log.info("Position settled", {
+        ticker: pos.ticker,
+        result,
+        pnl: pnl.toFixed(2),
+        pnlSource,
+      });
 
-      const openTrades = trades.filter((t) => t.ticker === pos.ticker && t.status === "open");
+      const openTrades = trades.filter(
+        (t) => t.ticker === pos.ticker && t.status === "open",
+      );
       if (openTrades.length === 0) {
         log.error(
           "Settlement: Kalshi shows result but no open trades for ticker — skip delete to avoid orphan trades",
@@ -254,14 +271,20 @@ async function checkSettlements(
         );
         continue;
       }
-      const totalTradesCost = openTrades.reduce((sum, t) => sum + t.totalCost, 0);
+      const totalTradesCost = openTrades.reduce(
+        (sum, t) => sum + t.totalCost,
+        0,
+      );
 
       for (const trade of openTrades) {
         let tradePnl: number;
         if (openTrades.length === 1) {
           tradePnl = pnl;
         } else {
-          const costShare = totalTradesCost > 0 ? trade.totalCost / totalTradesCost : 1 / openTrades.length;
+          const costShare =
+            totalTradesCost > 0
+              ? trade.totalCost / totalTradesCost
+              : 1 / openTrades.length;
           tradePnl = Math.round(pnl * costShare * 100) / 100;
         }
         await updateTrade(trade.id, {
@@ -312,7 +335,9 @@ async function checkSettlements(
     }
   }
 
-  const nullPnlTrades = trades.filter((t) => t.status === "settled" && t.pnl === null);
+  const nullPnlTrades = trades.filter(
+    (t) => t.status === "settled" && t.pnl === null,
+  );
   if (nullPnlTrades.length > 0) {
     const marketCache = new Map<string, string>();
     for (const trade of nullPnlTrades) {
@@ -330,27 +355,46 @@ async function checkSettlements(
           if (!config.paperTrade) {
             const real = await fetchRealSettlementPnl(trade.ticker);
             if (real) {
-              const matchingTrades = nullPnlTrades.filter((t) => t.ticker === trade.ticker);
+              const matchingTrades = nullPnlTrades.filter(
+                (t) => t.ticker === trade.ticker,
+              );
               if (matchingTrades.length === 1) {
                 tradePnl = real.pnl;
               } else {
-                const totalCost = matchingTrades.reduce((s, t) => s + t.totalCost, 0);
-                const share = totalCost > 0 ? trade.totalCost / totalCost : 1 / matchingTrades.length;
+                const totalCost = matchingTrades.reduce(
+                  (s, t) => s + t.totalCost,
+                  0,
+                );
+                const share =
+                  totalCost > 0
+                    ? trade.totalCost / totalCost
+                    : 1 / matchingTrades.length;
                 tradePnl = Math.round(real.pnl * share * 100) / 100;
               }
             }
           }
 
           if (tradePnl === null) {
-            const payout = result === "yes" ? trade.yesContracts * 1.0 : trade.noContracts * 1.0;
+            const payout =
+              result === "yes"
+                ? trade.yesContracts * 1.0
+                : trade.noContracts * 1.0;
             tradePnl = payout - trade.totalCost;
           }
 
           await updateTrade(trade.id, { pnl: tradePnl });
-          log.info("Backfilled P&L for settled trade", { tradeId: trade.id, ticker: trade.ticker, result, pnl: tradePnl.toFixed(2) });
+          log.info("Backfilled P&L for settled trade", {
+            tradeId: trade.id,
+            ticker: trade.ticker,
+            result,
+            pnl: tradePnl.toFixed(2),
+          });
         }
       } catch (err) {
-        log.warn("Failed to backfill P&L", { tradeId: trade.id, error: err instanceof Error ? err.message : String(err) });
+        log.warn("Failed to backfill P&L", {
+          tradeId: trade.id,
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     }
   }
@@ -366,7 +410,12 @@ export async function reconcileSettlementPnl(): Promise<{
   checked: number;
   updated: number;
   skipped: number;
-  details: { tradeId: string; ticker: string; oldPnl: number; newPnl: number }[];
+  details: {
+    tradeId: string;
+    ticker: string;
+    oldPnl: number;
+    newPnl: number;
+  }[];
 }> {
   const trades = await loadTrades();
   const settled = trades.filter((t) => t.status === "settled");
@@ -381,7 +430,12 @@ export async function reconcileSettlementPnl(): Promise<{
   let checked = 0;
   let updated = 0;
   let skipped = 0;
-  const details: { tradeId: string; ticker: string; oldPnl: number; newPnl: number }[] = [];
+  const details: {
+    tradeId: string;
+    ticker: string;
+    oldPnl: number;
+    newPnl: number;
+  }[] = [];
 
   for (const [ticker, tickerTrades] of tickerGroups) {
     checked += tickerTrades.length;
@@ -400,7 +454,8 @@ export async function reconcileSettlementPnl(): Promise<{
       if (tickerTrades.length === 1) {
         newPnl = real.pnl;
       } else {
-        const share = totalCost > 0 ? trade.totalCost / totalCost : 1 / tickerTrades.length;
+        const share =
+          totalCost > 0 ? trade.totalCost / totalCost : 1 / tickerTrades.length;
         newPnl = Math.round(real.pnl * share * 100) / 100;
       }
 
@@ -419,7 +474,12 @@ export async function reconcileSettlementPnl(): Promise<{
     }
   }
 
-  log.info("Reconciliation complete", { checked, updated, skipped, tickers: tickerGroups.size });
+  log.info("Reconciliation complete", {
+    checked,
+    updated,
+    skipped,
+    tickers: tickerGroups.size,
+  });
 
   const state = await loadState();
   const tradesAfter = await loadTrades();
@@ -431,7 +491,9 @@ export async function reconcileSettlementPnl(): Promise<{
   return { checked, updated, skipped, details };
 }
 
-async function syncDailyNetRealizedPnlFromTrades(state: PersistedState): Promise<void> {
+async function syncDailyNetRealizedPnlFromTrades(
+  state: PersistedState,
+): Promise<void> {
   const trades = await loadTrades();
   state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(trades);
 }
@@ -507,7 +569,9 @@ export async function runTradingCycle(): Promise<void> {
   if (cb) {
     try {
       const prefixes = [
-        ...new Set(candidates.map((c) => assetPrefixFromTicker(c.market.ticker))),
+        ...new Set(
+          candidates.map((c) => assetPrefixFromTicker(c.market.ticker)),
+        ),
       ];
       spotDataMap = await cb.buildSpotDataMap(prefixes);
     } catch (err) {
@@ -536,7 +600,9 @@ export async function runTradingCycle(): Promise<void> {
   }
 
   const recentTrades = await loadTrades();
-  riskManager.setDailyRealizedPnlByPrefix(dailyRealizedPnlByPrefix(recentTrades));
+  riskManager.setDailyRealizedPnlByPrefix(
+    dailyRealizedPnlByPrefix(recentTrades),
+  );
   state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(recentTrades);
   const buyDeferrals: BuyDeferralRecord[] = [];
   const signals: Signal[] = strategyRegistry.evaluate(
@@ -563,24 +629,6 @@ export async function runTradingCycle(): Promise<void> {
       log.warn("Failed to persist buy deferrals", {
         count: buyDeferrals.length,
         error: err instanceof Error ? err.message : String(err),
-      });
-    }
-
-    const hourBlocked = buyDeferrals.filter((d) =>
-      d.reason.includes("entry hour disabled (ET)"),
-    );
-    if (hourBlocked.length > 0) {
-      const tickers = [...new Set(hourBlocked.map((d) => d.ticker))];
-      const preview = tickers.slice(0, 3).join(", ");
-      const suffix =
-        tickers.length > 3
-          ? ` +${tickers.length - 3} more`
-          : "";
-      allAlerts.push({
-        id: uuidv4(),
-        severity: "warning",
-        message: `ET hour blocklist skipped ${hourBlocked.length} candidate buys across ${tickers.length} ticker(s): ${preview}${suffix}`,
-        timestamp: new Date().toISOString(),
       });
     }
   }
@@ -624,7 +672,9 @@ export async function runTradingCycle(): Promise<void> {
       const bal = await getPortfolioApi().getBalance();
       riskManager.setKalshiBalance(bal.data.balance);
     } catch (err) {
-      log.warn("Failed to fetch Kalshi balance", { error: err instanceof Error ? err.message : String(err) });
+      log.warn("Failed to fetch Kalshi balance", {
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 
@@ -681,7 +731,8 @@ async function writeStatusDocs(
     paperTrade: config.paperTrade,
     minStrikeDistancePct: config.momentum.minStrikeDistancePct,
     autoStrikeDistance: config.momentum.autoStrikeDistance,
-    autoStrikeDistanceAtrMultiple: config.momentum.autoStrikeDistanceAtrMultiple,
+    autoStrikeDistanceAtrMultiple:
+      config.momentum.autoStrikeDistanceAtrMultiple,
     positionSizingMode: config.momentum.positionSizingMode,
     positionSizingTrendWeight: config.momentum.positionSizingTrendWeight,
     positionSizingSpreadRef: config.momentum.positionSizingSpreadRef,
@@ -707,7 +758,8 @@ async function writeStatusDocs(
     earlyTakeProfitEnabled: config.exit.earlyTakeProfitEnabled,
     earlyTakeProfitPrice: config.exit.earlyTakeProfitPrice,
     earlyTakeProfitMinMinutesLeft: config.exit.earlyTakeProfitMinMinutesLeft,
-    earlyTakeProfitMaxSpotDistancePct: config.exit.earlyTakeProfitMaxSpotDistancePct,
+    earlyTakeProfitMaxSpotDistancePct:
+      config.exit.earlyTakeProfitMaxSpotDistancePct,
     earlyCutLossEnabled: config.exit.earlyCutLossEnabled,
     earlyCutLossPrice: config.exit.earlyCutLossPrice,
     earlyCutLossMinMinutesLeft: config.exit.earlyCutLossMinMinutesLeft,
