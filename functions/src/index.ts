@@ -28,6 +28,30 @@ import { config, applyPaperTradeOverride, applyRiskOverrides } from "./config";
 const log = createLogger("index");
 
 const iterationsPerRun = 5;
+const ET_HOUR_FMT = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+function currentEtHour(nowMs: number): number | null {
+  const parts = ET_HOUR_FMT.formatToParts(new Date(nowMs));
+  const raw = parts.find((p) => p.type === "hour")?.value;
+  const h = raw !== undefined ? Number(raw) : NaN;
+  return Number.isInteger(h) && h >= 0 && h <= 23 ? h : null;
+}
+
+function isEntryHourBlockedNow(nowMs: number): {
+  blocked: boolean;
+  hourEt: number | null;
+} {
+  const hourEt = currentEtHour(nowMs);
+  const toggledHour =
+    hourEt !== null && config.signal.disabledEntryHoursEt.includes(hourEt);
+  const strictHoursActive =
+    toggledHour && config.signal.entryHoursStrictModeEnabled;
+  return { blocked: toggledHour && !strictHoursActive, hourEt };
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -133,6 +157,16 @@ export const commandHandler = onCall(
         return { success: true, message: "Bot paused" };
 
       case "resume":
+        {
+          const nowMs = Date.now();
+          const { blocked, hourEt } = isEntryHourBlockedNow(nowMs);
+          if (blocked) {
+            throw new HttpsError(
+              "failed-precondition",
+              `Cannot resume during restricted ET hour (${hourEt}). Wait until an allowed hour or enable strict entry-hours mode.`,
+            );
+          }
+        }
         state.paused = false;
         // Respect manual resume: ignore losses already settled up to this moment.
         state.lossStreakResumeAfterMs = Date.now();
