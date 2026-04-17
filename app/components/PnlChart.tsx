@@ -34,6 +34,7 @@ function currentUtcDatePrefix(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** Cumulative settled P&L over one day (UTC), for intraday range buttons. */
 function buildTodayPnlSeries(
   trades: RootState["trades"]["trades"],
   isPaper: boolean,
@@ -53,6 +54,33 @@ function buildTodayPnlSeries(
         new Date(a.settledAt!).getTime() - new Date(b.settledAt!).getTime(),
     );
 
+  return cumulativeSeriesFromSettled(settled);
+}
+
+/** Cumulative settled P&L across all time, sorted by settlement (ALL range). */
+function buildAllTimePnlSeries(
+  trades: RootState["trades"]["trades"],
+  isPaper: boolean,
+): DataPoint[] {
+  const settled = trades
+    .filter(
+      (t) =>
+        t.status === "settled" &&
+        t.pnl !== null &&
+        t.settledAt &&
+        (t.paperTrade === undefined || t.paperTrade === isPaper),
+    )
+    .sort(
+      (a, b) =>
+        new Date(a.settledAt!).getTime() - new Date(b.settledAt!).getTime(),
+    );
+
+  return cumulativeSeriesFromSettled(settled);
+}
+
+function cumulativeSeriesFromSettled(
+  settled: NonNullable<RootState["trades"]["trades"][number]>[],
+): DataPoint[] {
   if (settled.length === 0) return [];
 
   const firstIso = settled[0]!.settledAt!;
@@ -157,8 +185,12 @@ export default function PnlChart() {
     typeof status?.paperTradeOverride === "boolean"
       ? status.paperTradeOverride
       : (cfg?.paperTrade ?? true);
-  const fullData = useMemo(
+  const todayData = useMemo(
     () => buildTodayPnlSeries(trades, isPaper),
+    [trades, isPaper],
+  );
+  const allTimeData = useMemo(
+    () => buildAllTimePnlSeries(trades, isPaper),
     [trades, isPaper],
   );
   const allTimeTotal = useMemo(
@@ -170,20 +202,25 @@ export default function PnlChart() {
   const [pointerIdx, setPointerIdx] = useState(-1);
 
   const visibleData = useMemo(() => {
-    if (fullData.length === 0) return fullData;
+    if (selectedRange === "all") {
+      return allTimeData;
+    }
+    if (todayData.length === 0) return todayData;
     const rangeCfg = TIME_RANGES.find((r) => r.key === selectedRange)!;
-    if (rangeCfg.ms == null) return fullData;
     const now = Date.now();
-    return filterDataForWindow(fullData, now - rangeCfg.ms, now);
-  }, [fullData, selectedRange]);
+    return filterDataForWindow(todayData, now - rangeCfg.ms!, now);
+  }, [todayData, allTimeData, selectedRange]);
 
   const onContainerLayout = useCallback((e: LayoutChangeEvent) => {
     setContainerWidth(e.nativeEvent.layout.width);
   }, []);
 
+  const headlineSeries = selectedRange === "all" ? allTimeData : todayData;
   const lastPnl =
-    fullData.length > 0 ? fullData[fullData.length - 1]!.cumulativePnl : 0;
-  const hasAnyData = fullData.length >= 2;
+    headlineSeries.length > 0
+      ? headlineSeries[headlineSeries.length - 1]!.cumulativePnl
+      : 0;
+  const hasAnyData = allTimeData.length >= 2;
   const showEmptyWindow = visibleData.length < 2;
 
   const chartWidth = Math.max(100, containerWidth - Y_AXIS_WIDTH - 20);
@@ -266,7 +303,7 @@ export default function PnlChart() {
     return (
       <View style={styles.container} onLayout={onContainerLayout}>
         <View style={styles.headerRow}>
-          <Text style={styles.title}>P&amp;L TODAY</Text>
+          <Text style={styles.title}>P&amp;L</Text>
           <Text style={[styles.totalValue, { color: LABEL_COLOR }]}>$0.00</Text>
         </View>
         <Text style={styles.subtitle}>
@@ -274,7 +311,7 @@ export default function PnlChart() {
           {allTimeTotal.toFixed(2)}
         </Text>
         <View style={styles.emptyBox}>
-          <Text style={styles.placeholder}>No settlements yet today</Text>
+          <Text style={styles.placeholder}>No settled trades yet</Text>
         </View>
       </View>
     );
@@ -283,7 +320,9 @@ export default function PnlChart() {
   return (
     <View style={styles.container} onLayout={onContainerLayout}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>P&amp;L TODAY</Text>
+        <Text style={styles.title}>
+          {selectedRange === "all" ? "P&amp;L (ALL TIME)" : "P&amp;L TODAY"}
+        </Text>
         <Text
           style={[
             styles.totalValue,
@@ -296,6 +335,7 @@ export default function PnlChart() {
       <Text style={styles.subtitle}>
         All-time settled: {allTimeTotal >= 0 ? "+" : ""}$
         {allTimeTotal.toFixed(2)}
+        {selectedRange === "all" ? " · full history" : ""}
       </Text>
 
       <View style={styles.rangeRow}>
