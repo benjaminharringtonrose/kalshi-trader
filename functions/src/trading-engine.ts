@@ -151,9 +151,7 @@ async function buildPriceHistoryMap(
  * Query Kalshi's settlements API for the real revenue/cost on a settled position.
  * Returns { pnl, revenue, cost } or null if the data isn't available yet.
  */
-async function fetchRealSettlementPnl(
-  ticker: string,
-): Promise<{
+async function fetchRealSettlementPnl(ticker: string): Promise<{
   pnl: number;
   revenueDollars: number;
   costDollars: number;
@@ -203,9 +201,13 @@ function computePositionSettlementPnl(
   pos: OpenPosition,
   result: "yes" | "no",
 ): number {
-  return Math.round(
-    ((result === "yes" ? pos.yesContracts : pos.noContracts) - pos.totalCost) * 100,
-  ) / 100;
+  return (
+    Math.round(
+      ((result === "yes" ? pos.yesContracts : pos.noContracts) -
+        pos.totalCost) *
+        100,
+    ) / 100
+  );
 }
 
 function computeTradeSettlementPnl(
@@ -501,16 +503,13 @@ async function maybePauseForLossStreak(
     amountTriggered,
     shouldPause,
     sampleTickers,
-  } = evaluateLossStreakPause(
-    trades,
-    {
-      nowMs: Date.now(),
-      windowMs,
-      minLosses,
-      maxRollingLossAmount,
-      isPaperMode: config.paperTrade,
-    },
-  );
+  } = evaluateLossStreakPause(trades, {
+    nowMs: Date.now(),
+    windowMs,
+    minLosses,
+    maxRollingLossAmount,
+    isPaperMode: config.paperTrade,
+  });
 
   if (!shouldPause) return;
 
@@ -527,10 +526,14 @@ async function maybePauseForLossStreak(
 
 export async function runTradingCycle(): Promise<void> {
   const state: PersistedState = await loadState();
+
   applyPaperTradeOverride(state.paperTradeOverride);
+
   const riskOverrides = await loadConfigOverrides();
   const riskOverridesByMarket = await loadConfigOverridesByMarket();
+
   applyRiskOverrides(riskOverrides);
+
   const positions = await loadPositions();
   const riskManager = new RiskManager(state, positions);
 
@@ -566,6 +569,7 @@ export async function runTradingCycle(): Promise<void> {
       dropped: allMarkets.length - filtered.length,
     });
   }
+
   if (filtered.length > candidates.length) {
     log.warn("[BUY-PRECHECK-REASON] missing orderbooks before strategy", {
       tradeableAfterFilters: filtered.length,
@@ -586,6 +590,7 @@ export async function runTradingCycle(): Promise<void> {
 
   const scannedMarkets: ScannedMarket[] = [];
   const currentPositions = riskManager.getPositions();
+
   for (const candidate of candidates) {
     const { scanned } = evaluateCandidate(candidate, currentPositions);
     scannedMarkets.push(scanned);
@@ -593,6 +598,7 @@ export async function runTradingCycle(): Promise<void> {
 
   let spotDataMap: Map<string, SpotSnapshot> | undefined;
   const cb = getCoinbaseService();
+
   if (cb) {
     try {
       const prefixes = [
@@ -610,6 +616,7 @@ export async function runTradingCycle(): Promise<void> {
 
   let polymarketMap: Map<string, PolymarketSnapshot> | undefined;
   const pm = getPolymarketService();
+
   if (pm) {
     log.info("Polymarket cross-check (engine): fetching", {
       candidateCount: candidates.length,
@@ -627,11 +634,15 @@ export async function runTradingCycle(): Promise<void> {
   }
 
   const recentTrades = await loadTrades();
+
   riskManager.setDailyRealizedPnlByPrefix(
     dailyRealizedPnlByPrefix(recentTrades),
   );
+
   state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(recentTrades);
+
   const buyDeferrals: BuyDeferralRecord[] = [];
+
   const signals: Signal[] = strategyRegistry.evaluate(
     candidates,
     currentPositions,
@@ -643,6 +654,7 @@ export async function runTradingCycle(): Promise<void> {
     state.scanCount ?? 0,
     buyDeferrals,
   );
+
   const allAlerts: Alert[] = [];
 
   if (buyDeferrals.length > 0) {
@@ -686,6 +698,7 @@ export async function runTradingCycle(): Promise<void> {
   }
 
   const settlementResult = await checkSettlements(riskManager);
+
   allAlerts.push(...settlementResult.alerts);
 
   await maybePauseForLossStreak(riskManager, allAlerts);
@@ -693,6 +706,7 @@ export async function runTradingCycle(): Promise<void> {
   state.scanCount = (state.scanCount ?? 0) + 1;
   state.lastScanAt = new Date().toISOString();
   state.enabledStrategies = strategyRegistry.getEnabledIds();
+
   await syncDailyNetRealizedPnlFromTrades(state);
   await saveState(state);
 
