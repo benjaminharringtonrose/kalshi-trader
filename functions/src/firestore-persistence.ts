@@ -154,7 +154,8 @@ export async function loadConfigOverrides(): Promise<RiskOverrides> {
 export async function saveConfigOverrides(
   overrides: RiskOverrides,
 ): Promise<void> {
-  await botConfigOverridesRef().set(overrides);
+  // Dashboard sends partial global updates; merge to avoid wiping unrelated keys.
+  await botConfigOverridesRef().set(overrides, { merge: true });
 }
 
 export async function loadConfigOverridesByMarket(): Promise<RiskOverridesByMarket> {
