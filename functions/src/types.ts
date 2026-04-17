@@ -201,6 +201,12 @@ export interface PersistedState {
   lastScanAt: string | null;
   startedAt: string;
   paperTradeOverride?: boolean;
+  /**
+   * Manual resume guard for loss-streak auto-pause.
+   * When set, only losses settled strictly after this time are eligible
+   * to trigger a new loss-streak auto-pause.
+   */
+  lossStreakResumeAfterMs?: number;
 }
 
 export interface RiskStatus {

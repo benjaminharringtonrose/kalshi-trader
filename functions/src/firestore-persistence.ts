@@ -44,6 +44,7 @@ const DEFAULT_STATE: PersistedState = {
   scanCount: 0,
   lastScanAt: null,
   startedAt: new Date().toISOString(),
+  lossStreakResumeAfterMs: 0,
 };
 
 // ── Bot State ──

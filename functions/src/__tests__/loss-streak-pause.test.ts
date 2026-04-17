@@ -173,4 +173,32 @@ describe("evaluateLossStreakPause", () => {
     expect(r.amountTriggered).toBe(true);
     expect(r.shouldPause).toBe(true);
   });
+
+  it("ignores losses settled at/before manual resume guard time", () => {
+    const trades: TradeRecord[] = [
+      trade({
+        id: "a",
+        pnl: -30,
+        settledAt: "2026-04-16T12:40:00.000Z",
+        paperTrade: false,
+      }),
+      trade({
+        id: "b",
+        pnl: -25,
+        settledAt: "2026-04-16T12:55:00.000Z",
+        paperTrade: false,
+      }),
+    ];
+    const r = evaluateLossStreakPause(trades, {
+      nowMs,
+      windowMs: 60 * 60_000,
+      minLosses: 1,
+      maxRollingLossAmount: 1,
+      isPaperMode: false,
+      settledAfterMs: Date.parse("2026-04-16T12:55:00.000Z"),
+    });
+    expect(r.lossCount).toBe(0);
+    expect(r.rollingLossAmount).toBe(0);
+    expect(r.shouldPause).toBe(false);
+  });
 });

@@ -134,6 +134,8 @@ export const commandHandler = onCall(
 
       case "resume":
         state.paused = false;
+        // Respect manual resume: ignore losses already settled up to this moment.
+        state.lossStreakResumeAfterMs = Date.now();
         await saveState(state);
         return { success: true, message: "Bot resumed" };
 
@@ -144,6 +146,7 @@ export const commandHandler = onCall(
         state.scanCount = 0;
         state.lastScanAt = null;
         state.lastResetDate = new Date().toISOString().slice(0, 10);
+        state.lossStreakResumeAfterMs = 0;
         await saveState(state);
         await deleteAllTrades();
         await deleteAllPositions();

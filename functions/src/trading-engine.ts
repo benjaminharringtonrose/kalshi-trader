@@ -486,6 +486,7 @@ async function syncDailyNetRealizedPnlFromTrades(
 }
 
 async function maybePauseForLossStreak(
+  state: PersistedState,
   riskManager: RiskManager,
 ): Promise<void> {
   if (!config.risk.lossStreakPauseEnabled || riskManager.isPaused()) return;
@@ -508,6 +509,7 @@ async function maybePauseForLossStreak(
     minLosses,
     maxRollingLossAmount,
     isPaperMode: config.paperTrade,
+    settledAfterMs: state.lossStreakResumeAfterMs,
   });
 
   if (!shouldPause) return;
@@ -702,7 +704,7 @@ export async function runTradingCycle(): Promise<void> {
 
   allAlerts.push(...settlementResult.alerts);
 
-  await maybePauseForLossStreak(riskManager);
+  await maybePauseForLossStreak(state, riskManager);
 
   state.scanCount = (state.scanCount ?? 0) + 1;
   state.lastScanAt = new Date().toISOString();

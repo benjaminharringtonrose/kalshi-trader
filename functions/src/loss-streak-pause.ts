@@ -6,6 +6,11 @@ export type LossStreakEvalOptions = {
   minLosses: number;
   maxRollingLossAmount: number;
   isPaperMode: boolean;
+  /**
+   * Optional manual-resume guard: ignore losses settled at/before this timestamp.
+   * This prevents immediate re-pause from the same historical loss window.
+   */
+  settledAfterMs?: number;
 };
 
 /**
@@ -23,7 +28,14 @@ export function evaluateLossStreakPause(
   shouldPause: boolean;
   sampleTickers: string[];
 } {
-  const { nowMs, windowMs, minLosses, maxRollingLossAmount, isPaperMode } = opts;
+  const {
+    nowMs,
+    windowMs,
+    minLosses,
+    maxRollingLossAmount,
+    isPaperMode,
+    settledAfterMs,
+  } = opts;
   const windowStart = nowMs - windowMs;
 
   const losingInWindow: TradeRecord[] = [];
@@ -37,6 +49,7 @@ export function evaluateLossStreakPause(
 
     const ts = settlementTimeMs(t);
     if (ts === null || ts < windowStart || ts > nowMs) continue;
+    if (settledAfterMs !== undefined && ts <= settledAfterMs) continue;
 
     losingInWindow.push(t);
     rollingLossAmount += Math.abs(t.pnl);
