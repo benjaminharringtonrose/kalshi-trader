@@ -487,7 +487,6 @@ async function syncDailyNetRealizedPnlFromTrades(
 
 async function maybePauseForLossStreak(
   riskManager: RiskManager,
-  allAlerts: Alert[],
 ): Promise<void> {
   if (!config.risk.lossStreakPauseEnabled || riskManager.isPaused()) return;
   const minLosses = config.risk.lossStreakMinLosses;
@@ -516,12 +515,14 @@ async function maybePauseForLossStreak(
   await riskManager.setPaused(true);
   const sample =
     sampleTickers.length > 0 ? ` (${sampleTickers.join(", ")})` : "";
-  allAlerts.push({
+  await addAlerts([
+    {
     id: uuidv4(),
     severity: "critical",
     message: `Loss-streak auto-pause: ${lossCount} losses/$${rollingLossAmount.toFixed(2)} in ${config.risk.lossStreakWindowMinutes} min (need ≥${minLosses} losses or ≥$${maxRollingLossAmount.toFixed(2)} loss; triggered: ${countTriggered ? "count" : ""}${countTriggered && amountTriggered ? "+" : ""}${amountTriggered ? "amount" : ""})${sample}`,
     timestamp: new Date().toISOString(),
-  });
+    },
+  ]);
 }
 
 export async function runTradingCycle(): Promise<void> {
@@ -701,7 +702,7 @@ export async function runTradingCycle(): Promise<void> {
 
   allAlerts.push(...settlementResult.alerts);
 
-  await maybePauseForLossStreak(riskManager, allAlerts);
+  await maybePauseForLossStreak(riskManager);
 
   state.scanCount = (state.scanCount ?? 0) + 1;
   state.lastScanAt = new Date().toISOString();
