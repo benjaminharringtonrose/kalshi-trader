@@ -77,6 +77,8 @@ type Config = {
     lossStreakPauseEnabled: boolean;
     lossStreakMinLosses: number;
     lossStreakWindowMinutes: number;
+    /** Pause bot when rolling losses in window reach this amount (USD). */
+    lossStreakMaxLossAmount: number;
   };
   signal: {
     minEdgePct: number;
@@ -476,6 +478,10 @@ function buildConfig(): Config {
         1,
         optionalNum("LOSS_STREAK_WINDOW_MINUTES", 60),
       ),
+      lossStreakMaxLossAmount: Math.max(
+        0.01,
+        optionalNum("LOSS_STREAK_MAX_LOSS_AMOUNT", 50),
+      ),
     },
 
     signal: {
@@ -639,6 +645,7 @@ export function applyRiskOverrides(overrides: {
   lossStreakPauseEnabled?: boolean;
   lossStreakMinLosses?: number;
   lossStreakWindowMinutes?: number;
+  lossStreakMaxLossAmount?: number;
   minCloseHours?: number;
   shortTermMaxCloseHours?: number;
   shortTermMinCloseMinutes?: number;
@@ -702,6 +709,11 @@ export function applyRiskOverrides(overrides: {
     _config.risk.lossStreakWindowMinutes = Math.max(
       1,
       overrides.lossStreakWindowMinutes,
+    );
+  if (overrides.lossStreakMaxLossAmount !== undefined)
+    _config.risk.lossStreakMaxLossAmount = Math.max(
+      0.01,
+      overrides.lossStreakMaxLossAmount,
     );
   if (overrides.minCloseHours !== undefined)
     _config.signal.minCloseHours = overrides.minCloseHours;

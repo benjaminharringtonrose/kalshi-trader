@@ -27,6 +27,7 @@ export interface RuntimeConfig {
   lossStreakPauseEnabled?: boolean;
   lossStreakMinLosses?: number;
   lossStreakWindowMinutes?: number;
+  lossStreakMaxLossAmount?: number;
   minMinutesAfterOpen: number;
   paperTrade: boolean;
   /** ET clock hours (0-23) where new entries are disabled. */

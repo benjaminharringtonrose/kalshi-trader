@@ -91,6 +91,7 @@ export interface RiskOverrides {
   lossStreakPauseEnabled?: boolean;
   lossStreakMinLosses?: number;
   lossStreakWindowMinutes?: number;
+  lossStreakMaxLossAmount?: number;
   minCloseHours?: number;
   shortTermMaxCloseHours?: number;
   shortTermMinCloseMinutes?: number;

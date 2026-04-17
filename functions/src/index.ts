@@ -227,6 +227,7 @@ export const commandHandler = onCall(
             lossStreakPauseEnabled: _ignoredLossStreakPauseEnabled,
             lossStreakMinLosses: _ignoredLossStreakMinLosses,
             lossStreakWindowMinutes: _ignoredLossStreakWindowMinutes,
+            lossStreakMaxLossAmount: _ignoredLossStreakMaxLossAmount,
             cryptoEventPrefixes: _ignoredCryptoEventPrefixes,
             ...marketOverrides
           } = overrides;

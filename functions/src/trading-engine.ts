@@ -490,15 +490,24 @@ async function maybePauseForLossStreak(
   if (!config.risk.lossStreakPauseEnabled || riskManager.isPaused()) return;
   const minLosses = config.risk.lossStreakMinLosses;
   const windowMs = config.risk.lossStreakWindowMinutes * 60_000;
-  if (minLosses < 1 || windowMs < 60_000) return;
+  const maxRollingLossAmount = config.risk.lossStreakMaxLossAmount;
+  if ((minLosses < 1 && maxRollingLossAmount <= 0) || windowMs < 60_000) return;
 
   const trades = await loadTrades();
-  const { lossCount, shouldPause, sampleTickers } = evaluateLossStreakPause(
+  const {
+    lossCount,
+    rollingLossAmount,
+    countTriggered,
+    amountTriggered,
+    shouldPause,
+    sampleTickers,
+  } = evaluateLossStreakPause(
     trades,
     {
       nowMs: Date.now(),
       windowMs,
       minLosses,
+      maxRollingLossAmount,
       isPaperMode: config.paperTrade,
     },
   );
@@ -511,7 +520,7 @@ async function maybePauseForLossStreak(
   allAlerts.push({
     id: uuidv4(),
     severity: "critical",
-    message: `Loss-streak auto-pause: ${lossCount} losing trades in ${config.risk.lossStreakWindowMinutes} min (need ≥${minLosses})${sample}`,
+    message: `Loss-streak auto-pause: ${lossCount} losses/$${rollingLossAmount.toFixed(2)} in ${config.risk.lossStreakWindowMinutes} min (need ≥${minLosses} losses or ≥$${maxRollingLossAmount.toFixed(2)} loss; triggered: ${countTriggered ? "count" : ""}${countTriggered && amountTriggered ? "+" : ""}${amountTriggered ? "amount" : ""})${sample}`,
     timestamp: new Date().toISOString(),
   });
 }
@@ -751,6 +760,7 @@ async function writeStatusDocs(
     lossStreakPauseEnabled: config.risk.lossStreakPauseEnabled,
     lossStreakMinLosses: config.risk.lossStreakMinLosses,
     lossStreakWindowMinutes: config.risk.lossStreakWindowMinutes,
+    lossStreakMaxLossAmount: config.risk.lossStreakMaxLossAmount,
     paperTrade: config.paperTrade,
     minStrikeDistancePct: config.momentum.minStrikeDistancePct,
     autoStrikeDistance: config.momentum.autoStrikeDistance,

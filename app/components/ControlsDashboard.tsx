@@ -62,7 +62,8 @@ interface ControlDef {
     | "positionSizingSpreadRef"
     | "entryHoursStrictMinStrikeDistancePct"
     | "lossStreakMinLosses"
-    | "lossStreakWindowMinutes";
+    | "lossStreakWindowMinutes"
+    | "lossStreakMaxLossAmount";
   label: string;
   sublabel?: string;
   min: number;
@@ -123,6 +124,15 @@ const RISK_CONTROLS: ControlDef[] = [
     step: 5,
     prefix: "",
     suffix: " min",
+  },
+  {
+    key: "lossStreakMaxLossAmount",
+    label: "Max rolling loss",
+    sublabel: "Pause when cumulative losses in the window reach this amount.",
+    min: 5,
+    max: 1000,
+    step: 5,
+    prefix: "$",
   },
   {
     key: "minCloseHours",
@@ -891,6 +901,7 @@ export default function ControlsDashboard() {
     lossStreakPauseEnabled: false,
     lossStreakMinLosses: 3,
     lossStreakWindowMinutes: 60,
+    lossStreakMaxLossAmount: 50,
   });
 
   const [userEdited, setUserEdited] = useState(false);
@@ -976,6 +987,7 @@ export default function ControlsDashboard() {
         lossStreakPauseEnabled: scopedCfg.lossStreakPauseEnabled ?? false,
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
+        lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
       });
     }
   }, [scopedCfg, userEdited]);
@@ -1048,6 +1060,7 @@ export default function ControlsDashboard() {
         lossStreakPauseEnabled: scopedCfg.lossStreakPauseEnabled ?? false,
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
+        lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
       }
     : local;
 
@@ -1101,7 +1114,8 @@ export default function ControlsDashboard() {
     isGlobalScope &&
     (local.lossStreakPauseEnabled !== savedValues.lossStreakPauseEnabled ||
       local.lossStreakMinLosses !== savedValues.lossStreakMinLosses ||
-      local.lossStreakWindowMinutes !== savedValues.lossStreakWindowMinutes);
+      local.lossStreakWindowMinutes !== savedValues.lossStreakWindowMinutes ||
+      local.lossStreakMaxLossAmount !== savedValues.lossStreakMaxLossAmount);
 
   const hasChanges =
     local.maxPositionSize !== savedValues.maxPositionSize ||
@@ -1172,6 +1186,7 @@ export default function ControlsDashboard() {
               lossStreakPauseEnabled: _globalOnlyLossStreakPause,
               lossStreakMinLosses: _globalOnlyLossStreakMin,
               lossStreakWindowMinutes: _globalOnlyLossStreakWin,
+              lossStreakMaxLossAmount: _globalOnlyLossStreakMaxLossAmount,
               cryptoEventPrefixes: _globalOnlyScanMarkets,
               ...rest
             } = local;
@@ -1277,6 +1292,7 @@ export default function ControlsDashboard() {
         lossStreakPauseEnabled: scopedCfg.lossStreakPauseEnabled ?? false,
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
+        lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
       });
     }
     setUserEdited(false);
@@ -1458,24 +1474,26 @@ export default function ControlsDashboard() {
                       </Pressable>
                     </View>
                   </View>
-                  {(["lossStreakMinLosses", "lossStreakWindowMinutes"] as const).map(
-                    (key) => {
-                      const def = RISK_CONTROL_MAP.get(key);
-                      if (!def) return null;
-                      return (
-                        <ControlRow
-                          key={def.key}
-                          def={def}
-                          value={local[def.key]}
-                          savedValue={savedValues[def.key]}
-                          onChange={update(def.key)}
-                          disabled={
-                            locked || !local.lossStreakPauseEnabled
-                          }
-                        />
-                      );
-                    },
-                  )}
+                  {(
+                    [
+                      "lossStreakMinLosses",
+                      "lossStreakWindowMinutes",
+                      "lossStreakMaxLossAmount",
+                    ] as const
+                  ).map((key) => {
+                    const def = RISK_CONTROL_MAP.get(key);
+                    if (!def) return null;
+                    return (
+                      <ControlRow
+                        key={def.key}
+                        def={def}
+                        value={local[def.key]}
+                        savedValue={savedValues[def.key]}
+                        onChange={update(def.key)}
+                        disabled={locked || !local.lossStreakPauseEnabled}
+                      />
+                    );
+                  })}
                 </>
               )}
             </View>

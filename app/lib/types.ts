@@ -32,6 +32,7 @@ export interface RuntimeConfig {
   lossStreakPauseEnabled?: boolean;
   lossStreakMinLosses?: number;
   lossStreakWindowMinutes?: number;
+  lossStreakMaxLossAmount?: number;
   paperTrade: boolean;
   minStrikeDistancePct: number;
   autoStrikeDistance?: boolean;
