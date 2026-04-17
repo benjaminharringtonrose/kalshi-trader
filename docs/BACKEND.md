@@ -246,6 +246,9 @@ are defined in `src/config.ts`.
 | `MAX_OPEN_POSITIONS`  | `7`     | Max concurrent open positions      |
 | `DAILY_LOSS_LIMIT`    | `10000` | Daily realized loss limit ($)      |
 | `TOTAL_CAPITAL_LIMIT` | `10000` | Total capital deployment limit ($) |
+| `LOSS_STREAK_PAUSE_ENABLED` | `false` | When true, pause the bot if enough settled losing trades occur within a rolling window |
+| `LOSS_STREAK_MIN_LOSSES` | `3` | Minimum count of settled trades with negative P&amp;L in the window to trigger pause |
+| `LOSS_STREAK_WINDOW_MINUTES` | `60` | Rolling window length (minutes) for loss-streak counting |
 
 ### Paper Trading
 

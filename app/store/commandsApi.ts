@@ -18,6 +18,9 @@ interface CommandPayload {
     maxOpenPositions?: number;
     dailyLossLimit?: number;
     totalCapitalLimit?: number;
+    lossStreakPauseEnabled?: boolean;
+    lossStreakMinLosses?: number;
+    lossStreakWindowMinutes?: number;
     minCloseHours?: number;
     shortTermMaxCloseHours?: number;
     shortTermMinCloseMinutes?: number;

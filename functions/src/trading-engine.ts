@@ -48,6 +48,7 @@ import { recordActivity, riskContext } from "./activity-log";
 import { createLogger } from "./logger";
 import { sumSettledPnlForUtcDay } from "./pnl-utils";
 import { formatTickerShort } from "./ticker-display";
+import { evaluateLossStreakPause } from "./loss-streak-pause";
 
 const log = createLogger("trading-engine");
 
@@ -482,6 +483,39 @@ async function syncDailyNetRealizedPnlFromTrades(
   state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(trades);
 }
 
+async function maybePauseForLossStreak(
+  riskManager: RiskManager,
+  allAlerts: Alert[],
+): Promise<void> {
+  if (!config.risk.lossStreakPauseEnabled || riskManager.isPaused()) return;
+  const minLosses = config.risk.lossStreakMinLosses;
+  const windowMs = config.risk.lossStreakWindowMinutes * 60_000;
+  if (minLosses < 1 || windowMs < 60_000) return;
+
+  const trades = await loadTrades();
+  const { lossCount, shouldPause, sampleTickers } = evaluateLossStreakPause(
+    trades,
+    {
+      nowMs: Date.now(),
+      windowMs,
+      minLosses,
+      isPaperMode: config.paperTrade,
+    },
+  );
+
+  if (!shouldPause) return;
+
+  await riskManager.setPaused(true);
+  const sample =
+    sampleTickers.length > 0 ? ` (${sampleTickers.join(", ")})` : "";
+  allAlerts.push({
+    id: uuidv4(),
+    severity: "critical",
+    message: `Loss-streak auto-pause: ${lossCount} losing trades in ${config.risk.lossStreakWindowMinutes} min (need ≥${minLosses})${sample}`,
+    timestamp: new Date().toISOString(),
+  });
+}
+
 export async function runTradingCycle(): Promise<void> {
   const state: PersistedState = await loadState();
   applyPaperTradeOverride(state.paperTradeOverride);
@@ -645,6 +679,8 @@ export async function runTradingCycle(): Promise<void> {
   const settlementResult = await checkSettlements(riskManager);
   allAlerts.push(...settlementResult.alerts);
 
+  await maybePauseForLossStreak(riskManager, allAlerts);
+
   state.scanCount = (state.scanCount ?? 0) + 1;
   state.lastScanAt = new Date().toISOString();
   state.enabledStrategies = strategyRegistry.getEnabledIds();
@@ -712,6 +748,9 @@ async function writeStatusDocs(
     maxOpenPositions: config.risk.maxOpenPositions,
     dailyLossLimit: config.risk.dailyLossLimit,
     totalCapitalLimit: config.risk.totalCapitalLimit,
+    lossStreakPauseEnabled: config.risk.lossStreakPauseEnabled,
+    lossStreakMinLosses: config.risk.lossStreakMinLosses,
+    lossStreakWindowMinutes: config.risk.lossStreakWindowMinutes,
     paperTrade: config.paperTrade,
     minStrikeDistancePct: config.momentum.minStrikeDistancePct,
     autoStrikeDistance: config.momentum.autoStrikeDistance,

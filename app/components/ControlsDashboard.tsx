@@ -60,7 +60,9 @@ interface ControlDef {
     | "highEdgeDeferThinHistoryExtraSnapshots"
     | "positionSizingTrendWeight"
     | "positionSizingSpreadRef"
-    | "entryHoursStrictMinStrikeDistancePct";
+    | "entryHoursStrictMinStrikeDistancePct"
+    | "lossStreakMinLosses"
+    | "lossStreakWindowMinutes";
   label: string;
   sublabel?: string;
   min: number;
@@ -103,6 +105,24 @@ const RISK_CONTROLS: ControlDef[] = [
     max: 5000,
     step: 25,
     prefix: "$",
+  },
+  {
+    key: "lossStreakMinLosses",
+    label: "Min losing trades",
+    sublabel: "Pause when this many settled losses occur inside the window.",
+    min: 1,
+    max: 20,
+    step: 1,
+    prefix: "",
+  },
+  {
+    key: "lossStreakWindowMinutes",
+    label: "Rolling window",
+    min: 5,
+    max: 1440,
+    step: 5,
+    prefix: "",
+    suffix: " min",
   },
   {
     key: "minCloseHours",
@@ -733,6 +753,7 @@ function ControlRow({
 
 type SectionKey =
   | "cashLimits"
+  | "lossStreak"
   | "positionLimits"
   | "timeWindows"
   | "disabledHours"
@@ -801,6 +822,7 @@ export default function ControlsDashboard() {
   const [sectionsOpen, setSectionsOpen] = useState<Record<SectionKey, boolean>>(
     {
       cashLimits: false,
+      lossStreak: false,
       positionLimits: false,
       timeWindows: false,
       disabledHours: false,
@@ -866,6 +888,9 @@ export default function ControlsDashboard() {
     positionSizingMode: "edge" as "edge" | "trend_spread",
     positionSizingTrendWeight: 0.5,
     positionSizingSpreadRef: 0.15,
+    lossStreakPauseEnabled: false,
+    lossStreakMinLosses: 3,
+    lossStreakWindowMinutes: 60,
   });
 
   const [userEdited, setUserEdited] = useState(false);
@@ -948,6 +973,9 @@ export default function ControlsDashboard() {
         positionSizingMode: scopedCfg.positionSizingMode ?? "edge",
         positionSizingTrendWeight: scopedCfg.positionSizingTrendWeight ?? 0.5,
         positionSizingSpreadRef: scopedCfg.positionSizingSpreadRef ?? 0.15,
+        lossStreakPauseEnabled: scopedCfg.lossStreakPauseEnabled ?? false,
+        lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
+        lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
       });
     }
   }, [scopedCfg, userEdited]);
@@ -1017,6 +1045,9 @@ export default function ControlsDashboard() {
         positionSizingMode: scopedCfg.positionSizingMode ?? "edge",
         positionSizingTrendWeight: scopedCfg.positionSizingTrendWeight ?? 0.5,
         positionSizingSpreadRef: scopedCfg.positionSizingSpreadRef ?? 0.15,
+        lossStreakPauseEnabled: scopedCfg.lossStreakPauseEnabled ?? false,
+        lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
+        lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
       }
     : local;
 
@@ -1066,6 +1097,12 @@ export default function ControlsDashboard() {
     savedValues.cryptoEventPrefixes,
   );
 
+  const lossStreakDirty =
+    isGlobalScope &&
+    (local.lossStreakPauseEnabled !== savedValues.lossStreakPauseEnabled ||
+      local.lossStreakMinLosses !== savedValues.lossStreakMinLosses ||
+      local.lossStreakWindowMinutes !== savedValues.lossStreakWindowMinutes);
+
   const hasChanges =
     local.maxPositionSize !== savedValues.maxPositionSize ||
     (isGlobalScope && local.maxOpenPositions !== savedValues.maxOpenPositions) ||
@@ -1111,7 +1148,8 @@ export default function ControlsDashboard() {
     local.exitMonitorEnabled !== savedValues.exitMonitorEnabled ||
     local.stopLossPct !== savedValues.stopLossPct ||
     local.stopLossSpotProximityPct !== savedValues.stopLossSpotProximityPct ||
-    (isGlobalScope && scanMarketsDirty);
+    (isGlobalScope && scanMarketsDirty) ||
+    lossStreakDirty;
 
   const handleSave = async () => {
     const payloadBase =
@@ -1131,6 +1169,9 @@ export default function ControlsDashboard() {
               entryHoursStrictMinStrikeDistancePct:
                 _globalOnlyEntryHoursStrictMinStrikeDistancePct,
               totalCapitalLimit: _globalOnlyTotalCapitalLimit,
+              lossStreakPauseEnabled: _globalOnlyLossStreakPause,
+              lossStreakMinLosses: _globalOnlyLossStreakMin,
+              lossStreakWindowMinutes: _globalOnlyLossStreakWin,
               cryptoEventPrefixes: _globalOnlyScanMarkets,
               ...rest
             } = local;
@@ -1233,6 +1274,9 @@ export default function ControlsDashboard() {
         positionSizingMode: scopedCfg.positionSizingMode ?? "edge",
         positionSizingTrendWeight: scopedCfg.positionSizingTrendWeight ?? 0.5,
         positionSizingSpreadRef: scopedCfg.positionSizingSpreadRef ?? 0.15,
+        lossStreakPauseEnabled: scopedCfg.lossStreakPauseEnabled ?? false,
+        lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
+        lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
       });
     }
     setUserEdited(false);
@@ -1348,6 +1392,94 @@ export default function ControlsDashboard() {
                 );
               })}
           </View>
+
+          {isGlobalScope && (
+            <View style={styles.groupCard}>
+              <View style={styles.scanMarketsFoldRow}>
+                <View style={styles.scanMarketsFoldTitle}>
+                  <SectionFoldHeader
+                    title="LOSS-STREAK AUTO-PAUSE"
+                    expanded={sectionsOpen.lossStreak}
+                    onToggle={() => toggleSection("lossStreak")}
+                  />
+                </View>
+                {sectionsOpen.lossStreak && lossStreakDirty && (
+                  <View style={styles.dirtyDot} />
+                )}
+              </View>
+              {sectionsOpen.lossStreak && (
+                <>
+                  <Text style={styles.scanMarketsHint}>
+                    Pauses the bot when enough settled trades with negative P&amp;L
+                    occur within a rolling time window (same mode as paper/live).
+                  </Text>
+                  <View style={styles.sectionToggleRow}>
+                    <View style={styles.sectionTitleWithBadge}>
+                      <View style={styles.toggleTitleCol}>
+                        <Text style={styles.sectionHeaderInline}>
+                          Enable loss-streak auto-pause
+                        </Text>
+                        <Text style={styles.toggleRowSublabel}>
+                          Uses each trade&apos;s settled time; counts losses in the
+                          last window minutes.
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.sectionToggleRight}>
+                      {local.lossStreakPauseEnabled !==
+                        savedValues.lossStreakPauseEnabled && (
+                        <View style={styles.dirtyDot} />
+                      )}
+                      <Pressable
+                        style={[
+                          styles.toggleTrack,
+                          styles.toggleTrackSmall,
+                          local.lossStreakPauseEnabled && styles.toggleTrackOn,
+                          locked && { opacity: 0.45 },
+                        ]}
+                        onPress={() => {
+                          if (locked) return;
+                          setUserEdited(true);
+                          setLocal((prev) => ({
+                            ...prev,
+                            lossStreakPauseEnabled: !prev.lossStreakPauseEnabled,
+                          }));
+                        }}
+                        disabled={locked}
+                      >
+                        <View
+                          style={[
+                            styles.toggleThumb,
+                            styles.toggleThumbSmall,
+                            local.lossStreakPauseEnabled &&
+                              styles.toggleThumbSmallOn,
+                          ]}
+                        />
+                      </Pressable>
+                    </View>
+                  </View>
+                  {(["lossStreakMinLosses", "lossStreakWindowMinutes"] as const).map(
+                    (key) => {
+                      const def = RISK_CONTROL_MAP.get(key);
+                      if (!def) return null;
+                      return (
+                        <ControlRow
+                          key={def.key}
+                          def={def}
+                          value={local[def.key]}
+                          savedValue={savedValues[def.key]}
+                          onChange={update(def.key)}
+                          disabled={
+                            locked || !local.lossStreakPauseEnabled
+                          }
+                        />
+                      );
+                    },
+                  )}
+                </>
+              )}
+            </View>
+          )}
 
           {isGlobalScope && (
             <View style={styles.groupCard}>

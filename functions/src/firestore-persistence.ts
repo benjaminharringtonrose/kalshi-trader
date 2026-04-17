@@ -87,6 +87,10 @@ export interface RiskOverrides {
   maxOpenPositions?: number;
   dailyLossLimit?: number;
   totalCapitalLimit?: number;
+  /** Pause when this many losing settled trades occur within the window (global). */
+  lossStreakPauseEnabled?: boolean;
+  lossStreakMinLosses?: number;
+  lossStreakWindowMinutes?: number;
   minCloseHours?: number;
   shortTermMaxCloseHours?: number;
   shortTermMinCloseMinutes?: number;

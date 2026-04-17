@@ -73,6 +73,10 @@ type Config = {
     maxOpenPositions: number;
     dailyLossLimit: number;
     totalCapitalLimit: number;
+    /** Pause bot when enough losing settled trades occur within a rolling window. */
+    lossStreakPauseEnabled: boolean;
+    lossStreakMinLosses: number;
+    lossStreakWindowMinutes: number;
   };
   signal: {
     minEdgePct: number;
@@ -466,6 +470,12 @@ function buildConfig(): Config {
       maxOpenPositions: optionalNum("MAX_OPEN_POSITIONS", 7),
       dailyLossLimit: optionalNum("DAILY_LOSS_LIMIT", 500),
       totalCapitalLimit: optionalNum("TOTAL_CAPITAL_LIMIT", 250),
+      lossStreakPauseEnabled: optionalBool("LOSS_STREAK_PAUSE_ENABLED", false),
+      lossStreakMinLosses: Math.max(1, optionalNum("LOSS_STREAK_MIN_LOSSES", 3)),
+      lossStreakWindowMinutes: Math.max(
+        1,
+        optionalNum("LOSS_STREAK_WINDOW_MINUTES", 60),
+      ),
     },
 
     signal: {
@@ -626,6 +636,9 @@ export function applyRiskOverrides(overrides: {
   maxOpenPositions?: number;
   dailyLossLimit?: number;
   totalCapitalLimit?: number;
+  lossStreakPauseEnabled?: boolean;
+  lossStreakMinLosses?: number;
+  lossStreakWindowMinutes?: number;
   minCloseHours?: number;
   shortTermMaxCloseHours?: number;
   shortTermMinCloseMinutes?: number;
@@ -681,6 +694,15 @@ export function applyRiskOverrides(overrides: {
     _config.risk.dailyLossLimit = overrides.dailyLossLimit;
   if (overrides.totalCapitalLimit !== undefined)
     _config.risk.totalCapitalLimit = overrides.totalCapitalLimit;
+  if (overrides.lossStreakPauseEnabled !== undefined)
+    _config.risk.lossStreakPauseEnabled = overrides.lossStreakPauseEnabled;
+  if (overrides.lossStreakMinLosses !== undefined)
+    _config.risk.lossStreakMinLosses = Math.max(1, overrides.lossStreakMinLosses);
+  if (overrides.lossStreakWindowMinutes !== undefined)
+    _config.risk.lossStreakWindowMinutes = Math.max(
+      1,
+      overrides.lossStreakWindowMinutes,
+    );
   if (overrides.minCloseHours !== undefined)
     _config.signal.minCloseHours = overrides.minCloseHours;
   if (overrides.shortTermMaxCloseHours !== undefined)

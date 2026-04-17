@@ -28,6 +28,10 @@ export interface RuntimeConfig {
   maxOpenPositions: number;
   dailyLossLimit: number;
   totalCapitalLimit: number;
+  /** Pause after N losing settled trades within a rolling window (global). */
+  lossStreakPauseEnabled?: boolean;
+  lossStreakMinLosses?: number;
+  lossStreakWindowMinutes?: number;
   paperTrade: boolean;
   minStrikeDistancePct: number;
   autoStrikeDistance?: boolean;

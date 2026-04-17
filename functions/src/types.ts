@@ -23,6 +23,10 @@ export interface RuntimeConfig {
   maxOpenPositions: number;
   dailyLossLimit: number;
   totalCapitalLimit: number;
+  /** Rolling loss-streak auto-pause (global). */
+  lossStreakPauseEnabled?: boolean;
+  lossStreakMinLosses?: number;
+  lossStreakWindowMinutes?: number;
   minMinutesAfterOpen: number;
   paperTrade: boolean;
   /** ET clock hours (0-23) where new entries are disabled. */
