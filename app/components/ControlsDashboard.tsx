@@ -1,4 +1,10 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo,
+} from "react";
 import {
   View,
   Text,
@@ -9,6 +15,7 @@ import {
   LayoutChangeEvent,
   ActivityIndicator,
   Platform,
+  useWindowDimensions,
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSelector } from "react-redux";
@@ -301,7 +308,10 @@ function normalizeEntryHoursEt(hours: number[] | undefined): number[] {
     .sort((a, b) => a - b);
 }
 
-function entryHoursEqual(a: number[] | undefined, b: number[] | undefined): boolean {
+function entryHoursEqual(
+  a: number[] | undefined,
+  b: number[] | undefined,
+): boolean {
   const na = normalizeEntryHoursEt(a);
   const nb = normalizeEntryHoursEt(b);
   if (na.length !== nb.length) return false;
@@ -785,15 +795,16 @@ type DashboardScope =
   | "KXDOGE"
   | "KXBNB";
 
-const DASHBOARD_SCOPE_OPTIONS: Array<{ scope: DashboardScope; label: string }> = [
-  { scope: "global", label: "GLOBAL" },
-  { scope: "KXBTC", label: "BTC" },
-  { scope: "KXETH", label: "ETH" },
-  { scope: "KXSOL", label: "SOL" },
-  { scope: "KXXRP", label: "XRP" },
-  { scope: "KXDOGE", label: "DOGE" },
-  { scope: "KXBNB", label: "BNB" },
-];
+const DASHBOARD_SCOPE_OPTIONS: Array<{ scope: DashboardScope; label: string }> =
+  [
+    { scope: "global", label: "GLOBAL" },
+    { scope: "KXBTC", label: "BTC" },
+    { scope: "KXETH", label: "ETH" },
+    { scope: "KXSOL", label: "SOL" },
+    { scope: "KXXRP", label: "XRP" },
+    { scope: "KXDOGE", label: "DOGE" },
+    { scope: "KXBNB", label: "BNB" },
+  ];
 
 function SectionFoldHeader({
   title,
@@ -823,6 +834,8 @@ function SectionFoldHeader({
 }
 
 export default function ControlsDashboard() {
+  const { width: viewportWidth } = useWindowDimensions();
+  const useMobileHeaderLayout = viewportWidth <= 430;
   const cfg = useSelector((s: RootState) => s.bot.config);
   const [sendCommand, { isLoading }] = useSendCommandMutation();
   const [editingScope, setEditingScope] = useState<DashboardScope>("global");
@@ -1037,8 +1050,7 @@ export default function ControlsDashboard() {
           scopedCfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
         earlyCutLossEnabled: scopedCfg.earlyCutLossEnabled ?? false,
         earlyCutLossPrice: scopedCfg.earlyCutLossPrice ?? 0.05,
-        earlyCutLossMinMinutesLeft:
-          scopedCfg.earlyCutLossMinMinutesLeft ?? 8,
+        earlyCutLossMinMinutesLeft: scopedCfg.earlyCutLossMinMinutesLeft ?? 8,
         exitMonitorEnabled: scopedCfg.exitMonitorEnabled ?? true,
         stopLossPct: scopedCfg.stopLossPct ?? 18,
         stopLossSpotProximityPct: scopedCfg.stopLossSpotProximityPct ?? 0.5,
@@ -1097,9 +1109,7 @@ export default function ControlsDashboard() {
 
   const positionSizingSectionDirty =
     local.positionSizingMode !== savedValues.positionSizingMode ||
-    POSITION_SIZING_SLIDER_KEYS.some(
-      (k) => local[k] !== savedValues[k],
-    );
+    POSITION_SIZING_SLIDER_KEYS.some((k) => local[k] !== savedValues[k]);
 
   const topUpSectionDirty =
     local.topUpEnabled !== savedValues.topUpEnabled ||
@@ -1119,14 +1129,16 @@ export default function ControlsDashboard() {
 
   const hasChanges =
     local.maxPositionSize !== savedValues.maxPositionSize ||
-    (isGlobalScope && local.maxOpenPositions !== savedValues.maxOpenPositions) ||
+    (isGlobalScope &&
+      local.maxOpenPositions !== savedValues.maxOpenPositions) ||
     local.dailyLossLimit !== savedValues.dailyLossLimit ||
     (isGlobalScope &&
       local.totalCapitalLimit !== savedValues.totalCapitalLimit) ||
     (isGlobalScope &&
       (local.minCloseHours !== savedValues.minCloseHours ||
         local.shortTermMaxCloseHours !== savedValues.shortTermMaxCloseHours ||
-        local.shortTermMinCloseMinutes !== savedValues.shortTermMinCloseMinutes ||
+        local.shortTermMinCloseMinutes !==
+          savedValues.shortTermMinCloseMinutes ||
         local.minMinutesAfterOpen !== savedValues.minMinutesAfterOpen ||
         local.minMinutesBeforeClose !== savedValues.minMinutesBeforeClose ||
         local.maxMinutesToClose !== savedValues.maxMinutesToClose ||
@@ -1179,7 +1191,8 @@ export default function ControlsDashboard() {
               minMinutesBeforeClose: _globalOnlyMinMinutesBeforeClose,
               maxMinutesToClose: _globalOnlyMaxMinutesToClose,
               disabledEntryHoursEt: _globalOnlyDisabledEntryHoursEt,
-              entryHoursStrictModeEnabled: _globalOnlyEntryHoursStrictModeEnabled,
+              entryHoursStrictModeEnabled:
+                _globalOnlyEntryHoursStrictModeEnabled,
               entryHoursStrictMinStrikeDistancePct:
                 _globalOnlyEntryHoursStrictMinStrikeDistancePct,
               totalCapitalLimit: _globalOnlyTotalCapitalLimit,
@@ -1269,8 +1282,7 @@ export default function ControlsDashboard() {
           scopedCfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
         earlyCutLossEnabled: scopedCfg.earlyCutLossEnabled ?? false,
         earlyCutLossPrice: scopedCfg.earlyCutLossPrice ?? 0.05,
-        earlyCutLossMinMinutesLeft:
-          scopedCfg.earlyCutLossMinMinutesLeft ?? 8,
+        earlyCutLossMinMinutesLeft: scopedCfg.earlyCutLossMinMinutesLeft ?? 8,
         exitMonitorEnabled: scopedCfg.exitMonitorEnabled ?? true,
         stopLossPct: scopedCfg.stopLossPct ?? 18,
         stopLossSpotProximityPct: scopedCfg.stopLossSpotProximityPct ?? 0.5,
@@ -1303,10 +1315,37 @@ export default function ControlsDashboard() {
     setUserEdited(true);
     setLocal((prev) => ({ ...prev, [key]: v }));
   };
+  const scopeChips = DASHBOARD_SCOPE_OPTIONS.map((opt) => {
+    const selected = editingScope === opt.scope;
+    return (
+      <Pressable
+        key={opt.scope}
+        style={[styles.scopeChip, selected && styles.scopeChipSelected]}
+        onPress={() => {
+          setEditingScope(opt.scope);
+          setUserEdited(false);
+        }}
+      >
+        <Text
+          style={[
+            styles.scopeChipLabel,
+            selected && styles.scopeChipLabelSelected,
+          ]}
+        >
+          {opt.label}
+        </Text>
+      </Pressable>
+    );
+  });
 
   return (
     <View style={styles.container}>
-      <View style={styles.titleRow}>
+      <View
+        style={[
+          styles.titleRow,
+          useMobileHeaderLayout && styles.titleRowMobile,
+        ]}
+      >
         <Pressable
           style={[
             styles.sectionFoldHeader,
@@ -1322,38 +1361,13 @@ export default function ControlsDashboard() {
           />
           <Text style={styles.sectionFoldTitle}>CONTROLS</Text>
         </Pressable>
-        <View style={styles.titleActions}>
-          {!locked && (
-            <View style={styles.scopeRow}>
-              {DASHBOARD_SCOPE_OPTIONS.map((opt) => {
-                const selected = editingScope === opt.scope;
-                return (
-                  <Pressable
-                    key={opt.scope}
-                    style={[
-                      styles.scopeChip,
-                      selected && styles.scopeChipSelected,
-                    ]}
-                    onPress={() => {
-                      setEditingScope(opt.scope);
-                      setUserEdited(false);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.scopeChipLabel,
-                        selected && styles.scopeChipLabelSelected,
-                      ]}
-                    >
-                      {opt.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
+        {useMobileHeaderLayout ? (
           <Pressable
-            style={[styles.lockBtn, !locked && styles.lockBtnUnlocked]}
+            style={[
+              styles.lockBtn,
+              !locked && styles.lockBtnUnlocked,
+              useMobileHeaderLayout && styles.lockBtnMobile,
+            ]}
             onPress={() => {
               if (!locked && hasChanges) {
                 handleRevert();
@@ -1372,8 +1386,37 @@ export default function ControlsDashboard() {
               {locked ? "Locked" : "Unlocked"}
             </Text>
           </Pressable>
-        </View>
+        ) : (
+          <View style={styles.titleActions}>
+            {!locked && <View style={styles.scopeRow}>{scopeChips}</View>}
+            <Pressable
+              style={[styles.lockBtn, !locked && styles.lockBtnUnlocked]}
+              onPress={() => {
+                if (!locked && hasChanges) {
+                  handleRevert();
+                }
+                setLocked((v) => !v);
+              }}
+            >
+              <Ionicons
+                name={locked ? "lock-closed" : "lock-open"}
+                size={12}
+                color={locked ? "#6b7280" : "#f59e0b"}
+              />
+              <Text
+                style={[styles.lockLabel, !locked && styles.lockLabelUnlocked]}
+              >
+                {locked ? "Locked" : "Unlocked"}
+              </Text>
+            </Pressable>
+          </View>
+        )}
       </View>
+      {useMobileHeaderLayout && !locked && (
+        <View style={[styles.scopeRow, styles.scopeRowMobileBelow]}>
+          {scopeChips}
+        </View>
+      )}
 
       {!collapsed && (
         <>
@@ -1426,8 +1469,9 @@ export default function ControlsDashboard() {
               {sectionsOpen.lossStreak && (
                 <>
                   <Text style={styles.scanMarketsHint}>
-                    Pauses the bot when enough settled trades with negative P&amp;L
-                    occur within a rolling time window (same mode as paper/live).
+                    Pauses the bot when enough settled trades with negative
+                    P&amp;L occur within a rolling time window (same mode as
+                    paper/live).
                   </Text>
                   <View style={styles.sectionToggleRow}>
                     <View style={styles.sectionTitleWithBadge}>
@@ -1436,8 +1480,8 @@ export default function ControlsDashboard() {
                           Enable loss-streak auto-pause
                         </Text>
                         <Text style={styles.toggleRowSublabel}>
-                          Uses each trade&apos;s settled time; counts losses in the
-                          last window minutes.
+                          Uses each trade&apos;s settled time; counts losses in
+                          the last window minutes.
                         </Text>
                       </View>
                     </View>
@@ -1458,7 +1502,8 @@ export default function ControlsDashboard() {
                           setUserEdited(true);
                           setLocal((prev) => ({
                             ...prev,
-                            lossStreakPauseEnabled: !prev.lossStreakPauseEnabled,
+                            lossStreakPauseEnabled:
+                              !prev.lossStreakPauseEnabled,
                           }));
                         }}
                         disabled={locked}
@@ -1575,8 +1620,8 @@ export default function ControlsDashboard() {
                 </View>
                 {sectionsOpen.disabledHours &&
                   (disabledHoursDirty || strictHoursConfigDirty) && (
-                  <View style={styles.dirtyDot} />
-                )}
+                    <View style={styles.dirtyDot} />
+                  )}
               </View>
               {sectionsOpen.disabledHours && (
                 <>
@@ -1641,7 +1686,9 @@ export default function ControlsDashboard() {
                       <ControlRow
                         def={def}
                         value={local.entryHoursStrictMinStrikeDistancePct}
-                        savedValue={savedValues.entryHoursStrictMinStrikeDistancePct}
+                        savedValue={
+                          savedValues.entryHoursStrictMinStrikeDistancePct
+                        }
                         onChange={update(def.key)}
                         disabled={locked || !local.entryHoursStrictModeEnabled}
                       />
@@ -1650,7 +1697,8 @@ export default function ControlsDashboard() {
                   <View style={styles.scopeRow}>
                     {ET_HOUR_OPTIONS.map((h) => {
                       const selected = local.disabledEntryHoursEt.includes(h);
-                      const saved = savedValues.disabledEntryHoursEt.includes(h);
+                      const saved =
+                        savedValues.disabledEntryHoursEt.includes(h);
                       return (
                         <Pressable
                           key={`et-hour-${h}`}
@@ -1665,11 +1713,14 @@ export default function ControlsDashboard() {
                             setLocal((prev) => {
                               const has = prev.disabledEntryHoursEt.includes(h);
                               const next = has
-                                ? prev.disabledEntryHoursEt.filter((x) => x !== h)
+                                ? prev.disabledEntryHoursEt.filter(
+                                    (x) => x !== h,
+                                  )
                                 : [...prev.disabledEntryHoursEt, h];
                               return {
                                 ...prev,
-                                disabledEntryHoursEt: normalizeEntryHoursEt(next),
+                                disabledEntryHoursEt:
+                                  normalizeEntryHoursEt(next),
                               };
                             });
                           }}
@@ -1683,7 +1734,9 @@ export default function ControlsDashboard() {
                           >
                             {formatEtHourLabel(h)}
                           </Text>
-                          {selected !== saved ? <View style={styles.dirtyDot} /> : null}
+                          {selected !== saved ? (
+                            <View style={styles.dirtyDot} />
+                          ) : null}
                         </Pressable>
                       );
                     })}
@@ -1710,8 +1763,8 @@ export default function ControlsDashboard() {
               <>
                 <Text style={styles.scanMarketsHint}>
                   Auto strike distance uses Coinbase 1m ATR as % of spot (recent
-                  volatility). Effective min distance = max(Min Strike Distance, ATR
-                  multiple × ATR%). Requires Coinbase enabled.
+                  volatility). Effective min distance = max(Min Strike Distance,
+                  ATR multiple × ATR%). Requires Coinbase enabled.
                 </Text>
                 <View style={styles.sectionToggleRow}>
                   <View style={styles.sectionTitleWithBadge}>
@@ -1720,7 +1773,8 @@ export default function ControlsDashboard() {
                         Auto strike distance
                       </Text>
                       <Text style={styles.toggleRowSublabel}>
-                        Off: fixed Min Strike Distance only. On: also scale with ATR.
+                        Off: fixed Min Strike Distance only. On: also scale with
+                        ATR.
                       </Text>
                     </View>
                   </View>
@@ -1750,8 +1804,7 @@ export default function ControlsDashboard() {
                         style={[
                           styles.toggleThumb,
                           styles.toggleThumbSmall,
-                          local.autoStrikeDistance &&
-                            styles.toggleThumbSmallOn,
+                          local.autoStrikeDistance && styles.toggleThumbSmallOn,
                         ]}
                       />
                     </Pressable>
@@ -1795,16 +1848,19 @@ export default function ControlsDashboard() {
             {sectionsOpen.positionSizing && (
               <>
                 <Text style={styles.scanMarketsHint}>
-                  Min edge still gates entries. Legacy mode scales contracts from
-                  model edge above min; Trend+spread uses trend strength and
-                  inverse combined spread (when Max Spread is 0, Spread ref
+                  Min edge still gates entries. Legacy mode scales contracts
+                  from model edge above min; Trend+spread uses trend strength
+                  and inverse combined spread (when Max Spread is 0, Spread ref
                   normalizes spread for sizing).
                 </Text>
                 <View style={styles.scopeRow}>
                   {(
                     [
                       { mode: "edge" as const, label: "Edge (legacy)" },
-                      { mode: "trend_spread" as const, label: "Trend + spread" },
+                      {
+                        mode: "trend_spread" as const,
+                        label: "Trend + spread",
+                      },
                     ] as const
                   ).map(({ mode, label }) => {
                     const selected = local.positionSizingMode === mode;
@@ -2385,10 +2441,20 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
+  titleRowMobile: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   titleActions: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+  },
+  titleActionsMobile: {
+    width: "100%",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
   },
   scopeRow: {
     flexDirection: "row",
@@ -2396,6 +2462,17 @@ const styles = StyleSheet.create({
     gap: 4,
     flexWrap: "wrap",
     justifyContent: "flex-end",
+  },
+  scopeRowHeaderMobile: {
+    flex: 1,
+    justifyContent: "flex-start",
+    rowGap: 4,
+  },
+  scopeRowMobileBelow: {
+    marginTop: 8,
+    width: "100%",
+    justifyContent: "flex-end",
+    rowGap: 4,
   },
   scopeChip: {
     borderWidth: 1,
@@ -2563,6 +2640,10 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     borderColor: "#374151",
+  },
+  lockBtnMobile: {
+    marginLeft: "auto",
+    alignSelf: "center",
   },
   lockBtnUnlocked: {
     borderColor: "#f59e0b",
