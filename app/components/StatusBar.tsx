@@ -10,6 +10,7 @@ import {
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import { useSendCommandMutation } from "../store/commandsApi";
+import { isEntryHourHardBlockedNow } from "../lib/entryHoursBlocked";
 
 export default function StatusBar() {
   const status = useSelector((s: RootState) => s.bot.status);
@@ -19,6 +20,8 @@ export default function StatusBar() {
   const [sendCommand, { isLoading: toggling }] = useSendCommandMutation();
 
   const isPaused = status?.paused ?? false;
+  const pausedDuringRestrictedEntryHours =
+    isPaused && isEntryHourHardBlockedNow(cfg);
   const botState = !connected ? "DISCONNECTED" : isPaused ? "PAUSED" : "RUNNING";
 
   /** Firestore `bot/state` updates immediately on toggle; `bot/config` only updates each engine cycle. */
@@ -91,7 +94,13 @@ export default function StatusBar() {
         </View>
         <View style={styles.actions}>
           <Pressable style={styles.btn} onPress={handlePauseResume}>
-            <Text style={styles.btnText}>{isPaused ? "RESUME" : "PAUSE"}</Text>
+            <Text style={styles.btnText}>
+              {isPaused
+                ? pausedDuringRestrictedEntryHours
+                  ? "Resume (idle)"
+                  : "RESUME"
+                : "PAUSE"}
+            </Text>
           </Pressable>
           {isPaper && (
             <Pressable style={[styles.btn, styles.resetBtn]} onPress={handleReset}>

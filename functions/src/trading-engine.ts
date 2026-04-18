@@ -558,15 +558,35 @@ export async function runTradingCycle(): Promise<void> {
 
   applyRiskOverrides(riskOverrides);
 
+  const entrySchedule = isEntryHourBlockedNow(Date.now());
+  let entryHoursScheduleDirty = false;
+  if (!entrySchedule.blocked) {
+    if (state.entryHoursHeavyIdleLastEtHour != null) {
+      state.entryHoursHeavyIdleLastEtHour = null;
+      entryHoursScheduleDirty = true;
+    }
+    if (state.pausedByEntryHours) {
+      state.paused = false;
+      state.pausedByEntryHours = false;
+      entryHoursScheduleDirty = true;
+    }
+  } else if (!state.paused) {
+    state.paused = true;
+    state.pausedByEntryHours = true;
+    entryHoursScheduleDirty = true;
+    log.info("Auto-paused for restricted entry hours", {
+      hourEt: entrySchedule.hourEt,
+    });
+  }
+  if (entryHoursScheduleDirty) {
+    await saveState(state);
+  }
+
   const positions = await loadPositions();
   const riskManager = new RiskManager(state, positions);
 
-  if (!isEntryHourBlockedNow(Date.now()).blocked) {
-    state.entryHoursHeavyIdleLastEtHour = null;
-  }
-
-  if (riskManager.isPaused()) {
-    log.info("Bot is paused, skipping cycle");
+  if (riskManager.isPaused() && !state.pausedByEntryHours) {
+    log.info("Bot is paused (manual), skipping cycle");
     const trades = await loadTrades();
     syncDailyNetRealizedPnlFromTrades(state, trades);
     await saveState(state);

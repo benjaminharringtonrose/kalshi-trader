@@ -105,6 +105,7 @@ export const commandHandler = onCall(
     switch (command) {
       case "pause":
         state.paused = true;
+        state.pausedByEntryHours = false;
         await saveState(state);
         return { success: true, message: "Bot paused" };
 
@@ -120,6 +121,7 @@ export const commandHandler = onCall(
           }
         }
         state.paused = false;
+        state.pausedByEntryHours = false;
         // Respect manual resume: ignore losses already settled up to this moment.
         state.lossStreakResumeAfterMs = Date.now();
         await saveState(state);
@@ -129,6 +131,7 @@ export const commandHandler = onCall(
         state.paperBalance = config.paperInitialBalance;
         state.dailyNetRealizedPnl = 0;
         state.paused = false;
+        state.pausedByEntryHours = false;
         state.scanCount = 0;
         state.lastScanAt = null;
         state.lastResetDate = new Date().toISOString().slice(0, 10);

@@ -199,6 +199,11 @@ export interface OpenPosition {
 
 export interface PersistedState {
   paused: boolean;
+  /**
+   * When true, `paused` was set automatically because of hard-blocked entry hours
+   * (cleared when the clock leaves that window or on manual pause/resume).
+   */
+  pausedByEntryHours?: boolean;
   dailyNetRealizedPnl: number;
   lastResetDate: string;
   paperBalance: number | null;
