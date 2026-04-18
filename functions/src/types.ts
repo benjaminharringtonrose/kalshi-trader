@@ -277,18 +277,6 @@ export interface PolymarketSnapshot {
   fetchedAt: number;
 }
 
-/**
- * One row when the momentum strategy skips a buy on a candidate (Firestore `buyDeferrals`).
- * Populated each cycle for review / dashboards.
- */
-export interface BuyDeferralRecord {
-  ticker: string;
-  /** Short machine-friendly reason (matches log message after ticker). */
-  reason: string;
-  /** Optional structured fields (spread, thresholds, etc.). */
-  fields?: Record<string, unknown>;
-}
-
 /** Analytics / audit trail for profitability research (Firestore `activityLogs`). */
 export type ActivityLogKind =
   | "entry"

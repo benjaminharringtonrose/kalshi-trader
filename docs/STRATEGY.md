@@ -41,7 +41,7 @@ Primary gates are driven by `config.signal` + `config.markets`:
 - optional `spotDataMap` (Coinbase)
 - optional `polymarketMap`
 - per-market override map from Firestore
-- scan count + buy-deferral records
+- scan count
 
 ### 1.3 EV directional model
 

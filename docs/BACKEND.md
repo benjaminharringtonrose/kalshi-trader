@@ -10,8 +10,7 @@ It owns market scanning, strategy execution, exits/settlements, risk enforcement
 ```text
 Cloud Scheduler
   ├─ tradingEngine (every 1 min, 5 inner iterations paced by SCAN_INTERVAL_MS)
-  ├─ prunePriceHistoryDaily (1:35 PM America/New_York)
-  └─ pruneBuyDeferralsDaily (1:40 PM America/New_York)
+  └─ prunePriceHistoryDaily (1:35 PM America/New_York)
 
 HTTPS callable
   └─ commandHandler
@@ -37,7 +36,7 @@ Key execution path per cycle:
 
 | File | Purpose |
 | --- | --- |
-| `functions/src/index.ts` | Exports `tradingEngine`, `prunePriceHistoryDaily`, `pruneBuyDeferralsDaily`, `commandHandler`. |
+| `functions/src/index.ts` | Exports `tradingEngine`, `prunePriceHistoryDaily`, `commandHandler`. |
 | `functions/src/trading-engine.ts` | Main cycle orchestration, settlement reconciliation helper, status writes. |
 | `functions/src/config.ts` | Env/default source of truth + runtime override application. |
 | `functions/src/firestore-persistence.ts` | All Firestore reads/writes/deletes/pruning helpers. |
@@ -59,7 +58,6 @@ Key execution path per cycle:
 | `alerts` | `{id}` | Alert feed rows |
 | `priceHistory` | `{ticker}` | Recent snapshots plus `peakRoiPct` |
 | `activityLogs` | `{id}` | Entry/exit/settlement/hedge telemetry rows |
-| `buyDeferrals` | `{id}` | Per-cycle strategy deferral diagnostics |
 
 ---
 
@@ -69,7 +67,7 @@ Key execution path per cycle:
 - `pause` / `resume`
 - `reset_paper`
   - resets `bot/state` paper fields and counters
-  - deletes `trades`, `positions`, `alerts`, `activityLogs`, `buyDeferrals`
+  - deletes `trades`, `positions`, `alerts`, `activityLogs`
   - clears `peakRoiPct` from all `priceHistory` docs
 - `toggle_strategy`
 - `toggle_paper` (uses `paperTradeOverride`; also updates `bot/config.paperTrade`)
@@ -245,7 +243,6 @@ If either trigger is hit and auto-pause is enabled, the bot is paused and a crit
 | `npm run deploy` / `logs` | Deploy functions / stream logs |
 | `npm run analyze:trades` | Firestore trade + activity analysis |
 | `npm run analyze:loss:trends` | Time-between-loss trend analysis from dump JSON |
-| `npm run analyze:buy:deferrals` | Buy-deferral analysis |
 | `npm run analyze:mm-changes` | Market maker change inference |
 | `npm run analyze:spreads` | Spread analysis |
 | `npm run get:configs` | Dump global + per-market overrides |

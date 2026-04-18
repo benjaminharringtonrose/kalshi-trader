@@ -1,4 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const { mockWarn } = vi.hoisted(() => ({
+  mockWarn: vi.fn(),
+}));
+
+vi.mock("../../logger", () => ({
+  createLogger: () => ({
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: mockWarn,
+    error: vi.fn(),
+  }),
+}));
+
 import { applyRiskOverrides, resetConfigCacheForTests } from "../../config";
 import { custom, mergeStrategyConfigsForTicker } from "../../strategies/ev-directional";
 import type { StrategyContext } from "../../strategies/types";
@@ -14,7 +28,6 @@ function emptyCtx(): StrategyContext {
     polymarketMap: new Map(),
     marketOverridesByPrefix: {},
     scanCount: 0,
-    buyDeferrals: [],
   };
 }
 
@@ -30,6 +43,12 @@ function buildBasicMarket(now: number): Market {
     volume_fp: "100000",
     floor_strike: 100000,
   } as unknown as Market;
+}
+
+function deferralMessages(): string[] {
+  return mockWarn.mock.calls
+    .map((c) => String(c[0] ?? ""))
+    .filter((m) => m.includes("[BUY-DEFERRAL-REASON]"));
 }
 
 describe("mergeStrategyConfigsForTicker", () => {
@@ -50,10 +69,12 @@ describe("mergeStrategyConfigsForTicker", () => {
 
 describe("custom strategy", () => {
   it("returns no signals with no candidates", () => {
+    mockWarn.mockClear();
     expect(custom.evaluate(emptyCtx())).toEqual([]);
   });
 
   it("defers entries during disabled ET hours", () => {
+    mockWarn.mockClear();
     vi.useFakeTimers();
     // 2026-01-15T22:05:00Z => 17:05 ET
     vi.setSystemTime(new Date("2026-01-15T22:05:00.000Z"));
@@ -81,11 +102,12 @@ describe("custom strategy", () => {
     const out = custom.evaluate(ctx);
     expect(out).toHaveLength(0);
     expect(
-      ctx.buyDeferrals.some((d) => d.reason.includes("entry hour disabled (ET)")),
+      deferralMessages().some((m) => m.includes("entry hour disabled (ET)")),
     ).toBe(true);
   });
 
   it("does not block toggled ET hours when strict mode is enabled", () => {
+    mockWarn.mockClear();
     vi.useFakeTimers();
     // 2026-01-15T22:05:00Z => 17:05 ET
     vi.setSystemTime(new Date("2026-01-15T22:05:00.000Z"));
@@ -116,11 +138,12 @@ describe("custom strategy", () => {
     const out = custom.evaluate(ctx);
     expect(out).toHaveLength(0);
     expect(
-      ctx.buyDeferrals.some((d) => d.reason.includes("entry hour disabled (ET)")),
+      deferralMessages().some((m) => m.includes("entry hour disabled (ET)")),
     ).toBe(false);
   });
 
   it("applies strict strike-distance gate during toggled strict ET hours", () => {
+    mockWarn.mockClear();
     vi.useFakeTimers();
     // 2026-01-15T22:05:00Z => 17:05 ET
     vi.setSystemTime(new Date("2026-01-15T22:05:00.000Z"));
@@ -184,18 +207,23 @@ describe("custom strategy", () => {
     const out = custom.evaluate(ctx);
     expect(out).toHaveLength(0);
     expect(
-      ctx.buyDeferrals.some((d) => d.reason.includes("entry hour disabled (ET)")),
+      deferralMessages().some((m) => m.includes("entry hour disabled (ET)")),
     ).toBe(false);
-    const strikeGateDeferral = ctx.buyDeferrals.find((d) =>
-      d.reason.includes("min strike distance not met"),
+
+    const strikeIdx = mockWarn.mock.calls.findIndex(
+      (c) =>
+        String(c[0]).includes("min strike distance not met") &&
+        String(c[0]).includes("[BUY-DEFERRAL-REASON]"),
     );
-    expect(strikeGateDeferral).toBeDefined();
-    expect(strikeGateDeferral?.fields?.strictEntryHoursApplied).toBe(true);
-    expect(strikeGateDeferral?.fields?.effectiveMinStrikeDistancePct).toBe(2);
+    expect(strikeIdx).toBeGreaterThanOrEqual(0);
+    const data = mockWarn.mock.calls[strikeIdx]![1] as Record<string, unknown>;
+    expect(data.strictEntryHoursApplied).toBe(true);
+    expect(data.effectiveMinStrikeDistancePct).toBe(2);
   });
 });
 
 afterEach(() => {
   resetConfigCacheForTests();
   vi.useRealTimers();
+  mockWarn.mockClear();
 });

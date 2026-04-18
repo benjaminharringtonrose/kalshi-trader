@@ -5,7 +5,6 @@ import type {
   TradeRecord,
   SpotSnapshot,
   PolymarketSnapshot,
-  BuyDeferralRecord,
 } from "../types";
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { custom } from "./ev-directional";
@@ -51,7 +50,6 @@ export class StrategyRegistry {
     polymarketMap?: Map<string, PolymarketSnapshot>,
     marketOverridesByPrefix?: RiskOverridesByMarket,
     scanCount = 0,
-    buyDeferrals: BuyDeferralRecord[] = [],
   ): StrategySignal[] {
     const seenTickers = new Set<string>();
     const allSignals: StrategySignal[] = [];
@@ -65,7 +63,6 @@ export class StrategyRegistry {
       polymarketMap: polymarketMap ?? new Map(),
       marketOverridesByPrefix: marketOverridesByPrefix ?? {},
       scanCount,
-      buyDeferrals,
     };
 
     for (const strategy of this.strategies) {

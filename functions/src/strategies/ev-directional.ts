@@ -336,7 +336,6 @@ export function mergeStrategyConfigsForTicker(
     polymarketMap: new Map(),
     marketOverridesByPrefix,
     scanCount: 0,
-    buyDeferrals: [],
   };
   return withMarketOverrides(market, ctx);
 }
@@ -674,11 +673,6 @@ export const custom: Strategy = {
       fields?: Record<string, unknown>,
     ): void => {
       log.warn(`[BUY-DEFERRAL-REASON] ${ticker} ${reason}`, fields);
-      ctx.buyDeferrals.push({
-        ticker,
-        reason,
-        ...(fields !== undefined ? { fields } : {}),
-      });
     };
     let evaluated = 0;
 

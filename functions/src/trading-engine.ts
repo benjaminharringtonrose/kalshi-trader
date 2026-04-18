@@ -22,7 +22,6 @@ import type {
   Signal,
   ScannedMarket,
   PriceSnapshot,
-  BuyDeferralRecord,
 } from "./types";
 import {
   loadState,
@@ -39,7 +38,6 @@ import {
   savePriceHistory,
   loadConfigOverrides,
   loadConfigOverridesByMarket,
-  appendBuyDeferrals,
   type RiskOverridesByMarket,
 } from "./firestore-persistence";
 import { CoinbaseService } from "./coinbase-service";
@@ -653,8 +651,6 @@ export async function runTradingCycle(): Promise<void> {
 
   state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(recentTrades);
 
-  const buyDeferrals: BuyDeferralRecord[] = [];
-
   const signals: Signal[] = strategyRegistry.evaluate(
     candidates,
     currentPositions,
@@ -664,25 +660,9 @@ export async function runTradingCycle(): Promise<void> {
     polymarketMap,
     riskOverridesByMarket,
     state.scanCount ?? 0,
-    buyDeferrals,
   );
 
   const allAlerts: Alert[] = [];
-
-  if (buyDeferrals.length > 0) {
-    try {
-      await appendBuyDeferrals(buyDeferrals, {
-        scanCount: state.scanCount ?? 0,
-        paperTrade: config.paperTrade,
-        strategyId: "custom",
-      });
-    } catch (err) {
-      log.warn("Failed to persist buy deferrals", {
-        count: buyDeferrals.length,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
 
   for (const signal of signals) {
     if (riskManager.isPaused()) break;

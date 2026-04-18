@@ -1,11 +1,10 @@
 /**
- * Spread analysis from Firestore: `priceHistory` snapshots + spread-related `buyDeferrals`.
+ * Spread analysis from Firestore: `priceHistory` snapshots.
  *
  * Combined spread = impliedYesAsk + impliedNoAsk − 1 (same as momentum strategy).
  *
  * Auth: service-account.json, GOOGLE_APPLICATION_CREDENTIALS, or ADC.
  * Output: functions/reports/spread-analysis.json (override SPREAD_ANALYSIS_OUT)
- * Optional: BUY_DEFERRALS_MAX (default 20000) for deferrals query — see analyze:buy:deferrals
  *
  * Run: cd functions && npm run analyze:spreads
  */
@@ -42,7 +41,6 @@ interface SpreadAnalysisReport {
   outputPath: string;
   queryNotes: {
     priceHistory: string | null;
-    buyDeferrals: string | null;
   };
   priceHistory: {
     documentsRead: number;
@@ -56,15 +54,6 @@ interface SpreadAnalysisReport {
       meanSpread: number;
       maxSpread: number;
     }>;
-  };
-  buyDeferrals: {
-    rowsFetched: number;
-    spreadSkipsParsed: number;
-    /** Where reason matched spread-too-wide pattern */
-    atRejectSpread: NumericStats | null;
-    histogram: BucketRow[];
-    /** Distinct maxSpread values seen in parsed rows (your cap at time of deferral) */
-    maxSpreadSettings: Array<{ maxSpread: number; count: number }>;
   };
   interpretation: string[];
 }
@@ -248,23 +237,11 @@ function histogram(
   }));
 }
 
-/** Parse spread and max from `spread too wide (spread=0.18 max=0.06)` style reasons. */
-function parseSpreadDeferral(reason: string): { spread: number; maxSpread: number } | null {
-  const m = reason.match(/spread=([\d.]+)\s+max=([\d.]+)/i);
-  if (!m) return null;
-  const spread = parseFloat(m[1]!);
-  const maxSpread = parseFloat(m[2]!);
-  if (!Number.isFinite(spread) || !Number.isFinite(maxSpread)) return null;
-  return { spread, maxSpread };
-}
-
 function printReport(r: SpreadAnalysisReport): void {
   console.log("\n=== SPREAD ANALYSIS ===\n");
   console.log(`Project: ${r.projectId}`);
   if (r.queryNotes.priceHistory)
     console.log(`priceHistory: ${r.queryNotes.priceHistory}`);
-  if (r.queryNotes.buyDeferrals)
-    console.log(`buyDeferrals: ${r.queryNotes.buyDeferrals}`);
 
   const ph = r.priceHistory;
   console.log("\n--- priceHistory (observed combined spread) ---");
@@ -293,34 +270,6 @@ function printReport(r: SpreadAnalysisReport): void {
       console.log(
         `    ${t.meanSpread.toFixed(4)}  max ${t.maxSpread.toFixed(4)}  n=${t.snapshots}  ${t.ticker.slice(0, 55)}`,
       );
-    }
-  }
-
-  const bd = r.buyDeferrals;
-  console.log("\n--- buyDeferrals (spread-too-wide skips) ---");
-  console.log(
-    `  Rows fetched: ${bd.rowsFetched}  Parsed spread skips: ${bd.spreadSkipsParsed}`,
-  );
-  if (bd.atRejectSpread) {
-    const x = bd.atRejectSpread;
-    console.log(
-      `  At-reject spread: min ${x.min.toFixed(4)}  max ${x.max.toFixed(4)}  mean ${x.mean.toFixed(4)}`,
-    );
-    console.log(
-      `  p50 ${x.p50.toFixed(4)}  p90 ${x.p90.toFixed(4)}  p95 ${x.p95.toFixed(4)}`,
-    );
-    console.log("\n  Histogram (at-reject):");
-    for (const b of bd.histogram) {
-      if (b.count === 0) continue;
-      console.log(
-        `    ${b.label.padEnd(16)} ${String(b.count).padStart(6)}  ${(b.pct * 100).toFixed(1)}%`,
-      );
-    }
-    if (bd.maxSpreadSettings.length) {
-      console.log("\n  maxSpread cap seen in deferrals:");
-      for (const m of bd.maxSpreadSettings) {
-        console.log(`    ${m.maxSpread.toFixed(4)}  (${m.count} rows)`);
-      }
     }
   }
 
@@ -381,67 +330,12 @@ async function main(): Promise<void> {
     .sort((a, b) => b.meanSpread - a.meanSpread)
     .slice(0, 40);
 
-  const maxLogsRaw = process.env.BUY_DEFERRALS_MAX;
-  const maxDeferrals =
-    maxLogsRaw !== undefined && maxLogsRaw !== ""
-      ? Math.max(0, parseInt(maxLogsRaw, 10) || 0)
-      : 20_000;
-
-  let deferRows: admin.firestore.QueryDocumentSnapshot[] = [];
-  let deferNote: string | null = null;
-  try {
-    let q: admin.firestore.Query = db
-      .collection("buyDeferrals")
-      .orderBy("createdAt", "desc");
-    if (maxDeferrals > 0) {
-      q = q.limit(maxDeferrals);
-      deferNote = `latest ${maxDeferrals} by createdAt`;
-    }
-    deferRows = (await q.get()).docs;
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.warn("buyDeferrals query failed:", msg);
-    deferNote = `failed: ${msg}`;
-  }
-
-  const atReject: number[] = [];
-  const maxSpreadCounts = new Map<number, number>();
-
-  for (const d of deferRows) {
-    const reason = String(d.data().reason ?? "");
-    const parsed = parseSpreadDeferral(reason);
-    if (!parsed) continue;
-    atReject.push(parsed.spread);
-    const k = Math.round(parsed.maxSpread * 10000) / 10000;
-    maxSpreadCounts.set(k, (maxSpreadCounts.get(k) ?? 0) + 1);
-  }
-
-  const deferStats = buildNumericStats(atReject);
-  const maxSpreadSettings = [...maxSpreadCounts.entries()]
-    .map(([maxSpread, count]) => ({ maxSpread, count }))
-    .sort((a, b) => b.count - a.count);
-
   const interpretation: string[] = [
     "Combined spread uses the same formula as momentum: impliedYesAsk + impliedNoAsk − 1.",
   ];
   if (!phStats) {
     interpretation.push("priceHistory had no snapshots — spread stats from books are empty.");
   }
-  if (deferStats && phStats) {
-    if (deferStats.mean > phStats.p90) {
-      interpretation.push(
-        "Mean spread at deferral is above the p90 of stored snapshots — skips often happen in wider-than-typical moments (or cap is tight vs book).",
-      );
-    }
-  }
-  if (deferStats && deferStats.p50 > 0.08) {
-    interpretation.push(
-      "Median at-reject spread is above 0.08 — consider whether MOMENTUM_MAX_SPREAD should move into that band if you want more fills.",
-    );
-  }
-  interpretation.push(
-    "Compare histograms: priceHistory = what you sampled; deferrals = rows that failed the spread gate.",
-  );
 
   const emptyPh: NumericStats = {
     count: 0,
@@ -460,7 +354,6 @@ async function main(): Promise<void> {
     outputPath,
     queryNotes: {
       priceHistory: `all ${phSnap.docs.length} documents`,
-      buyDeferrals: deferNote,
     },
     priceHistory: {
       documentsRead: phSnap.docs.length,
@@ -468,15 +361,6 @@ async function main(): Promise<void> {
       combinedSpread: phStats ?? emptyPh,
       histogram: histogram(allSpreads, SPREAD_BUCKETS),
       byTicker,
-    },
-    buyDeferrals: {
-      rowsFetched: deferRows.length,
-      spreadSkipsParsed: atReject.length,
-      atRejectSpread: deferStats,
-      histogram: deferStats
-        ? histogram(atReject, SPREAD_BUCKETS)
-        : histogram([], SPREAD_BUCKETS),
-      maxSpreadSettings,
     },
     interpretation,
   };

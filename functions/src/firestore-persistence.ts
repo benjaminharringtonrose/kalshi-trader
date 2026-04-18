@@ -10,7 +10,6 @@ import type {
   PriceSnapshot,
   RuntimeConfig,
   ActivityLogEntry,
-  BuyDeferralRecord,
 } from "./types";
 
 if (!admin.apps.length) {
@@ -33,7 +32,6 @@ const positionsCol = () => db.collection("positions");
 const alertsCol = () => db.collection("alerts");
 const priceHistoryCol = () => db.collection("priceHistory");
 const activityLogsCol = () => db.collection("activityLogs");
-const buyDeferralsCol = () => db.collection("buyDeferrals");
 
 const DEFAULT_STATE: PersistedState = {
   paused: false,
@@ -292,65 +290,6 @@ export async function saveActivityLog(entry: ActivityLogEntry): Promise<void> {
 
 export async function deleteAllActivityLogs(): Promise<void> {
   const snap = await activityLogsCol().get();
-  const docs = snap.docs;
-  const chunk = 450;
-  for (let i = 0; i < docs.length; i += chunk) {
-    const batch = db.batch();
-    for (const d of docs.slice(i, i + chunk)) {
-      batch.delete(d.ref);
-    }
-    await batch.commit();
-  }
-}
-
-/** JSON-safe copy for Firestore `details` map (drops undefined, avoids invalid values). */
-function sanitizeDeferralDetails(
-  fields: Record<string, unknown> | undefined,
-): Record<string, unknown> | null {
-  if (!fields || Object.keys(fields).length === 0) return null;
-  try {
-    return JSON.parse(JSON.stringify(fields)) as Record<string, unknown>;
-  } catch {
-    return { _error: "unserializable_details" };
-  }
-}
-
-/**
- * Persist momentum buy deferrals for analytics (collection `buyDeferrals`).
- * Batched in chunks to stay under Firestore batch limits.
- */
-export async function appendBuyDeferrals(
-  records: BuyDeferralRecord[],
-  meta: {
-    scanCount: number;
-    paperTrade: boolean;
-    strategyId?: string;
-  },
-): Promise<void> {
-  if (records.length === 0) return;
-  const CHUNK = 400;
-  const strategyId = meta.strategyId ?? "custom";
-  for (let i = 0; i < records.length; i += CHUNK) {
-    const slice = records.slice(i, i + CHUNK);
-    const batch = db.batch();
-    for (const r of slice) {
-      const ref = buyDeferralsCol().doc();
-      batch.set(ref, {
-        ticker: r.ticker,
-        reason: r.reason,
-        details: sanitizeDeferralDetails(r.fields),
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        scanCount: meta.scanCount,
-        paperTrade: meta.paperTrade,
-        strategyId,
-      });
-    }
-    await batch.commit();
-  }
-}
-
-export async function deleteAllBuyDeferrals(): Promise<void> {
-  const snap = await buyDeferralsCol().get();
   const docs = snap.docs;
   const chunk = 450;
   for (let i = 0; i < docs.length; i += chunk) {
@@ -657,65 +596,5 @@ export async function prunePriceHistoryToEasternToday(): Promise<{
     documentsUpdated,
     documentsDeleted,
     snapshotsRemoved,
-  };
-}
-
-/**
- * Deletes buy deferrals outside the current America/New_York calendar day.
- * Also deletes rows with missing/invalid `createdAt`.
- */
-export async function pruneBuyDeferralsToEasternToday(): Promise<{
-  documentsProcessed: number;
-  documentsDeleted: number;
-  documentsKept: number;
-  missingOrInvalidCreatedAt: number;
-}> {
-  const { start, end } = easternDayBoundsMs(Date.now());
-  const snap = await buyDeferralsCol().get();
-
-  let documentsProcessed = 0;
-  let documentsDeleted = 0;
-  let documentsKept = 0;
-  let missingOrInvalidCreatedAt = 0;
-
-  let batch = db.batch();
-  let batchOps = 0;
-
-  const commitBatch = async (): Promise<void> => {
-    if (batchOps === 0) return;
-    await batch.commit();
-    batch = db.batch();
-    batchOps = 0;
-  };
-
-  for (const doc of snap.docs) {
-    documentsProcessed++;
-    const data = doc.data() as { createdAt?: unknown };
-    const createdAtMs = firestoreTimestampMs(data.createdAt);
-    if (createdAtMs === null) {
-      missingOrInvalidCreatedAt++;
-      documentsDeleted++;
-      batch.delete(doc.ref);
-      batchOps++;
-      if (batchOps >= 500) await commitBatch();
-      continue;
-    }
-    if (createdAtMs >= start && createdAtMs < end) {
-      documentsKept++;
-      continue;
-    }
-    documentsDeleted++;
-    batch.delete(doc.ref);
-    batchOps++;
-    if (batchOps >= 500) await commitBatch();
-  }
-
-  await commitBatch();
-
-  return {
-    documentsProcessed,
-    documentsDeleted,
-    documentsKept,
-    missingOrInvalidCreatedAt,
   };
 }
