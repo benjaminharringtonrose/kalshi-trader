@@ -28,6 +28,8 @@ PODS:
     - Yoga
   - ExpoAsset (55.0.12):
     - ExpoModulesCore
+  - ExpoBlur (55.0.14):
+    - ExpoModulesCore
   - ExpoDomWebView (55.0.5):
     - ExpoModulesCore
   - ExpoFileSystem (55.0.14):
@@ -2061,6 +2063,7 @@ DEPENDENCIES:
   - EXConstants (from `../node_modules/expo-constants/ios`)
   - Expo (from `../node_modules/expo`)
   - ExpoAsset (from `../node_modules/expo-asset/ios`)
+  - ExpoBlur (from `../node_modules/expo-blur/ios`)
   - "ExpoDomWebView (from `../node_modules/@expo/dom-webview/ios`)"
   - ExpoFileSystem (from `../node_modules/expo-file-system/ios`)
   - ExpoFont (from `../node_modules/expo-font/ios`)
@@ -2169,6 +2172,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/expo"
   ExpoAsset:
     :path: "../node_modules/expo-asset/ios"
+  ExpoBlur:
+    :path: "../node_modules/expo-blur/ios"
   ExpoDomWebView:
     :path: "../node_modules/@expo/dom-webview/ios"
   ExpoFileSystem:
@@ -2353,6 +2358,7 @@ SPEC CHECKSUMS:
   EXConstants: 084ddfb4ab6df263c7a0ae1ee6a1563c20a617aa
   Expo: faf334b4aaad350a995a3fdb2ceaaa3c51d67ed4
   ExpoAsset: c4592649f2c5082b9fdc4a6912db5150a377db2b
+  ExpoBlur: 08afa305ca20b1adb0b580fd3b09a38b64ce8804
   ExpoDomWebView: 4937eda7ff9112ddcb8701b52ae4e8e9c2e181b5
   ExpoFileSystem: adf8dda829f0fca443064fb12df98ca9fea9083f
   ExpoFont: e4fe17baebfe22a21576d6efd8f27b0dad06d653
