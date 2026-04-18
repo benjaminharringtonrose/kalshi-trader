@@ -2,7 +2,7 @@ import { initializeApp, getApps } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
 import { getFunctions } from "firebase/functions";
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: "AIzaSyDGIcqX8BfpKBq8cbgmfVnOsJ839BDV1pY",
   authDomain: "kalshi-trader-1476b.firebaseapp.com",
   projectId: "kalshi-trader-1476b",

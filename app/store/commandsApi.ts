@@ -12,7 +12,15 @@ interface CommandPayload {
     | "update_config"
     | "reconcile_pnl";
   strategyId?: string;
-  marketScope?: "global" | "KXBTC" | "KXETH" | "KXSOL" | "KXXRP" | "KXDOGE" | "KXBNB";
+  marketScope?:
+    | "global"
+    | "KXBTC"
+    | "KXETH"
+    | "KXSOL"
+    | "KXXRP"
+    | "KXDOGE"
+    | "KXBNB"
+    | "KXHYPE";
   overrides?: {
     maxPositionSize?: number;
     maxOpenPositions?: number;

@@ -141,7 +141,8 @@ function marketScopeFromTicker(ticker: string): MarketScope | null {
     p === "KXSOL" ||
     p === "KXXRP" ||
     p === "KXDOGE" ||
-    p === "KXBNB"
+    p === "KXBNB" ||
+    p === "KXHYPE"
   ) {
     return p;
   }

@@ -329,10 +329,7 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
     minCounterpartyDepth: optionalNum("MOMENTUM_MIN_COUNTERPARTY_DEPTH", 8),
     openingSnipeEnabled: optionalBool("MOMENTUM_OPENING_SNIPE_ENABLED", true),
     openingMinDominance: optionalNum("MOMENTUM_OPENING_MIN_DOMINANCE", 0.05),
-    useLooseListingFilter: optionalBool(
-      "MOMENTUM_LOOSE_LISTING_FILTER",
-      true,
-    ),
+    useLooseListingFilter: optionalBool("MOMENTUM_LOOSE_LISTING_FILTER", true),
     minListingVolume: optionalNum("MOMENTUM_MIN_LISTING_VOLUME", 0),
     alwaysOpenFavorite: optionalBool("MOMENTUM_ALWAYS_OPEN_FAVORITE", false),
     favoriteRetryCooldownMs: optionalNum(
@@ -343,10 +340,7 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
     maxDirectionalSpread: optionalNum("MOMENTUM_MAX_DIRECTIONAL_SPREAD", 0),
     depthWeight: optionalNum("MOMENTUM_DEPTH_WEIGHT", 0.05),
     minDisplacement: optionalNum("MOMENTUM_MIN_DISPLACEMENT", 0.005),
-    probBoostPerStrength: optionalNum(
-      "MOMENTUM_PROB_BOOST_PER_STRENGTH",
-      0.15,
-    ),
+    probBoostPerStrength: optionalNum("MOMENTUM_PROB_BOOST_PER_STRENGTH", 0.15),
     minPositionSize: optionalNum("MOMENTUM_MIN_POSITION_SIZE", 20),
     positionSizingMode: optionalPositionSizingMode(
       "MOMENTUM_POSITION_SIZING_MODE",
@@ -361,10 +355,7 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
       0.15,
     ),
     lossCooldownMs: optionalNum("MOMENTUM_LOSS_COOLDOWN_MS", 120_000),
-    minStrikeDistancePct: optionalNum(
-      "MOMENTUM_MIN_STRIKE_DISTANCE_PCT",
-      0.2,
-    ),
+    minStrikeDistancePct: optionalNum("MOMENTUM_MIN_STRIKE_DISTANCE_PCT", 0.2),
     autoStrikeDistance: optionalBool("MOMENTUM_AUTO_STRIKE_DISTANCE", false),
     autoStrikeDistanceAtrMultiple: optionalNum(
       "MOMENTUM_AUTO_STRIKE_DISTANCE_ATR_MULT",
@@ -377,10 +368,7 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
       "MOMENTUM_SPOT_CONFIRMATION_REQUIRED",
       false,
     ),
-    rsiExhaustionMaxEntry: optionalNum(
-      "MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY",
-      78,
-    ),
+    rsiExhaustionMaxEntry: optionalNum("MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY", 78),
     volumeMinTrendForEntry: optionalNum(
       "MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY",
       0.6,
@@ -390,10 +378,7 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
       true,
     ),
     polymarketSpreadWeight: optionalNum("MOMENTUM_POLY_SPREAD_WEIGHT", 0.12),
-    polymarketMaxDisagreement: optionalNum(
-      "MOMENTUM_POLY_MAX_DISAGREEMENT",
-      0,
-    ),
+    polymarketMaxDisagreement: optionalNum("MOMENTUM_POLY_MAX_DISAGREEMENT", 0),
     polymarketConfirmationRequired: optionalBool(
       "MOMENTUM_POLY_CONFIRMATION_REQUIRED",
       false,
@@ -410,10 +395,7 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
     ),
     topUpMaxCount: optionalNum("MOMENTUM_TOP_UP_MAX_COUNT", 1),
     topUpEdgeMultiplier: optionalNum("MOMENTUM_TOP_UP_EDGE_MULTIPLIER", 1.3),
-    topUpTrendMultiplier: optionalNum(
-      "MOMENTUM_TOP_UP_TREND_MULTIPLIER",
-      1.5,
-    ),
+    topUpTrendMultiplier: optionalNum("MOMENTUM_TOP_UP_TREND_MULTIPLIER", 1.5),
     topUpMaxMinutesToClose: optionalNum(
       "MOMENTUM_TOP_UP_MAX_MINUTES_TO_CLOSE",
       10,
@@ -473,7 +455,10 @@ function buildConfig(): Config {
       dailyLossLimit: optionalNum("DAILY_LOSS_LIMIT", 500),
       totalCapitalLimit: optionalNum("TOTAL_CAPITAL_LIMIT", 250),
       lossStreakPauseEnabled: optionalBool("LOSS_STREAK_PAUSE_ENABLED", false),
-      lossStreakMinLosses: Math.max(1, optionalNum("LOSS_STREAK_MIN_LOSSES", 3)),
+      lossStreakMinLosses: Math.max(
+        1,
+        optionalNum("LOSS_STREAK_MIN_LOSSES", 3),
+      ),
       lossStreakWindowMinutes: Math.max(
         1,
         optionalNum("LOSS_STREAK_WINDOW_MINUTES", 60),
@@ -500,9 +485,7 @@ function buildConfig(): Config {
       maxMinutesToClose: optionalNum("MAX_MINUTES_TO_CLOSE", 16),
       minLegImpliedAsk: optionalNum("MIN_LEG_IMPLIED_ASK", 0.55),
       disabledEntryHoursEt: normalizeHoursEt(
-        optionalCommaList("DISABLED_ENTRY_HOURS_ET", []).map((h) =>
-          Number(h),
-        ),
+        optionalCommaList("DISABLED_ENTRY_HOURS_ET", []).map((h) => Number(h)),
       ),
       entryHoursStrictModeEnabled: optionalBool(
         "ENTRY_HOURS_STRICT_MODE_ENABLED",
@@ -614,6 +597,8 @@ function buildConfig(): Config {
         "KXSOL",
         "KXXRP",
         "KXBNB",
+        "KXETH",
+        "KXDOGE",
       ]),
       cryptoUseSeriesMarketFetch: optionalBool(
         "CRYPTO_USE_SERIES_MARKET_FETCH",
@@ -624,7 +609,8 @@ function buildConfig(): Config {
       crypto15mOnly: optionalBool("CRYPTO_15M_ONLY", true),
       cryptoExcludeTickerPrefixes: optionalCommaList(
         "CRYPTO_EXCLUDE_TICKER_PREFIXES",
-        ["KXHYPE", "KXDOGE"],
+        // ["KXHYPE", "KXDOGE"],
+        [],
       ),
     },
   };
@@ -722,7 +708,10 @@ export function applyRiskOverrides(overrides: {
   if (overrides.lossStreakPauseEnabled !== undefined)
     _config.risk.lossStreakPauseEnabled = overrides.lossStreakPauseEnabled;
   if (overrides.lossStreakMinLosses !== undefined)
-    _config.risk.lossStreakMinLosses = Math.max(1, overrides.lossStreakMinLosses);
+    _config.risk.lossStreakMinLosses = Math.max(
+      1,
+      overrides.lossStreakMinLosses,
+    );
   if (overrides.lossStreakWindowMinutes !== undefined)
     _config.risk.lossStreakWindowMinutes = Math.max(
       1,

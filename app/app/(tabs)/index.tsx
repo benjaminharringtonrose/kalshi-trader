@@ -1,27 +1,33 @@
 import React from "react";
 import { ScrollView, View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFirestoreSync } from "../hooks/useFirestoreSync";
-import { useCoinbaseTicker } from "../hooks/useCoinbaseTicker";
-import StatusBar from "../components/StatusBar";
-import CryptoPrices from "../components/CryptoPrices";
-import StrategyPanel from "../components/StrategyPanel";
-import PnlChart from "../components/PnlChart";
-import RiskGauge from "../components/RiskGauge";
-import ControlsDashboard from "../components/ControlsDashboard";
-import SignalFeed from "../components/SignalFeed";
-import AlertFeed from "../components/AlertFeed";
-import TradeBlotter from "../components/TradeBlotter";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useCoinbaseTicker } from "../../hooks/useCoinbaseTicker";
+import StatusBar from "../../components/StatusBar";
+import CryptoPrices from "../../components/CryptoPrices";
+import StrategyPanel from "../../components/StrategyPanel";
+import PnlChart from "../../components/PnlChart";
+import RiskGauge from "../../components/RiskGauge";
+import ControlsDashboard from "../../components/ControlsDashboard";
+import SignalFeed from "../../components/SignalFeed";
+import AlertFeed from "../../components/AlertFeed";
+import TradeBlotter from "../../components/TradeBlotter";
 
 export default function Dashboard() {
-  useFirestoreSync();
   useCoinbaseTicker();
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
+  const tabBarHeight = useBottomTabBarHeight();
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: tabBarHeight + 28 },
+        ]}
+      >
         <Text style={styles.header}>KALSHI TRADER</Text>
 
         <StatusBar />
@@ -65,7 +71,6 @@ export default function Dashboard() {
           </View>
         </View>
 
-        <View style={styles.bottomPad} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -102,7 +107,6 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
   },
-  /** ScrollView rows need explicit width; risk column must not flex-shrink to 0 beside chart. */
   chartRiskRow: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -125,8 +129,5 @@ const styles = StyleSheet.create({
   },
   flex2: {
     flex: 2,
-  },
-  bottomPad: {
-    height: 40,
   },
 });

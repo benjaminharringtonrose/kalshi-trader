@@ -9,6 +9,7 @@ export const LIVE_CRYPTO_ASSETS = [
   { coinbaseId: "XRP-USD", symbol: "XRP", kalshiPrefix: "KXXRP", label: "XRP" },
   { coinbaseId: "DOGE-USD", symbol: "DOGE", kalshiPrefix: "KXDOGE", label: "Dogecoin" },
   { coinbaseId: "BNB-USD", symbol: "BNB", kalshiPrefix: "KXBNB", label: "BNB" },
+  { coinbaseId: "HYPE-USD", symbol: "HYPE", kalshiPrefix: "KXHYPE", label: "Hyperliquid" },
 ] as const;
 
 /** For `CryptoPrices` cards (Coinbase websocket + display symbol). */

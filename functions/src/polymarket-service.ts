@@ -27,6 +27,7 @@ export const KALSHI_PREFIX_TO_POLY_KEYWORDS: Record<string, string[]> = {
   KXDOT: ["polkadot", "dot"],
   KXSHIB: ["shiba", "shib"],
   KXBNB: ["bnb", "binance"],
+  KXHYPE: ["hyperliquid", "hype"],
   KXTON: ["ton"],
   KXTRX: ["tron", "trx"],
   KXBCH: ["bitcoin cash", "bch"],

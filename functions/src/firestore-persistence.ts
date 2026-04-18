@@ -154,7 +154,14 @@ export interface RiskOverrides {
   cheapEntryMinTrendStrengthMultiplier?: number;
 }
 
-export type MarketScope = "KXBTC" | "KXETH" | "KXSOL" | "KXXRP" | "KXDOGE" | "KXBNB";
+export type MarketScope =
+  | "KXBTC"
+  | "KXETH"
+  | "KXSOL"
+  | "KXXRP"
+  | "KXDOGE"
+  | "KXBNB"
+  | "KXHYPE";
 export type RiskOverridesByMarket = Partial<Record<MarketScope, RiskOverrides>>;
 
 export async function loadConfigOverrides(): Promise<RiskOverrides> {

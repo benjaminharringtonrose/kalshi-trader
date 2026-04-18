@@ -9,6 +9,7 @@ export const DEFAULT_CRYPTO_EVENT_PREFIXES: readonly string[] = [
   "KXXRP",
   "KXDOGE",
   "KXBNB",
+  "KXHYPE",
 ];
 
 export const CRYPTO_PREFIX_LABELS: Record<string, string> = {
@@ -18,4 +19,5 @@ export const CRYPTO_PREFIX_LABELS: Record<string, string> = {
   KXXRP: "XRP",
   KXDOGE: "Dogecoin",
   KXBNB: "BNB",
+  KXHYPE: "Hyperliquid",
 };

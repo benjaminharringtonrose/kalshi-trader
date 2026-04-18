@@ -14,8 +14,10 @@
     "ios:device:release": "npx expo run:ios --configuration Release --device benji"
   },
   "dependencies": {
+    "@kalshi/cli-trade-analysis": "file:../packages/cli-trade-analysis",
     "@reduxjs/toolkit": "^2.6.0",
     "expo": "~55.0.11",
+    "expo-blur": "~55.0.14",
     "expo-linear-gradient": "~55.0.11",
     "expo-router": "~55.0.10",
     "expo-status-bar": "~55.0.5",

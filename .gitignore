@@ -3,7 +3,7 @@ functions/lib/
 functions/.env
 functions/service-account.json
 functions/reports/
-app/dist/
+**/dist/
 .expo/
 *.local
 firebase-debug.log

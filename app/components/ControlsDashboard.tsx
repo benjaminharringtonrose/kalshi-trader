@@ -875,7 +875,8 @@ type DashboardScope =
   | "KXSOL"
   | "KXXRP"
   | "KXDOGE"
-  | "KXBNB";
+  | "KXBNB"
+  | "KXHYPE";
 
 const DASHBOARD_SCOPE_OPTIONS: Array<{ scope: DashboardScope; label: string }> =
   [
@@ -886,6 +887,7 @@ const DASHBOARD_SCOPE_OPTIONS: Array<{ scope: DashboardScope; label: string }> =
     { scope: "KXXRP", label: "XRP" },
     { scope: "KXDOGE", label: "DOGE" },
     { scope: "KXBNB", label: "BNB" },
+    { scope: "KXHYPE", label: "HYPE" },
   ];
 
 function SectionFoldHeader({
