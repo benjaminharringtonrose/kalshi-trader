@@ -10,7 +10,6 @@ import {
   deleteAllTrades,
   deleteAllPositions,
   deleteAllAlerts,
-  deleteAllActivityLogs,
   clearPeakRoiFromAllPriceHistory,
   prunePriceHistoryToEasternToday,
   saveConfigOverrides,
@@ -161,7 +160,6 @@ export const commandHandler = onCall(
         await deleteAllTrades();
         await deleteAllPositions();
         await deleteAllAlerts();
-        await deleteAllActivityLogs();
         await clearPeakRoiFromAllPriceHistory();
         await saveRisk({
           dailyNetRealizedPnl: 0,

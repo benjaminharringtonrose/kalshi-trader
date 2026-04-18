@@ -3,7 +3,6 @@
  *
  * The output includes:
  * - Raw trade documents (with document IDs)
- * - Activity-log joins by `tradeId`
  * - Heuristics that may help identify when live trading likely began
  * - Summary counts by day and by classification bucket
  *
@@ -22,16 +21,6 @@ import * as admin from "firebase-admin";
 const DEFAULT_PROJECT = "kalshi-trader-1476b";
 
 type JsonRecord = Record<string, unknown>;
-
-type ActivityLogLike = {
-  tradeId?: string;
-  paperTrade?: boolean;
-  kind?: string;
-  reason?: string;
-  createdAt?: unknown;
-  timestamp?: unknown;
-  context?: Record<string, unknown>;
-};
 
 function initAdmin(): string {
   if (admin.apps.length) {
@@ -127,23 +116,11 @@ function orderIdLooksPaper(doc: JsonRecord): boolean {
   return yes.startsWith("paper-") || no.startsWith("paper-");
 }
 
-function classifyTrade(params: {
-  trade: JsonRecord;
-  paperFromTradeField: boolean | null;
-  paperFromActivity: boolean | null;
-  orderIdLooksPaperTrade: boolean;
-}): string {
-  const {
-    trade,
-    paperFromTradeField,
-    paperFromActivity,
-    orderIdLooksPaperTrade,
-  } = params;
-
+function classifyTrade(trade: JsonRecord, orderIdLooksPaperTrade: boolean): string {
+  const paperFromTradeField =
+    typeof trade["paperTrade"] === "boolean" ? (trade["paperTrade"] as boolean) : null;
   if (paperFromTradeField === true) return "paper_via_trade_flag";
   if (paperFromTradeField === false) return "live_via_trade_flag";
-  if (paperFromActivity === true) return "paper_via_activity";
-  if (paperFromActivity === false) return "live_via_activity";
   if (orderIdLooksPaperTrade) return "paper_via_order_id";
   if (
     typeof trade["yesOrderId"] === "string" ||
@@ -154,70 +131,27 @@ function classifyTrade(params: {
   return "unknown_no_order_id";
 }
 
-function increment(counter: Record<string, number>, key: string): void {
-  counter[key] = (counter[key] ?? 0) + 1;
-}
-
-function correlationBucket(params: {
-  paperFromTradeField: boolean | null;
-  paperFromActivity: boolean | null;
-  activityMode: string | null;
-  orderIdLooksPaperTrade: boolean;
-  activityLogCount: number;
-}): string {
-  const {
-    paperFromTradeField,
-    paperFromActivity,
-    activityMode,
-    orderIdLooksPaperTrade,
-    activityLogCount,
-  } = params;
-
-  if (activityLogCount === 0) return "no_activity_logs";
-  if (
-    paperFromTradeField !== null &&
-    paperFromActivity !== null &&
-    paperFromTradeField !== paperFromActivity
-  ) {
-    return "mismatch_trade_vs_activity_flag";
-  }
-  if (paperFromTradeField === false && activityMode === "paper") {
-    return "mismatch_live_trade_vs_paper_mode";
-  }
-  if (paperFromTradeField === true && activityMode === "live") {
-    return "mismatch_paper_trade_vs_live_mode";
-  }
+function correlationBucket(
+  paperFromTradeField: boolean | null,
+  orderIdLooksPaperTrade: boolean,
+): string {
   if (paperFromTradeField === false && orderIdLooksPaperTrade) {
     return "mismatch_live_trade_vs_paper_order_id";
   }
-  if (paperFromTradeField === true && !orderIdLooksPaperTrade && activityMode === "live") {
-    return "mismatch_paper_trade_without_paper_fingerprint";
+  if (paperFromTradeField === true && !orderIdLooksPaperTrade) {
+    return "paper_trade_without_paper_order_prefix";
   }
-  if (paperFromTradeField === true || paperFromActivity === true || activityMode === "paper") {
-    return "paper_like_consistent";
-  }
-  if (paperFromTradeField === false || paperFromActivity === false || activityMode === "live") {
-    return "live_like_consistent";
-  }
-  return "uncertain";
+  return "consistent";
+}
+
+function increment(counter: Record<string, number>, key: string): void {
+  counter[key] = (counter[key] ?? 0) + 1;
 }
 
 async function main(): Promise<void> {
   const projectId = initAdmin();
   const db = admin.firestore();
   const out = outputPath();
-
-  console.log("[dump:trades] Loading activity logs...");
-  const activitySnap = await db.collection("activityLogs").get();
-  const activityByTradeId = new Map<string, ActivityLogLike[]>();
-
-  for (const doc of activitySnap.docs) {
-    const data = doc.data() as ActivityLogLike;
-    if (!data.tradeId) continue;
-    const existing = activityByTradeId.get(data.tradeId) ?? [];
-    existing.push(data);
-    activityByTradeId.set(data.tradeId, existing);
-  }
 
   console.log("[dump:trades] Loading trades...");
   const tradeSnap = await db.collection("trades").get();
@@ -231,51 +165,20 @@ async function main(): Promise<void> {
     .map((doc) => {
       const trade = doc.data() as JsonRecord;
       const tradeId = doc.id;
-      const activityLogs = activityByTradeId.get(tradeId) ?? [];
 
       const createdMs =
         timestampMs(trade["createdAt"]) ??
         timestampMs(trade["openedAt"]) ??
         timestampMs(trade["timestamp"]);
-      const dayKey = createdMs === null ? "unknown" : new Date(createdMs).toISOString().slice(0, 10);
+      const dayKey =
+        createdMs === null ? "unknown" : new Date(createdMs).toISOString().slice(0, 10);
 
       const paperFromTradeField =
         typeof trade["paperTrade"] === "boolean" ? (trade["paperTrade"] as boolean) : null;
-      const paperFromActivityEntry = activityLogs.find(
-        (entry) => typeof entry.paperTrade === "boolean",
-      );
-      const paperFromActivity =
-        typeof paperFromActivityEntry?.paperTrade === "boolean"
-          ? paperFromActivityEntry.paperTrade
-          : null;
       const paperByOrderId = orderIdLooksPaper(trade);
-      const activityModes = Array.from(
-        new Set(
-          activityLogs
-            .map((entry) =>
-              typeof entry.context?.["mode"] === "string"
-                ? (entry.context["mode"] as string)
-                : null,
-            )
-            .filter((value): value is string => Boolean(value)),
-        ),
-      );
-      const activityMode =
-        activityModes.length === 1 ? activityModes[0]! : activityModes.length > 1 ? "mixed" : null;
 
-      const classification = classifyTrade({
-        trade,
-        paperFromTradeField,
-        paperFromActivity,
-        orderIdLooksPaperTrade: paperByOrderId,
-      });
-      const correlation = correlationBucket({
-        paperFromTradeField,
-        paperFromActivity,
-        activityMode,
-        orderIdLooksPaperTrade: paperByOrderId,
-        activityLogCount: activityLogs.length,
-      });
+      const classification = classifyTrade(trade, paperByOrderId);
+      const correlation = correlationBucket(paperFromTradeField, paperByOrderId);
 
       increment(bucketCounts, classification);
       increment(correlationCounts, correlation);
@@ -287,7 +190,7 @@ async function main(): Promise<void> {
         typeof trade["noOrderId"] === "string" ? trade["noOrderId"] : null,
       ].filter((value): value is string => Boolean(value));
 
-      if (correlation !== "live_like_consistent") {
+      if (correlation !== "consistent") {
         suspiciousTrades.push({
           tradeId,
           createdAtIso: isoOrNull(createdMs),
@@ -295,10 +198,9 @@ async function main(): Promise<void> {
           correlation,
           heuristics: {
             paperFromTradeField,
-            paperFromActivity,
             paperByOrderId,
-            activityMode,
-            activityLogCount: activityLogs.length,
+            hasAnyOrderId: orderIds.length > 0,
+            orderIds,
           },
         });
       }
@@ -312,19 +214,18 @@ async function main(): Promise<void> {
         correlation,
         heuristics: {
           paperFromTradeField,
-          paperFromActivity,
           paperByOrderId,
-          activityMode,
-          activityModes,
           hasAnyOrderId: orderIds.length > 0,
           orderIds,
-          activityLogCount: activityLogs.length,
         },
         trade: plainValue(trade),
-        activityLogs: activityLogs.map((entry) => plainValue(entry)),
       };
     })
-    .sort((a, b) => (a.createdAtMs ?? Number.MAX_SAFE_INTEGER) - (b.createdAtMs ?? Number.MAX_SAFE_INTEGER));
+    .sort(
+      (a, b) =>
+        (a.createdAtMs ?? Number.MAX_SAFE_INTEGER) -
+        (b.createdAtMs ?? Number.MAX_SAFE_INTEGER),
+    );
 
   const days = Object.keys(countsByDay).sort();
   const candidateRealStartDays = days
@@ -334,16 +235,13 @@ async function main(): Promise<void> {
       unknownNoOrderId: countsByDay[day]!["unknown_no_order_id"] ?? 0,
       liveishHasOrderId: countsByDay[day]!["liveish_has_order_id"] ?? 0,
       liveViaFlag: countsByDay[day]!["live_via_trade_flag"] ?? 0,
-      liveViaActivity: countsByDay[day]!["live_via_activity"] ?? 0,
       paperViaFlag: countsByDay[day]!["paper_via_trade_flag"] ?? 0,
-      paperViaActivity: countsByDay[day]!["paper_via_activity"] ?? 0,
       paperViaOrderId: countsByDay[day]!["paper_via_order_id"] ?? 0,
     }))
     .filter(
       (row) =>
         row.liveishHasOrderId > 0 ||
         row.liveViaFlag > 0 ||
-        row.liveViaActivity > 0 ||
         row.unknownNoOrderId > 0,
     );
 
@@ -352,11 +250,9 @@ async function main(): Promise<void> {
     projectId,
     docPaths: {
       trades: "trades/*",
-      activityLogs: "activityLogs/*",
     },
     summary: {
       tradeCount: trades.length,
-      activityLogTradeJoins: activityByTradeId.size,
       countsByClassification: bucketCounts,
       countsByCorrelation: correlationCounts,
       firstTradeAt: trades[0]?.createdAtIso ?? null,

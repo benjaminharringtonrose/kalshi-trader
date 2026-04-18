@@ -1,11 +1,5 @@
-import { v4 as uuidv4 } from "uuid";
-import { config } from "./config";
-import { saveActivityLog } from "./firestore-persistence";
 import type { RiskManager } from "./risk";
-import type { ActivityLogEntry, Signal } from "./types";
-import { createLogger } from "./logger";
-
-const log = createLogger("activity-log");
+import type { Signal } from "./types";
 
 /** Snapshot of risk/bookkeeping at log time (for post-hoc analysis). */
 export function riskContext(risk: RiskManager): Record<string, unknown> {
@@ -38,28 +32,4 @@ export function signalContext(signal: Signal): Record<string, unknown> {
     detectedAt: signal.detectedAt,
     totalCostPerContract: signal.totalCostPerContract,
   };
-}
-
-/**
- * Append one row to `activityLogs`. Failures are logged but do not throw
- * (trading flow must not depend on analytics writes).
- */
-export async function recordActivity(
-  base: Omit<ActivityLogEntry, "id" | "createdAt" | "paperTrade">,
-): Promise<void> {
-  const entry: ActivityLogEntry = {
-    id: uuidv4(),
-    createdAt: new Date().toISOString(),
-    paperTrade: config.paperTrade,
-    ...base,
-  };
-  try {
-    await saveActivityLog(entry);
-  } catch (err) {
-    log.warn("Failed to write activity log", {
-      kind: base.kind,
-      ticker: base.ticker,
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
 }

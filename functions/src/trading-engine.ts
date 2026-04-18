@@ -43,7 +43,6 @@ import {
 import { CoinbaseService } from "./coinbase-service";
 import { PolymarketService } from "./polymarket-service";
 import type { SpotSnapshot, PolymarketSnapshot } from "./types";
-import { recordActivity, riskContext } from "./activity-log";
 import { createLogger } from "./logger";
 import { sumSettledPnlForUtcDay } from "./pnl-utils";
 import { formatTickerShort } from "./ticker-display";
@@ -311,29 +310,6 @@ async function checkSettlements(
       await deletePosition(pos.ticker);
       await riskManager.recordSettlement(pnl, pos.totalCost);
       riskManager.removePosition(pos.ticker);
-
-      await recordActivity({
-        kind: "settlement",
-        ticker: pos.ticker,
-        title: pos.title,
-        reason: `settlement:${result}`,
-        pnl,
-        side: "both",
-        yesContracts: pos.yesContracts,
-        noContracts: pos.noContracts,
-        totalCost: pos.totalCost,
-        context: {
-          result,
-          pnlSource,
-          marketStatus: market.status,
-          openTradeCount: openTrades.length,
-          openTradeIds: openTrades.map((t) => t.id),
-          entryReasons: openTrades.map((t) => t.entryReason ?? null),
-          strategies: openTrades.map((t) => t.strategy ?? null),
-          edgePcts: openTrades.map((t) => t.edgePct),
-          ...riskContext(riskManager),
-        },
-      });
 
       alerts.push({
         id: uuidv4(),

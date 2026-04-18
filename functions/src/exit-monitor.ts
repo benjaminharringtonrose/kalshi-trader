@@ -17,7 +17,6 @@ import type { RiskOverridesByMarket } from "./firestore-persistence";
 import type { RiskManager } from "./risk";
 import type { OpenPosition, TradeRecord, Alert, ParsedOrderbook, PriceSnapshot, SpotSnapshot } from "./types";
 import { impliedYesTrendStrength } from "./strategies/momentum-trend";
-import { recordActivity, riskContext } from "./activity-log";
 import { createLogger } from "./logger";
 import { apiErrorLogFields, formatApiError } from "./kalshi-api-error";
 import {
@@ -455,34 +454,6 @@ export async function checkExits(
       riskManager.removePosition(pos.ticker);
       exitedPositions.push(pos);
 
-      const exitFees = sellFeePerContract * contracts;
-      await recordActivity({
-        kind: "exit",
-        ticker: pos.ticker,
-        title: pos.title,
-        tradeId: openTrade?.id,
-        strategy: openTrade?.strategy,
-        reason: `exit:${exitReason}`,
-        side: holdingSide,
-        contracts,
-        price: sellPrice,
-        pnl: exitPnl,
-        totalCost: pos.totalCost,
-        totalFees: exitFees,
-        edgePct: openTrade?.edgePct,
-        marketCloseAt: openTrade?.marketCloseAt ?? null,
-        context: {
-          exitReason,
-          netProfitPct,
-          peakRoi,
-          totalNetProfit,
-          sellProceedsPerContract,
-          costPerContract,
-          entryReason: openTrade?.entryReason,
-          ...riskContext(riskManager),
-        },
-      });
-
       const reasonTag = exitReason.replace("_", "-");
       alerts.push({
         id: uuidv4(),
@@ -756,41 +727,6 @@ async function executeHedge(
   };
 
   await saveTrade(hedgeTrade);
-
-  const impliedYesAsk =
-    ob.bestNoBid && ob.bestNoBid.price > 0
-      ? 1.0 - ob.bestNoBid.price
-      : undefined;
-  const impliedNoAsk =
-    ob.bestYesBid && ob.bestYesBid.price > 0
-      ? 1.0 - ob.bestYesBid.price
-      : undefined;
-
-  await recordActivity({
-    kind: "hedge",
-    ticker: pos.ticker,
-    title: pos.title,
-    tradeId: hedgeTrade.id,
-    strategy: "hedge",
-    reason: hedgeTrade.entryReason ?? "hedge",
-    side: hedgeSide,
-    contracts: targetContracts,
-    price: hedgeBuyPrice,
-    totalCost: hedgeTotalCost,
-    totalFees: targetContracts * hedgeFee,
-    context: {
-      originalSide: holdingSide,
-      priorTotalCost,
-      newTotalCost: priorTotalCost + hedgeTotalCost,
-      netProfitPctBefore,
-      originalEntryReason: originalEntryReason ?? null,
-      hedgeSizeMultiplier: config.exit.hedgeSizeMultiplier,
-      impliedYesAsk,
-      impliedNoAsk,
-      breakEvenContracts,
-      ...riskContext(riskManager),
-    },
-  });
 
   alerts.push({
     id: uuidv4(),

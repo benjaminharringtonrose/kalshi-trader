@@ -28,7 +28,7 @@ Key execution path per cycle:
 3. Build price history and optional Coinbase/Polymarket maps.
 4. Evaluate strategies and execute entries.
 5. Run exits and settlements.
-6. Persist state/risk/config/signals/alerts and activity logs.
+6. Persist state/risk/config/signals/alerts.
 
 ---
 
@@ -57,7 +57,6 @@ Key execution path per cycle:
 | `positions` | `{ticker}` | Open aggregated position by ticker |
 | `alerts` | `{id}` | Alert feed rows |
 | `priceHistory` | `{ticker}` | Recent snapshots plus `peakRoiPct` |
-| `activityLogs` | `{id}` | Entry/exit/settlement/hedge telemetry rows |
 
 ---
 
@@ -67,7 +66,7 @@ Key execution path per cycle:
 - `pause` / `resume`
 - `reset_paper`
   - resets `bot/state` paper fields and counters
-  - deletes `trades`, `positions`, `alerts`, `activityLogs`
+  - deletes `trades`, `positions`, `alerts`
   - clears `peakRoiPct` from all `priceHistory` docs
 - `toggle_strategy`
 - `toggle_paper` (uses `paperTradeOverride`; also updates `bot/config.paperTrade`)
@@ -241,14 +240,14 @@ If either trigger is hit and auto-pause is enabled, the bot is paused and a crit
 | `npm run test` / `test:watch` | Vitest |
 | `npm run serve` / `shell` | Local emulator / functions shell |
 | `npm run deploy` / `logs` | Deploy functions / stream logs |
-| `npm run analyze:trades` | Firestore trade + activity analysis |
+| `npm run analyze:trades` | Firestore trade analysis |
 | `npm run analyze:loss:trends` | Time-between-loss trend analysis from dump JSON |
 | `npm run analyze:mm-changes` | Market maker change inference |
 | `npm run analyze:spreads` | Spread analysis |
 | `npm run get:configs` | Dump global + per-market overrides |
 | `npm run reset:paper:trades` | Reset paper-focused trade state script |
 | `npm run backfill:paper:flag` | Backfill `paperTrade` field |
-| `npm run dump:trades` | Dump trades + joined activity logs JSON |
+| `npm run dump:trades` | Dump trades JSON |
 | `npm run fetch:kalshi:pnl` | Pull account-side Kalshi P&L data |
 | `npm run reconcile:trade:pnl` | Reconcile settled trade P&L rows |
 
