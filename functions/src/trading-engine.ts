@@ -34,7 +34,7 @@ import {
   saveConfig,
   saveSignalsAndScanned,
   addAlerts,
-  loadPriceHistory,
+  loadPriceHistoryDoc,
   savePriceHistory,
   loadConfigOverrides,
   loadConfigOverridesByMarket,
@@ -119,15 +119,22 @@ function sleep(ms: number): Promise<void> {
 
 async function buildPriceHistoryMap(
   candidates: MarketCandidate[],
-): Promise<Map<string, PriceSnapshot[]>> {
+): Promise<{
+  priceHistoryMap: Map<string, PriceSnapshot[]>;
+  peakRoiByTicker: Map<string, number | null>;
+}> {
   const map = new Map<string, PriceSnapshot[]>();
+  const peakRoiByTicker = new Map<string, number | null>();
   const now = Date.now();
 
   for (const { market, orderbook } of candidates) {
     const { bestYesBid, bestNoBid } = orderbook;
     if (!bestYesBid || !bestNoBid) continue;
 
-    const existing = await loadPriceHistory(market.ticker);
+    const { snapshots: existing, peakRoiPct } = await loadPriceHistoryDoc(
+      market.ticker,
+    );
+    peakRoiByTicker.set(market.ticker, peakRoiPct);
     const snapshot: PriceSnapshot = {
       bestYesBid: bestYesBid.price,
       bestNoBid: bestNoBid.price,
@@ -142,7 +149,7 @@ async function buildPriceHistoryMap(
     map.set(market.ticker, trimmed);
   }
 
-  return map;
+  return { priceHistoryMap: map, peakRoiByTicker };
 }
 
 /**
@@ -220,7 +227,7 @@ async function checkSettlements(
   riskManager: RiskManager,
   trades: TradeRecord[],
 ): Promise<{ alerts: Alert[] }> {
-  const positions = await loadPositions();
+  const positions = riskManager.getPositions();
   const alerts: Alert[] = [];
 
   for (const pos of positions) {
@@ -570,7 +577,8 @@ export async function runTradingCycle(): Promise<void> {
     return;
   }
 
-  const priceHistoryMap = await buildPriceHistoryMap(candidates);
+  const { priceHistoryMap, peakRoiByTicker } =
+    await buildPriceHistoryMap(candidates);
 
   const scannedMarkets: ScannedMarket[] = [];
   const currentPositions = riskManager.getPositions();
@@ -669,6 +677,7 @@ export async function runTradingCycle(): Promise<void> {
       trades,
       spotDataMap,
       riskOverridesByMarket,
+      peakRoiByTicker,
     );
     allAlerts.push(...exitResult.alerts);
   }

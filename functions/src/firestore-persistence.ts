@@ -312,12 +312,17 @@ function firestoreTimestampMs(raw: unknown): number | null {
 
 const MAX_SNAPSHOTS = 20;
 
-export async function loadPriceHistory(
-  ticker: string,
-): Promise<PriceSnapshot[]> {
+/** One Firestore read for both snapshots and trailing-stop peak (same document). */
+export async function loadPriceHistoryDoc(ticker: string): Promise<{
+  snapshots: PriceSnapshot[];
+  peakRoiPct: number | null;
+}> {
   const snap = await priceHistoryCol().doc(ticker).get();
-  if (!snap.exists) return [];
-  const data = snap.data() as { snapshots?: unknown[] };
+  if (!snap.exists) return { snapshots: [], peakRoiPct: null };
+  const data = snap.data() as {
+    snapshots?: unknown[];
+    peakRoiPct?: unknown;
+  };
   const raw = Array.isArray(data.snapshots) ? data.snapshots : [];
   const out: PriceSnapshot[] = [];
   for (const row of raw) {
@@ -325,7 +330,17 @@ export async function loadPriceHistory(
     const n = normalizeSnapshotRow(row as Record<string, unknown>);
     if (n) out.push(n);
   }
-  return out;
+  const peakRoiPct =
+    typeof data.peakRoiPct === "number" && Number.isFinite(data.peakRoiPct)
+      ? data.peakRoiPct
+      : null;
+  return { snapshots: out, peakRoiPct };
+}
+
+export async function loadPriceHistory(
+  ticker: string,
+): Promise<PriceSnapshot[]> {
+  return (await loadPriceHistoryDoc(ticker)).snapshots;
 }
 
 export async function savePriceHistory(
@@ -342,10 +357,7 @@ export async function savePriceHistory(
 }
 
 export async function loadPeakRoi(ticker: string): Promise<number | null> {
-  const snap = await priceHistoryCol().doc(ticker).get();
-  if (!snap.exists) return null;
-  const data = snap.data() as { peakRoiPct?: number };
-  return data.peakRoiPct ?? null;
+  return (await loadPriceHistoryDoc(ticker)).peakRoiPct;
 }
 
 export async function savePeakRoi(

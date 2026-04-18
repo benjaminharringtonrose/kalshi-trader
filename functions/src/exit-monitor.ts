@@ -3,12 +3,11 @@ import { config } from "./config";
 import { getOrdersApi } from "./kalshi-client";
 import { fetchOrderbookWithRetry } from "./scanner";
 import {
-  loadPositions,
   deletePosition,
   updateTrade,
   saveTrade,
   savePosition,
-  loadPeakRoi,
+  loadPriceHistoryDoc,
   savePeakRoi,
   deletePeakRoi,
 } from "./firestore-persistence";
@@ -161,10 +160,12 @@ export async function checkExits(
   riskManager: RiskManager,
   priceHistoryMap: Map<string, PriceSnapshot[]>,
   trades: TradeRecord[],
-  spotDataMap?: Map<string, SpotSnapshot>,
-  riskOverridesByMarket?: RiskOverridesByMarket,
+  spotDataMap: Map<string, SpotSnapshot> | undefined,
+  riskOverridesByMarket: RiskOverridesByMarket | undefined,
+  /** From `buildPriceHistoryMap` for scanned tickers; lazily filled for other open positions. */
+  peakRoiByTicker: Map<string, number | null>,
 ): Promise<ExitResult> {
-  const positions = await loadPositions();
+  const positions = riskManager.getPositions();
   const exitedPositions: OpenPosition[] = [];
   const alerts: Alert[] = [];
 
@@ -197,7 +198,14 @@ export async function checkExits(
       const netProfitPct = (netProfitPerContract / costPerContract) * 100;
       const totalNetProfit = netProfitPerContract * contracts;
 
-      const prevPeak = await loadPeakRoi(pos.ticker);
+      let prevPeak: number | null;
+      if (peakRoiByTicker.has(pos.ticker)) {
+        prevPeak = peakRoiByTicker.get(pos.ticker)!;
+      } else {
+        const doc = await loadPriceHistoryDoc(pos.ticker);
+        prevPeak = doc.peakRoiPct;
+        peakRoiByTicker.set(pos.ticker, prevPeak);
+      }
       const peakRoi = Math.max(prevPeak ?? netProfitPct, netProfitPct);
       await savePeakRoi(pos.ticker, peakRoi);
 
