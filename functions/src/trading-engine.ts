@@ -218,9 +218,9 @@ function computeTradeSettlementPnl(
 
 async function checkSettlements(
   riskManager: RiskManager,
+  trades: TradeRecord[],
 ): Promise<{ alerts: Alert[] }> {
   const positions = await loadPositions();
-  const trades = await loadTrades();
   const alerts: Alert[] = [];
 
   for (const pos of positions) {
@@ -289,6 +289,7 @@ async function checkSettlements(
         0,
       );
 
+      const settledAt = new Date().toISOString();
       for (const trade of openTrades) {
         let tradePnl: number;
         if (openTrades.length === 1) {
@@ -303,12 +304,15 @@ async function checkSettlements(
         await updateTrade(trade.id, {
           status: "settled",
           pnl: tradePnl,
-          settledAt: new Date().toISOString(),
+          settledAt,
         });
+        trade.status = "settled";
+        trade.pnl = tradePnl;
+        trade.settledAt = settledAt;
       }
 
       await deletePosition(pos.ticker);
-      await riskManager.recordSettlement(pnl, pos.totalCost);
+      await riskManager.recordSettlement(pnl, pos.totalCost, trades);
       riskManager.removePosition(pos.ticker);
 
       alerts.push({
@@ -343,6 +347,7 @@ async function checkSettlements(
           const tradePnl = computeTradeSettlementPnl(trade, result);
 
           await updateTrade(trade.id, { pnl: tradePnl });
+          trade.pnl = tradePnl;
           log.info("Backfilled P&L for settled trade", {
             tradeId: trade.id,
             ticker: trade.ticker,
@@ -453,24 +458,23 @@ export async function reconcileSettlementPnl(): Promise<{
   return { checked, updated, skipped, details };
 }
 
-async function syncDailyNetRealizedPnlFromTrades(
+function syncDailyNetRealizedPnlFromTrades(
   state: PersistedState,
-): Promise<void> {
-  const trades = await loadTrades();
+  trades: TradeRecord[],
+): void {
   state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(trades);
 }
 
 async function maybePauseForLossStreak(
   state: PersistedState,
   riskManager: RiskManager,
+  trades: TradeRecord[],
 ): Promise<void> {
   if (!config.risk.lossStreakPauseEnabled || riskManager.isPaused()) return;
   const minLosses = config.risk.lossStreakMinLosses;
   const windowMs = config.risk.lossStreakWindowMinutes * 60_000;
   const maxRollingLossAmount = config.risk.lossStreakMaxLossAmount;
   if ((minLosses < 1 && maxRollingLossAmount <= 0) || windowMs < 60_000) return;
-
-  const trades = await loadTrades();
   const {
     lossCount,
     rollingLossAmount,
@@ -517,7 +521,8 @@ export async function runTradingCycle(): Promise<void> {
 
   if (riskManager.isPaused()) {
     log.info("Bot is paused, skipping cycle");
-    await syncDailyNetRealizedPnlFromTrades(state);
+    const trades = await loadTrades();
+    syncDailyNetRealizedPnlFromTrades(state, trades);
     await saveState(state);
     await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
     return;
@@ -558,7 +563,8 @@ export async function runTradingCycle(): Promise<void> {
 
   if (candidates.length === 0) {
     log.info("No candidates with orderbooks");
-    await syncDailyNetRealizedPnlFromTrades(state);
+    const trades = await loadTrades();
+    syncDailyNetRealizedPnlFromTrades(state, trades);
     await saveState(state);
     await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
     return;
@@ -619,19 +625,17 @@ export async function runTradingCycle(): Promise<void> {
     }
   }
 
-  const recentTrades = await loadTrades();
+  let trades = await loadTrades();
 
-  riskManager.setDailyRealizedPnlByPrefix(
-    dailyRealizedPnlByPrefix(recentTrades),
-  );
+  riskManager.setDailyRealizedPnlByPrefix(dailyRealizedPnlByPrefix(trades));
 
-  state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(recentTrades);
+  syncDailyNetRealizedPnlFromTrades(state, trades);
 
   const signals: Signal[] = strategyRegistry.evaluate(
     candidates,
     currentPositions,
     priceHistoryMap,
-    recentTrades,
+    trades,
     spotDataMap,
     polymarketMap,
     riskOverridesByMarket,
@@ -649,6 +653,9 @@ export async function runTradingCycle(): Promise<void> {
       riskCfgForTicker(signal.ticker, riskOverridesByMarket),
     );
     allAlerts.push(...result.alerts);
+    if (result.trade) {
+      trades.unshift(result.trade);
+    }
     if (result.shouldPause) {
       await riskManager.setPaused(true);
       break;
@@ -659,23 +666,24 @@ export async function runTradingCycle(): Promise<void> {
     const exitResult = await checkExits(
       riskManager,
       priceHistoryMap,
+      trades,
       spotDataMap,
       riskOverridesByMarket,
     );
     allAlerts.push(...exitResult.alerts);
   }
 
-  const settlementResult = await checkSettlements(riskManager);
+  const settlementResult = await checkSettlements(riskManager, trades);
 
   allAlerts.push(...settlementResult.alerts);
 
-  await maybePauseForLossStreak(state, riskManager);
+  await maybePauseForLossStreak(state, riskManager, trades);
 
   state.scanCount = (state.scanCount ?? 0) + 1;
   state.lastScanAt = new Date().toISOString();
   state.enabledStrategies = strategyRegistry.getEnabledIds();
 
-  await syncDailyNetRealizedPnlFromTrades(state);
+  syncDailyNetRealizedPnlFromTrades(state, trades);
   await saveState(state);
 
   if (!config.paperTrade) {

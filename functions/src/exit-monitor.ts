@@ -5,7 +5,6 @@ import { fetchOrderbookWithRetry } from "./scanner";
 import {
   loadPositions,
   deletePosition,
-  loadTrades,
   updateTrade,
   saveTrade,
   savePosition,
@@ -161,11 +160,11 @@ function spotNearStrike(
 export async function checkExits(
   riskManager: RiskManager,
   priceHistoryMap: Map<string, PriceSnapshot[]>,
+  trades: TradeRecord[],
   spotDataMap?: Map<string, SpotSnapshot>,
   riskOverridesByMarket?: RiskOverridesByMarket,
 ): Promise<ExitResult> {
   const positions = await loadPositions();
-  const trades = await loadTrades();
   const exitedPositions: OpenPosition[] = [];
   const alerts: Alert[] = [];
 
@@ -315,6 +314,7 @@ export async function checkExits(
                   openTrade?.entryReason,
                   netProfitPct,
                   riskOverridesByMarket,
+                  trades,
                 );
                 if (hedgeResult) {
                   log.info("Hedge placed — holding both sides to settlement", {
@@ -450,7 +450,7 @@ export async function checkExits(
         }
       }
 
-      await riskManager.recordSettlement(exitPnl, pos.totalCost);
+      await riskManager.recordSettlement(exitPnl, pos.totalCost, trades);
       riskManager.removePosition(pos.ticker);
       exitedPositions.push(pos);
 
@@ -574,7 +574,8 @@ async function executeHedge(
   alerts: Alert[],
   originalEntryReason: string | undefined,
   netProfitPctBefore: number,
-  riskOverridesByMarket?: RiskOverridesByMarket,
+  riskOverridesByMarket: RiskOverridesByMarket | undefined,
+  trades: TradeRecord[],
 ): Promise<{ contracts: number; cost: number } | null> {
   const hedgeSide: "yes" | "no" = holdingSide === "yes" ? "no" : "yes";
   const hedgeBestBid = hedgeSide === "yes" ? ob.bestNoBid : ob.bestYesBid;
@@ -727,6 +728,7 @@ async function executeHedge(
   };
 
   await saveTrade(hedgeTrade);
+  trades.unshift(hedgeTrade);
 
   alerts.push({
     id: uuidv4(),

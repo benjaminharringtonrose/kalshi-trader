@@ -5,7 +5,6 @@ import type { OpenPosition, PersistedState } from "../types";
 
 vi.mock("../firestore-persistence", () => ({
   saveState: vi.fn().mockResolvedValue(undefined),
-  loadTrades: vi.fn().mockResolvedValue([]),
 }));
 
 function baseState(overrides: Partial<PersistedState> = {}): PersistedState {
