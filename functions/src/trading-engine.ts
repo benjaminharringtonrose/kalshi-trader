@@ -6,8 +6,11 @@ import {
   fetchOpenMarkets,
   tradeableMarketsForActiveStrategies,
   fetchOrderbooksForMarkets,
+  fetchOrderbookWithRetry,
   type MarketCandidate,
 } from "./scanner";
+import { isEntryHourBlockedNow } from "./entry-hours";
+import { stableJson } from "./stable-json";
 import { evaluateCandidate } from "./evaluator";
 import { mergeStrategyConfigsForTicker } from "./strategies/ev-directional";
 import { executeTrade } from "./executor";
@@ -49,6 +52,11 @@ import { formatTickerShort } from "./ticker-display";
 import { evaluateLossStreakPause } from "./loss-streak-pause";
 
 const log = createLogger("trading-engine");
+
+/** Per warm instance: skip dashboard writes when payload unchanged. */
+let lastSavedRiskJson = "";
+let lastSavedConfigJson = "";
+let lastSavedSignalsJson = "";
 
 function assetPrefixFromTicker(ticker: string): string {
   const first = ticker.split("-")[0] ?? ticker;
@@ -150,6 +158,33 @@ async function buildPriceHistoryMap(
   }
 
   return { priceHistoryMap: map, peakRoiByTicker };
+}
+
+/** Minimal `MarketCandidate[]` for open-position tickers (entry-hours idle path). */
+async function fetchMarketCandidatesForTickers(
+  tickers: string[],
+): Promise<MarketCandidate[]> {
+  const seen = new Set<string>();
+  const unique = tickers.filter((t) => {
+    if (seen.has(t)) return false;
+    seen.add(t);
+    return true;
+  });
+  const candidates: MarketCandidate[] = [];
+  for (const ticker of unique) {
+    try {
+      const resp = await getMarketApi().getMarket(ticker);
+      const { market } = validateGetMarketResponse(resp.data);
+      const orderbook = await fetchOrderbookWithRetry(ticker);
+      candidates.push({ market, orderbook });
+    } catch (err) {
+      log.warn("Failed to load market/orderbook for entry-hours idle path", {
+        ticker,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+  return candidates;
 }
 
 /**
@@ -526,12 +561,142 @@ export async function runTradingCycle(): Promise<void> {
   const positions = await loadPositions();
   const riskManager = new RiskManager(state, positions);
 
+  if (!isEntryHourBlockedNow(Date.now()).blocked) {
+    state.entryHoursHeavyIdleLastEtHour = null;
+  }
+
   if (riskManager.isPaused()) {
     log.info("Bot is paused, skipping cycle");
     const trades = await loadTrades();
     syncDailyNetRealizedPnlFromTrades(state, trades);
     await saveState(state);
     await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
+    return;
+  }
+
+  const entryBlock = isEntryHourBlockedNow(Date.now());
+  if (entryBlock.blocked && entryBlock.hourEt !== null) {
+    const alreadyRanHeavyThisEtHour =
+      state.entryHoursHeavyIdleLastEtHour === entryBlock.hourEt;
+    if (alreadyRanHeavyThisEtHour) {
+      log.info(
+        "Restricted entry hours — exits/settlements already ran this ET hour; minimal tick",
+        { hourEt: entryBlock.hourEt },
+      );
+      const trades = await loadTrades();
+      syncDailyNetRealizedPnlFromTrades(state, trades);
+      state.scanCount = (state.scanCount ?? 0) + 1;
+      state.lastScanAt = new Date().toISOString();
+      await saveState(state);
+      await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
+      return;
+    }
+
+    log.info(
+      "Restricted entry hours — skipping broad market scan; running exits/settlements (once this ET hour)",
+      { hourEt: entryBlock.hourEt },
+    );
+    let trades = await loadTrades();
+    riskManager.setDailyRealizedPnlByPrefix(dailyRealizedPnlByPrefix(trades));
+    syncDailyNetRealizedPnlFromTrades(state, trades);
+
+    const tickers = [
+      ...new Set(riskManager.getPositions().map((p) => p.ticker)),
+    ];
+    const positionCandidates = await fetchMarketCandidatesForTickers(tickers);
+
+    let priceHistoryMap = new Map<string, PriceSnapshot[]>();
+    let peakRoiByTicker = new Map<string, number | null>();
+    if (positionCandidates.length > 0) {
+      const ph = await buildPriceHistoryMap(positionCandidates);
+      priceHistoryMap = ph.priceHistoryMap;
+      peakRoiByTicker = ph.peakRoiByTicker;
+    }
+
+    let spotDataMap: Map<string, SpotSnapshot> | undefined;
+    const cbIdle = getCoinbaseService();
+    if (cbIdle && positionCandidates.length > 0) {
+      try {
+        const prefixes = [
+          ...new Set(
+            positionCandidates.map((c) =>
+              assetPrefixFromTicker(c.market.ticker),
+            ),
+          ),
+        ];
+        spotDataMap = await cbIdle.buildSpotDataMap(prefixes);
+      } catch (err) {
+        log.warn("Coinbase spot data fetch failed (entry-hours idle)", {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    let polymarketMap: Map<string, PolymarketSnapshot> | undefined;
+    const pmIdle = getPolymarketService();
+    if (pmIdle && positionCandidates.length > 0) {
+      try {
+        polymarketMap = await pmIdle.buildPolymarketMap(positionCandidates);
+      } catch (err) {
+        log.warn("Polymarket cross-check failed (entry-hours idle)", {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    const idleAlerts: Alert[] = [];
+
+    if (config.exit.enabled && !riskManager.isPaused()) {
+      const exitResult = await checkExits(
+        riskManager,
+        priceHistoryMap,
+        trades,
+        spotDataMap,
+        riskOverridesByMarket,
+        peakRoiByTicker,
+      );
+      idleAlerts.push(...exitResult.alerts);
+      trades = exitResult.updatedTrades;
+    }
+
+    const settlementResult = await checkSettlements(riskManager, trades);
+    idleAlerts.push(...settlementResult.alerts);
+
+    await maybePauseForLossStreak(state, riskManager, trades);
+
+    state.scanCount = (state.scanCount ?? 0) + 1;
+    state.lastScanAt = new Date().toISOString();
+    state.enabledStrategies = new StrategyRegistry(
+      normalizeEnabledStrategies(state.enabledStrategies),
+    ).getEnabledIds();
+
+    syncDailyNetRealizedPnlFromTrades(state, trades);
+    state.entryHoursHeavyIdleLastEtHour = entryBlock.hourEt;
+    await saveState(state);
+
+    if (!config.paperTrade) {
+      try {
+        const bal = await getPortfolioApi().getBalance();
+        riskManager.setKalshiBalance(bal.data.balance);
+      } catch (err) {
+        log.warn("Failed to fetch Kalshi balance", {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
+
+    await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
+
+    if (idleAlerts.length > 0) {
+      await addAlerts(idleAlerts);
+    }
+
+    log.info("Trading cycle complete (restricted entry hours idle)", {
+      scanCount: state.scanCount,
+      positionTickers: tickers.length,
+      alerts: idleAlerts.length,
+      hourEt: entryBlock.hourEt,
+    });
     return;
   }
 
@@ -733,9 +898,14 @@ async function writeStatusDocs(
   scannedMarkets: ScannedMarket[],
   riskOverridesByMarket: RiskOverridesByMarket,
 ): Promise<void> {
-  await saveRisk(riskManager.getStatus());
+  const riskPayload = riskManager.getStatus();
+  const riskJson = stableJson(riskPayload);
+  if (riskJson !== lastSavedRiskJson) {
+    await saveRisk(riskPayload);
+    lastSavedRiskJson = riskJson;
+  }
 
-  await saveConfig({
+  const runtimeConfig = {
     scanIntervalMs: config.scanIntervalMs,
     minEdgePct: config.signal.minEdgePct,
     minVolume: config.signal.minVolume,
@@ -813,7 +983,17 @@ async function writeStatusDocs(
     highEdgeDeferThinHistoryExtraSnapshots:
       config.momentum.highEdgeDeferThinHistoryExtraSnapshots,
     perMarketOverrides: riskOverridesByMarket,
-  });
+  };
+  const configJson = stableJson(runtimeConfig);
+  if (configJson !== lastSavedConfigJson) {
+    await saveConfig(runtimeConfig);
+    lastSavedConfigJson = configJson;
+  }
 
-  await saveSignalsAndScanned(signals, scannedMarkets);
+  const signalsPayload = { signals, scannedMarkets };
+  const signalsJson = stableJson(signalsPayload);
+  if (signalsJson !== lastSavedSignalsJson) {
+    await saveSignalsAndScanned(signals, scannedMarkets);
+    lastSavedSignalsJson = signalsJson;
+  }
 }

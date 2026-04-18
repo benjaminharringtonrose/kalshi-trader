@@ -30,6 +30,8 @@ Key execution path per cycle:
 5. Run exits and settlements.
 6. Persist state/risk/config/signals/alerts.
 
+**Restricted entry hours (idle mode):** If the current Eastern hour is listed in `DISABLED_ENTRY_HOURS_ET` **and** strict entry-hours mode is **off** (same rule as `resume`—strict mode uses in-strategy strike-distance gates instead), the cycle **skips the broad market scan and strategy execution**. On the **first** scheduler tick of each Eastern hour while blocked, it still loads trades, runs exits, settlements, loss-streak logic, and writes status (empty signals/scanned). **Later ticks in the same ET hour** only sync P&amp;L and status (no exits/settlements). `entryHoursHeavyIdleLastEtHour` on `bot/state` tracks which ET hour already ran the heavy pass. This differs from **manual pause**, which skips the entire cycle except syncing P&amp;L and status.
+
 ---
 
 ## Core Entry Points

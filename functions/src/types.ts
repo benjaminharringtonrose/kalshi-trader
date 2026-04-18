@@ -213,6 +213,12 @@ export interface PersistedState {
    * to trigger a new loss-streak auto-pause.
    */
   lossStreakResumeAfterMs?: number;
+  /**
+   * While entry hours are hard-blocked, we run exits/settlements at most once per Eastern
+   * wall-clock hour; this stores the last ET hour (0–23) where that heavy idle pass ran.
+   * Cleared when not in a blocked hour.
+   */
+  entryHoursHeavyIdleLastEtHour?: number | null;
 }
 
 export interface RiskStatus {
