@@ -859,7 +859,7 @@ type SectionKey =
   | "timeWindows"
   | "disabledHours"
   | "entryGuards"
-  | "entryPrice"
+  | "impliedAsk"
   | "positionSizing"
   | "highEdgeDefer"
   | "scanMarkets"
@@ -932,7 +932,7 @@ export default function ControlsDashboard() {
       timeWindows: false,
       disabledHours: false,
       entryGuards: false,
-      entryPrice: false,
+      impliedAsk: false,
       positionSizing: false,
       highEdgeDefer: false,
       scanMarkets: false,
@@ -1202,12 +1202,11 @@ export default function ControlsDashboard() {
       savedValues.entryHoursStrictModeEnabled ||
     local.entryHoursStrictMinStrikeDistancePct !==
       savedValues.entryHoursStrictMinStrikeDistancePct;
-  const entryPriceSectionDirty = ENTRY_PRICE_KEYS.some(
+  const impliedAskSectionDirty = ENTRY_PRICE_KEYS.some(
     (k) => local[k] !== savedValues[k],
   );
   const entryGuardsDirty =
     ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]) ||
-    entryPriceSectionDirty ||
     local.autoStrikeDistance !== savedValues.autoStrikeDistance;
 
   const highEdgeDeferSectionDirty =
@@ -1953,43 +1952,44 @@ export default function ControlsDashboard() {
                     />
                   );
                 })}
-                <View style={styles.scanMarketsFoldRow}>
-                  <View style={styles.scanMarketsFoldTitle}>
-                    <SectionFoldHeader
-                      title="IMPLIED ASK & CHEAP ENTRY"
-                      expanded={sectionsOpen.entryPrice}
-                      onToggle={() => toggleSection("entryPrice")}
+              </>
+            )}
+          </View>
+
+          <View style={styles.groupCard}>
+            <View style={styles.scanMarketsFoldRow}>
+              <View style={styles.scanMarketsFoldTitle}>
+                <SectionFoldHeader
+                  title="IMPLIED ASK & CHEAP ENTRY"
+                  expanded={sectionsOpen.impliedAsk}
+                  onToggle={() => toggleSection("impliedAsk")}
+                />
+              </View>
+              {sectionsOpen.impliedAsk && impliedAskSectionDirty && (
+                <View style={styles.dirtyDot} />
+              )}
+            </View>
+            {sectionsOpen.impliedAsk && (
+              <>
+                <Text style={styles.scanMarketsHint}>
+                  Min leg gates the dual-leg scan path. Min/max entry implied ask
+                  and cheap-entry band tune directional entries (per scope: global
+                  or asset prefix).
+                </Text>
+                {ENTRY_PRICE_KEYS.map((key) => {
+                  const def = RISK_CONTROL_MAP.get(key);
+                  if (!def) return null;
+                  return (
+                    <ControlRow
+                      key={def.key}
+                      def={def}
+                      value={local[def.key]}
+                      savedValue={savedValues[def.key]}
+                      onChange={update(def.key)}
+                      disabled={locked}
                     />
-                  </View>
-                  {sectionsOpen.entryGuards &&
-                    sectionsOpen.entryPrice &&
-                    entryPriceSectionDirty && (
-                      <View style={styles.dirtyDot} />
-                    )}
-                </View>
-                {sectionsOpen.entryGuards && sectionsOpen.entryPrice && (
-                  <>
-                    <Text style={styles.scanMarketsHint}>
-                      Min leg gates the dual-leg scan path. Min/max entry implied
-                      ask and cheap-entry band tune directional entries (per scope:
-                      global or asset prefix).
-                    </Text>
-                    {ENTRY_PRICE_KEYS.map((key) => {
-                      const def = RISK_CONTROL_MAP.get(key);
-                      if (!def) return null;
-                      return (
-                        <ControlRow
-                          key={def.key}
-                          def={def}
-                          value={local[def.key]}
-                          savedValue={savedValues[def.key]}
-                          onChange={update(def.key)}
-                          disabled={locked}
-                        />
-                      );
-                    })}
-                  </>
-                )}
+                  );
+                })}
               </>
             )}
           </View>
