@@ -67,6 +67,12 @@ interface ControlDef {
     | "highEdgeDeferThinHistoryExtraSnapshots"
     | "positionSizingTrendWeight"
     | "positionSizingSpreadRef"
+    | "minLegImpliedAsk"
+    | "minEntryImpliedAsk"
+    | "maxEntryImpliedAsk"
+    | "cheapEntryMaxImpliedAsk"
+    | "cheapEntryMinEdgeMultiplier"
+    | "cheapEntryMinTrendStrengthMultiplier"
     | "entryHoursStrictMinStrikeDistancePct"
     | "lossStreakMinLosses"
     | "lossStreakWindowMinutes"
@@ -275,6 +281,72 @@ const RISK_CONTROLS: ControlDef[] = [
     decimals: 2,
   },
   {
+    key: "minLegImpliedAsk",
+    label: "Min leg implied ask",
+    sublabel:
+      "Scan/arbitrage path: reject if either leg implied ask is below this (both legs).",
+    min: 0.01,
+    max: 0.99,
+    step: 0.01,
+    prefix: "",
+    decimals: 2,
+  },
+  {
+    key: "minEntryImpliedAsk",
+    label: "Min entry implied ask",
+    sublabel:
+      "Directional: chosen leg implied ask must be at least this (upper band below).",
+    min: 0.01,
+    max: 0.99,
+    step: 0.01,
+    prefix: "",
+    decimals: 2,
+  },
+  {
+    key: "maxEntryImpliedAsk",
+    label: "Max entry implied ask",
+    sublabel:
+      "Directional: chosen leg implied ask must be at most this (cheap band uses separate caps).",
+    min: 0.01,
+    max: 0.99,
+    step: 0.01,
+    prefix: "",
+    decimals: 2,
+  },
+  {
+    key: "cheapEntryMaxImpliedAsk",
+    label: "Cheap entry max implied ask",
+    sublabel:
+      "Below this (and ≥ min entry) requires higher edge and trend; 0 = off.",
+    min: 0,
+    max: 0.99,
+    step: 0.01,
+    prefix: "",
+    decimals: 2,
+  },
+  {
+    key: "cheapEntryMinEdgeMultiplier",
+    label: "Cheap entry edge multiplier",
+    sublabel:
+      "When in cheap band, min edge is minEdgePct × this (vs global min edge).",
+    min: 0.01,
+    max: 5,
+    step: 0.05,
+    prefix: "",
+    decimals: 2,
+  },
+  {
+    key: "cheapEntryMinTrendStrengthMultiplier",
+    label: "Cheap entry trend multiplier",
+    sublabel:
+      "When in cheap band, min trend strength is base × this.",
+    min: 1,
+    max: 3,
+    step: 0.05,
+    prefix: "",
+    decimals: 2,
+  },
+  {
     key: "positionSizingTrendWeight",
     label: "Trend vs spread weight",
     sublabel:
@@ -346,6 +418,15 @@ const ENTRY_GUARD_KEYS = [
   "maxDirectionalSpread",
   "minDisplacement",
   "minTrendStrength",
+] as const;
+
+const ENTRY_PRICE_KEYS = [
+  "minLegImpliedAsk",
+  "minEntryImpliedAsk",
+  "maxEntryImpliedAsk",
+  "cheapEntryMaxImpliedAsk",
+  "cheapEntryMinEdgeMultiplier",
+  "cheapEntryMinTrendStrengthMultiplier",
 ] as const;
 
 const POSITION_SIZING_SLIDER_KEYS = [
@@ -778,6 +859,7 @@ type SectionKey =
   | "timeWindows"
   | "disabledHours"
   | "entryGuards"
+  | "entryPrice"
   | "positionSizing"
   | "highEdgeDefer"
   | "scanMarkets"
@@ -850,6 +932,7 @@ export default function ControlsDashboard() {
       timeWindows: false,
       disabledHours: false,
       entryGuards: false,
+      entryPrice: false,
       positionSizing: false,
       highEdgeDefer: false,
       scanMarkets: false,
@@ -915,6 +998,12 @@ export default function ControlsDashboard() {
     lossStreakMinLosses: 3,
     lossStreakWindowMinutes: 60,
     lossStreakMaxLossAmount: 50,
+    minLegImpliedAsk: 0.55,
+    minEntryImpliedAsk: 0.55,
+    maxEntryImpliedAsk: 0.88,
+    cheapEntryMaxImpliedAsk: 0.65,
+    cheapEntryMinEdgeMultiplier: 1.5,
+    cheapEntryMinTrendStrengthMultiplier: 1.2,
   });
 
   const [userEdited, setUserEdited] = useState(false);
@@ -1001,6 +1090,14 @@ export default function ControlsDashboard() {
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
         lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
+        minLegImpliedAsk: scopedCfg.minLegImpliedAsk ?? 0.55,
+        minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
+        maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
+        cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
+        cheapEntryMinEdgeMultiplier:
+          scopedCfg.cheapEntryMinEdgeMultiplier ?? 1.5,
+        cheapEntryMinTrendStrengthMultiplier:
+          scopedCfg.cheapEntryMinTrendStrengthMultiplier ?? 1.2,
       });
     }
   }, [scopedCfg, userEdited]);
@@ -1073,6 +1170,14 @@ export default function ControlsDashboard() {
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
         lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
+        minLegImpliedAsk: scopedCfg.minLegImpliedAsk ?? 0.55,
+        minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
+        maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
+        cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
+        cheapEntryMinEdgeMultiplier:
+          scopedCfg.cheapEntryMinEdgeMultiplier ?? 1.5,
+        cheapEntryMinTrendStrengthMultiplier:
+          scopedCfg.cheapEntryMinTrendStrengthMultiplier ?? 1.2,
       }
     : local;
 
@@ -1097,8 +1202,12 @@ export default function ControlsDashboard() {
       savedValues.entryHoursStrictModeEnabled ||
     local.entryHoursStrictMinStrikeDistancePct !==
       savedValues.entryHoursStrictMinStrikeDistancePct;
+  const entryPriceSectionDirty = ENTRY_PRICE_KEYS.some(
+    (k) => local[k] !== savedValues[k],
+  );
   const entryGuardsDirty =
     ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]) ||
+    entryPriceSectionDirty ||
     local.autoStrikeDistance !== savedValues.autoStrikeDistance;
 
   const highEdgeDeferSectionDirty =
@@ -1158,6 +1267,14 @@ export default function ControlsDashboard() {
     local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
     local.minDisplacement !== savedValues.minDisplacement ||
     local.minTrendStrength !== savedValues.minTrendStrength ||
+    local.minLegImpliedAsk !== savedValues.minLegImpliedAsk ||
+    local.minEntryImpliedAsk !== savedValues.minEntryImpliedAsk ||
+    local.maxEntryImpliedAsk !== savedValues.maxEntryImpliedAsk ||
+    local.cheapEntryMaxImpliedAsk !== savedValues.cheapEntryMaxImpliedAsk ||
+    local.cheapEntryMinEdgeMultiplier !==
+      savedValues.cheapEntryMinEdgeMultiplier ||
+    local.cheapEntryMinTrendStrengthMultiplier !==
+      savedValues.cheapEntryMinTrendStrengthMultiplier ||
     positionSizingSectionDirty ||
     highEdgeDeferSectionDirty ||
     topUpSectionDirty ||
@@ -1305,6 +1422,14 @@ export default function ControlsDashboard() {
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
         lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
+        minLegImpliedAsk: scopedCfg.minLegImpliedAsk ?? 0.55,
+        minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
+        maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
+        cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
+        cheapEntryMinEdgeMultiplier:
+          scopedCfg.cheapEntryMinEdgeMultiplier ?? 1.5,
+        cheapEntryMinTrendStrengthMultiplier:
+          scopedCfg.cheapEntryMinTrendStrengthMultiplier ?? 1.2,
       });
     }
     setUserEdited(false);
@@ -1828,6 +1953,43 @@ export default function ControlsDashboard() {
                     />
                   );
                 })}
+                <View style={styles.scanMarketsFoldRow}>
+                  <View style={styles.scanMarketsFoldTitle}>
+                    <SectionFoldHeader
+                      title="IMPLIED ASK & CHEAP ENTRY"
+                      expanded={sectionsOpen.entryPrice}
+                      onToggle={() => toggleSection("entryPrice")}
+                    />
+                  </View>
+                  {sectionsOpen.entryGuards &&
+                    sectionsOpen.entryPrice &&
+                    entryPriceSectionDirty && (
+                      <View style={styles.dirtyDot} />
+                    )}
+                </View>
+                {sectionsOpen.entryGuards && sectionsOpen.entryPrice && (
+                  <>
+                    <Text style={styles.scanMarketsHint}>
+                      Min leg gates the dual-leg scan path. Min/max entry implied
+                      ask and cheap-entry band tune directional entries (per scope:
+                      global or asset prefix).
+                    </Text>
+                    {ENTRY_PRICE_KEYS.map((key) => {
+                      const def = RISK_CONTROL_MAP.get(key);
+                      if (!def) return null;
+                      return (
+                        <ControlRow
+                          key={def.key}
+                          def={def}
+                          value={local[def.key]}
+                          savedValue={savedValues[def.key]}
+                          onChange={update(def.key)}
+                          disabled={locked}
+                        />
+                      );
+                    })}
+                  </>
+                )}
               </>
             )}
           </View>

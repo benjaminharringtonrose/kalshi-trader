@@ -4,7 +4,11 @@ import {
   marketEligibleForNewEntriesAfterOpen,
   type MarketCandidate,
 } from "../scanner";
-import { config } from "../config";
+import {
+  clampCheapEntryMaxAsk,
+  clampImpliedAskOverride,
+  config,
+} from "../config";
 import type {
   OpenPosition,
   ParsedOrderbook,
@@ -17,7 +21,11 @@ import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { takerFeePerContract } from "./types";
 import { impliedYesTrendStrength } from "./momentum-trend";
 import { createLogger } from "../logger";
-import type { MarketScope, RiskOverrides } from "../firestore-persistence";
+import type {
+  MarketScope,
+  RiskOverrides,
+  RiskOverridesByMarket,
+} from "../firestore-persistence";
 
 const log = createLogger("strategy:ev-directional");
 const STRATEGY_ID = "custom" as const;
@@ -159,9 +167,25 @@ function withMarketOverrides(
       riskCfg: config.risk,
     };
   }
+  let minEntryAsk: number | undefined;
+  let maxEntryAsk: number | undefined;
+  if (ov.minEntryImpliedAsk !== undefined)
+    minEntryAsk = clampImpliedAskOverride(ov.minEntryImpliedAsk);
+  if (ov.maxEntryImpliedAsk !== undefined)
+    maxEntryAsk = clampImpliedAskOverride(ov.maxEntryImpliedAsk);
+  if (
+    minEntryAsk !== undefined &&
+    maxEntryAsk !== undefined &&
+    minEntryAsk > maxEntryAsk
+  ) {
+    maxEntryAsk = minEntryAsk;
+  }
   return {
     signalCfg: {
       ...config.signal,
+      ...(ov.minLegImpliedAsk !== undefined
+        ? { minLegImpliedAsk: clampImpliedAskOverride(ov.minLegImpliedAsk) }
+        : {}),
     },
     riskCfg: {
       ...config.risk,
@@ -254,8 +278,66 @@ function withMarketOverrides(
       ...(ov.positionSizingSpreadRef !== undefined
         ? { positionSizingSpreadRef: ov.positionSizingSpreadRef }
         : {}),
+      ...(minEntryAsk !== undefined
+        ? { minEntryImpliedAsk: minEntryAsk }
+        : {}),
+      ...(maxEntryAsk !== undefined
+        ? { maxEntryImpliedAsk: maxEntryAsk }
+        : {}),
+      ...(ov.cheapEntryMaxImpliedAsk !== undefined
+        ? {
+            cheapEntryMaxImpliedAsk: clampCheapEntryMaxAsk(
+              ov.cheapEntryMaxImpliedAsk,
+            ),
+          }
+        : {}),
+      ...(ov.cheapEntryMinEdgeMultiplier !== undefined
+        ? {
+            cheapEntryMinEdgeMultiplier: Number.isFinite(
+              ov.cheapEntryMinEdgeMultiplier,
+            )
+              ? Math.max(1e-6, ov.cheapEntryMinEdgeMultiplier)
+              : config.momentum.cheapEntryMinEdgeMultiplier,
+          }
+        : {}),
+      ...(ov.cheapEntryMinTrendStrengthMultiplier !== undefined
+        ? {
+            cheapEntryMinTrendStrengthMultiplier: Number.isFinite(
+              ov.cheapEntryMinTrendStrengthMultiplier,
+            )
+              ? Math.max(1, ov.cheapEntryMinTrendStrengthMultiplier)
+              : config.momentum.cheapEntryMinTrendStrengthMultiplier,
+          }
+        : {}),
     },
   };
+}
+
+/**
+ * Per-ticker merged signal/momentum/risk config (global + optional market prefix overrides).
+ * Used by the scan evaluator and the directional strategy so per-market Firestore overrides apply consistently.
+ */
+export function mergeStrategyConfigsForTicker(
+  ticker: string,
+  marketOverridesByPrefix: RiskOverridesByMarket,
+): {
+  signalCfg: typeof config.signal;
+  momentumCfg: typeof config.momentum;
+  riskCfg: typeof config.risk;
+} {
+  const market = { ticker } as Market;
+  const ctx: StrategyContext = {
+    candidates: [],
+    openPositions: [],
+    priceHistoryMap: new Map(),
+    recentTrades: [],
+    spotDataMap: new Map(),
+    polymarketMap: new Map(),
+    marketOverridesByPrefix,
+    scanCount: 0,
+    buyDeferrals: [],
+  };
+  return withMarketOverrides(market, ctx);
 }
 
 /** Single-sided entry direction; null for dual-leg / ambiguous records (ignored for cooldown). */

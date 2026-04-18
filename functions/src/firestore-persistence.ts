@@ -142,6 +142,16 @@ export interface RiskOverrides {
   positionSizingMode?: "edge" | "trend_spread";
   positionSizingTrendWeight?: number;
   positionSizingSpreadRef?: number;
+  /** Scan gate: both legs' implied asks must be ≥ this (see `MIN_LEG_IMPLIED_ASK`). */
+  minLegImpliedAsk?: number;
+  /** Directional: chosen leg implied ask lower bound (`MOMENTUM_MIN_ENTRY_IMPLIED_ASK`). */
+  minEntryImpliedAsk?: number;
+  /** Directional: chosen leg implied ask upper bound (`MOMENTUM_MAX_ENTRY_IMPLIED_ASK`). */
+  maxEntryImpliedAsk?: number;
+  /** Cheap-entry band upper bound; 0 = off (`MOMENTUM_CHEAP_ENTRY_MAX_IMPLIED_ASK`). */
+  cheapEntryMaxImpliedAsk?: number;
+  cheapEntryMinEdgeMultiplier?: number;
+  cheapEntryMinTrendStrengthMultiplier?: number;
 }
 
 export type MarketScope = "KXBTC" | "KXETH" | "KXSOL" | "KXXRP" | "KXDOGE" | "KXBNB";

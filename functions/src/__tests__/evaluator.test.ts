@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Market } from "kalshi-typescript";
+import { config, resetConfigCacheForTests } from "../config";
 import { evaluateCandidate } from "../evaluator";
 import type { MarketCandidate, ParsedOrderbook } from "../scanner";
 
@@ -58,6 +59,17 @@ describe("evaluateCandidate", () => {
     expect(scanned.hasSignal).toBe(true);
     expect(signal).not.toBeNull();
     expect(signal!.ticker).toBe("KXBTC15M-TEST");
+  });
+
+  it("honors signalCfg minLegImpliedAsk for the scan gate", () => {
+    resetConfigCacheForTests();
+    const candidate: MarketCandidate = {
+      market: mkMarket(),
+      orderbook: mkBook(),
+    };
+    const tightMinLeg = { ...config.signal, minLegImpliedAsk: 0.99 };
+    const { signal } = evaluateCandidate(candidate, [], tightMinLeg);
+    expect(signal).toBeNull();
   });
 
   it("skips when already in open positions", () => {

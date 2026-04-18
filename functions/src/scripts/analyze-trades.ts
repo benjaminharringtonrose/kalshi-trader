@@ -1198,16 +1198,66 @@ function pct(x: number): string {
   return `${(x * 100).toFixed(1)}%`;
 }
 
-function printReport(report: TradeAnalysisReport): void {
-  console.log("\n=== KALSHI TRADER — TRADE ANALYSIS ===\n");
-  console.log(`Project: ${report.projectId}`);
-  console.log(`Documents: ${report.summary.totalDocuments}\n`);
+/** Fixed-width for monospace tables; truncate with ellipsis. */
+function rpadCell(s: string, width: number): string {
+  if (s.length <= width) return s + " ".repeat(width - s.length);
+  return `${s.slice(0, Math.max(0, width - 1))}…`;
+}
 
-  console.log("--- By status ---");
+function printBucketTable(title: string, rows: BucketRow[]): void {
+  const data = rows.filter((r) => r.count > 0);
+  console.log(`\n--- ${title} ---`);
+  if (data.length === 0) {
+    console.log("  (no rows)");
+    return;
+  }
+  const W = 26;
+  console.log(
+    `  ${rpadCell("Bucket", W)} ${"n".padStart(4)}  ${"Win%".padStart(6)}  ${"Total".padStart(10)}  ${"Avg".padStart(9)}  Edge`,
+  );
+  console.log(`  ${"-".repeat(92)}`);
+  for (const r of data) {
+    console.log(
+      `  ${rpadCell(r.bucket, W)} ${String(r.count).padStart(4)}  ${pct(r.winRate).padStart(6)}  ${fmtMoney(r.totalPnl).padStart(10)}  ${fmtMoney(r.avgPnl).padStart(9)}  ${r.avgEdgePct.toFixed(1)}%`,
+    );
+  }
+}
+
+function printHighlights(
+  label: string,
+  trades: Array<{
+    pnl: number;
+    edgePct: number;
+    totalFees: number;
+    effectiveEntryPrice: number | null;
+    ticker: string;
+  }>,
+): void {
+  console.log(`\n  ${label}`);
+  for (const t of trades) {
+    const ep = t.effectiveEntryPrice;
+    const epStr = ep !== null ? ` entry~${ep.toFixed(2)}` : "";
+    console.log(
+      `    ${fmtMoney(t.pnl).padStart(10)}  edge ${t.edgePct.toFixed(1).padStart(5)}%${epStr}  fee ${fmtMoney(t.totalFees).padStart(9)}  ${t.ticker.slice(0, 44)}`,
+    );
+  }
+}
+
+function printReport(report: TradeAnalysisReport): void {
+  const outName = report.outputPath.split(/[/\\]/).pop() ?? "trade-analysis.json";
+
+  console.log("\n╔══════════════════════════════════════════════════════════╗");
+  console.log("║ KALSHI TRADER — TRADE ANALYSIS                           ║");
+  console.log("╚══════════════════════════════════════════════════════════╝");
+  console.log(`  Project:    ${report.projectId}`);
+  console.log(`  Documents:  ${report.summary.totalDocuments}`);
+  console.log(`  JSON:       ${report.outputPath}`);
+
+  console.log("\n--- By status ---");
   for (const [k, v] of Object.entries(report.summary.byStatus).sort(
     (a, b) => b[1] - a[1],
   )) {
-    console.log(`  ${k}: ${v}`);
+    console.log(`  ${k.padEnd(12)} ${v}`);
   }
 
   const s = report.settled;
@@ -1215,91 +1265,70 @@ function printReport(report: TradeAnalysisReport): void {
   if (!s) {
     console.log("  No settled trades with P&L.");
   } else {
-    console.log(`  Count: ${s.count}`);
-    console.log(`  Wins / losses / flat: ${s.wins} / ${s.losses} / ${s.flat}`);
-    console.log(`  Win rate: ${pct(s.winRate)}`);
+    console.log(`  Count:     ${s.count}`);
+    console.log(`  W / L / —: ${s.wins} / ${s.losses} / ${s.flat}`);
+    console.log(`  Win rate:  ${pct(s.winRate)}`);
     console.log(`  Total P&L: ${fmtMoney(s.totalPnl)}`);
-    console.log(`  Avg P&L / trade: ${fmtMoney(s.avgPnl)}`);
-    console.log(`  Total fees (settled): ${fmtMoney(s.totalFees)}`);
-    console.log(`  Fees ÷ gross cost (settled): ${pct(s.feeToCostRatio)}`);
-    console.log(`  Avg entry edge % (reported): ${s.avgEdgePct.toFixed(2)}%`);
+    console.log(`  Avg/trade: ${fmtMoney(s.avgPnl)}`);
+    console.log(`  Fees:      ${fmtMoney(s.totalFees)}  (${pct(s.feeToCostRatio)} of gross cost)`);
+    console.log(`  Avg edge:  ${s.avgEdgePct.toFixed(2)}% (reported at entry)`);
     console.log(
-      `  Avg win: ${fmtMoney(s.avgWin)}  |  Avg loss: ${fmtMoney(s.avgLoss)}`,
+      `  Avg win ${fmtMoney(s.avgWin)}  ·  Avg loss ${fmtMoney(s.avgLoss)}`,
     );
-    if (s.avgEdgeWinners !== null) {
+    if (s.avgEdgeWinners !== null || s.avgEdgeLosers !== null) {
       console.log(
-        `  Avg edge % (winners only): ${s.avgEdgeWinners.toFixed(2)}%`,
+        `  Edge winners: ${s.avgEdgeWinners?.toFixed(2) ?? "—"}%  ·  losers: ${s.avgEdgeLosers?.toFixed(2) ?? "—"}%`,
       );
     }
-    if (s.avgEdgeLosers !== null) {
-      console.log(`  Avg edge % (losers only): ${s.avgEdgeLosers.toFixed(2)}%`);
-    }
-    console.log("\n  Worst 5 (settled):");
-    for (const t of s.worst5) {
-      const ep = t.effectiveEntryPrice;
-      const epStr = ep !== null ? ` entry~${ep.toFixed(2)}` : "";
-      console.log(
-        `    ${fmtMoney(t.pnl)}  edge ${t.edgePct.toFixed(1)}%${epStr}  fee ${fmtMoney(t.totalFees)}  ${t.ticker.slice(0, 40)}`,
-      );
-    }
-    console.log("\n  Best 5 (settled):");
-    for (const t of s.best5) {
-      const ep = t.effectiveEntryPrice;
-      const epStr = ep !== null ? ` entry~${ep.toFixed(2)}` : "";
-      console.log(
-        `    ${fmtMoney(t.pnl)}  edge ${t.edgePct.toFixed(1)}%${epStr}  fee ${fmtMoney(t.totalFees)}  ${t.ticker.slice(0, 40)}`,
-      );
-    }
+    printHighlights("Worst 5 (settled)", s.worst5);
+    printHighlights("Best 5 (settled)", s.best5);
   }
 
-  const printBuckets = (title: string, rows: BucketRow[]) => {
-    console.log(`\n--- ${title} ---`);
-    for (const r of rows) {
-      if (r.count === 0) continue;
-      console.log(
-        `  ${r.bucket.padEnd(22)} n=${String(r.count).padStart(3)}  win ${pct(r.winRate).padStart(6)}  total ${fmtMoney(r.totalPnl).padStart(10)}  avg ${fmtMoney(r.avgPnl).padStart(9)}  avgEdge ${r.avgEdgePct.toFixed(1)}%`,
-      );
-    }
-  };
-
   if (s) {
-    printBuckets(
-      "By reported edge % (settled)",
-      report.buckets.byReportedEdgePct,
-    );
-    if (report.edgeHighLowNote)
+    printBucketTable("By reported edge % (settled)", report.buckets.byReportedEdgePct);
+    if (report.edgeHighLowNote) {
       console.log(`\n  Note: ${report.edgeHighLowNote}`);
+    }
 
-    printBuckets(
+    printBucketTable(
       "By effective entry price (settled)",
       report.buckets.byEffectiveEntryPrice,
     );
-    printBuckets(
+    printBucketTable(
       "By time to market close at entry (settled)",
       report.buckets.byTimeToCloseAtEntry,
     );
-    printBuckets("By entry hour (ET, settled)", report.buckets.byEntryHourEt);
-    printBuckets(
+    printBucketTable("By entry hour (ET, settled)", report.buckets.byEntryHourEt);
+    printBucketTable(
       "By entry hour-of-day ET (settled)",
       report.buckets.byEntryHourOfDayEt,
     );
-    printBuckets("By entry date ET (settled)", report.buckets.byEntryDateEt);
+    printBucketTable("By entry date ET (settled)", report.buckets.byEntryDateEt);
 
     console.log("\n--- Edge deciles (settled, D1 = lowest edge) ---");
     if (!report.edgeDeciles) {
       console.log("  Need at least 10 settled trades for deciles.");
     } else {
+      console.log(
+        `  ${"Dec".padEnd(4)} ${"Edge range %".padEnd(18)} ${"n".padStart(4)}  ${"Win%".padStart(6)}  ${"Total".padStart(10)}`,
+      );
+      console.log(`  ${"-".repeat(58)}`);
       for (const d of report.edgeDeciles) {
+        const range = `${d.edgeMin.toFixed(1)}–${d.edgeMax.toFixed(1)}`;
         console.log(
-          `  D${d.decile}  edge ${d.edgeMin.toFixed(1)}–${d.edgeMax.toFixed(1)}%  n=${d.count}  win ${pct(d.winRate)}  total ${fmtMoney(d.totalPnl)}`,
+          `  D${d.decile}  ${range.padEnd(16)} ${String(d.count).padStart(4)}  ${pct(d.winRate).padStart(6)}  ${fmtMoney(d.totalPnl).padStart(10)}`,
         );
       }
     }
 
     console.log("\n--- By asset prefix (settled) ---");
+    console.log(
+      `  ${"Prefix".padEnd(12)} ${"n".padStart(4)}  ${"Win%".padStart(6)}  ${"P&L".padStart(10)}`,
+    );
+    console.log(`  ${"-".repeat(42)}`);
     for (const r of report.byAssetPrefix) {
       console.log(
-        `  ${r.prefix.padEnd(12)} n=${String(r.count).padStart(3)}  win ${pct(r.winRate).padStart(6)}  P&L ${fmtMoney(r.totalPnl)}`,
+        `  ${r.prefix.padEnd(12)} ${String(r.count).padStart(4)}  ${pct(r.winRate).padStart(6)}  ${fmtMoney(r.totalPnl).padStart(10)}`,
       );
     }
   }
@@ -1307,7 +1336,7 @@ function printReport(report: TradeAnalysisReport): void {
   console.log("\n--- By strategy (all trades) ---");
   for (const r of report.byStrategy) {
     console.log(
-      `  ${r.strategy}: ${r.totalTrades} trades, ${r.settledCount} settled, P&L ${fmtMoney(r.totalPnl)}`,
+      `  ${r.strategy}: ${r.totalTrades} trades, ${r.settledCount} settled → ${fmtMoney(r.totalPnl)}`,
     );
   }
 
@@ -1316,19 +1345,26 @@ function printReport(report: TradeAnalysisReport): void {
     console.log("\n--- Position sizing retro (edge vs trend+spread) ---");
     console.log(`  ${ps.note}`);
     console.log(
-      `  Matched (custom strategy, entry row + book): ${ps.matchedForCompare}`,
+      `  Matched (custom, entry + book): ${ps.matchedForCompare}`,
     );
     const sk = ps.skipped;
     console.log(
-      `  Skipped: no entry ${sk.noEntryRow}  non-custom / arb ${sk.notDirectionalStrategy}  missing book ${sk.missingImpliedBook}`,
+      `  Skipped: no entry ${sk.noEntryRow} · non-custom/arb ${sk.notDirectionalStrategy} · missing book ${sk.missingImpliedBook}`,
     );
     const ss = ps.strengthSource;
     console.log(
-      `  Strength source: context ${ss.fromSignalContext}  parsed reason ${ss.fromParsedReason}  imputed 0.5 ${ss.imputedNeutral}`,
+      `  Strength: context ${ss.fromSignalContext} · parsed reason ${ss.fromParsedReason} · imputed 0.5 → ${ss.imputedNeutral}`,
     );
     const cu = ps.configUsed;
+    console.log("  Config (current env):");
     console.log(
-      `  Config (current env): mode=${cu.positionSizingMode} minEdge=${cu.minEdgePct}% maxSpread=${cu.maxSpread} trendWt=${cu.positionSizingTrendWeight} spreadRef=${cu.positionSizingSpreadRef} contracts [${cu.minPositionSize}, ${cu.maxPositionSize}]`,
+      `    mode=${cu.positionSizingMode}  minEdge=${cu.minEdgePct}%  maxSpread=${cu.maxSpread}`,
+    );
+    console.log(
+      `    trendWt=${cu.positionSizingTrendWeight}  spreadRef=${cu.positionSizingSpreadRef}`,
+    );
+    console.log(
+      `    contracts [${cu.minPositionSize}, ${cu.maxPositionSize}]`,
     );
     const ag = ps.aggregates;
     if (ps.matchedForCompare > 0) {
@@ -1336,50 +1372,92 @@ function printReport(report: TradeAnalysisReport): void {
         `  Avg contracts (actual): ${ag.avgContractsActual?.toFixed(2) ?? "—"}`,
       );
       console.log(
-        `  Avg size if edge mode: ${ag.avgSizeEdgeMode?.toFixed(2) ?? "—"}  |  if trend_spread: ${ag.avgSizeTrendSpreadMode?.toFixed(2) ?? "—"}`,
+        `  Avg size: edge mode ${ag.avgSizeEdgeMode?.toFixed(2) ?? "—"}  ·  trend_spread ${ag.avgSizeTrendSpreadMode?.toFixed(2) ?? "—"}`,
       );
       console.log(
-        `  Avg |edge − trend| contracts: ${ag.avgAbsDeltaEdgeMinusTrend?.toFixed(2) ?? "—"}  (trend>edge ${ag.countTrendLarger}  edge>trend ${ag.countEdgeLarger}  tie ${ag.countEqual})`,
+        `  Avg |edge−trend| contracts: ${ag.avgAbsDeltaEdgeMinusTrend?.toFixed(2) ?? "—"}  (trend>edge ${ag.countTrendLarger} · edge>trend ${ag.countEdgeLarger} · tie ${ag.countEqual})`,
       );
     }
     if (ps.exploratoryPnLWhenTrendSizeGtEdge) {
       const x = ps.exploratoryPnLWhenTrendSizeGtEdge;
       console.log(
-        `  Exploratory P&L when counterfactual trend size > edge: n=${x.count} total ${fmtMoney(x.totalPnl)} avg ${fmtMoney(x.avgPnl)}`,
+        `  Exploratory P&L if trend size > edge: n=${x.count}  total ${fmtMoney(x.totalPnl)}  avg ${fmtMoney(x.avgPnl)}`,
       );
     }
     if (ps.exploratoryPnLWhenTrendSizeLteEdge) {
       const x = ps.exploratoryPnLWhenTrendSizeLteEdge;
       console.log(
-        `  Exploratory P&L when trend size ≤ edge (or tie): n=${x.count} total ${fmtMoney(x.totalPnl)} avg ${fmtMoney(x.avgPnl)}`,
+        `  Exploratory P&L if trend size ≤ edge (or tie): n=${x.count}  total ${fmtMoney(x.totalPnl)}  avg ${fmtMoney(x.avgPnl)}`,
       );
     }
   }
 
   if (report.byEntryReason.length > 0) {
-    console.log("\n--- By entry reason (settled) ---");
-    for (const r of report.byEntryReason) {
+    const reasons = [...report.byEntryReason];
+    const byCount = [...reasons].sort((a, b) => b.count - a.count);
+    const byLoss = [...reasons].sort((a, b) => a.totalPnl - b.totalPnl);
+    const byGain = [...reasons].sort((a, b) => b.totalPnl - a.totalPnl);
+    const W = 52;
+    const printReasonRows = (
+      header: string,
+      slice: typeof reasons,
+    ): void => {
+      console.log(`\n  ${header}`);
       console.log(
-        `  ${r.reason.padEnd(50)} n=${String(r.count).padStart(3)}  win ${pct(r.winRate).padStart(6)}  P&L ${fmtMoney(r.totalPnl)}`,
+        `  ${rpadCell("Reason (truncated)", W)} ${"n".padStart(4)}  ${"Win%".padStart(6)}  ${"P&L".padStart(10)}`,
       );
-    }
+      console.log(`  ${"-".repeat(78)}`);
+      for (const r of slice) {
+        console.log(
+          `  ${rpadCell(r.reason, W)} ${String(r.count).padStart(4)}  ${pct(r.winRate).padStart(6)}  ${fmtMoney(r.totalPnl).padStart(10)}`,
+        );
+      }
+    };
+
+    console.log("\n--- By entry reason (settled) — summary ---");
+    console.log(
+      `  Unique reason strings: ${reasons.length}  (full list in ${outName})`,
+    );
+    printReasonRows(
+      `Top ${Math.min(20, reasons.length)} by trade count`,
+      byCount.slice(0, 20),
+    );
+    printReasonRows(
+      `Worst ${Math.min(12, reasons.length)} by total P&L`,
+      byLoss.slice(0, 12),
+    );
+    printReasonRows(
+      `Best ${Math.min(12, reasons.length)} by total P&L`,
+      byGain.slice(0, 12),
+    );
+    console.log(
+      `\n  Full list: ${reasons.length} rows in JSON → byEntryReason in ${outName}`,
+    );
   }
 
   if (report.byHeldSide.length > 0) {
     console.log("\n--- By held side (settled, YES/NO/both=arb) ---");
+    console.log(
+      `  ${"Side".padEnd(6)} ${"n".padStart(4)}  ${"Win%".padStart(6)}  ${"Avg".padStart(9)}  ${"P&L".padStart(10)}`,
+    );
+    console.log(`  ${"-".repeat(48)}`);
     for (const r of report.byHeldSide) {
       console.log(
-        `  ${r.side.padEnd(5)} n=${String(r.count).padStart(3)}  win ${pct(r.winRate).padStart(6)}  avg ${fmtMoney(r.avgPnl).padStart(9)}  P&L ${fmtMoney(r.totalPnl)}`,
+        `  ${r.side.padEnd(6)} ${String(r.count).padStart(4)}  ${pct(r.winRate).padStart(6)}  ${fmtMoney(r.avgPnl).padStart(9)}  ${fmtMoney(r.totalPnl).padStart(10)}`,
       );
     }
   }
 
   if (report.byTopUpEntry.length > 0) {
     console.log("\n--- Top-up vs initial entry (settled) ---");
+    console.log(
+      `  ${"Kind".padEnd(10)} ${"n".padStart(4)}  ${"Win%".padStart(6)}  ${"Avg".padStart(9)}  ${"P&L".padStart(10)}`,
+    );
+    console.log(`  ${"-".repeat(52)}`);
     for (const r of report.byTopUpEntry) {
       const label = r.flavor === "top_up" ? "top-up" : "initial";
       console.log(
-        `  ${label.padEnd(8)} n=${String(r.count).padStart(3)}  win ${pct(r.winRate).padStart(6)}  avg ${fmtMoney(r.avgPnl).padStart(9)}  P&L ${fmtMoney(r.totalPnl)}`,
+        `  ${label.padEnd(10)} ${String(r.count).padStart(4)}  ${pct(r.winRate).padStart(6)}  ${fmtMoney(r.avgPnl).padStart(9)}  ${fmtMoney(r.totalPnl).padStart(10)}`,
       );
     }
   }
@@ -1388,22 +1466,28 @@ function printReport(report: TradeAnalysisReport): void {
     const p = report.settledExitPath;
     console.log("\n--- Settled: exit log vs hold-to-settle (by tradeId) ---");
     console.log(
-      `  With exit row:    n=${p.withExitLog.count}  win ${pct(p.withExitLog.winRate)}  avg ${fmtMoney(p.withExitLog.avgPnl)}  P&L ${fmtMoney(p.withExitLog.totalPnl)}`,
+      `  ${"".padEnd(18)} ${"n".padStart(4)}  ${"Win%".padStart(6)}  ${"Avg".padStart(9)}  ${"P&L".padStart(10)}`,
+    );
+    console.log(`  ${"-".repeat(58)}`);
+    console.log(
+      `  ${"With exit row".padEnd(18)} ${String(p.withExitLog.count).padStart(4)}  ${pct(p.withExitLog.winRate).padStart(6)}  ${fmtMoney(p.withExitLog.avgPnl).padStart(9)}  ${fmtMoney(p.withExitLog.totalPnl).padStart(10)}`,
     );
     console.log(
-      `  No exit row:      n=${p.withoutExitLog.count}  win ${pct(p.withoutExitLog.winRate)}  avg ${fmtMoney(p.withoutExitLog.avgPnl)}  P&L ${fmtMoney(p.withoutExitLog.totalPnl)}`,
+      `  ${"No exit row".padEnd(18)} ${String(p.withoutExitLog.count).padStart(4)}  ${pct(p.withoutExitLog.winRate).padStart(6)}  ${fmtMoney(p.withoutExitLog.avgPnl).padStart(9)}  ${fmtMoney(p.withoutExitLog.totalPnl).padStart(10)}`,
     );
   }
 
   if (report.losingExitsByReason.length > 0) {
     console.log("\n--- Losing exits only (activityLogs, by reason) ---");
+    console.log(
+      `  ${"Reason".padEnd(18)} ${"n".padStart(3)}  ${"Total".padStart(10)}  ${"Avg".padStart(9)}  Peak`,
+    );
+    console.log(`  ${"-".repeat(62)}`);
     for (const r of report.losingExitsByReason) {
       const pk =
-        r.avgPeakRoi !== null
-          ? `  avgPeak ${r.avgPeakRoi.toFixed(1)}%`
-          : "";
+        r.avgPeakRoi !== null ? `${r.avgPeakRoi.toFixed(1)}%` : "—";
       console.log(
-        `  ${r.exitTag.padEnd(18)} n=${String(r.count).padStart(3)}  total ${fmtMoney(r.totalPnl).padStart(10)}  avg ${fmtMoney(r.avgPnl).padStart(9)}${pk}`,
+        `  ${r.exitTag.padEnd(18)} ${String(r.count).padStart(3)}  ${fmtMoney(r.totalPnl).padStart(10)}  ${fmtMoney(r.avgPnl).padStart(9)}  ${pk.padStart(6)}`,
       );
     }
   }
@@ -1443,15 +1527,16 @@ function printReport(report: TradeAnalysisReport): void {
     }
     if (al.exitsByReason.length > 0) {
       console.log("\n  Exits by reason (from activityLogs):");
+      console.log(
+        `    ${"Reason".padEnd(16)} ${"n".padStart(3)}  ${"Total".padStart(10)}  ${"Avg".padStart(9)}  Net%   Peak`,
+      );
+      console.log(`    ${"-".repeat(72)}`);
       for (const r of al.exitsByReason) {
         const np =
-          r.avgNetProfitPct !== null
-            ? `  avgNetProfit% ${r.avgNetProfitPct.toFixed(1)}%`
-            : "";
-        const pk =
-          r.avgPeakRoi !== null ? `  avgPeak ${r.avgPeakRoi.toFixed(1)}%` : "";
+          r.avgNetProfitPct !== null ? `${r.avgNetProfitPct.toFixed(1)}%` : "—";
+        const pk = r.avgPeakRoi !== null ? `${r.avgPeakRoi.toFixed(1)}%` : "—";
         console.log(
-          `    ${r.exitTag.padEnd(18)} n=${String(r.count).padStart(3)}  total ${fmtMoney(r.totalPnl).padStart(10)}  avg ${fmtMoney(r.avgPnl).padStart(9)}${np}${pk}`,
+          `    ${r.exitTag.padEnd(16)} ${String(r.count).padStart(3)}  ${fmtMoney(r.totalPnl).padStart(10)}  ${fmtMoney(r.avgPnl).padStart(9)}  ${np.padStart(5)}  ${pk.padStart(5)}`,
         );
       }
     }
@@ -1483,7 +1568,7 @@ function printReport(report: TradeAnalysisReport): void {
 
   console.log("\n--- Interpretation (trades + activityLogs) ---");
   for (const line of report.interpretation) {
-    console.log(`  ${line}`);
+    console.log(`  · ${line}`);
   }
   console.log("");
 }

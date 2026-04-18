@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyRiskOverrides, resetConfigCacheForTests } from "../../config";
-import { custom } from "../../strategies/ev-directional";
+import { custom, mergeStrategyConfigsForTicker } from "../../strategies/ev-directional";
 import type { StrategyContext } from "../../strategies/types";
 import type { Market } from "kalshi-typescript";
 
@@ -31,6 +31,22 @@ function buildBasicMarket(now: number): Market {
     floor_strike: 100000,
   } as unknown as Market;
 }
+
+describe("mergeStrategyConfigsForTicker", () => {
+  it("merges minLeg and entry implied-ask overrides for asset prefix", () => {
+    resetConfigCacheForTests();
+    const merged = mergeStrategyConfigsForTicker("KXBTC15M-TEST", {
+      KXBTC: {
+        minLegImpliedAsk: 0.72,
+        minEntryImpliedAsk: 0.5,
+        maxEntryImpliedAsk: 0.91,
+      },
+    });
+    expect(merged.signalCfg.minLegImpliedAsk).toBe(0.72);
+    expect(merged.momentumCfg.minEntryImpliedAsk).toBe(0.5);
+    expect(merged.momentumCfg.maxEntryImpliedAsk).toBe(0.91);
+  });
+});
 
 describe("custom strategy", () => {
   it("returns no signals with no candidates", () => {

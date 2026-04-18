@@ -1,5 +1,9 @@
 import { config } from "./config";
-import { marketContractVolume, marketEligibleForTrading, type MarketCandidate } from "./scanner";
+import {
+  marketContractVolume,
+  marketEligibleForNewEntriesAfterOpen,
+  type MarketCandidate,
+} from "./scanner";
 import type { Signal, ScannedMarket, OpenPosition } from "./types";
 import { createLogger } from "./logger";
 
@@ -14,6 +18,7 @@ function takerFeePerContract(priceDollars: number): number {
 export function evaluateCandidate(
   candidate: MarketCandidate,
   openPositions: OpenPosition[],
+  signalCfg: typeof config.signal = config.signal,
 ): { scanned: ScannedMarket; signal: Signal | null } {
   const { market, orderbook } = candidate;
   const { bestYesBid, bestNoBid } = orderbook;
@@ -48,19 +53,25 @@ export function evaluateCandidate(
   };
 
   if (!bestYesBid || !bestNoBid) return noSignal("Missing orderbook side");
-  if (!marketEligibleForTrading(market, Date.now())) {
-    return noSignal(`Within ${config.signal.minMinutesAfterOpen}m of market open`);
+  if (
+    !marketEligibleForNewEntriesAfterOpen(
+      market.open_time,
+      Date.now(),
+      signalCfg.minMinutesAfterOpen,
+    )
+  ) {
+    return noSignal(`Within ${signalCfg.minMinutesAfterOpen}m of market open`);
   }
   if (bestYesBid.price <= 0 || bestNoBid.price <= 0) return noSignal("Zero-price bid");
 
   const closeMs = new Date(market.close_time).getTime();
   const minsUntil = (closeMs - Date.now()) / 60_000;
   if (Number.isFinite(minsUntil) && minsUntil > 0) {
-    const minB = config.signal.minMinutesBeforeClose;
+    const minB = signalCfg.minMinutesBeforeClose;
     if (minB > 0 && minsUntil < minB) {
       return noSignal(`Fewer than ${minB}m to close`);
     }
-    const maxC = config.signal.maxMinutesToClose;
+    const maxC = signalCfg.maxMinutesToClose;
     if (maxC > 0 && minsUntil > maxC) {
       return noSignal(`More than ${maxC}m to close`);
     }
@@ -70,7 +81,7 @@ export function evaluateCandidate(
   const impliedNoAsk = 1.0 - bestYesBid.price;
   if (impliedYesAsk <= 0 || impliedNoAsk <= 0) return noSignal("Invalid implied ask");
 
-  const minLeg = config.signal.minLegImpliedAsk;
+  const minLeg = signalCfg.minLegImpliedAsk;
   if (
     minLeg > 0 &&
     (impliedYesAsk < minLeg || impliedNoAsk < minLeg)
@@ -98,7 +109,7 @@ export function evaluateCandidate(
     hasSignal: false,
   };
 
-  if (edgePct < config.signal.minEdgePct) return { scanned, signal: null };
+  if (edgePct < signalCfg.minEdgePct) return { scanned, signal: null };
 
   const posSize = config.risk.maxPositionSize;
   const yesContractsNeeded = Math.floor(posSize / impliedYesAsk);

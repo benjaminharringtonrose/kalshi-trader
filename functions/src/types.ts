@@ -19,6 +19,12 @@ export interface RuntimeConfig {
   minMinutesBeforeClose: number;
   maxMinutesToClose: number;
   minLegImpliedAsk: number;
+  /** Directional entry band + cheap-entry tuning (effective global values). */
+  minEntryImpliedAsk?: number;
+  maxEntryImpliedAsk?: number;
+  cheapEntryMaxImpliedAsk?: number;
+  cheapEntryMinEdgeMultiplier?: number;
+  cheapEntryMinTrendStrengthMultiplier?: number;
   maxPositionSize: number;
   maxOpenPositions: number;
   dailyLossLimit: number;

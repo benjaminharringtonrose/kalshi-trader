@@ -637,6 +637,18 @@ export const config: Config = new Proxy({} as Config, {
   },
 });
 
+/** Implied ask / bid price in (0,1) for override fields. */
+export function clampImpliedAskOverride(n: number): number {
+  if (!Number.isFinite(n)) return 0.55;
+  return Math.min(0.99, Math.max(0.01, n));
+}
+
+/** Cheap-entry upper bound: 0 = disabled; else interior (0,1). */
+export function clampCheapEntryMaxAsk(n: number): number {
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(0.99, Math.max(0.01, n));
+}
+
 export function applyRiskOverrides(overrides: {
   maxPositionSize?: number;
   maxOpenPositions?: number;
@@ -691,6 +703,12 @@ export function applyRiskOverrides(overrides: {
   positionSizingMode?: "edge" | "trend_spread";
   positionSizingTrendWeight?: number;
   positionSizingSpreadRef?: number;
+  minLegImpliedAsk?: number;
+  minEntryImpliedAsk?: number;
+  maxEntryImpliedAsk?: number;
+  cheapEntryMaxImpliedAsk?: number;
+  cheapEntryMinEdgeMultiplier?: number;
+  cheapEntryMinTrendStrengthMultiplier?: number;
 }): void {
   if (!_config) _config = buildConfig();
   if (overrides.maxPositionSize !== undefined)
@@ -823,6 +841,44 @@ export function applyRiskOverrides(overrides: {
   if (overrides.positionSizingSpreadRef !== undefined)
     _config.momentum.positionSizingSpreadRef =
       overrides.positionSizingSpreadRef;
+  if (overrides.minLegImpliedAsk !== undefined)
+    _config.signal.minLegImpliedAsk = clampImpliedAskOverride(
+      overrides.minLegImpliedAsk,
+    );
+  if (overrides.minEntryImpliedAsk !== undefined)
+    _config.momentum.minEntryImpliedAsk = clampImpliedAskOverride(
+      overrides.minEntryImpliedAsk,
+    );
+  if (overrides.maxEntryImpliedAsk !== undefined)
+    _config.momentum.maxEntryImpliedAsk = clampImpliedAskOverride(
+      overrides.maxEntryImpliedAsk,
+    );
+  if (
+    overrides.minEntryImpliedAsk !== undefined ||
+    overrides.maxEntryImpliedAsk !== undefined
+  ) {
+    if (
+      _config.momentum.minEntryImpliedAsk > _config.momentum.maxEntryImpliedAsk
+    ) {
+      _config.momentum.maxEntryImpliedAsk = _config.momentum.minEntryImpliedAsk;
+    }
+  }
+  if (overrides.cheapEntryMaxImpliedAsk !== undefined)
+    _config.momentum.cheapEntryMaxImpliedAsk = clampCheapEntryMaxAsk(
+      overrides.cheapEntryMaxImpliedAsk,
+    );
+  if (overrides.cheapEntryMinEdgeMultiplier !== undefined) {
+    const m = overrides.cheapEntryMinEdgeMultiplier;
+    _config.momentum.cheapEntryMinEdgeMultiplier = Number.isFinite(m)
+      ? Math.max(1e-6, m)
+      : _config.momentum.cheapEntryMinEdgeMultiplier;
+  }
+  if (overrides.cheapEntryMinTrendStrengthMultiplier !== undefined) {
+    const m = overrides.cheapEntryMinTrendStrengthMultiplier;
+    _config.momentum.cheapEntryMinTrendStrengthMultiplier = Number.isFinite(m)
+      ? Math.max(1, m)
+      : _config.momentum.cheapEntryMinTrendStrengthMultiplier;
+  }
 }
 
 export function applyPaperTradeOverride(override: boolean | undefined): void {

@@ -9,6 +9,7 @@ import {
   type MarketCandidate,
 } from "./scanner";
 import { evaluateCandidate } from "./evaluator";
+import { mergeStrategyConfigsForTicker } from "./strategies/ev-directional";
 import { executeTrade } from "./executor";
 import { checkExits } from "./exit-monitor";
 import { RiskManager } from "./risk";
@@ -595,7 +596,15 @@ export async function runTradingCycle(): Promise<void> {
   const currentPositions = riskManager.getPositions();
 
   for (const candidate of candidates) {
-    const { scanned } = evaluateCandidate(candidate, currentPositions);
+    const { signalCfg } = mergeStrategyConfigsForTicker(
+      candidate.market.ticker,
+      riskOverridesByMarket,
+    );
+    const { scanned } = evaluateCandidate(
+      candidate,
+      currentPositions,
+      signalCfg,
+    );
     scannedMarkets.push(scanned);
   }
 
@@ -790,6 +799,12 @@ async function writeStatusDocs(
     maxDirectionalSpread: config.momentum.maxDirectionalSpread,
     minDisplacement: config.momentum.minDisplacement,
     minTrendStrength: config.momentum.minTrendStrength,
+    minEntryImpliedAsk: config.momentum.minEntryImpliedAsk,
+    maxEntryImpliedAsk: config.momentum.maxEntryImpliedAsk,
+    cheapEntryMaxImpliedAsk: config.momentum.cheapEntryMaxImpliedAsk,
+    cheapEntryMinEdgeMultiplier: config.momentum.cheapEntryMinEdgeMultiplier,
+    cheapEntryMinTrendStrengthMultiplier:
+      config.momentum.cheapEntryMinTrendStrengthMultiplier,
     topUpEnabled: config.momentum.topUpEnabled,
     topUpMinSpotVsStrikePct: config.momentum.topUpMinSpotVsStrikePct,
     topUpCooldownSec: Math.max(

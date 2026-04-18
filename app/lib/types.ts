@@ -24,6 +24,11 @@ export interface RuntimeConfig {
   entryHoursStrictModeEnabled?: boolean;
   entryHoursStrictMinStrikeDistancePct?: number;
   minLegImpliedAsk: number;
+  minEntryImpliedAsk?: number;
+  maxEntryImpliedAsk?: number;
+  cheapEntryMaxImpliedAsk?: number;
+  cheapEntryMinEdgeMultiplier?: number;
+  cheapEntryMinTrendStrengthMultiplier?: number;
   maxPositionSize: number;
   maxOpenPositions: number;
   dailyLossLimit: number;
