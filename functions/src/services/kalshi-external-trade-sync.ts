@@ -3,7 +3,7 @@ import type { Fill } from "kalshi-typescript";
 import { getPortfolioApi } from "./kalshi-client";
 import { getMarketLiveOrHistorical } from "./kalshi-market-lookup";
 import type { TradeRecord } from "../types";
-import { loadTrades, saveTradeIfOrderIdUnused } from "../firestore-persistence";
+import { loadTrades, saveTradeIfOrderIdUnused } from "../persistence/firestore-persistence";
 import { createLogger } from "../utils/logger";
 import { config } from "../config";
 

@@ -3,7 +3,7 @@ import { applyRiskOverrides, config, resetConfigCacheForTests } from "../config"
 import { RiskManager } from "../bot/risk";
 import type { OpenPosition, PersistedState } from "../types";
 
-vi.mock("../firestore-persistence", () => ({
+vi.mock("../persistence/firestore-persistence", () => ({
   saveState: vi.fn().mockResolvedValue(undefined),
 }));
 

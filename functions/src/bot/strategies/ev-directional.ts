@@ -25,7 +25,7 @@ import type {
   MarketScope,
   RiskOverrides,
   RiskOverridesByMarket,
-} from "../../firestore-persistence";
+} from "../../persistence/firestore-persistence";
 
 const log = createLogger("strategy:ev-directional");
 const STRATEGY_ID = "custom" as const;

@@ -12,7 +12,7 @@ import type {
   RiskOverrides,
   MarketScope,
   RiskOverridesByMarket,
-} from "./types";
+} from "../types";
 
 export type { RiskOverrides, MarketScope, RiskOverridesByMarket };
 

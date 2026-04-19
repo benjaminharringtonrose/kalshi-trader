@@ -47,7 +47,7 @@ import {
   loadConfigOverrides,
   loadConfigOverridesByMarket,
   type RiskOverridesByMarket,
-} from "../firestore-persistence";
+} from "../persistence/firestore-persistence";
 import { CoinbaseService } from "../services/coinbase-service";
 import { PolymarketService } from "../services/polymarket-service";
 import { createLogger } from "../utils/logger";

@@ -1,5 +1,5 @@
 import { config } from "../config";
-import { saveState } from "../firestore-persistence";
+import { saveState } from "../persistence/firestore-persistence";
 import { sumSettledPnlForUtcDay } from "../utils/pnl";
 import type {
   PersistedState,

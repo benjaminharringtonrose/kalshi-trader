@@ -45,7 +45,7 @@ Key execution path per cycle:
 | `functions/src/types/`                   | Shared domain types (`index.ts` barrel; split across `bot`, `state`, `trading`, …). |
 | `functions/src/utils/`                   | Shared helpers: `logger` (Firebase-structured `createLogger`), `stable-json`, `pnl`, `ticker-display`, `retry`, …). |
 | `functions/src/services/`                | External integrations: Kalshi SDK client, Coinbase, Polymarket, order/response helpers, app trade sync. |
-| `functions/src/firestore-persistence.ts` | All Firestore reads/writes/deletes/pruning helpers.                        |
+| `functions/src/persistence/firestore-persistence.ts` | All Firestore reads/writes/deletes/pruning helpers.                        |
 
 ---
 
@@ -265,5 +265,5 @@ If either trigger is hit and auto-pause is enabled, the bot is paused and a crit
 
 - Runtime behavior: `functions/src/bot/trading-engine.ts`, `functions/src/bot/exit-monitor.ts`, `functions/src/bot/executor.ts`
 - Commands and schedules: `functions/src/index.ts`
-- Firestore schema and override docs: `functions/src/firestore-persistence.ts`
+- Firestore schema and override docs: `functions/src/persistence/firestore-persistence.ts`
 - Env names/defaults: `functions/src/config.ts`

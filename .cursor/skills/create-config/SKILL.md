@@ -41,7 +41,7 @@ If the feature needs **timestamps, timers, or “remember until next cycle”** 
 2. **Default from env** in the object built from `process.env` (add **`functions/.env.example`** key if operators set it).
 3. In **`applyRiskOverrides(overrides: RiskOverrides)`**, merge `overrides.yourField` into `_config` with validation (`Math.max`, clamps, etc.)—copy style from neighboring keys.
 
-### B. `functions/src/types/risk-overrides.ts` (and **`firestore-persistence`** if re-exports need updating)
+### B. `functions/src/types/risk-overrides.ts` (and **`persistence/firestore-persistence`** if re-exports need updating)
 
 - Extend **`RiskOverrides`** with the new optional property if the dashboard may send it.
 
@@ -96,7 +96,7 @@ If the control is **boolean-only**, follow **`lossStreakPauseEnabled`** (toggle)
 | Need | Use |
 |------|-----|
 | Default / user-editable **threshold** (hours, dollars, booleans) | **Config** + checklist above. |
-| **When** pause happened, **resume at** timestamp, or “already counted” guard | **`PersistedState`** in `functions/src/types/state.ts` (re-exported from `functions/src/types/index.ts`), **`firestore-persistence`** defaults, **`loadState`/`saveState`**, engine + optional **`commandHandler`** (e.g. clear on manual resume—see `lossStreakResumeAfterMs`). |
+| **When** pause happened, **resume at** timestamp, or “already counted” guard | **`PersistedState`** in `functions/src/types/state.ts` (re-exported from `functions/src/types/index.ts`), **`persistence/firestore-persistence`** defaults, **`loadState`/`saveState`**, engine + optional **`commandHandler`** (e.g. clear on manual resume—see `lossStreakResumeAfterMs`). |
 
 Example: **`lossStreakResumeAfterHours`** as a **config** knob defines policy; **auto-resume** still requires engine code that compares `Date.now()` to `state.pausedAt` / stored resume time and calls the same un-pause path as manual resume—**do not** only add a number to `RuntimeConfig` without that logic.
 
@@ -121,8 +121,8 @@ These are **not** persisted per-market. The dashboard save path **removes** them
 | File | Role |
 |------|------|
 | `functions/src/config.ts` | Source of truth for runtime `config`; env defaults; `applyRiskOverrides`. |
-| `functions/src/types/risk-overrides.ts` | `RiskOverrides` type; **`firestore-persistence`** re-exports it for merge helpers. |
-| `functions/src/firestore-persistence.ts` | Firestore load/save; merges overrides using `RiskOverrides`. |
+| `functions/src/types/risk-overrides.ts` | `RiskOverrides` type; **`persistence/firestore-persistence`** re-exports it for merge helpers. |
+| `functions/src/persistence/firestore-persistence.ts` | Firestore load/save; merges overrides using `RiskOverrides`. |
 | `functions/src/bot/trading-engine.ts` | `writeStatusDocs` → **`bot/config`** snapshot for UI. |
 | `functions/src/index.ts` | `update_config`; per-market global-key strip list. |
 | `app/lib/types.ts` | `RuntimeConfig` for Redux / components. |

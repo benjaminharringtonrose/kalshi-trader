@@ -3,7 +3,7 @@ import { getOrdersApi, getPortfolioApi } from "../services/kalshi-client";
 import { config } from "../config";
 import type { RiskManager } from "./risk";
 import type { Signal, TradeRecord, OpenPosition, Alert, TradeSide } from "../types";
-import { savePosition, saveTrade } from "../firestore-persistence";
+import { savePosition, saveTrade } from "../persistence/firestore-persistence";
 import { createLogger } from "../utils/logger";
 import { retry, RetryPredicateRejectedError } from "../utils/retry";
 import { apiErrorLogFields, formatApiError } from "../services/kalshi-api-error";

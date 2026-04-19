@@ -21,7 +21,7 @@ import {
   addAlert,
   type MarketScope,
   type RiskOverrides,
-} from "./firestore-persistence";
+} from "./persistence/firestore-persistence";
 import { v4 as uuidv4 } from "uuid";
 import { createLogger } from "./utils/logger";
 import { config, applyPaperTradeOverride, applyRiskOverrides } from "./config";

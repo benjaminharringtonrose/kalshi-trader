@@ -7,7 +7,7 @@ import type {
   PolymarketSnapshot,
 } from "../../types";
 import type { MarketCandidate } from "../scanner";
-import type { RiskOverridesByMarket } from "../../firestore-persistence";
+import type { RiskOverridesByMarket } from "../../persistence/firestore-persistence";
 
 export type TradeMode = "directional";
 export type TradeSide = "yes" | "no" | "both";

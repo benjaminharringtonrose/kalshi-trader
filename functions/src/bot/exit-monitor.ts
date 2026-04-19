@@ -10,8 +10,8 @@ import {
   loadPriceHistoryDoc,
   savePeakRoi,
   deletePeakRoi,
-} from "../firestore-persistence";
-import type { RiskOverridesByMarket } from "../firestore-persistence";
+} from "../persistence/firestore-persistence";
+import type { RiskOverridesByMarket } from "../persistence/firestore-persistence";
 import type { RiskManager } from "./risk";
 import type { OpenPosition, TradeRecord, Alert, ParsedOrderbook, PriceSnapshot, SpotSnapshot } from "../types";
 import { impliedYesTrendStrength } from "./strategies/momentum-trend";
