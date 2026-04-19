@@ -83,6 +83,8 @@ export interface RuntimeConfig {
 
 export interface BotStatus {
   paused: boolean;
+  /** Server set: paused automatically during hard-blocked entry hours (idle path still runs). */
+  pausedByEntryHours?: boolean;
   scanCount: number;
   lastScanAt: string | null;
   startedAt: string;

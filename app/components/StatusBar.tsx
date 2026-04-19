@@ -21,7 +21,9 @@ export default function StatusBar() {
 
   const isPaused = status?.paused ?? false;
   const pausedDuringRestrictedEntryHours =
-    isPaused && isEntryHourHardBlockedNow(cfg);
+    isPaused &&
+    (status?.pausedByEntryHours === true ||
+      (status?.pausedByEntryHours == null && isEntryHourHardBlockedNow(cfg)));
   const botState = !connected ? "DISCONNECTED" : isPaused ? "PAUSED" : "RUNNING";
 
   /** Firestore `bot/state` updates immediately on toggle; `bot/config` only updates each engine cycle. */

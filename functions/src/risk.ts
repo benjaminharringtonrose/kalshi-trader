@@ -206,6 +206,7 @@ export class RiskManager {
     this.state.paperBalance = config.paperInitialBalance;
     this.state.dailyNetRealizedPnl = 0;
     this.state.paused = false;
+    this.state.pausedByEntryHours = false;
     this.state.lastResetDate = new Date().toISOString().slice(0, 10);
     await saveState(this.state);
   }

@@ -512,7 +512,12 @@ async function maybePauseForLossStreak(
   riskManager: RiskManager,
   trades: TradeRecord[],
 ): Promise<void> {
-  if (!config.risk.lossStreakPauseEnabled || riskManager.isPaused()) return;
+  if (
+    !config.risk.lossStreakPauseEnabled ||
+    (riskManager.isPaused() && !state.pausedByEntryHours)
+  ) {
+    return;
+  }
   const minLosses = config.risk.lossStreakMinLosses;
   const windowMs = config.risk.lossStreakWindowMinutes * 60_000;
   const maxRollingLossAmount = config.risk.lossStreakMaxLossAmount;
@@ -535,6 +540,7 @@ async function maybePauseForLossStreak(
 
   if (!shouldPause) return;
 
+  state.pausedByEntryHours = false;
   await riskManager.setPaused(true);
   const sample =
     sampleTickers.length > 0 ? ` (${sampleTickers.join(", ")})` : "";
@@ -666,7 +672,10 @@ export async function runTradingCycle(): Promise<void> {
 
     const idleAlerts: Alert[] = [];
 
-    if (config.exit.enabled && !riskManager.isPaused()) {
+    if (
+      config.exit.enabled &&
+      (!state.paused || state.pausedByEntryHours)
+    ) {
       const exitResult = await checkExits(
         riskManager,
         priceHistoryMap,
