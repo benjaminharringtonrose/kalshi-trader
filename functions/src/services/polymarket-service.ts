@@ -3,10 +3,10 @@
  * `POLY_MARKET_API_*` / passphrase are loaded for future L2-authenticated calls;
  * matching and prices do not require them today (see https://docs.polymarket.com/quickstart ).
  */
-import { config } from "./config";
-import { createLogger } from "./logger";
-import type { PolymarketSnapshot } from "./types";
-import type { MarketCandidate } from "./scanner";
+import { config } from "../config";
+import { createLogger } from "../logger";
+import type { PolymarketSnapshot } from "../types";
+import type { MarketCandidate } from "../scanner";
 
 const log = createLogger("polymarket");
 

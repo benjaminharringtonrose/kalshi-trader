@@ -3,7 +3,7 @@ import {
   KalshiResponseValidationError,
   validateGetMarketOrderbookResponse,
   validateGetMarketsResponse,
-} from "../kalshi-response-validation";
+} from "../services/kalshi-response-validation";
 
 const minimalMarket = {
   ticker: "T-1",

@@ -5,8 +5,8 @@ import {
   OrdersApi,
   PortfolioApi,
 } from "kalshi-typescript";
-import { config } from "./config";
-import { createLogger } from "./logger";
+import { config } from "../config";
+import { createLogger } from "../logger";
 
 const log = createLogger("client");
 

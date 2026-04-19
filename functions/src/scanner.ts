@@ -1,10 +1,10 @@
 import type { Market } from "kalshi-typescript";
-import { getMarketApi } from "./kalshi-client";
+import { getMarketApi } from "./services/kalshi-client";
 import { config } from "./config";
 import {
   validateGetMarketOrderbookResponse,
   validateGetMarketsResponse,
-} from "./kalshi-response-validation";
+} from "./services/kalshi-response-validation";
 import { createLogger } from "./logger";
 import type { ParsedOrderbook, OrderbookLevel } from "./types";
 

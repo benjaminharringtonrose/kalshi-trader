@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KALSHI_PREFIX_TO_COINBASE } from "../coinbase-service";
+import { KALSHI_PREFIX_TO_COINBASE } from "../services/coinbase-service";
 
 describe("KALSHI_PREFIX_TO_COINBASE", () => {
   it("maps core Kalshi prefixes to USD products", () => {

@@ -1,8 +1,8 @@
 import { v4 as uuidv4 } from "uuid";
 import { config, applyPaperTradeOverride, applyRiskOverrides } from "./config";
-import { getMarketApi, getPortfolioApi } from "./kalshi-client";
-import { getMarketLiveOrHistorical } from "./kalshi-market-lookup";
-import { validateGetMarketResponse } from "./kalshi-response-validation";
+import { getMarketApi, getPortfolioApi } from "./services/kalshi-client";
+import { getMarketLiveOrHistorical } from "./services/kalshi-market-lookup";
+import { validateGetMarketResponse } from "./services/kalshi-response-validation";
 import {
   fetchOpenMarkets,
   tradeableMarketsForActiveStrategies,
@@ -48,13 +48,13 @@ import {
   loadConfigOverridesByMarket,
   type RiskOverridesByMarket,
 } from "./firestore-persistence";
-import { CoinbaseService } from "./coinbase-service";
-import { PolymarketService } from "./polymarket-service";
+import { CoinbaseService } from "./services/coinbase-service";
+import { PolymarketService } from "./services/polymarket-service";
 import { createLogger } from "./logger";
 import { sumSettledPnlForUtcDay } from "./utils/pnl";
 import { formatTickerShort } from "./utils/ticker-display";
 import { evaluateLossStreakPause } from "./loss-streak-pause";
-import { syncKalshiAppTradesFromApi } from "./kalshi-external-trade-sync";
+import { syncKalshiAppTradesFromApi } from "./services/kalshi-external-trade-sync";
 
 export type { RunTradingCycleOptions };
 

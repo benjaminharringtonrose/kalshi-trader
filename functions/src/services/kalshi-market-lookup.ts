@@ -1,7 +1,7 @@
 import type { Market } from "kalshi-typescript";
 import { getHistoricalApi, getMarketApi } from "./kalshi-client";
 import { validateGetMarketResponse } from "./kalshi-response-validation";
-import { createLogger } from "./logger";
+import { createLogger } from "../logger";
 
 const log = createLogger("kalshi-market-lookup");
 

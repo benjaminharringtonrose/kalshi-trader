@@ -4,7 +4,7 @@ import {
   aggregateBuyFillsForOrder,
   collectKnownOrderIds,
   isFingerprintDuplicate,
-} from "../kalshi-external-trade-sync";
+} from "../services/kalshi-external-trade-sync";
 import type { TradeRecord } from "../types";
 
 function fill(partial: Partial<Fill> & Pick<Fill, "order_id" | "side" | "action">): Fill {

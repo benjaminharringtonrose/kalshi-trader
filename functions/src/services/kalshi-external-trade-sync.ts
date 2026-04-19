@@ -2,10 +2,10 @@ import { v4 as uuidv4 } from "uuid";
 import type { Fill } from "kalshi-typescript";
 import { getPortfolioApi } from "./kalshi-client";
 import { getMarketLiveOrHistorical } from "./kalshi-market-lookup";
-import type { TradeRecord } from "./types";
-import { loadTrades, saveTradeIfOrderIdUnused } from "./firestore-persistence";
-import { createLogger } from "./logger";
-import { config } from "./config";
+import type { TradeRecord } from "../types";
+import { loadTrades, saveTradeIfOrderIdUnused } from "../firestore-persistence";
+import { createLogger } from "../logger";
+import { config } from "../config";
 
 const log = createLogger("kalshi-external-sync");
 

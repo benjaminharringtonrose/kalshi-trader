@@ -4,7 +4,7 @@ import { runTradingCycle, reconcileSettlementPnl } from "./trading-engine";
 import {
   KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS,
   syncKalshiAppTradesFromApi,
-} from "./kalshi-external-trade-sync";
+} from "./services/kalshi-external-trade-sync";
 import {
   loadState,
   saveState,

@@ -4,7 +4,7 @@
  * https://docs.kalshi.com/api-reference/orders/create-order
  *
  * Common client-side 400 causes (price cents, post_only, etc.) are documented in
- * `kalshi-order-params.ts`.
+ * `services/kalshi-order-params.ts`.
  */
 
 function getAxiosLikeResponse(err: unknown): { status?: number; data: unknown } | null {

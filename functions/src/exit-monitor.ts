@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import { config } from "./config";
-import { getOrdersApi } from "./kalshi-client";
+import { getOrdersApi } from "./services/kalshi-client";
 import { fetchOrderbookWithRetry } from "./scanner";
 import {
   deletePosition,
@@ -16,12 +16,12 @@ import type { RiskManager } from "./risk";
 import type { OpenPosition, TradeRecord, Alert, ParsedOrderbook, PriceSnapshot, SpotSnapshot } from "./types";
 import { impliedYesTrendStrength } from "./strategies/momentum-trend";
 import { createLogger } from "./logger";
-import { apiErrorLogFields, formatApiError } from "./kalshi-api-error";
+import { apiErrorLogFields, formatApiError } from "./services/kalshi-api-error";
 import {
   kalshiSidePriceCentsError,
   parseKalshiOrderDollars,
   priceDollarsToKalshiCents,
-} from "./kalshi-order-params";
+} from "./services/kalshi-order-params";
 import { formatTickerAssetAbbrev } from "./utils/ticker-display";
 
 const log = createLogger("exit-monitor");

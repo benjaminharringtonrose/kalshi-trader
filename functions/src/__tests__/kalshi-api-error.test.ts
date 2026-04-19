@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiErrorLogFields, formatApiError } from "../kalshi-api-error";
+import { apiErrorLogFields, formatApiError } from "../services/kalshi-api-error";
 
 describe("formatApiError", () => {
   it("formats axios-like Kalshi error body", () => {

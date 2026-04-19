@@ -3,7 +3,7 @@ import {
   kalshiSidePriceCentsError,
   parseKalshiOrderDollars,
   priceDollarsToKalshiCents,
-} from "../kalshi-order-params";
+} from "../services/kalshi-order-params";
 
 describe("priceDollarsToKalshiCents", () => {
   it("rounds to integer cents", () => {
