@@ -248,6 +248,34 @@ export async function saveTrade(trade: TradeRecord): Promise<void> {
   await tradesCol().doc(trade.id).set(trade);
 }
 
+/**
+ * Saves a trade only if no other trade already references the same Kalshi order id
+ * on yes or no. Uses a transaction so this stays correct under concurrent bot saves
+ * and Kalshi app import (same fill, two writers).
+ */
+export async function saveTradeIfOrderIdUnused(
+  trade: TradeRecord,
+): Promise<"saved" | "skipped"> {
+  const oids = [trade.yesOrderId, trade.noOrderId]
+    .map((x) => (x ?? "").trim())
+    .filter(Boolean);
+  if (oids.length === 0) {
+    await saveTrade(trade);
+    return "saved";
+  }
+  return db.runTransaction(async (tx) => {
+    for (const oid of oids) {
+      const [yesSnap, noSnap] = await Promise.all([
+        tx.get(tradesCol().where("yesOrderId", "==", oid).limit(1)),
+        tx.get(tradesCol().where("noOrderId", "==", oid).limit(1)),
+      ]);
+      if (!yesSnap.empty || !noSnap.empty) return "skipped";
+    }
+    tx.set(tradesCol().doc(trade.id), trade);
+    return "saved";
+  });
+}
+
 export async function updateTrade(
   id: string,
   updates: Partial<TradeRecord>,

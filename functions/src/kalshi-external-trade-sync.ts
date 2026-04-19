@@ -3,7 +3,7 @@ import type { Fill } from "kalshi-typescript";
 import { getMarketApi, getPortfolioApi } from "./kalshi-client";
 import { validateGetMarketResponse } from "./kalshi-response-validation";
 import type { TradeRecord } from "./types";
-import { loadTrades, saveTrade } from "./firestore-persistence";
+import { loadTrades, saveTradeIfOrderIdUnused } from "./firestore-persistence";
 import { createLogger } from "./logger";
 import { config } from "./config";
 
@@ -328,7 +328,11 @@ export async function syncKalshiAppTradesFromApi(
 
     try {
       const record = await buildTradeRecordFromOrder(oid, agg);
-      await saveTrade(record);
+      const saved = await saveTradeIfOrderIdUnused(record);
+      if (saved === "skipped") {
+        out.skippedAlreadyTracked++;
+        continue;
+      }
       if (normOrderId(record.yesOrderId)) known.add(normOrderId(record.yesOrderId));
       if (normOrderId(record.noOrderId)) known.add(normOrderId(record.noOrderId));
       out.imported++;
