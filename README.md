@@ -73,6 +73,6 @@ npx expo start --web
 
 ## Notes
 
-- Runtime defaults come from `functions/src/config.ts`.
+- Runtime defaults come from `functions/src/config/index.ts`.
 - Dashboard config changes write Firestore overrides (global or per-market scope).
 - For script inventory and operational references, use `docs/BACKEND.md`.

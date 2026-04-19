@@ -147,7 +147,7 @@ When reversal fires and market is close to expiry:
 
 ## 4) Current Defaults (Strategy/Exit relevant)
 
-Values below are from `functions/src/config.ts`.
+Values below are from `functions/src/config/index.ts`.
 
 ### Strategy model defaults
 
@@ -253,4 +253,4 @@ Values below are from `functions/src/config.ts`.
 - `functions/src/bot/strategies/registry.ts`
 - `functions/src/bot/executor.ts`
 - `functions/src/bot/exit-monitor.ts`
-- `functions/src/config.ts`
+- `functions/src/config/index.ts`

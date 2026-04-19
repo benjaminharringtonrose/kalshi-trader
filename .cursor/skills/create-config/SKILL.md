@@ -23,7 +23,7 @@ If the feature needs **timestamps, timers, or “remember until next cycle”** 
 
 | Kind | Where it lives in code | Per-market? |
 |------|------------------------|-------------|
-| **Risk / bot-wide limits** | `config.risk.*` in `functions/src/config.ts` | Often **global only** (like loss-streak fields). Per-market updates must **omit** these keys (see §5). |
+| **Risk / bot-wide limits** | `config.risk.*` in `functions/src/config/index.ts` | Often **global only** (like loss-streak fields). Per-market updates must **omit** these keys (see §5). |
 | **Signal / entry filters** | `config.signal.*` | Some per-market via overrides. |
 | **Momentum / strategy** | `config.momentum.*` | Often per-market-capable. |
 | **Exit monitor** | `config.exit.*` | Mixed; check existing patterns. |
@@ -35,7 +35,7 @@ If the feature needs **timestamps, timers, or “remember until next cycle”** 
 
 ## 2. Backend checklist (order matters)
 
-### A. `functions/src/config.ts`
+### A. `functions/src/config/index.ts`
 
 1. Add the field to the in-memory **`Config`** type (`risk` / `signal` / `momentum` / `exit` / …).
 2. **Default from env** in the object built from `process.env` (add **`functions/.env.example`** key if operators set it).
@@ -120,7 +120,7 @@ These are **not** persisted per-market. The dashboard save path **removes** them
 
 | File | Role |
 |------|------|
-| `functions/src/config.ts` | Source of truth for runtime `config`; env defaults; `applyRiskOverrides`. |
+| `functions/src/config/index.ts` | Source of truth for runtime `config`; env defaults; `applyRiskOverrides`. |
 | `functions/src/types/risk-overrides.ts` | `RiskOverrides` type; **`persistence/firestore-persistence`** re-exports it for merge helpers. |
 | `functions/src/persistence/firestore-persistence.ts` | Firestore load/save; merges overrides using `RiskOverrides`. |
 | `functions/src/bot/trading-engine.ts` | `writeStatusDocs` → **`bot/config`** snapshot for UI. |

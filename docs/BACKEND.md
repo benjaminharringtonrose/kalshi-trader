@@ -41,7 +41,7 @@ Key execution path per cycle:
 | ---------------------------------------- | -------------------------------------------------------------------------- |
 | `functions/src/index.ts`                 | Exports `tradingEngine`, `prunePriceHistoryDaily`, `commandHandler`.       |
 | `functions/src/bot/`                     | Trading bot: cycle (`trading-engine`), execution (`executor`), exits (`exit-monitor`), `risk`, `scanner`, `strategies/`, entry hours, loss-streak pause, etc. |
-| `functions/src/config.ts`                | Env/default source of truth + runtime override application.                |
+| `functions/src/config/index.ts`          | Env/default source of truth + runtime override application.                |
 | `functions/src/types/`                   | Shared domain types (`index.ts` barrel; split across `bot`, `state`, `trading`, …). |
 | `functions/src/utils/`                   | Shared helpers: `logger` (Firebase-structured `createLogger`), `stable-json`, `pnl`, `ticker-display`, `retry`, …). |
 | `functions/src/services/`                | External integrations: Kalshi SDK client, Coinbase, Polymarket, order/response helpers, app trade sync. |
@@ -104,7 +104,7 @@ If either trigger is hit and auto-pause is enabled, the bot is paused and a crit
 
 ---
 
-## Current Defaults (from `functions/src/config.ts`)
+## Current Defaults (from `functions/src/config/index.ts`)
 
 ### Risk + global signal window
 
@@ -266,4 +266,4 @@ If either trigger is hit and auto-pause is enabled, the bot is paused and a crit
 - Runtime behavior: `functions/src/bot/trading-engine.ts`, `functions/src/bot/exit-monitor.ts`, `functions/src/bot/executor.ts`
 - Commands and schedules: `functions/src/index.ts`
 - Firestore schema and override docs: `functions/src/persistence/firestore-persistence.ts`
-- Env names/defaults: `functions/src/config.ts`
+- Env names/defaults: `functions/src/config/index.ts`
