@@ -8,11 +8,10 @@ import {
   type LayoutChangeEvent,
   Platform,
 } from "react-native";
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector } from "react-redux";
 import { LineChart } from "react-native-gifted-charts";
 import type { RootState } from "../store/store";
-import { fetchAllTradesOnce } from "../lib/fetchAllTrades";
-import { setFullHistoryTrades } from "../store/tradesSlice";
+import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
 import {
   buildTodayPnlSeries,
   buildAllTimePnlSeries,
@@ -41,17 +40,14 @@ const CHART_HEIGHT = 180;
 const Y_AXIS_WIDTH = 50;
 
 export default function PnlChart() {
-  const dispatch = useDispatch();
-  const recentTrades = useSelector((s: RootState) => s.trades.recentTrades);
-  const fullHistoryTrades = useSelector(
-    (s: RootState) => s.trades.fullHistoryTrades,
-  );
-  const fullHistoryStale = useSelector(
-    (s: RootState) => s.trades.fullHistoryStale,
-  );
-  /** Chart + all-time totals: explicit full fetch when available; else last 200 from listener. */
-  const chartTrades = fullHistoryTrades ?? recentTrades;
-  const chartIsPartial = fullHistoryTrades === null;
+  const {
+    fullHistoryStale,
+    datasetTrades: chartTrades,
+    isPartialDataset: chartIsPartial,
+    loadFullHistory,
+    loading: fullHistoryLoading,
+    error: fullHistoryError,
+  } = useFullHistoryTrades();
 
   const status = useSelector((s: RootState) => s.bot.status);
   const cfg = useSelector((s: RootState) => s.bot.config);
@@ -72,21 +68,6 @@ export default function PnlChart() {
     [chartTrades, isPaper],
   );
   const [selectedRange, setSelectedRange] = useState<TimeRange>("6h");
-  const [fullHistoryLoading, setFullHistoryLoading] = useState(false);
-  const [fullHistoryError, setFullHistoryError] = useState<string | null>(null);
-
-  const loadFullHistory = useCallback(async () => {
-    setFullHistoryLoading(true);
-    setFullHistoryError(null);
-    try {
-      const all = await fetchAllTradesOnce();
-      dispatch(setFullHistoryTrades(all));
-    } catch (e) {
-      setFullHistoryError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setFullHistoryLoading(false);
-    }
-  }, [dispatch]);
 
   const [containerWidth, setContainerWidth] = useState(0);
   const [pointerIdx, setPointerIdx] = useState(-1);

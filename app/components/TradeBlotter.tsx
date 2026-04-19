@@ -4,8 +4,6 @@ import {
   Text,
   ScrollView,
   StyleSheet,
-  Pressable,
-  ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
 import { useSelector } from "react-redux";
@@ -20,6 +18,7 @@ import {
   tradeBlotterColLayout,
   predictedMaxWinPnl,
 } from "./utils/tradeBlotter";
+import ActionButton from "./ActionButton";
 
 function StatusBadge({ status }: { status: string }) {
   const color =
@@ -288,28 +287,18 @@ export default function TradeBlotter() {
               {reconcileMsg}
             </Text>
           )}
-          <Pressable
-            style={[styles.reconcileBtn, reconciling && { opacity: 0.5 }]}
+          <ActionButton
+            label="Reconcile P&L"
             onPress={handleReconcile}
-            disabled={reconciling || syncingKalshi}
-          >
-            {reconciling ? (
-              <ActivityIndicator size="small" color="#60a5fa" />
-            ) : (
-              <Text style={styles.reconcileBtnText}>Reconcile P&L</Text>
-            )}
-          </Pressable>
-          <Pressable
-            style={[styles.reconcileBtn, syncingKalshi && { opacity: 0.5 }]}
+            loading={reconciling}
+            disabled={syncingKalshi}
+          />
+          <ActionButton
+            label="Sync Kalshi app"
             onPress={handleSyncKalshiApp}
-            disabled={syncingKalshi || reconciling}
-          >
-            {syncingKalshi ? (
-              <ActivityIndicator size="small" color="#60a5fa" />
-            ) : (
-              <Text style={styles.reconcileBtnText}>Sync Kalshi app</Text>
-            )}
-          </Pressable>
+            loading={syncingKalshi}
+            disabled={reconciling}
+          />
         </View>
       </View>
 
@@ -405,21 +394,6 @@ const styles = StyleSheet.create({
   },
   reconcileMsgStacked: {
     textAlign: "right",
-  },
-  reconcileBtn: {
-    backgroundColor: "#1e3a5f",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-    minWidth: 100,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  reconcileBtnText: {
-    color: "#60a5fa",
-    fontSize: 9,
-    fontWeight: "600",
-    fontFamily: "monospace",
   },
   reconcileMsg: {
     color: "#9ca3af",
