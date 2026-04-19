@@ -1,7 +1,12 @@
 /**
  * Dashboard / `update_config` partial; merged into `bot/configOverrides` or per-market map.
  */
-export interface RiskOverrides {
+
+/**
+ * Keys stripped before `saveConfigOverridesForMarket` in `update_config` — never stored
+ * under per-market scope (see `functions/src/index.ts`).
+ */
+export interface GlobalRiskOverrides {
   maxPositionSize?: number;
   maxOpenPositions?: number;
   dailyLossLimit?: number;
@@ -22,6 +27,13 @@ export interface RiskOverrides {
   disabledEntryHoursEt?: number[];
   entryHoursStrictModeEnabled?: boolean;
   entryHoursStrictMinStrikeDistancePct?: number;
+  cryptoEventPrefixes?: string[];
+}
+
+/**
+ * Keys that may appear in global overrides and in per-market override blobs.
+ */
+export interface ScopedRiskOverrides {
   minStrikeDistancePct?: number;
   /** When true, strike-distance gate uses max(minStrikeDistancePct, ATR mult × ATR%). */
   autoStrikeDistance?: boolean;
@@ -53,7 +65,6 @@ export interface RiskOverrides {
   exitMonitorEnabled?: boolean;
   stopLossPct?: number;
   stopLossSpotProximityPct?: number;
-  cryptoEventPrefixes?: string[];
   highEdgeDeferEnabled?: boolean;
   highEdgeDeferMinEdgePct?: number;
   highEdgeDeferMaxMarketAgeMinutes?: number;
@@ -72,6 +83,10 @@ export interface RiskOverrides {
   cheapEntryMinTrendStrengthMultiplier?: number;
 }
 
+export interface RiskOverrides
+  extends GlobalRiskOverrides,
+    ScopedRiskOverrides {}
+
 export type MarketScope =
   | "KXBTC"
   | "KXETH"
@@ -81,4 +96,4 @@ export type MarketScope =
   | "KXBNB"
   | "KXHYPE";
 
-export type RiskOverridesByMarket = Partial<Record<MarketScope, RiskOverrides>>;
+export type RiskOverridesByMarket = Partial<Record<MarketScope, ScopedRiskOverrides>>;

@@ -212,6 +212,8 @@ export const commandHandler = onCall(
         } else {
           // Global-only knobs should never be persisted under per-market scope.
           const {
+            maxPositionSize: _ignoredMaxPositionSize,
+            dailyLossLimit: _ignoredDailyLossLimit,
             maxOpenPositions: _ignoredMaxOpenPositions,
             minCloseHours: _ignoredMinCloseHours,
             shortTermMaxCloseHours: _ignoredShortTermMaxCloseHours,

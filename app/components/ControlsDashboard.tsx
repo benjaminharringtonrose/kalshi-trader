@@ -1164,11 +1164,9 @@ export default function ControlsDashboard() {
     : local;
 
   const isGlobalScope = editingScope === "global";
-  const cashLimitsDirty = CASH_LIMIT_KEYS.some(
-    (k) =>
-      (isGlobalScope || k !== "totalCapitalLimit") &&
-      local[k] !== savedValues[k],
-  );
+  const cashLimitsDirty =
+    isGlobalScope &&
+    CASH_LIMIT_KEYS.some((k) => local[k] !== savedValues[k]);
   const positionLimitsDirty = POSITION_LIMIT_KEYS.some(
     (k) => local[k] !== savedValues[k],
   );
@@ -1220,10 +1218,12 @@ export default function ControlsDashboard() {
         savedValues.lossStreakAutoResumeAfterHours);
 
   const hasChanges =
-    local.maxPositionSize !== savedValues.maxPositionSize ||
+    (isGlobalScope &&
+      local.maxPositionSize !== savedValues.maxPositionSize) ||
     (isGlobalScope &&
       local.maxOpenPositions !== savedValues.maxOpenPositions) ||
-    local.dailyLossLimit !== savedValues.dailyLossLimit ||
+    (isGlobalScope &&
+      local.dailyLossLimit !== savedValues.dailyLossLimit) ||
     (isGlobalScope &&
       local.totalCapitalLimit !== savedValues.totalCapitalLimit) ||
     (isGlobalScope &&
@@ -1282,6 +1282,8 @@ export default function ControlsDashboard() {
         ? { ...local }
         : (() => {
             const {
+              maxPositionSize: _globalOnlyMaxPositionSize,
+              dailyLossLimit: _globalOnlyDailyLossLimit,
               maxOpenPositions: _globalOnlyPosition,
               minCloseHours: _globalOnlyMinCloseHours,
               shortTermMaxCloseHours: _globalOnlyShortTermMaxCloseHours,
@@ -1531,37 +1533,37 @@ export default function ControlsDashboard() {
 
       {!collapsed && (
         <>
-          <View style={styles.groupCard}>
-            <View style={styles.scanMarketsFoldRow}>
-              <View style={styles.scanMarketsFoldTitle}>
-                <SectionFoldHeader
-                  title="CASH LIMITS"
-                  expanded={sectionsOpen.cashLimits}
-                  onToggle={() => toggleSection("cashLimits")}
-                />
-              </View>
-              {sectionsOpen.cashLimits && cashLimitsDirty && (
-                <View style={styles.dirtyDot} />
-              )}
-            </View>
-            {sectionsOpen.cashLimits &&
-              CASH_LIMIT_KEYS.filter(
-                (key) => isGlobalScope || key !== "totalCapitalLimit",
-              ).map((key) => {
-                const def = RISK_CONTROL_MAP.get(key);
-                if (!def) return null;
-                return (
-                  <ControlRow
-                    key={def.key}
-                    def={def}
-                    value={local[def.key]}
-                    savedValue={savedValues[def.key]}
-                    onChange={update(def.key)}
-                    disabled={locked}
+          {isGlobalScope && (
+            <View style={styles.groupCard}>
+              <View style={styles.scanMarketsFoldRow}>
+                <View style={styles.scanMarketsFoldTitle}>
+                  <SectionFoldHeader
+                    title="CASH LIMITS"
+                    expanded={sectionsOpen.cashLimits}
+                    onToggle={() => toggleSection("cashLimits")}
                   />
-                );
-              })}
-          </View>
+                </View>
+                {sectionsOpen.cashLimits && cashLimitsDirty && (
+                  <View style={styles.dirtyDot} />
+                )}
+              </View>
+              {sectionsOpen.cashLimits &&
+                CASH_LIMIT_KEYS.map((key) => {
+                  const def = RISK_CONTROL_MAP.get(key);
+                  if (!def) return null;
+                  return (
+                    <ControlRow
+                      key={def.key}
+                      def={def}
+                      value={local[def.key]}
+                      savedValue={savedValues[def.key]}
+                      onChange={update(def.key)}
+                      disabled={locked}
+                    />
+                  );
+                })}
+            </View>
+          )}
 
           {isGlobalScope && (
             <View style={styles.groupCard}>
