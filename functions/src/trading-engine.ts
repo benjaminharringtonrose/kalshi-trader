@@ -59,6 +59,11 @@ const log = createLogger("trading-engine");
 export interface RunTradingCycleOptions {
   /** Scan/evaluate and refresh dashboard signals; skip bot orders (entries/exits), settlements, and loss-streak pause. Kalshi app trade sync still runs when enabled. */
   dryRun?: boolean;
+  /**
+   * When false, skip Kalshi app fills import for this cycle (scheduler uses this so sync runs
+   * at most once per scheduled invocation among multiple iterations). Omitted = run when config allows.
+   */
+  runKalshiAppTradeSync?: boolean;
 }
 
 /** Per warm instance: skip dashboard writes when payload unchanged. */
@@ -664,9 +669,23 @@ export async function runTradingCycle(
 
   await maybeAutoResumeFromLossStreak(state, dryRun);
 
-  if (config.syncKalshiAppTrades && !config.paperTrade) {
+  const runKalshiSync =
+    config.syncKalshiAppTrades &&
+    !config.paperTrade &&
+    options?.runKalshiAppTradeSync !== false;
+  const minKalshiMs = config.syncKalshiAppTradesMinIntervalMs;
+  const nowMs = Date.now();
+  const lastKalshi = state.lastKalshiAppSyncAtMs;
+  const tooSoon =
+    minKalshiMs > 0 &&
+    typeof lastKalshi === "number" &&
+    nowMs - lastKalshi < minKalshiMs;
+
+  if (runKalshiSync && !tooSoon) {
     try {
       const syncResult = await syncKalshiAppTradesFromApi();
+      state.lastKalshiAppSyncAtMs = nowMs;
+      await saveState(state);
       if (syncResult.imported > 0 || syncResult.errors > 0) {
         log.info("Kalshi app trade sync", { ...syncResult });
       }

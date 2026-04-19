@@ -47,7 +47,9 @@ export const tradingEngine = onSchedule(
     for (let i = 0; i < iterationsPerRun; i++) {
       const start = Date.now();
       try {
-        await runTradingCycle();
+        await runTradingCycle({
+          runKalshiAppTradeSync: i === 0,
+        });
       } catch (err) {
         log.error("Trading cycle error", {
           iteration: i,

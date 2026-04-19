@@ -299,6 +299,11 @@ type Config = {
   syncKalshiAppTrades: boolean;
   /** Lower bound for fills API `min_ts` (Unix seconds = now − this many hours). Default 24. */
   syncKalshiAppTradesLookbackHours: number;
+  /**
+   * Minimum ms between engine-triggered Kalshi app syncs (0 = only the per-iteration gate applies).
+   * Persists `lastKalshiAppSyncAtMs` on `bot/state`.
+   */
+  syncKalshiAppTradesMinIntervalMs: number;
 };
 
 let _config: Config | null = null;
@@ -626,6 +631,10 @@ function buildConfig(): Config {
     syncKalshiAppTradesLookbackHours: Math.max(
       1,
       optionalNum("SYNC_KALSHI_APP_TRADES_LOOKBACK_HOURS", 24),
+    ),
+    syncKalshiAppTradesMinIntervalMs: Math.max(
+      0,
+      optionalNum("SYNC_KALSHI_APP_TRADES_MIN_INTERVAL_MS", 0),
     ),
   };
 }

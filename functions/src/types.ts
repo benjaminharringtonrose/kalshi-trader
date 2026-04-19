@@ -235,6 +235,8 @@ export interface PersistedState {
    * Cleared when not in a blocked hour.
    */
   entryHoursHeavyIdleLastEtHour?: number | null;
+  /** Last time `syncKalshiAppTradesFromApi` ran from the engine (ms); used to throttle reads. */
+  lastKalshiAppSyncAtMs?: number;
 }
 
 export interface RiskStatus {
