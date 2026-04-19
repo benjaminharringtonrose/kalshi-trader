@@ -234,6 +234,8 @@ export default function TradeBlotter() {
   const closedTrades = trades.filter((t) => !isOpenTrade(t));
 
   const { width: windowW } = useWindowDimensions();
+  /** Match ControlsDashboard: stack action buttons vertically on phones. */
+  const slimScreen = windowW <= 430;
   /** Wide enough for column mins + gaps; never shrink to viewport (that broke flex layout). */
   const tableWidth = Math.max(760, windowW - 32);
 
@@ -251,9 +253,21 @@ export default function TradeBlotter() {
             Last {RECENT_TRADES_LISTENER_LIMIT} trades (live, by created time)
           </Text>
         </View>
-        <View style={styles.reconcileArea}>
+        <View
+          style={[
+            styles.reconcileArea,
+            slimScreen && styles.reconcileAreaStacked,
+          ]}
+        >
           {reconcileMsg && (
-            <Text style={styles.reconcileMsg}>{reconcileMsg}</Text>
+            <Text
+              style={[
+                styles.reconcileMsg,
+                slimScreen && styles.reconcileMsgStacked,
+              ]}
+            >
+              {reconcileMsg}
+            </Text>
           )}
           <Pressable
             style={[styles.reconcileBtn, reconciling && { opacity: 0.5 }]}
@@ -359,11 +373,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
+  reconcileAreaStacked: {
+    flexDirection: "column",
+    alignItems: "flex-end",
+    gap: 6,
+  },
+  reconcileMsgStacked: {
+    textAlign: "right",
+  },
   reconcileBtn: {
     backgroundColor: "#1e3a5f",
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 4,
+    minWidth: 100,
+    alignItems: "center",
+    justifyContent: "center",
   },
   reconcileBtnText: {
     color: "#60a5fa",
