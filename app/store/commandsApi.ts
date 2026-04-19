@@ -10,7 +10,8 @@ interface CommandPayload {
     | "toggle_strategy"
     | "toggle_paper"
     | "update_config"
-    | "reconcile_pnl";
+    | "reconcile_pnl"
+    | "sync_kalshi_app_trades";
   strategyId?: string;
   marketScope?:
     | "global"

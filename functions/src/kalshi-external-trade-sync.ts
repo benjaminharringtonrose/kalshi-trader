@@ -1,0 +1,246 @@
+import { v4 as uuidv4 } from "uuid";
+import type { Fill } from "kalshi-typescript";
+import { getMarketApi, getPortfolioApi } from "./kalshi-client";
+import { validateGetMarketResponse } from "./kalshi-response-validation";
+import type { TradeRecord } from "./types";
+import { loadTrades, saveTrade } from "./firestore-persistence";
+import { createLogger } from "./logger";
+import { config } from "./config";
+
+const log = createLogger("kalshi-external-sync");
+
+const PAGE_LIMIT = 100;
+const STRATEGY = "kalshi-app";
+
+function toNum(value: string | number | undefined | null): number {
+  if (typeof value === "number") return value;
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+}
+
+function optionalSubaccount(): number | undefined {
+  const raw = process.env.KALSHI_SUBACCOUNT?.trim();
+  if (!raw) return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/** Earliest fill timestamp to request from Kalshi (Unix seconds). */
+function minTsFromLookback(lookbackDays: number): number {
+  const sec = Math.floor(Date.now() / 1000);
+  return Math.max(0, sec - Math.max(1, lookbackDays) * 86_400);
+}
+
+export async function fetchFillsSince(
+  minTsSec: number,
+  subaccount?: number,
+): Promise<Fill[]> {
+  const api = getPortfolioApi();
+  const fills: Fill[] = [];
+  let cursor: string | undefined;
+  for (;;) {
+    const response = await api.getFills(
+      undefined,
+      undefined,
+      minTsSec,
+      undefined,
+      PAGE_LIMIT,
+      cursor,
+      subaccount,
+    );
+    fills.push(...(response.data.fills ?? []));
+    const next = response.data.cursor?.trim();
+    if (!next) break;
+    cursor = next;
+  }
+  return fills;
+}
+
+export function collectKnownOrderIds(trades: TradeRecord[]): Set<string> {
+  const s = new Set<string>();
+  for (const t of trades) {
+    if (t.yesOrderId) s.add(t.yesOrderId);
+    if (t.noOrderId) s.add(t.noOrderId);
+  }
+  return s;
+}
+
+/**
+ * Aggregate buy fills for one order (manual app entries are buys opening risk).
+ */
+export function aggregateBuyFillsForOrder(fills: Fill[]): {
+  ticker: string;
+  side: "yes" | "no";
+  contracts: number;
+  gross: number;
+  fees: number;
+  createdAt: string;
+} | null {
+  const buys = fills.filter((f) => f.action === "buy");
+  if (buys.length === 0) return null;
+  const first = buys[0]!;
+  const ticker = first.ticker || first.market_ticker;
+  const side = first.side as "yes" | "no";
+  let contracts = 0;
+  let gross = 0;
+  let fees = 0;
+  let minTime = "";
+  for (const f of buys) {
+    if (f.side !== side) continue;
+    const c = toNum(f.count_fp);
+    const price =
+      f.side === "yes" ? toNum(f.yes_price_dollars) : toNum(f.no_price_dollars);
+    contracts += c;
+    gross += c * price;
+    fees += toNum(f.fee_cost);
+    const ts = f.created_time ?? "";
+    if (!minTime || (ts && ts < minTime)) minTime = ts;
+  }
+  if (contracts <= 0) return null;
+  return {
+    ticker,
+    side,
+    contracts,
+    gross,
+    fees,
+    createdAt: minTime || new Date().toISOString(),
+  };
+}
+
+async function buildTradeRecordFromOrder(
+  orderId: string,
+  agg: NonNullable<ReturnType<typeof aggregateBuyFillsForOrder>>,
+): Promise<TradeRecord> {
+  const resp = await getMarketApi().getMarket(agg.ticker);
+  const { market } = validateGetMarketResponse(resp.data);
+  const title = market.yes_sub_title
+    ? `${market.yes_sub_title} / ${market.no_sub_title}`
+    : (market.title ?? agg.ticker);
+
+  const price = agg.gross / agg.contracts;
+  const totalCost = Math.round((agg.gross + agg.fees) * 100) / 100;
+  const totalFees = Math.round(agg.fees * 100) / 100;
+
+  const yesOrderId = agg.side === "yes" ? orderId : "";
+  const noOrderId = agg.side === "no" ? orderId : "";
+  const yesContracts = agg.side === "yes" ? agg.contracts : 0;
+  const noContracts = agg.side === "no" ? agg.contracts : 0;
+  const yesPrice = agg.side === "yes" ? price : 0;
+  const noPrice = agg.side === "no" ? price : 0;
+
+  return {
+    id: uuidv4(),
+    ticker: agg.ticker,
+    title,
+    strategy: STRATEGY,
+    entryReason: "Imported from Kalshi account fills",
+    yesOrderId,
+    noOrderId,
+    yesPrice,
+    noPrice,
+    yesContracts,
+    noContracts,
+    totalCost,
+    totalFees,
+    edgePct: 0,
+    status: "open",
+    pnl: null,
+    settledAt: null,
+    marketCloseAt: market.close_time ?? null,
+    createdAt: agg.createdAt,
+    paperTrade: false,
+    external: true,
+  };
+}
+
+export interface SyncKalshiAppTradesResult {
+  imported: number;
+  skippedAlreadyTracked: number;
+  skippedNoBuyFills: number;
+  errors: number;
+}
+
+export type SyncKalshiAppTradesOptions = {
+  /** When true (e.g. HTTPS `sync_kalshi_app_trades`), run even if `SYNC_KALSHI_APP_TRADES` is false. */
+  ignoreConfig?: boolean;
+};
+
+/**
+ * Inserts Firestore `trades` for Kalshi **buy** fills whose `order_id` is not
+ * already linked to a stored trade. Uses the Portfolio fills API (same account as API keys).
+ */
+export async function syncKalshiAppTradesFromApi(
+  options?: SyncKalshiAppTradesOptions,
+): Promise<SyncKalshiAppTradesResult> {
+  const out: SyncKalshiAppTradesResult = {
+    imported: 0,
+    skippedAlreadyTracked: 0,
+    skippedNoBuyFills: 0,
+    errors: 0,
+  };
+
+  if (config.paperTrade) {
+    return out;
+  }
+
+  if (!options?.ignoreConfig && !config.syncKalshiAppTrades) {
+    return out;
+  }
+
+  const trades = await loadTrades();
+  const known = collectKnownOrderIds(trades);
+
+  const minTs = minTsFromLookback(config.syncKalshiAppTradesLookbackDays);
+  let fills: Fill[];
+  try {
+    fills = await fetchFillsSince(minTs, optionalSubaccount());
+  } catch (err) {
+    log.warn("Kalshi fills fetch failed", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    out.errors += 1;
+    return out;
+  }
+
+  const byOrder = new Map<string, Fill[]>();
+  for (const f of fills) {
+    const oid = f.order_id;
+    const arr = byOrder.get(oid) ?? [];
+    arr.push(f);
+    byOrder.set(oid, arr);
+  }
+
+  for (const [orderId, orderFills] of byOrder) {
+    if (known.has(orderId)) {
+      out.skippedAlreadyTracked++;
+      continue;
+    }
+    const agg = aggregateBuyFillsForOrder(orderFills);
+    if (!agg) {
+      out.skippedNoBuyFills++;
+      continue;
+    }
+    try {
+      const record = await buildTradeRecordFromOrder(orderId, agg);
+      await saveTrade(record);
+      known.add(orderId);
+      out.imported++;
+      log.info("Imported Kalshi app trade", {
+        orderId,
+        ticker: record.ticker,
+        side: agg.side,
+      });
+    } catch (err) {
+      out.errors++;
+      log.warn("Failed to import Kalshi order", {
+        orderId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  return out;
+}

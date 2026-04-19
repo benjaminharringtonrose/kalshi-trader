@@ -175,6 +175,8 @@ export interface TradeRecord {
   createdAt: string;
   /** True when the trade was placed in paper mode. Missing on legacy trades. */
   paperTrade?: boolean;
+  /** True when created from Kalshi portfolio fill import (not the bot executor). */
+  external?: boolean;
 }
 
 export interface OpenPosition {

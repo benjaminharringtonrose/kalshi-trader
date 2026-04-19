@@ -290,6 +290,13 @@ type Config = {
     /** e.g. KXETH — drop tickers/events starting with these (see analyze-trades buckets). */
     cryptoExcludeTickerPrefixes: string[];
   };
+  /**
+   * When true, each live trading cycle fetches Kalshi portfolio fills and adds missing
+   * buy orders to Firestore as `external` trades (manual app trades).
+   */
+  syncKalshiAppTrades: boolean;
+  /** Lower bound for fills API `min_ts` (Unix seconds = now − lookback). */
+  syncKalshiAppTradesLookbackDays: number;
 };
 
 let _config: Config | null = null;
@@ -608,6 +615,12 @@ function buildConfig(): Config {
         [],
       ),
     },
+
+    syncKalshiAppTrades: optionalBool("SYNC_KALSHI_APP_TRADES", false),
+    syncKalshiAppTradesLookbackDays: Math.max(
+      1,
+      optionalNum("SYNC_KALSHI_APP_TRADES_LOOKBACK_DAYS", 365),
+    ),
   };
 }
 

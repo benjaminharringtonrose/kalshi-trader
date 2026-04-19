@@ -193,6 +193,7 @@ export default function TradeBlotter() {
   const trades = useSelector((s: RootState) => s.trades.trades);
   const [sendCommand] = useSendCommandMutation();
   const [reconciling, setReconciling] = useState(false);
+  const [syncingKalshi, setSyncingKalshi] = useState(false);
   const [reconcileMsg, setReconcileMsg] = useState<string | null>(null);
 
   const handleReconcile = async () => {
@@ -205,6 +206,22 @@ export default function TradeBlotter() {
       setReconcileMsg("Reconcile failed");
     } finally {
       setReconciling(false);
+      setTimeout(() => setReconcileMsg(null), 5000);
+    }
+  };
+
+  const handleSyncKalshiApp = async () => {
+    setSyncingKalshi(true);
+    setReconcileMsg(null);
+    try {
+      const res = await sendCommand({
+        command: "sync_kalshi_app_trades",
+      }).unwrap();
+      setReconcileMsg(res.message);
+    } catch {
+      setReconcileMsg("Kalshi sync failed");
+    } finally {
+      setSyncingKalshi(false);
       setTimeout(() => setReconcileMsg(null), 5000);
     }
   };
@@ -230,12 +247,23 @@ export default function TradeBlotter() {
           <Pressable
             style={[styles.reconcileBtn, reconciling && { opacity: 0.5 }]}
             onPress={handleReconcile}
-            disabled={reconciling}
+            disabled={reconciling || syncingKalshi}
           >
             {reconciling ? (
               <ActivityIndicator size="small" color="#60a5fa" />
             ) : (
               <Text style={styles.reconcileBtnText}>Reconcile P&L</Text>
+            )}
+          </Pressable>
+          <Pressable
+            style={[styles.reconcileBtn, syncingKalshi && { opacity: 0.5 }]}
+            onPress={handleSyncKalshiApp}
+            disabled={syncingKalshi || reconciling}
+          >
+            {syncingKalshi ? (
+              <ActivityIndicator size="small" color="#60a5fa" />
+            ) : (
+              <Text style={styles.reconcileBtnText}>Sync Kalshi app</Text>
             )}
           </Pressable>
         </View>

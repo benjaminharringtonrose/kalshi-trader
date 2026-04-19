@@ -51,6 +51,7 @@ import { createLogger } from "./logger";
 import { sumSettledPnlForUtcDay } from "./pnl-utils";
 import { formatTickerShort } from "./ticker-display";
 import { evaluateLossStreakPause } from "./loss-streak-pause";
+import { syncKalshiAppTradesFromApi } from "./kalshi-external-trade-sync";
 
 const log = createLogger("trading-engine");
 
@@ -372,6 +373,59 @@ async function checkSettlements(
     }
   }
 
+  const positionTickers = new Set(positions.map((p) => p.ticker));
+  const externalOnlyByTicker = new Map<string, TradeRecord[]>();
+  for (const t of trades) {
+    if (t.status !== "open" || t.external !== true) continue;
+    if (positionTickers.has(t.ticker)) continue;
+    const arr = externalOnlyByTicker.get(t.ticker) ?? [];
+    arr.push(t);
+    externalOnlyByTicker.set(t.ticker, arr);
+  }
+
+  for (const [ticker, openList] of externalOnlyByTicker) {
+    try {
+      const resp = await getMarketApi().getMarket(ticker);
+      const { market } = validateGetMarketResponse(resp.data);
+      const isSettled =
+        market.status === "finalized" ||
+        market.status === "determined" ||
+        (market.result !== undefined && market.result !== "");
+      if (!isSettled) continue;
+      const result = market.result;
+      if (result !== "yes" && result !== "no") continue;
+
+      let totalTickerPnl = 0;
+      const settledAt = new Date().toISOString();
+      for (const trade of openList) {
+        const tradePnl = computeTradeSettlementPnl(trade, result);
+        totalTickerPnl += tradePnl;
+        await updateTrade(trade.id, {
+          status: "settled",
+          pnl: tradePnl,
+          settledAt,
+        });
+        trade.status = "settled";
+        trade.pnl = tradePnl;
+        trade.settledAt = settledAt;
+      }
+
+      await riskManager.recordSettlement(0, undefined, trades);
+
+      alerts.push({
+        id: uuidv4(),
+        severity: totalTickerPnl >= 0 ? "success" : "warning",
+        message: `External trade(s) settled: ${formatTickerShort(ticker)} → ${result.toUpperCase()} | P&L: $${totalTickerPnl.toFixed(2)}`,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err) {
+      log.warn("Failed to settle external Kalshi-app trades", {
+        ticker,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
   const nullPnlTrades = trades.filter(
     (t) => t.status === "settled" && t.pnl === null,
   );
@@ -564,6 +618,19 @@ export async function runTradingCycle(): Promise<void> {
   const riskOverridesByMarket = await loadConfigOverridesByMarket();
 
   applyRiskOverrides(riskOverrides);
+
+  if (config.syncKalshiAppTrades && !config.paperTrade) {
+    try {
+      const syncResult = await syncKalshiAppTradesFromApi();
+      if (syncResult.imported > 0 || syncResult.errors > 0) {
+        log.info("Kalshi app trade sync", { ...syncResult });
+      }
+    } catch (err) {
+      log.warn("Kalshi app trade sync failed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
 
   const tradesSinceIso = computeTradesLowerBoundIso(
     Date.now(),
