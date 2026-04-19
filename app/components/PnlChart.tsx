@@ -6,6 +6,7 @@ import {
   Pressable,
   ActivityIndicator,
   type LayoutChangeEvent,
+  Platform,
 } from "react-native";
 import { useSelector, useDispatch } from "react-redux";
 import { LineChart } from "react-native-gifted-charts";
@@ -388,7 +389,7 @@ export default function PnlChart() {
                   chartConfig.stepHeight *
                   (chartConfig.sections + chartConfig.sectionsBelow),
                 pointerStripColor: "#9ca3af",
-                pointerStripWidth: 1,
+                pointerStripWidth: Platform.OS === "web" ? 0 : 1,
                 pointerColor: chartLineColor,
                 radius: 6,
                 activatePointersOnLongPress: false,

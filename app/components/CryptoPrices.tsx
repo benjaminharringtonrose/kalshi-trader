@@ -5,23 +5,58 @@ import type { RootState } from "../store/store";
 import type { TickerData } from "../store/cryptoPricesSlice";
 import { LIVE_PRICE_PRODUCTS } from "../lib/liveCryptoAssets";
 import { formatPrice, parseStrike } from "./utils/cryptoPrices";
+import type { ScannedMarket, Signal } from "../lib/types";
 
 const PRODUCTS = LIVE_PRICE_PRODUCTS;
+
+/** Best-effort strike from scan/signals when there is no open trade (for inactive cards). */
+function referenceStrikeFromScan(
+  kalshiPrefix: string,
+  scanned: ScannedMarket[],
+  signals: Signal[],
+): number | null {
+  const sigs = signals.filter((s) => s.ticker.startsWith(kalshiPrefix));
+  for (const s of sigs) {
+    const k = parseStrike(s.title);
+    if (k !== null) return k;
+  }
+  const markets = scanned.filter((m) => m.ticker.startsWith(kalshiPrefix));
+  const pool = markets.some((m) => m.hasSignal)
+    ? markets.filter((m) => m.hasSignal)
+    : markets;
+  const sorted = [...pool].sort((a, b) => b.volume - a.volume);
+  for (const m of sorted) {
+    const k = parseStrike(m.title);
+    if (k !== null) return k;
+  }
+  return null;
+}
 
 function PriceCard({
   symbol,
   ticker,
-  strike,
+  tradeStrike,
+  distanceStrike,
   isActive,
 }: {
   symbol: string;
   ticker: TickerData | undefined;
-  strike: number | null;
+  /** From open trade — shows STRIKE row when set. */
+  tradeStrike: number | null;
+  /** Trade strike, else reference from scan/signals — used for % from strike. */
+  distanceStrike: number | null;
   isActive: boolean;
 }) {
-  const hasStrike = ticker && strike !== null;
-  const distPct = hasStrike ? ((ticker.price - strike) / strike) * 100 : null;
-  const up = distPct !== null ? distPct >= 0 : (ticker ? ticker.changePct >= 0 : true);
+  const hasDistanceStrike = ticker && distanceStrike !== null;
+  const distPct = hasDistanceStrike
+    ? ((ticker.price - distanceStrike) / distanceStrike) * 100
+    : null;
+  const up =
+    distPct !== null
+      ? distPct >= 0
+      : ticker
+        ? ticker.changePct >= 0
+        : true;
   const changeColor = up ? "#10b981" : "#ef4444";
 
   return (
@@ -43,10 +78,10 @@ function PriceCard({
               ? `${distPct >= 0 ? "+" : ""}${distPct.toFixed(2)}% from strike`
               : `${ticker.changePct >= 0 ? "+" : ""}${ticker.changePct.toFixed(2)}% 24h`}
           </Text>
-          {strike !== null ? (
+          {tradeStrike !== null ? (
             <View style={styles.rangeRow}>
               <Text style={styles.rangeLabel}>STRIKE</Text>
-              <Text style={styles.rangeValue}> ${formatPrice(strike, symbol)}</Text>
+              <Text style={styles.rangeValue}> ${formatPrice(tradeStrike, symbol)}</Text>
             </View>
           ) : (
             <View style={styles.rangeRow}>
@@ -71,28 +106,51 @@ export default function CryptoPrices() {
   );
   const trades = useSelector((s: RootState) => s.trades.recentTrades);
   const positions = useSelector((s: RootState) => s.positions.positions);
+  const scannedMarkets = useSelector((s: RootState) => s.signals.scannedMarkets);
+  const signals = useSelector((s: RootState) => s.signals.signals);
   const { width } = useWindowDimensions();
   const columns = width >= 900 ? 3 : 2;
 
-  const { strikeBySymbol, activeBySymbol } = useMemo(() => {
-    const strikes: Record<string, number> = {};
-    const active: Record<string, boolean> = {};
-    const openTrades = trades
-      .filter((t) => t.status === "open" || t.status === "partial")
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    for (const p of PRODUCTS) {
-      const prefix = `KX${p.symbol}`;
-      const hasOpenTrade = openTrades.some((t) => t.ticker.startsWith(prefix));
-      const hasPosition = positions.some((pos) => pos.ticker.startsWith(prefix));
-      active[p.symbol] = hasOpenTrade || hasPosition;
-      const trade = openTrades.find((t) => t.ticker.startsWith(prefix));
-      if (trade) {
-        const strike = parseStrike(trade.title);
-        if (strike !== null) strikes[p.symbol] = strike;
+  const { tradeStrikeBySymbol, distanceStrikeBySymbol, activeBySymbol } =
+    useMemo(() => {
+      const tradeStrikes: Record<string, number> = {};
+      const distanceStrikes: Record<string, number> = {};
+      const active: Record<string, boolean> = {};
+      const openTrades = trades
+        .filter((t) => t.status === "open" || t.status === "partial")
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        );
+      for (const p of PRODUCTS) {
+        const prefix = `KX${p.symbol}`;
+        const hasOpenTrade = openTrades.some((t) => t.ticker.startsWith(prefix));
+        const hasPosition = positions.some((pos) =>
+          pos.ticker.startsWith(prefix),
+        );
+        active[p.symbol] = hasOpenTrade || hasPosition;
+        const trade = openTrades.find((t) => t.ticker.startsWith(prefix));
+        let tradeStrike: number | null = null;
+        if (trade) {
+          const s = parseStrike(trade.title);
+          if (s !== null) {
+            tradeStrike = s;
+            tradeStrikes[p.symbol] = s;
+          }
+        }
+        const ref =
+          tradeStrike === null
+            ? referenceStrikeFromScan(prefix, scannedMarkets, signals)
+            : null;
+        const dist = tradeStrike ?? ref;
+        if (dist !== null) distanceStrikes[p.symbol] = dist;
       }
-    }
-    return { strikeBySymbol: strikes, activeBySymbol: active };
-  }, [trades, positions]);
+      return {
+        tradeStrikeBySymbol: tradeStrikes,
+        distanceStrikeBySymbol: distanceStrikes,
+        activeBySymbol: active,
+      };
+    }, [trades, positions, scannedMarkets, signals]);
 
   const rows: (typeof PRODUCTS)[] = [];
   for (let i = 0; i < PRODUCTS.length; i += columns) {
@@ -123,7 +181,10 @@ export default function CryptoPrices() {
               <PriceCard
                 symbol={p.symbol}
                 ticker={tickers[p.id]}
-                strike={strikeBySymbol[p.symbol] ?? null}
+                tradeStrike={tradeStrikeBySymbol[p.symbol] ?? null}
+                distanceStrike={
+                  distanceStrikeBySymbol[p.symbol] ?? null
+                }
                 isActive={activeBySymbol[p.symbol] ?? false}
               />
             </View>
