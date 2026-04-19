@@ -28,6 +28,12 @@ export interface GlobalRiskOverrides {
   entryHoursStrictModeEnabled?: boolean;
   entryHoursStrictMinStrikeDistancePct?: number;
   cryptoEventPrefixes?: string[];
+  /** Global-only (not stored in per-market overrides). */
+  highEdgeDeferEnabled?: boolean;
+  highEdgeDeferMinEdgePct?: number;
+  highEdgeDeferMaxMarketAgeMinutes?: number;
+  highEdgeDeferMinSpread?: number;
+  highEdgeDeferThinHistoryExtraSnapshots?: number;
 }
 
 /**
@@ -65,11 +71,6 @@ export interface ScopedRiskOverrides {
   exitMonitorEnabled?: boolean;
   stopLossPct?: number;
   stopLossSpotProximityPct?: number;
-  highEdgeDeferEnabled?: boolean;
-  highEdgeDeferMinEdgePct?: number;
-  highEdgeDeferMaxMarketAgeMinutes?: number;
-  highEdgeDeferMinSpread?: number;
-  highEdgeDeferThinHistoryExtraSnapshots?: number;
   positionSizingMode?: "edge" | "trend_spread";
   positionSizingTrendWeight?: number;
   positionSizingSpreadRef?: number;

@@ -233,6 +233,13 @@ export const commandHandler = onCall(
             lossStreakAutoResumeAfterHours:
               _ignoredLossStreakAutoResumeAfterHours,
             cryptoEventPrefixes: _ignoredCryptoEventPrefixes,
+            highEdgeDeferEnabled: _ignoredHighEdgeDeferEnabled,
+            highEdgeDeferMinEdgePct: _ignoredHighEdgeDeferMinEdgePct,
+            highEdgeDeferMaxMarketAgeMinutes:
+              _ignoredHighEdgeDeferMaxMarketAgeMinutes,
+            highEdgeDeferMinSpread: _ignoredHighEdgeDeferMinSpread,
+            highEdgeDeferThinHistoryExtraSnapshots:
+              _ignoredHighEdgeDeferThinHistoryExtraSnapshots,
             ...marketOverrides
           } = overrides;
           await saveConfigOverridesForMarket(scope, marketOverrides);

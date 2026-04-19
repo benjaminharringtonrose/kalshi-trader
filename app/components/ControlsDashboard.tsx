@@ -1190,10 +1190,11 @@ export default function ControlsDashboard() {
     local.autoStrikeDistance !== savedValues.autoStrikeDistance;
 
   const highEdgeDeferSectionDirty =
-    local.highEdgeDeferEnabled !== savedValues.highEdgeDeferEnabled ||
-    HIGH_EDGE_DEFER_CONTROLS.some(
-      (def) => local[def.key] !== savedValues[def.key],
-    );
+    isGlobalScope &&
+    (local.highEdgeDeferEnabled !== savedValues.highEdgeDeferEnabled ||
+      HIGH_EDGE_DEFER_CONTROLS.some(
+        (def) => local[def.key] !== savedValues[def.key],
+      ));
 
   const positionSizingSectionDirty =
     local.positionSizingMode !== savedValues.positionSizingMode ||
@@ -1304,6 +1305,13 @@ export default function ControlsDashboard() {
               lossStreakAutoResumeAfterHours:
                 _globalOnlyLossStreakAutoResumeAfterHours,
               cryptoEventPrefixes: _globalOnlyScanMarkets,
+              highEdgeDeferEnabled: _globalOnlyHighEdgeDeferEnabled,
+              highEdgeDeferMinEdgePct: _globalOnlyHighEdgeDeferMinEdgePct,
+              highEdgeDeferMaxMarketAgeMinutes:
+                _globalOnlyHighEdgeDeferMaxMarketAgeMinutes,
+              highEdgeDeferMinSpread: _globalOnlyHighEdgeDeferMinSpread,
+              highEdgeDeferThinHistoryExtraSnapshots:
+                _globalOnlyHighEdgeDeferThinHistoryExtraSnapshots,
               ...rest
             } = local;
             return rest;
@@ -2065,83 +2073,85 @@ export default function ControlsDashboard() {
             )}
           </View>
 
-          <View style={styles.groupCard}>
-            <View style={styles.scanMarketsFoldRow}>
-              <View style={styles.scanMarketsFoldTitle}>
-                <SectionFoldHeader
-                  title="HIGH-EDGE EARLY DEFER"
-                  expanded={sectionsOpen.highEdgeDefer}
-                  onToggle={() => toggleSection("highEdgeDefer")}
-                />
+          {isGlobalScope && (
+            <View style={styles.groupCard}>
+              <View style={styles.scanMarketsFoldRow}>
+                <View style={styles.scanMarketsFoldTitle}>
+                  <SectionFoldHeader
+                    title="HIGH-EDGE EARLY DEFER"
+                    expanded={sectionsOpen.highEdgeDefer}
+                    onToggle={() => toggleSection("highEdgeDefer")}
+                  />
+                </View>
+                {sectionsOpen.highEdgeDefer && highEdgeDeferSectionDirty && (
+                  <View style={styles.dirtyDot} />
+                )}
               </View>
-              {sectionsOpen.highEdgeDefer && highEdgeDeferSectionDirty && (
-                <View style={styles.dirtyDot} />
-              )}
-            </View>
-            {sectionsOpen.highEdgeDefer && (
-              <>
-                <Text style={styles.scanMarketsHint}>
-                  When enabled, a very high edge soon after open may skip one
-                  scan if the book is wide, history is thin, or the
-                  opening-snipe path applies—then retry next cycle.
-                </Text>
-                <View style={styles.sectionToggleRow}>
-                  <View style={styles.sectionTitleWithBadge}>
-                    <View style={styles.toggleTitleCol}>
-                      <Text style={styles.sectionHeaderInline}>
-                        Enable rule
-                      </Text>
-                      <Text style={styles.toggleRowSublabel}>
-                        Master switch; thresholds are per slider below.
-                      </Text>
+              {sectionsOpen.highEdgeDefer && (
+                <>
+                  <Text style={styles.scanMarketsHint}>
+                    When enabled, a very high edge soon after open may skip one
+                    scan if the book is wide, history is thin, or the
+                    opening-snipe path applies—then retry next cycle.
+                  </Text>
+                  <View style={styles.sectionToggleRow}>
+                    <View style={styles.sectionTitleWithBadge}>
+                      <View style={styles.toggleTitleCol}>
+                        <Text style={styles.sectionHeaderInline}>
+                          Enable rule
+                        </Text>
+                        <Text style={styles.toggleRowSublabel}>
+                          Master switch; thresholds are per slider below.
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.sectionToggleRight}>
+                      {local.highEdgeDeferEnabled !==
+                        savedValues.highEdgeDeferEnabled && (
+                        <View style={styles.dirtyDot} />
+                      )}
+                      <Pressable
+                        style={[
+                          styles.toggleTrack,
+                          styles.toggleTrackSmall,
+                          local.highEdgeDeferEnabled && styles.toggleTrackOn,
+                          locked && { opacity: 0.45 },
+                        ]}
+                        onPress={() => {
+                          if (locked) return;
+                          setUserEdited(true);
+                          setLocal((prev) => ({
+                            ...prev,
+                            highEdgeDeferEnabled: !prev.highEdgeDeferEnabled,
+                          }));
+                        }}
+                        disabled={locked}
+                      >
+                        <View
+                          style={[
+                            styles.toggleThumb,
+                            styles.toggleThumbSmall,
+                            local.highEdgeDeferEnabled &&
+                              styles.toggleThumbSmallOn,
+                          ]}
+                        />
+                      </Pressable>
                     </View>
                   </View>
-                  <View style={styles.sectionToggleRight}>
-                    {local.highEdgeDeferEnabled !==
-                      savedValues.highEdgeDeferEnabled && (
-                      <View style={styles.dirtyDot} />
-                    )}
-                    <Pressable
-                      style={[
-                        styles.toggleTrack,
-                        styles.toggleTrackSmall,
-                        local.highEdgeDeferEnabled && styles.toggleTrackOn,
-                        locked && { opacity: 0.45 },
-                      ]}
-                      onPress={() => {
-                        if (locked) return;
-                        setUserEdited(true);
-                        setLocal((prev) => ({
-                          ...prev,
-                          highEdgeDeferEnabled: !prev.highEdgeDeferEnabled,
-                        }));
-                      }}
+                  {HIGH_EDGE_DEFER_CONTROLS.map((def) => (
+                    <ControlRow
+                      key={def.key}
+                      def={def}
+                      value={local[def.key]}
+                      savedValue={savedValues[def.key]}
+                      onChange={update(def.key)}
                       disabled={locked}
-                    >
-                      <View
-                        style={[
-                          styles.toggleThumb,
-                          styles.toggleThumbSmall,
-                          local.highEdgeDeferEnabled &&
-                            styles.toggleThumbSmallOn,
-                        ]}
-                      />
-                    </Pressable>
-                  </View>
-                </View>
-                {HIGH_EDGE_DEFER_CONTROLS.map((def) => (
-                  <ControlRow
-                    key={def.key}
-                    def={def}
-                    value={local[def.key]}
-                    savedValue={savedValues[def.key]}
-                    onChange={update(def.key)}
-                    disabled={locked}
-                  />
-                ))}
-              </>
-            )}
-          </View>
+                    />
+                  ))}
+                </>
+              )}
+            </View>
+          )}
 
           {isGlobalScope && (
             <View style={styles.groupCard}>
