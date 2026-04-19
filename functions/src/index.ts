@@ -240,6 +240,9 @@ export const commandHandler = onCall(
             highEdgeDeferMinSpread: _ignoredHighEdgeDeferMinSpread,
             highEdgeDeferThinHistoryExtraSnapshots:
               _ignoredHighEdgeDeferThinHistoryExtraSnapshots,
+            exitMonitorEnabled: _ignoredExitMonitorEnabled,
+            stopLossPct: _ignoredStopLossPct,
+            stopLossSpotProximityPct: _ignoredStopLossSpotProximityPct,
             ...marketOverrides
           } = overrides;
           await saveConfigOverridesForMarket(scope, marketOverrides);

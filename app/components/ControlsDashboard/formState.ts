@@ -1,0 +1,154 @@
+import type { RuntimeConfig } from "../../lib/types";
+import {
+  DEFAULT_CRYPTO_EVENT_PREFIXES,
+  normalizeCryptoPrefixes,
+} from "../../lib/scanMarkets";
+import {
+  clampLossStreakAutoResumeHours,
+  normalizeEntryHoursEt,
+} from "../utils/controlsDashboard";
+
+export function createDefaultLocal() {
+  return {
+    maxPositionSize: 50,
+    maxOpenPositions: 5,
+    dailyLossLimit: 500,
+    totalCapitalLimit: 250,
+    minCloseHours: 24,
+    shortTermMaxCloseHours: 12,
+    shortTermMinCloseMinutes: 5,
+    minMinutesAfterOpen: 0,
+    minMinutesBeforeClose: 2,
+    maxMinutesToClose: 15,
+    disabledEntryHoursEt: [] as number[],
+    entryHoursStrictModeEnabled: false,
+    entryHoursStrictMinStrikeDistancePct: 0.5,
+    minStrikeDistancePct: 0.15,
+    autoStrikeDistance: false,
+    autoStrikeDistanceAtrMultiple: 1,
+    maxSpread: 0.06,
+    maxDirectionalSpread: 0,
+    minDisplacement: 0.005,
+    minTrendStrength: 0.6,
+    topUpEnabled: false,
+    topUpCooldownSec: 60,
+    topUpMinCyclesSinceOpen: 5,
+    topUpMinMinutesSinceFirstOpen: 5,
+    topUpMaxMinutesToClose: 8,
+    topUpMaxCount: 1,
+    topUpEdgeMultiplier: 1.5,
+    topUpTrendMultiplier: 1.3,
+    topUpMinSpotVsStrikePct: 0.2,
+    earlyTakeProfitEnabled: false,
+    earlyTakeProfitPrice: 0.95,
+    earlyTakeProfitMinMinutesLeft: 8,
+    earlyTakeProfitMaxSpotDistancePct: 0.03,
+    earlyCutLossEnabled: false,
+    earlyCutLossPrice: 0.05,
+    earlyCutLossMinMinutesLeft: 8,
+    exitMonitorEnabled: true,
+    stopLossPct: 18,
+    stopLossSpotProximityPct: 0.5,
+    cryptoEventPrefixes: [...DEFAULT_CRYPTO_EVENT_PREFIXES],
+    highEdgeDeferEnabled: true,
+    highEdgeDeferMinEdgePct: 20,
+    highEdgeDeferMaxMarketAgeMinutes: 3,
+    highEdgeDeferMinSpread: 0.04,
+    highEdgeDeferThinHistoryExtraSnapshots: 0,
+    positionSizingMode: "edge" as "edge" | "trend_spread",
+    positionSizingTrendWeight: 0.5,
+    positionSizingSpreadRef: 0.15,
+    lossStreakPauseEnabled: false,
+    lossStreakMinLosses: 3,
+    lossStreakWindowMinutes: 60,
+    lossStreakMaxLossAmount: 50,
+    lossStreakAutoResumeAfterHours: 0,
+    minEntryImpliedAsk: 0.55,
+    maxEntryImpliedAsk: 0.88,
+    cheapEntryMaxImpliedAsk: 0.65,
+    cheapEntryMinEdgeMultiplier: 1.5,
+    cheapEntryMinTrendStrengthMultiplier: 1.2,
+  };
+}
+
+export type ControlsFormState = ReturnType<typeof createDefaultLocal>;
+
+/** Build editable local state from merged runtime config (global or global + per-market). */
+export function localFromRuntimeConfig(scopedCfg: RuntimeConfig): ControlsFormState {
+  return {
+    maxPositionSize: scopedCfg.maxPositionSize,
+    maxOpenPositions: scopedCfg.maxOpenPositions,
+    dailyLossLimit: scopedCfg.dailyLossLimit,
+    totalCapitalLimit: scopedCfg.totalCapitalLimit,
+    minCloseHours: scopedCfg.minCloseHours ?? 24,
+    shortTermMaxCloseHours: scopedCfg.shortTermMaxCloseHours ?? 12,
+    shortTermMinCloseMinutes: scopedCfg.shortTermMinCloseMinutes ?? 5,
+    minMinutesAfterOpen: scopedCfg.minMinutesAfterOpen ?? 0,
+    minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
+    maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
+    disabledEntryHoursEt: normalizeEntryHoursEt(scopedCfg.disabledEntryHoursEt),
+    entryHoursStrictModeEnabled:
+      scopedCfg.entryHoursStrictModeEnabled ?? false,
+    entryHoursStrictMinStrikeDistancePct:
+      scopedCfg.entryHoursStrictMinStrikeDistancePct ?? 0.5,
+    minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
+    autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
+    autoStrikeDistanceAtrMultiple:
+      scopedCfg.autoStrikeDistanceAtrMultiple ?? 1,
+    maxSpread: scopedCfg.maxSpread ?? 0.06,
+    maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
+    minDisplacement: scopedCfg.minDisplacement ?? 0.005,
+    minTrendStrength: scopedCfg.minTrendStrength ?? 0.6,
+    topUpEnabled: scopedCfg.topUpEnabled ?? false,
+    topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
+    topUpMinCyclesSinceOpen: scopedCfg.topUpMinCyclesSinceOpen ?? 5,
+    topUpMinMinutesSinceFirstOpen:
+      scopedCfg.topUpMinMinutesSinceFirstOpen ?? 5,
+    topUpMaxMinutesToClose: scopedCfg.topUpMaxMinutesToClose ?? 8,
+    topUpMaxCount: scopedCfg.topUpMaxCount ?? 1,
+    topUpEdgeMultiplier: scopedCfg.topUpEdgeMultiplier ?? 1.5,
+    topUpTrendMultiplier: scopedCfg.topUpTrendMultiplier ?? 1.3,
+    topUpMinSpotVsStrikePct: scopedCfg.topUpMinSpotVsStrikePct ?? 0.2,
+    earlyTakeProfitEnabled: scopedCfg.earlyTakeProfitEnabled ?? false,
+    earlyTakeProfitPrice: scopedCfg.earlyTakeProfitPrice ?? 0.95,
+    earlyTakeProfitMinMinutesLeft:
+      scopedCfg.earlyTakeProfitMinMinutesLeft ?? 8,
+    earlyTakeProfitMaxSpotDistancePct:
+      scopedCfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
+    earlyCutLossEnabled: scopedCfg.earlyCutLossEnabled ?? false,
+    earlyCutLossPrice: scopedCfg.earlyCutLossPrice ?? 0.05,
+    earlyCutLossMinMinutesLeft: scopedCfg.earlyCutLossMinMinutesLeft ?? 8,
+    exitMonitorEnabled: scopedCfg.exitMonitorEnabled ?? true,
+    stopLossPct: scopedCfg.stopLossPct ?? 18,
+    stopLossSpotProximityPct: scopedCfg.stopLossSpotProximityPct ?? 0.5,
+    cryptoEventPrefixes: normalizeCryptoPrefixes(
+      scopedCfg.cryptoEventPrefixes?.length
+        ? scopedCfg.cryptoEventPrefixes
+        : DEFAULT_CRYPTO_EVENT_PREFIXES,
+    ),
+    highEdgeDeferEnabled: scopedCfg.highEdgeDeferEnabled ?? true,
+    highEdgeDeferMinEdgePct: scopedCfg.highEdgeDeferMinEdgePct ?? 20,
+    highEdgeDeferMaxMarketAgeMinutes:
+      scopedCfg.highEdgeDeferMaxMarketAgeMinutes ?? 3,
+    highEdgeDeferMinSpread: scopedCfg.highEdgeDeferMinSpread ?? 0.04,
+    highEdgeDeferThinHistoryExtraSnapshots:
+      scopedCfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
+    positionSizingMode: scopedCfg.positionSizingMode ?? "edge",
+    positionSizingTrendWeight: scopedCfg.positionSizingTrendWeight ?? 0.5,
+    positionSizingSpreadRef: scopedCfg.positionSizingSpreadRef ?? 0.15,
+    lossStreakPauseEnabled: scopedCfg.lossStreakPauseEnabled ?? false,
+    lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
+    lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
+    lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
+    lossStreakAutoResumeAfterHours: clampLossStreakAutoResumeHours(
+      scopedCfg.lossStreakAutoResumeAfterHours,
+    ),
+    minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
+    maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
+    cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
+    cheapEntryMinEdgeMultiplier:
+      scopedCfg.cheapEntryMinEdgeMultiplier ?? 1.5,
+    cheapEntryMinTrendStrengthMultiplier:
+      scopedCfg.cheapEntryMinTrendStrengthMultiplier ?? 1.2,
+  };
+}

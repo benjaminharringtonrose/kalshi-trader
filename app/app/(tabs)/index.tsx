@@ -14,7 +14,7 @@ import CryptoPrices from "../../components/CryptoPrices";
 import StrategyPanel from "../../components/StrategyPanel";
 import PnlChart from "../../components/PnlChart";
 import RiskGauge from "../../components/RiskGauge";
-import ControlsDashboard from "../../components/ControlsDashboard";
+import ControlsDashboard from "../../components/ControlsDashboard/ControlsDashboard";
 import SignalFeed from "../../components/SignalFeed";
 import AlertFeed from "../../components/AlertFeed";
 import TradeBlotter from "../../components/TradeBlotter";

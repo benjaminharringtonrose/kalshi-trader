@@ -1,394 +1,409 @@
 import React from "react";
-import { View, Text, StyleSheet, ScrollView } from "react-native";
-import {
-  fmtMoney,
-  pct,
-  type CliPrintModel,
-  type TradeHighlight,
-} from "@kalshi/cli-trade-analysis";
-import AnalyticsCard from "./AnalyticsCard";
-import { BucketTable, RankedTable } from "./AnalyticsTables";
+import { View, Text, StyleSheet } from "react-native";
+import type { CliPrintModel, TradeHighlight } from "@kalshi/cli-trade-analysis";
 
-function StatLine({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.statLine}>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.statValue}>{value}</Text>
-    </View>
-  );
+function fmtMoney(n: number) {
+  const sign = n >= 0 ? "+" : "";
+  return `${sign}$${n.toFixed(2)}`;
 }
 
-function HighlightBlock({
+function fmtPct(n: number) {
+  return `${(n * 100).toFixed(1)}%`;
+}
+
+function SectionTitle({ children }: { children: string }) {
+  return <Text style={styles.sectionTitle}>{children}</Text>;
+}
+
+function MetricRow({
   label,
-  trades,
-  positive,
+  value,
 }: {
   label: string;
-  trades: TradeHighlight[];
-  positive: boolean;
+  value: string | number;
 }) {
-  if (trades.length === 0) return null;
-  const color = positive ? "#10b981" : "#ef4444";
   return (
-    <View style={styles.highlightBlock}>
-      <Text style={styles.highlightTitle}>{label}</Text>
-      {trades.map((t, i) => {
-        const ep =
-          t.effectiveEntryPrice !== null
-            ? `  entry~${t.effectiveEntryPrice.toFixed(2)}`
-            : "";
-        return (
-          <View key={`${t.ticker}-${i}`} style={styles.highlightRow}>
-            <Text style={[styles.highlightPnl, { color }]}>{fmtMoney(t.pnl)}</Text>
-            <Text style={styles.highlightMeta} selectable>
-              {`  edge ${t.edgePct.toFixed(1)}%${ep}  fee ${fmtMoney(t.totalFees)}  `}
-            </Text>
-            <Text style={styles.highlightTicker} numberOfLines={1} selectable>
-              {t.ticker.slice(0, 44)}
-            </Text>
-          </View>
-        );
-      })}
+    <View style={styles.metricRow}>
+      <Text style={styles.metricLabel}>{label}</Text>
+      <Text style={styles.metricValue}>{value}</Text>
     </View>
   );
 }
 
-function PrefixTable({
+function BucketTable({
   title,
   rows,
-  subtitle,
+  showAvgEdge,
 }: {
   title: string;
-  rows: Array<{
-    prefix: string;
-    count: number;
-    winRate: number;
-    totalPnl: number;
-  }>;
-  subtitle?: string;
+  rows: CliPrintModel["buckets"]["byReportedEdgePct"];
+  showAvgEdge?: boolean;
 }) {
+  if (!rows.length) return null;
   return (
-    <View style={styles.prefixBlock}>
-      <Text style={styles.prefixTitle}>{title}</Text>
-      {subtitle ? <Text style={styles.prefixSubtitle}>{subtitle}</Text> : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator nestedScrollEnabled>
-        <View style={{ minWidth: 360 }}>
-          <View style={[styles.prefixRow, styles.prefixHeader]}>
-            <Text style={[styles.prefixCell, styles.prefixPrefix]}>Prefix</Text>
-            <Text style={[styles.prefixCell, styles.prefixNum]}>n</Text>
-            <Text style={[styles.prefixCell, styles.prefixNum]}>Win%</Text>
-            <Text style={[styles.prefixCell, styles.prefixNum]}>P&amp;L</Text>
-          </View>
-          {rows.map((r) => (
-            <View key={r.prefix} style={styles.prefixRow}>
-              <Text style={[styles.prefixCell, styles.prefixPrefix]}>
-                {r.prefix}
-              </Text>
-              <Text style={[styles.prefixCell, styles.prefixNum]}>
-                {r.count}
-              </Text>
-              <Text style={[styles.prefixCell, styles.prefixNum]}>
-                {pct(r.winRate)}
-              </Text>
-              <Text
-                style={[
-                  styles.prefixCell,
-                  styles.prefixNum,
-                  r.totalPnl >= 0 ? styles.pnlPos : styles.pnlNeg,
-                ]}
-              >
-                {fmtMoney(r.totalPnl)}
-              </Text>
-            </View>
-          ))}
+    <View style={styles.card}>
+      <SectionTitle>{title}</SectionTitle>
+      <View style={styles.tableHeader}>
+        <Text style={[styles.th, styles.thBucket]}>Bucket</Text>
+        <Text style={styles.th}>N</Text>
+        <Text style={styles.th}>Win%</Text>
+        <Text style={styles.th}>P&amp;L</Text>
+        {showAvgEdge ? <Text style={styles.th}>Avg edge</Text> : null}
+      </View>
+      {rows.map((r) => (
+        <View key={r.bucket} style={styles.tableRow}>
+          <Text style={[styles.td, styles.tdBucket]} numberOfLines={1}>
+            {r.bucket}
+          </Text>
+          <Text style={styles.td}>{r.count}</Text>
+          <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
+          <Text style={[styles.td, r.totalPnl < 0 && styles.negative]}>
+            {fmtMoney(r.totalPnl)}
+          </Text>
+          {showAvgEdge ? (
+            <Text style={styles.td}>{r.avgEdgePct.toFixed(1)}%</Text>
+          ) : null}
         </View>
-      </ScrollView>
+      ))}
+    </View>
+  );
+}
+
+function HighlightList({
+  title,
+  items,
+}: {
+  title: string;
+  items: TradeHighlight[];
+}) {
+  if (!items.length) return null;
+  return (
+    <View style={styles.card}>
+      <SectionTitle>{title}</SectionTitle>
+      {items.map((h) => (
+        <View key={h.id} style={styles.highlightRow}>
+          <Text style={styles.highlightTicker} numberOfLines={1}>
+            {h.ticker}
+          </Text>
+          <Text
+            style={[
+              styles.highlightPnl,
+              h.pnl >= 0 ? styles.positive : styles.negative,
+            ]}
+          >
+            {fmtMoney(h.pnl)}
+          </Text>
+          <Text style={styles.highlightMeta}>
+            edge {h.edgePct.toFixed(1)}%
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
 
 export default function AnalyticsModelView({ model }: { model: CliPrintModel }) {
-  const statusEntries = Object.entries(model.summary.byStatus).sort(
-    (a, b) => b[1] - a[1],
-  );
   const s = model.settled;
 
   return (
-    <View style={styles.stack}>
-      <AnalyticsCard
-        title="DATA SOURCE"
-        subtitle={`Project ${model.projectId} · ${model.summary.totalDocuments} documents`}
-      >
-        <Text style={styles.metaLine}>Analysis snapshot (in-app)</Text>
-      </AnalyticsCard>
-
-      <AnalyticsCard title="BY STATUS">
-        {statusEntries.map(([k, v]) => (
-          <StatLine key={k} label={k} value={String(v)} />
+    <View>
+      <View style={styles.card}>
+        <SectionTitle>SUMMARY</SectionTitle>
+        <Text style={styles.meta}>
+          Generated {model.generatedAt} · {model.projectId} · {model.outputPath}
+        </Text>
+        <MetricRow
+          label="Documents"
+          value={model.summary.totalDocuments}
+        />
+        {Object.entries(model.summary.byStatus).map(([k, v]) => (
+          <MetricRow key={k} label={`Status: ${k}`} value={v} />
         ))}
-      </AnalyticsCard>
+      </View>
 
-      <AnalyticsCard title="SETTLED PERFORMANCE">
-        {!s ? (
-          <Text style={styles.empty}>No settled trades with P&amp;L.</Text>
-        ) : (
-          <>
-            <StatLine label="Count" value={String(s.count)} />
-            <StatLine
-              label="W / L / flat"
-              value={`${s.wins} / ${s.losses} / ${s.flat}`}
+      {s ? (
+        <View style={styles.card}>
+          <SectionTitle>SETTLED</SectionTitle>
+          <MetricRow label="Count" value={s.count} />
+          <MetricRow label="W / L / flat" value={`${s.wins} / ${s.losses} / ${s.flat}`} />
+          <MetricRow label="Win rate" value={fmtPct(s.winRate)} />
+          <MetricRow label="Total P&amp;L" value={fmtMoney(s.totalPnl)} />
+          <MetricRow label="Avg P&amp;L" value={fmtMoney(s.avgPnl)} />
+          <MetricRow label="Total fees" value={`$${s.totalFees.toFixed(2)}`} />
+          <MetricRow label="Total cost" value={`$${s.totalCost.toFixed(2)}`} />
+          <MetricRow
+            label="Fee / cost"
+            value={fmtPct(s.feeToCostRatio)}
+          />
+          <MetricRow label="Avg edge %" value={`${s.avgEdgePct.toFixed(1)}%`} />
+          <MetricRow label="Avg win" value={fmtMoney(s.avgWin)} />
+          <MetricRow label="Avg loss" value={fmtMoney(s.avgLoss)} />
+          {s.avgEdgeWinners != null ? (
+            <MetricRow
+              label="Avg edge (winners)"
+              value={`${s.avgEdgeWinners.toFixed(1)}%`}
             />
-            <StatLine label="Win rate" value={pct(s.winRate)} />
-            <StatLine label="Total P&amp;L" value={fmtMoney(s.totalPnl)} />
-            <StatLine label="Avg / trade" value={fmtMoney(s.avgPnl)} />
-            <StatLine
-              label="Fees"
-              value={`${fmtMoney(s.totalFees)} (${pct(s.feeToCostRatio)} of gross cost)`}
+          ) : null}
+          {s.avgEdgeLosers != null ? (
+            <MetricRow
+              label="Avg edge (losers)"
+              value={`${s.avgEdgeLosers.toFixed(1)}%`}
             />
-            <StatLine
-              label="Avg edge (reported)"
-              value={`${s.avgEdgePct.toFixed(2)}%`}
-            />
-            <StatLine
-              label="Avg win · loss"
-              value={`${fmtMoney(s.avgWin)} · ${fmtMoney(s.avgLoss)}`}
-            />
-            {(s.avgEdgeWinners !== null || s.avgEdgeLosers !== null) && (
-              <StatLine
-                label="Edge winners · losers"
-                value={`${s.avgEdgeWinners?.toFixed(2) ?? "—"}% · ${s.avgEdgeLosers?.toFixed(2) ?? "—"}%`}
-              />
-            )}
-            <HighlightBlock
-              label="Worst 5 (settled)"
-              trades={s.worst5}
-              positive={false}
-            />
-            <HighlightBlock
-              label="Best 5 (settled)"
-              trades={s.best5}
-              positive
-            />
+          ) : null}
+        </View>
+      ) : (
+        <View style={styles.card}>
+          <Text style={styles.muted}>No settled trades in dataset.</Text>
+        </View>
+      )}
 
-            <BucketTable
-              title="By reported edge % (settled)"
-              rows={model.buckets.byReportedEdgePct}
-            />
-            {model.edgeHighLowNote ? (
-              <Text style={styles.edgeNote}>Note: {model.edgeHighLowNote}</Text>
-            ) : null}
-            <BucketTable
-              title="By effective entry price (settled)"
-              rows={model.buckets.byEffectiveEntryPrice}
-            />
-            <BucketTable
-              title="By time to market close at entry (settled)"
-              rows={model.buckets.byTimeToCloseAtEntry}
-            />
-            <BucketTable
-              title="By entry hour (ET, settled)"
-              rows={model.buckets.byEntryHourEt}
-            />
-            <BucketTable
-              title="By entry hour-of-day ET (settled)"
-              rows={model.buckets.byEntryHourOfDayEt}
-            />
-            {model.entryHourOfDayEtRankings ? (
-              <>
-                <RankedTable
-                  title="Entry hour-of-day ET — ranked by trade count"
-                  rows={model.entryHourOfDayEtRankings.byTradeCount}
-                  bucketColumnLabel="Hour (ET)"
-                />
-                <RankedTable
-                  title="Entry hour-of-day ET — ranked by total P&amp;L (best → worst)"
-                  rows={model.entryHourOfDayEtRankings.byTotalPnlDesc}
-                  bucketColumnLabel="Hour (ET)"
-                />
-              </>
-            ) : null}
-            <BucketTable
-              title="By entry day-of-week ET (settled)"
-              rows={model.buckets.byEntryDayOfWeekEt}
-            />
-            {model.entryDayOfWeekEtRankings ? (
-              <>
-                <RankedTable
-                  title="Entry day-of-week ET — most trades first"
-                  rows={model.entryDayOfWeekEtRankings.mostTradesFirst}
-                  bucketColumnLabel="Day (ET)"
-                />
-                <RankedTable
-                  title="Entry day-of-week ET — least trades first"
-                  rows={model.entryDayOfWeekEtRankings.leastTradesFirst}
-                  bucketColumnLabel="Day (ET)"
-                />
-              </>
-            ) : null}
-            <BucketTable
-              title="By entry date ET (settled)"
-              rows={model.buckets.byEntryDateEt}
-            />
+      {s ? (
+        <>
+          <HighlightList title="Best 5 (by P&amp;L)" items={s.best5} />
+          <HighlightList title="Worst 5 (by P&amp;L)" items={s.worst5} />
+        </>
+      ) : null}
 
-            <PrefixTable
-              title="By asset prefix (settled, best → worst P&amp;L)"
-              rows={model.byAssetPrefix}
-            />
+      {model.edgeHighLowNote ? (
+        <View style={styles.card}>
+          <Text style={styles.note}>{model.edgeHighLowNote}</Text>
+        </View>
+      ) : null}
 
-            {model.assetPrefixLast14DaysMeta.settledTradesInWindow === 0 ? (
-              <View style={styles.prefixBlock}>
-                <Text style={styles.prefixTitle}>
-                  By asset prefix — last 14 days (entry time)
-                </Text>
-                <Text style={styles.prefixSubtitle}>
-                  Entry createdAt ≥{" "}
-                  {model.assetPrefixLast14DaysMeta.entryCreatedAtGte} (as of{" "}
-                  {model.assetPrefixLast14DaysMeta.asOf})
-                </Text>
-                <Text style={styles.empty14}>
-                  No settled trades with entry in the last 14 days.
-                </Text>
-              </View>
-            ) : (
-              <PrefixTable
-                title="By asset prefix — last 14 days (entry time)"
-                subtitle={`Entry createdAt ≥ ${model.assetPrefixLast14DaysMeta.entryCreatedAtGte} (as of ${model.assetPrefixLast14DaysMeta.asOf})`}
-                rows={model.byAssetPrefixLast14Days}
-              />
-            )}
-          </>
-        )}
-      </AnalyticsCard>
+      <BucketTable
+        title="By reported edge %"
+        rows={model.buckets.byReportedEdgePct}
+        showAvgEdge
+      />
+      <BucketTable
+        title="By effective entry price"
+        rows={model.buckets.byEffectiveEntryPrice}
+      />
+      <BucketTable
+        title="By time to close at entry"
+        rows={model.buckets.byTimeToCloseAtEntry}
+      />
+      <BucketTable
+        title="By entry hour (ET)"
+        rows={model.buckets.byEntryHourEt}
+      />
+      <BucketTable
+        title="By entry hour of day (ET)"
+        rows={model.buckets.byEntryHourOfDayEt}
+      />
+      <BucketTable
+        title="By entry day of week (ET)"
+        rows={model.buckets.byEntryDayOfWeekEt}
+      />
+      <BucketTable
+        title="By entry date (ET)"
+        rows={model.buckets.byEntryDateEt}
+      />
+
+      {model.entryHourOfDayEtRankings ? (
+        <View style={styles.card}>
+          <SectionTitle>Entry hour rankings (ET)</SectionTitle>
+          <Text style={styles.subheading}>By trade count</Text>
+          {model.entryHourOfDayEtRankings.byTradeCount.slice(0, 8).map((r) => (
+            <Text key={`c-${r.bucket}`} style={styles.rankLine}>
+              #{r.rank} {r.bucket}: {r.count} trades · {fmtPct(r.winRate)} P&amp;L{" "}
+              {fmtMoney(r.totalPnl)} ({fmtPct(r.pctOfSettled)} of settled)
+            </Text>
+          ))}
+          <Text style={styles.subheading}>By total P&amp;L</Text>
+          {model.entryHourOfDayEtRankings.byTotalPnlDesc
+            .slice(0, 8)
+            .map((r) => (
+              <Text key={`p-${r.bucket}`} style={styles.rankLine}>
+                {r.bucket}: {fmtMoney(r.totalPnl)} · {r.count} trades ·{" "}
+                {fmtPct(r.winRate)}
+              </Text>
+            ))}
+        </View>
+      ) : null}
+
+      {model.entryDayOfWeekEtRankings ? (
+        <View style={styles.card}>
+          <SectionTitle>Day of week (ET)</SectionTitle>
+          <Text style={styles.subheading}>Most trades first</Text>
+          {model.entryDayOfWeekEtRankings.mostTradesFirst.map((r) => (
+            <Text key={`m-${r.bucket}`} style={styles.rankLine}>
+              {r.bucket}: {r.count} · {fmtPct(r.winRate)} · {fmtMoney(r.totalPnl)}
+            </Text>
+          ))}
+          <Text style={styles.subheading}>Least trades first</Text>
+          {model.entryDayOfWeekEtRankings.leastTradesFirst.map((r) => (
+            <Text key={`l-${r.bucket}`} style={styles.rankLine}>
+              {r.bucket}: {r.count} · {fmtPct(r.winRate)} · {fmtMoney(r.totalPnl)}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
+      <View style={styles.card}>
+        <SectionTitle>By asset prefix (all time)</SectionTitle>
+        {model.byAssetPrefix.map((a) => (
+          <Text key={a.prefix} style={styles.assetLine}>
+            {a.prefix}: {a.count} · {fmtPct(a.winRate)} · {fmtMoney(a.totalPnl)}
+          </Text>
+        ))}
+      </View>
+
+      <View style={styles.card}>
+        <SectionTitle>By asset prefix (last 14 days)</SectionTitle>
+        <Text style={styles.meta}>
+          Window ≥ {model.assetPrefixLast14DaysMeta.entryCreatedAtGte} · as of{" "}
+          {model.assetPrefixLast14DaysMeta.asOf} ·{" "}
+          {model.assetPrefixLast14DaysMeta.settledTradesInWindow} settled in
+          window
+        </Text>
+        {model.byAssetPrefixLast14Days.map((a) => (
+          <Text key={a.prefix} style={styles.assetLine}>
+            {a.prefix}: {a.count} · {fmtPct(a.winRate)} · {fmtMoney(a.totalPnl)}
+          </Text>
+        ))}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stack: {
-    gap: 12,
+  card: {
+    backgroundColor: "#111827",
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#1f2937",
+    marginBottom: 12,
   },
-  statLine: {
+  sectionTitle: {
+    color: "#9ca3af",
+    fontSize: 11,
+    fontWeight: "700",
+    fontFamily: "monospace",
+    marginBottom: 8,
+    letterSpacing: 1,
+  },
+  subheading: {
+    color: "#6b7280",
+    fontSize: 10,
+    fontFamily: "monospace",
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  meta: {
+    color: "#6b7280",
+    fontSize: 9,
+    fontFamily: "monospace",
+    marginBottom: 8,
+  },
+  muted: {
+    color: "#6b7280",
+    fontSize: 12,
+    fontFamily: "monospace",
+  },
+  note: {
+    color: "#d1d5db",
+    fontSize: 11,
+    fontFamily: "monospace",
+    lineHeight: 16,
+  },
+  metricRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     gap: 12,
-    paddingVertical: 3,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#374151",
+    marginBottom: 4,
   },
-  statLabel: {
+  metricLabel: {
     color: "#9ca3af",
     fontSize: 11,
     fontFamily: "monospace",
-    flexShrink: 0,
+    flex: 1,
   },
-  statValue: {
+  metricValue: {
+    color: "#e5e7eb",
+    fontSize: 11,
+    fontFamily: "monospace",
+    fontWeight: "600",
+  },
+  tableHeader: {
+    flexDirection: "row",
+    borderBottomWidth: 1,
+    borderBottomColor: "#374151",
+    paddingBottom: 4,
+    marginBottom: 4,
+    gap: 4,
+  },
+  tableRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 3,
+    gap: 4,
+  },
+  th: {
+    color: "#6b7280",
+    fontSize: 9,
+    fontFamily: "monospace",
+    width: 56,
+    textAlign: "right",
+  },
+  thBucket: {
+    flex: 1,
+    width: undefined,
+    textAlign: "left",
+  },
+  td: {
+    color: "#e5e7eb",
+    fontSize: 10,
+    fontFamily: "monospace",
+    width: 56,
+    textAlign: "right",
+  },
+  tdBucket: {
+    flex: 1,
+    width: undefined,
+    textAlign: "left",
+  },
+  negative: {
+    color: "#f87171",
+  },
+  positive: {
+    color: "#34d399",
+  },
+  highlightRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 6,
+    flexWrap: "wrap",
+  },
+  highlightTicker: {
     color: "#e5e7eb",
     fontSize: 11,
     fontFamily: "monospace",
     flex: 1,
-    textAlign: "right",
-  },
-  metaLine: {
-    color: "#6b7280",
-    fontSize: 10,
-    fontFamily: "monospace",
-  },
-  empty: {
-    color: "#6b7280",
-    fontSize: 12,
-    fontFamily: "monospace",
-    fontStyle: "italic",
-  },
-  empty14: {
-    color: "#6b7280",
-    fontSize: 10,
-    fontFamily: "monospace",
-    marginTop: 8,
-    fontStyle: "italic",
-  },
-  edgeNote: {
-    color: "#fbbf24",
-    fontSize: 10,
-    fontFamily: "monospace",
-    marginTop: 8,
-    marginBottom: 4,
-  },
-  highlightBlock: {
-    marginTop: 12,
-  },
-  highlightTitle: {
-    color: "#9ca3af",
-    fontSize: 10,
-    fontFamily: "monospace",
-    marginBottom: 6,
-  },
-  highlightRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    marginBottom: 4,
-    gap: 0,
+    minWidth: 120,
   },
   highlightPnl: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: "monospace",
     fontWeight: "700",
   },
   highlightMeta: {
-    color: "#9ca3af",
-    fontSize: 10,
-    fontFamily: "monospace",
-  },
-  highlightTicker: {
     color: "#6b7280",
     fontSize: 10,
     fontFamily: "monospace",
-    flex: 1,
   },
-  prefixBlock: {
-    marginTop: 14,
-  },
-  prefixTitle: {
+  rankLine: {
     color: "#d1d5db",
-    fontSize: 11,
+    fontSize: 10,
     fontFamily: "monospace",
-    fontWeight: "600",
     marginBottom: 4,
   },
-  prefixSubtitle: {
-    color: "#6b7280",
-    fontSize: 10,
-    fontFamily: "monospace",
-    marginBottom: 8,
-  },
-  prefixRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 4,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#374151",
-    gap: 8,
-  },
-  prefixHeader: {
-    backgroundColor: "#1f2937",
-    paddingVertical: 6,
-  },
-  prefixCell: {
-    fontSize: 10,
-    fontFamily: "monospace",
+  assetLine: {
     color: "#d1d5db",
-  },
-  prefixPrefix: {
-    width: 88,
-  },
-  prefixNum: {
-    width: 72,
-    textAlign: "right",
-  },
-  pnlPos: {
-    color: "#10b981",
-  },
-  pnlNeg: {
-    color: "#ef4444",
+    fontSize: 10,
+    fontFamily: "monospace",
+    marginBottom: 4,
   },
 });

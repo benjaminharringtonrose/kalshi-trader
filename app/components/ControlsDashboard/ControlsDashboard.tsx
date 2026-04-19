@@ -1,10 +1,4 @@
-import React, {
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-  useMemo,
-} from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   View,
   Text,
@@ -19,23 +13,32 @@ import {
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSelector } from "react-redux";
-import type { RootState } from "../store/store";
-import { useSendCommandMutation } from "../store/commandsApi";
+import type { RootState } from "../../store/store";
+import {
+  useControlsDashboard,
+  DASHBOARD_SCOPE_OPTIONS,
+  type SectionKey,
+} from "../../hooks/useControlsDashboard";
+import {
+  CASH_LIMIT_KEYS,
+  POSITION_LIMIT_KEYS,
+  TIME_WINDOW_KEYS,
+  ENTRY_GUARD_KEYS,
+  ENTRY_PRICE_KEYS,
+  POSITION_SIZING_SLIDER_KEYS,
+} from "./panelKeys";
 import {
   SCAN_MARKET_ROWS,
-  DEFAULT_CRYPTO_EVENT_PREFIXES,
   normalizeCryptoPrefixes,
-  cryptoPrefixesEqual,
-} from "../lib/scanMarkets";
+} from "../../lib/scanMarkets";
 import {
   MAX_LOSS_STREAK_AUTO_RESUME_HOURS,
-  clampLossStreakAutoResumeHours,
   normalizeEntryHoursEt,
   entryHoursEqual,
   formatEtHourLabel,
   clamp,
   snapToStep,
-} from "./utils/controlsDashboard";
+} from "../utils/controlsDashboard";
 
 interface ControlDef {
   key:
@@ -381,42 +384,6 @@ const RISK_CONTROLS: ControlDef[] = [
 const RISK_CONTROL_MAP = new Map(RISK_CONTROLS.map((def) => [def.key, def]));
 
 const ET_HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => h);
-
-const CASH_LIMIT_KEYS = [
-  "maxPositionSize",
-  "dailyLossLimit",
-  "totalCapitalLimit",
-] as const;
-const POSITION_LIMIT_KEYS = ["maxOpenPositions"] as const;
-const TIME_WINDOW_KEYS = [
-  "minCloseHours",
-  "shortTermMaxCloseHours",
-  "shortTermMinCloseMinutes",
-  "minMinutesAfterOpen",
-  "minMinutesBeforeClose",
-  "maxMinutesToClose",
-] as const;
-const ENTRY_GUARD_KEYS = [
-  "minStrikeDistancePct",
-  "autoStrikeDistanceAtrMultiple",
-  "maxSpread",
-  "maxDirectionalSpread",
-  "minDisplacement",
-  "minTrendStrength",
-] as const;
-
-const ENTRY_PRICE_KEYS = [
-  "minEntryImpliedAsk",
-  "maxEntryImpliedAsk",
-  "cheapEntryMaxImpliedAsk",
-  "cheapEntryMinEdgeMultiplier",
-  "cheapEntryMinTrendStrengthMultiplier",
-] as const;
-
-const POSITION_SIZING_SLIDER_KEYS = [
-  "positionSizingTrendWeight",
-  "positionSizingSpreadRef",
-] as const;
 
 const HIGH_EDGE_DEFER_CONTROLS: ControlDef[] = [
   {
@@ -828,44 +795,6 @@ function ControlRow({
   );
 }
 
-type SectionKey =
-  | "cashLimits"
-  | "lossStreak"
-  | "positionLimits"
-  | "timeWindows"
-  | "disabledHours"
-  | "entryGuards"
-  | "impliedAsk"
-  | "positionSizing"
-  | "highEdgeDefer"
-  | "scanMarkets"
-  | "topUp"
-  | "stopLoss"
-  | "earlyTp"
-  | "earlyCl";
-
-type DashboardScope =
-  | "global"
-  | "KXBTC"
-  | "KXETH"
-  | "KXSOL"
-  | "KXXRP"
-  | "KXDOGE"
-  | "KXBNB"
-  | "KXHYPE";
-
-const DASHBOARD_SCOPE_OPTIONS: Array<{ scope: DashboardScope; label: string }> =
-  [
-    { scope: "global", label: "GLOBAL" },
-    { scope: "KXBTC", label: "BTC" },
-    { scope: "KXETH", label: "ETH" },
-    { scope: "KXSOL", label: "SOL" },
-    { scope: "KXXRP", label: "XRP" },
-    { scope: "KXDOGE", label: "DOGE" },
-    { scope: "KXBNB", label: "BNB" },
-    { scope: "KXHYPE", label: "HYPE" },
-  ];
-
 function SectionFoldHeader({
   title,
   expanded,
@@ -897,569 +826,48 @@ export default function ControlsDashboard() {
   const { width: viewportWidth } = useWindowDimensions();
   const useMobileHeaderLayout = viewportWidth <= 430;
   const cfg = useSelector((s: RootState) => s.bot.config);
-  const [sendCommand, { isLoading }] = useSendCommandMutation();
-  const [editingScope, setEditingScope] = useState<DashboardScope>("global");
+  const {
+    isLoading,
+    editingScope,
+    locked,
+    setLocked,
+    collapsed,
+    setCollapsed,
+    sectionsOpen,
+    toggleSection,
+    local,
+    setLocal,
+    setUserEdited,
+    savedValues,
+    isGlobalScope,
+    cashLimitsDirty,
+    positionLimitsDirty,
+    timeWindowsDirty,
+    disabledHoursDirty,
+    strictHoursConfigDirty,
+    impliedAskSectionDirty,
+    entryGuardsDirty,
+    highEdgeDeferSectionDirty,
+    positionSizingSectionDirty,
+    topUpSectionDirty,
+    scanMarketsDirty,
+    lossStreakDirty,
+    stopLossSectionDirty,
+    hasChanges,
+    handleSave,
+    handleRevert,
+    handleLockPress,
+    update,
+    selectMarketScope,
+  } = useControlsDashboard(cfg);
 
-  const [locked, setLocked] = useState(true);
-  const [collapsed, setCollapsed] = useState(true);
-  const [sectionsOpen, setSectionsOpen] = useState<Record<SectionKey, boolean>>(
-    {
-      cashLimits: false,
-      lossStreak: false,
-      positionLimits: false,
-      timeWindows: false,
-      disabledHours: false,
-      entryGuards: false,
-      impliedAsk: false,
-      positionSizing: false,
-      highEdgeDefer: false,
-      scanMarkets: false,
-      topUp: false,
-      stopLoss: false,
-      earlyTp: false,
-      earlyCl: false,
-    },
-  );
-  const toggleSection = (key: SectionKey) => {
-    setSectionsOpen((s) => ({ ...s, [key]: !s[key] }));
-  };
-  const [local, setLocal] = useState({
-    maxPositionSize: 50,
-    maxOpenPositions: 5,
-    dailyLossLimit: 500,
-    totalCapitalLimit: 250,
-    minCloseHours: 24,
-    shortTermMaxCloseHours: 12,
-    shortTermMinCloseMinutes: 5,
-    minMinutesAfterOpen: 0,
-    minMinutesBeforeClose: 2,
-    maxMinutesToClose: 15,
-    disabledEntryHoursEt: [] as number[],
-    entryHoursStrictModeEnabled: false,
-    entryHoursStrictMinStrikeDistancePct: 0.5,
-    minStrikeDistancePct: 0.15,
-    autoStrikeDistance: false,
-    autoStrikeDistanceAtrMultiple: 1,
-    maxSpread: 0.06,
-    maxDirectionalSpread: 0,
-    minDisplacement: 0.005,
-    minTrendStrength: 0.6,
-    topUpEnabled: false,
-    topUpCooldownSec: 60,
-    topUpMinCyclesSinceOpen: 5,
-    topUpMinMinutesSinceFirstOpen: 5,
-    topUpMaxMinutesToClose: 8,
-    topUpMaxCount: 1,
-    topUpEdgeMultiplier: 1.5,
-    topUpTrendMultiplier: 1.3,
-    topUpMinSpotVsStrikePct: 0.2,
-    earlyTakeProfitEnabled: false,
-    earlyTakeProfitPrice: 0.95,
-    earlyTakeProfitMinMinutesLeft: 8,
-    earlyTakeProfitMaxSpotDistancePct: 0.03,
-    earlyCutLossEnabled: false,
-    earlyCutLossPrice: 0.05,
-    earlyCutLossMinMinutesLeft: 8,
-    exitMonitorEnabled: true,
-    stopLossPct: 18,
-    stopLossSpotProximityPct: 0.5,
-    cryptoEventPrefixes: [...DEFAULT_CRYPTO_EVENT_PREFIXES],
-    highEdgeDeferEnabled: true,
-    highEdgeDeferMinEdgePct: 20,
-    highEdgeDeferMaxMarketAgeMinutes: 3,
-    highEdgeDeferMinSpread: 0.04,
-    highEdgeDeferThinHistoryExtraSnapshots: 0,
-    positionSizingMode: "edge" as "edge" | "trend_spread",
-    positionSizingTrendWeight: 0.5,
-    positionSizingSpreadRef: 0.15,
-    lossStreakPauseEnabled: false,
-    lossStreakMinLosses: 3,
-    lossStreakWindowMinutes: 60,
-    lossStreakMaxLossAmount: 50,
-    lossStreakAutoResumeAfterHours: 0,
-    minEntryImpliedAsk: 0.55,
-    maxEntryImpliedAsk: 0.88,
-    cheapEntryMaxImpliedAsk: 0.65,
-    cheapEntryMinEdgeMultiplier: 1.5,
-    cheapEntryMinTrendStrengthMultiplier: 1.2,
-  });
-
-  const [userEdited, setUserEdited] = useState(false);
-
-  const scopedCfg = useMemo(
-    () =>
-      cfg
-        ? editingScope === "global"
-          ? cfg
-          : ({
-              ...cfg,
-              ...(cfg.perMarketOverrides?.[editingScope] ?? {}),
-            } as typeof cfg)
-        : null,
-    [cfg, editingScope],
-  );
-
-  useEffect(() => {
-    if (scopedCfg && !userEdited) {
-      setLocal({
-        maxPositionSize: scopedCfg.maxPositionSize,
-        maxOpenPositions: scopedCfg.maxOpenPositions,
-        dailyLossLimit: scopedCfg.dailyLossLimit,
-        totalCapitalLimit: scopedCfg.totalCapitalLimit,
-        minCloseHours: scopedCfg.minCloseHours ?? 24,
-        shortTermMaxCloseHours: scopedCfg.shortTermMaxCloseHours ?? 12,
-        shortTermMinCloseMinutes: scopedCfg.shortTermMinCloseMinutes ?? 5,
-        minMinutesAfterOpen: scopedCfg.minMinutesAfterOpen ?? 0,
-        minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
-        maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
-        disabledEntryHoursEt: normalizeEntryHoursEt(
-          scopedCfg.disabledEntryHoursEt,
-        ),
-        entryHoursStrictModeEnabled:
-          scopedCfg.entryHoursStrictModeEnabled ?? false,
-        entryHoursStrictMinStrikeDistancePct:
-          scopedCfg.entryHoursStrictMinStrikeDistancePct ?? 0.5,
-        minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
-        autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
-        autoStrikeDistanceAtrMultiple:
-          scopedCfg.autoStrikeDistanceAtrMultiple ?? 1,
-        maxSpread: scopedCfg.maxSpread ?? 0.06,
-        maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
-        minDisplacement: scopedCfg.minDisplacement ?? 0.005,
-        minTrendStrength: scopedCfg.minTrendStrength ?? 0.6,
-        topUpEnabled: scopedCfg.topUpEnabled ?? false,
-        topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
-        topUpMinCyclesSinceOpen: scopedCfg.topUpMinCyclesSinceOpen ?? 5,
-        topUpMinMinutesSinceFirstOpen:
-          scopedCfg.topUpMinMinutesSinceFirstOpen ?? 5,
-        topUpMaxMinutesToClose: scopedCfg.topUpMaxMinutesToClose ?? 8,
-        topUpMaxCount: scopedCfg.topUpMaxCount ?? 1,
-        topUpEdgeMultiplier: scopedCfg.topUpEdgeMultiplier ?? 1.5,
-        topUpTrendMultiplier: scopedCfg.topUpTrendMultiplier ?? 1.3,
-        topUpMinSpotVsStrikePct: scopedCfg.topUpMinSpotVsStrikePct ?? 0.2,
-        earlyTakeProfitEnabled: scopedCfg.earlyTakeProfitEnabled ?? false,
-        earlyTakeProfitPrice: scopedCfg.earlyTakeProfitPrice ?? 0.95,
-        earlyTakeProfitMinMinutesLeft:
-          scopedCfg.earlyTakeProfitMinMinutesLeft ?? 8,
-        earlyTakeProfitMaxSpotDistancePct:
-          scopedCfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
-        earlyCutLossEnabled: scopedCfg.earlyCutLossEnabled ?? false,
-        earlyCutLossPrice: scopedCfg.earlyCutLossPrice ?? 0.05,
-        earlyCutLossMinMinutesLeft: scopedCfg.earlyCutLossMinMinutesLeft ?? 8,
-        exitMonitorEnabled: scopedCfg.exitMonitorEnabled ?? true,
-        stopLossPct: scopedCfg.stopLossPct ?? 18,
-        stopLossSpotProximityPct: scopedCfg.stopLossSpotProximityPct ?? 0.5,
-        cryptoEventPrefixes: normalizeCryptoPrefixes(
-          scopedCfg.cryptoEventPrefixes?.length
-            ? scopedCfg.cryptoEventPrefixes
-            : DEFAULT_CRYPTO_EVENT_PREFIXES,
-        ),
-        highEdgeDeferEnabled: scopedCfg.highEdgeDeferEnabled ?? true,
-        highEdgeDeferMinEdgePct: scopedCfg.highEdgeDeferMinEdgePct ?? 20,
-        highEdgeDeferMaxMarketAgeMinutes:
-          scopedCfg.highEdgeDeferMaxMarketAgeMinutes ?? 3,
-        highEdgeDeferMinSpread: scopedCfg.highEdgeDeferMinSpread ?? 0.04,
-        highEdgeDeferThinHistoryExtraSnapshots:
-          scopedCfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
-        positionSizingMode: scopedCfg.positionSizingMode ?? "edge",
-        positionSizingTrendWeight: scopedCfg.positionSizingTrendWeight ?? 0.5,
-        positionSizingSpreadRef: scopedCfg.positionSizingSpreadRef ?? 0.15,
-        lossStreakPauseEnabled: scopedCfg.lossStreakPauseEnabled ?? false,
-        lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
-        lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
-        lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
-        lossStreakAutoResumeAfterHours: clampLossStreakAutoResumeHours(
-          scopedCfg.lossStreakAutoResumeAfterHours,
-        ),
-        minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
-        maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
-        cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
-        cheapEntryMinEdgeMultiplier:
-          scopedCfg.cheapEntryMinEdgeMultiplier ?? 1.5,
-        cheapEntryMinTrendStrengthMultiplier:
-          scopedCfg.cheapEntryMinTrendStrengthMultiplier ?? 1.2,
-      });
-    }
-  }, [scopedCfg, userEdited]);
-
-  const savedValues = scopedCfg
-    ? {
-        maxPositionSize: scopedCfg.maxPositionSize,
-        maxOpenPositions: scopedCfg.maxOpenPositions,
-        dailyLossLimit: scopedCfg.dailyLossLimit,
-        totalCapitalLimit: scopedCfg.totalCapitalLimit,
-        minCloseHours: scopedCfg.minCloseHours ?? 24,
-        shortTermMaxCloseHours: scopedCfg.shortTermMaxCloseHours ?? 12,
-        shortTermMinCloseMinutes: scopedCfg.shortTermMinCloseMinutes ?? 5,
-        minMinutesAfterOpen: scopedCfg.minMinutesAfterOpen ?? 0,
-        minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
-        maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
-        disabledEntryHoursEt: normalizeEntryHoursEt(
-          scopedCfg.disabledEntryHoursEt,
-        ),
-        entryHoursStrictModeEnabled:
-          scopedCfg.entryHoursStrictModeEnabled ?? false,
-        entryHoursStrictMinStrikeDistancePct:
-          scopedCfg.entryHoursStrictMinStrikeDistancePct ?? 0.5,
-        minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
-        autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
-        autoStrikeDistanceAtrMultiple:
-          scopedCfg.autoStrikeDistanceAtrMultiple ?? 1,
-        maxSpread: scopedCfg.maxSpread ?? 0.06,
-        maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
-        minDisplacement: scopedCfg.minDisplacement ?? 0.005,
-        minTrendStrength: scopedCfg.minTrendStrength ?? 0.6,
-        topUpEnabled: scopedCfg.topUpEnabled ?? false,
-        topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
-        topUpMinCyclesSinceOpen: scopedCfg.topUpMinCyclesSinceOpen ?? 5,
-        topUpMinMinutesSinceFirstOpen:
-          scopedCfg.topUpMinMinutesSinceFirstOpen ?? 5,
-        topUpMaxMinutesToClose: scopedCfg.topUpMaxMinutesToClose ?? 8,
-        topUpMaxCount: scopedCfg.topUpMaxCount ?? 1,
-        topUpEdgeMultiplier: scopedCfg.topUpEdgeMultiplier ?? 1.5,
-        topUpTrendMultiplier: scopedCfg.topUpTrendMultiplier ?? 1.3,
-        topUpMinSpotVsStrikePct: scopedCfg.topUpMinSpotVsStrikePct ?? 0.2,
-        earlyTakeProfitEnabled: scopedCfg.earlyTakeProfitEnabled ?? false,
-        earlyTakeProfitPrice: scopedCfg.earlyTakeProfitPrice ?? 0.95,
-        earlyTakeProfitMinMinutesLeft:
-          scopedCfg.earlyTakeProfitMinMinutesLeft ?? 8,
-        earlyTakeProfitMaxSpotDistancePct:
-          scopedCfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
-        earlyCutLossEnabled: scopedCfg.earlyCutLossEnabled ?? false,
-        earlyCutLossPrice: scopedCfg.earlyCutLossPrice ?? 0.05,
-        earlyCutLossMinMinutesLeft: scopedCfg.earlyCutLossMinMinutesLeft ?? 8,
-        exitMonitorEnabled: scopedCfg.exitMonitorEnabled ?? true,
-        stopLossPct: scopedCfg.stopLossPct ?? 18,
-        stopLossSpotProximityPct: scopedCfg.stopLossSpotProximityPct ?? 0.5,
-        cryptoEventPrefixes: normalizeCryptoPrefixes(
-          scopedCfg.cryptoEventPrefixes?.length
-            ? scopedCfg.cryptoEventPrefixes
-            : DEFAULT_CRYPTO_EVENT_PREFIXES,
-        ),
-        highEdgeDeferEnabled: scopedCfg.highEdgeDeferEnabled ?? true,
-        highEdgeDeferMinEdgePct: scopedCfg.highEdgeDeferMinEdgePct ?? 20,
-        highEdgeDeferMaxMarketAgeMinutes:
-          scopedCfg.highEdgeDeferMaxMarketAgeMinutes ?? 3,
-        highEdgeDeferMinSpread: scopedCfg.highEdgeDeferMinSpread ?? 0.04,
-        highEdgeDeferThinHistoryExtraSnapshots:
-          scopedCfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
-        positionSizingMode: scopedCfg.positionSizingMode ?? "edge",
-        positionSizingTrendWeight: scopedCfg.positionSizingTrendWeight ?? 0.5,
-        positionSizingSpreadRef: scopedCfg.positionSizingSpreadRef ?? 0.15,
-        lossStreakPauseEnabled: scopedCfg.lossStreakPauseEnabled ?? false,
-        lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
-        lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
-        lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
-        lossStreakAutoResumeAfterHours: clampLossStreakAutoResumeHours(
-          scopedCfg.lossStreakAutoResumeAfterHours,
-        ),
-        minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
-        maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
-        cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
-        cheapEntryMinEdgeMultiplier:
-          scopedCfg.cheapEntryMinEdgeMultiplier ?? 1.5,
-        cheapEntryMinTrendStrengthMultiplier:
-          scopedCfg.cheapEntryMinTrendStrengthMultiplier ?? 1.2,
-      }
-    : local;
-
-  const isGlobalScope = editingScope === "global";
-  const cashLimitsDirty =
-    isGlobalScope &&
-    CASH_LIMIT_KEYS.some((k) => local[k] !== savedValues[k]);
-  const positionLimitsDirty = POSITION_LIMIT_KEYS.some(
-    (k) => local[k] !== savedValues[k],
-  );
-  const timeWindowsDirty = TIME_WINDOW_KEYS.some(
-    (k) => local[k] !== savedValues[k],
-  );
-  const disabledHoursDirty = !entryHoursEqual(
-    local.disabledEntryHoursEt,
-    savedValues.disabledEntryHoursEt,
-  );
-  const strictHoursConfigDirty =
-    local.entryHoursStrictModeEnabled !==
-      savedValues.entryHoursStrictModeEnabled ||
-    local.entryHoursStrictMinStrikeDistancePct !==
-      savedValues.entryHoursStrictMinStrikeDistancePct;
-  const impliedAskSectionDirty = ENTRY_PRICE_KEYS.some(
-    (k) => local[k] !== savedValues[k],
-  );
-  const entryGuardsDirty =
-    ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]) ||
-    local.autoStrikeDistance !== savedValues.autoStrikeDistance;
-
-  const highEdgeDeferSectionDirty =
-    isGlobalScope &&
-    (local.highEdgeDeferEnabled !== savedValues.highEdgeDeferEnabled ||
-      HIGH_EDGE_DEFER_CONTROLS.some(
-        (def) => local[def.key] !== savedValues[def.key],
-      ));
-
-  const positionSizingSectionDirty =
-    local.positionSizingMode !== savedValues.positionSizingMode ||
-    POSITION_SIZING_SLIDER_KEYS.some((k) => local[k] !== savedValues[k]);
-
-  const topUpSectionDirty =
-    local.topUpEnabled !== savedValues.topUpEnabled ||
-    TOP_UP_CONTROLS.some((def) => local[def.key] !== savedValues[def.key]);
-
-  const scanMarketsDirty = !cryptoPrefixesEqual(
-    local.cryptoEventPrefixes,
-    savedValues.cryptoEventPrefixes,
-  );
-
-  const lossStreakDirty =
-    isGlobalScope &&
-    (local.lossStreakPauseEnabled !== savedValues.lossStreakPauseEnabled ||
-      local.lossStreakMinLosses !== savedValues.lossStreakMinLosses ||
-      local.lossStreakWindowMinutes !== savedValues.lossStreakWindowMinutes ||
-      local.lossStreakMaxLossAmount !== savedValues.lossStreakMaxLossAmount ||
-      local.lossStreakAutoResumeAfterHours !==
-        savedValues.lossStreakAutoResumeAfterHours);
-
-  const hasChanges =
-    (isGlobalScope &&
-      local.maxPositionSize !== savedValues.maxPositionSize) ||
-    (isGlobalScope &&
-      local.maxOpenPositions !== savedValues.maxOpenPositions) ||
-    (isGlobalScope &&
-      local.dailyLossLimit !== savedValues.dailyLossLimit) ||
-    (isGlobalScope &&
-      local.totalCapitalLimit !== savedValues.totalCapitalLimit) ||
-    (isGlobalScope &&
-      (local.minCloseHours !== savedValues.minCloseHours ||
-        local.shortTermMaxCloseHours !== savedValues.shortTermMaxCloseHours ||
-        local.shortTermMinCloseMinutes !==
-          savedValues.shortTermMinCloseMinutes ||
-        local.minMinutesAfterOpen !== savedValues.minMinutesAfterOpen ||
-        local.minMinutesBeforeClose !== savedValues.minMinutesBeforeClose ||
-        local.maxMinutesToClose !== savedValues.maxMinutesToClose ||
-        local.entryHoursStrictModeEnabled !==
-          savedValues.entryHoursStrictModeEnabled ||
-        local.entryHoursStrictMinStrikeDistancePct !==
-          savedValues.entryHoursStrictMinStrikeDistancePct ||
-        !entryHoursEqual(
-          local.disabledEntryHoursEt,
-          savedValues.disabledEntryHoursEt,
-        ))) ||
-    local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
-    local.autoStrikeDistance !== savedValues.autoStrikeDistance ||
-    local.autoStrikeDistanceAtrMultiple !==
-      savedValues.autoStrikeDistanceAtrMultiple ||
-    local.maxSpread !== savedValues.maxSpread ||
-    local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
-    local.minDisplacement !== savedValues.minDisplacement ||
-    local.minTrendStrength !== savedValues.minTrendStrength ||
-    local.minEntryImpliedAsk !== savedValues.minEntryImpliedAsk ||
-    local.maxEntryImpliedAsk !== savedValues.maxEntryImpliedAsk ||
-    local.cheapEntryMaxImpliedAsk !== savedValues.cheapEntryMaxImpliedAsk ||
-    local.cheapEntryMinEdgeMultiplier !==
-      savedValues.cheapEntryMinEdgeMultiplier ||
-    local.cheapEntryMinTrendStrengthMultiplier !==
-      savedValues.cheapEntryMinTrendStrengthMultiplier ||
-    positionSizingSectionDirty ||
-    highEdgeDeferSectionDirty ||
-    topUpSectionDirty ||
-    local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
-    local.earlyTakeProfitPrice !== savedValues.earlyTakeProfitPrice ||
-    local.earlyTakeProfitMinMinutesLeft !==
-      savedValues.earlyTakeProfitMinMinutesLeft ||
-    local.earlyTakeProfitMaxSpotDistancePct !==
-      savedValues.earlyTakeProfitMaxSpotDistancePct ||
-    local.earlyCutLossEnabled !== savedValues.earlyCutLossEnabled ||
-    local.earlyCutLossPrice !== savedValues.earlyCutLossPrice ||
-    local.earlyCutLossMinMinutesLeft !==
-      savedValues.earlyCutLossMinMinutesLeft ||
-    local.exitMonitorEnabled !== savedValues.exitMonitorEnabled ||
-    local.stopLossPct !== savedValues.stopLossPct ||
-    local.stopLossSpotProximityPct !== savedValues.stopLossSpotProximityPct ||
-    (isGlobalScope && scanMarketsDirty) ||
-    lossStreakDirty;
-
-  const handleSave = async () => {
-    const payloadBase =
-      editingScope === "global"
-        ? { ...local }
-        : (() => {
-            const {
-              maxPositionSize: _globalOnlyMaxPositionSize,
-              dailyLossLimit: _globalOnlyDailyLossLimit,
-              maxOpenPositions: _globalOnlyPosition,
-              minCloseHours: _globalOnlyMinCloseHours,
-              shortTermMaxCloseHours: _globalOnlyShortTermMaxCloseHours,
-              shortTermMinCloseMinutes: _globalOnlyShortTermMinCloseMinutes,
-              minMinutesAfterOpen: _globalOnlyMinMinutesAfterOpen,
-              minMinutesBeforeClose: _globalOnlyMinMinutesBeforeClose,
-              maxMinutesToClose: _globalOnlyMaxMinutesToClose,
-              disabledEntryHoursEt: _globalOnlyDisabledEntryHoursEt,
-              entryHoursStrictModeEnabled:
-                _globalOnlyEntryHoursStrictModeEnabled,
-              entryHoursStrictMinStrikeDistancePct:
-                _globalOnlyEntryHoursStrictMinStrikeDistancePct,
-              totalCapitalLimit: _globalOnlyTotalCapitalLimit,
-              lossStreakPauseEnabled: _globalOnlyLossStreakPause,
-              lossStreakMinLosses: _globalOnlyLossStreakMin,
-              lossStreakWindowMinutes: _globalOnlyLossStreakWin,
-              lossStreakMaxLossAmount: _globalOnlyLossStreakMaxLossAmount,
-              lossStreakAutoResumeAfterHours:
-                _globalOnlyLossStreakAutoResumeAfterHours,
-              cryptoEventPrefixes: _globalOnlyScanMarkets,
-              highEdgeDeferEnabled: _globalOnlyHighEdgeDeferEnabled,
-              highEdgeDeferMinEdgePct: _globalOnlyHighEdgeDeferMinEdgePct,
-              highEdgeDeferMaxMarketAgeMinutes:
-                _globalOnlyHighEdgeDeferMaxMarketAgeMinutes,
-              highEdgeDeferMinSpread: _globalOnlyHighEdgeDeferMinSpread,
-              highEdgeDeferThinHistoryExtraSnapshots:
-                _globalOnlyHighEdgeDeferThinHistoryExtraSnapshots,
-              ...rest
-            } = local;
-            return rest;
-          })();
-    const payload = Object.fromEntries(
-      Object.entries(payloadBase).filter(([key, value]) => {
-        if (key === "cryptoEventPrefixes") {
-          return !cryptoPrefixesEqual(
-            value as unknown as string[],
-            savedValues.cryptoEventPrefixes,
-          );
-        }
-        if (key === "disabledEntryHoursEt") {
-          return !entryHoursEqual(
-            value as unknown as number[],
-            savedValues.disabledEntryHoursEt,
-          );
-        }
-        return value !== (savedValues as Record<string, unknown>)[key];
-      }),
-    );
-    if (Object.keys(payload).length === 0) {
-      setUserEdited(false);
-      setLocked(true);
-      return;
-    }
-    await sendCommand({
-      command: "update_config",
-      marketScope: editingScope,
-      overrides: payload,
-    });
-    setUserEdited(false);
-    setLocked(true);
-  };
-
-  const handleRevert = () => {
-    if (scopedCfg) {
-      setLocal({
-        maxPositionSize: scopedCfg.maxPositionSize,
-        maxOpenPositions: scopedCfg.maxOpenPositions,
-        dailyLossLimit: scopedCfg.dailyLossLimit,
-        totalCapitalLimit: scopedCfg.totalCapitalLimit,
-        minCloseHours: scopedCfg.minCloseHours ?? 24,
-        shortTermMaxCloseHours: scopedCfg.shortTermMaxCloseHours ?? 12,
-        shortTermMinCloseMinutes: scopedCfg.shortTermMinCloseMinutes ?? 5,
-        minMinutesAfterOpen: scopedCfg.minMinutesAfterOpen ?? 0,
-        minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
-        maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
-        disabledEntryHoursEt: normalizeEntryHoursEt(
-          scopedCfg.disabledEntryHoursEt,
-        ),
-        entryHoursStrictModeEnabled:
-          scopedCfg.entryHoursStrictModeEnabled ?? false,
-        entryHoursStrictMinStrikeDistancePct:
-          scopedCfg.entryHoursStrictMinStrikeDistancePct ?? 0.5,
-        minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
-        autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
-        autoStrikeDistanceAtrMultiple:
-          scopedCfg.autoStrikeDistanceAtrMultiple ?? 1,
-        maxSpread: scopedCfg.maxSpread ?? 0.06,
-        maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
-        minDisplacement: scopedCfg.minDisplacement ?? 0.005,
-        minTrendStrength: scopedCfg.minTrendStrength ?? 0.6,
-        topUpEnabled: scopedCfg.topUpEnabled ?? false,
-        topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
-        topUpMinCyclesSinceOpen: scopedCfg.topUpMinCyclesSinceOpen ?? 5,
-        topUpMinMinutesSinceFirstOpen:
-          scopedCfg.topUpMinMinutesSinceFirstOpen ?? 5,
-        topUpMaxMinutesToClose: scopedCfg.topUpMaxMinutesToClose ?? 8,
-        topUpMaxCount: scopedCfg.topUpMaxCount ?? 1,
-        topUpEdgeMultiplier: scopedCfg.topUpEdgeMultiplier ?? 1.5,
-        topUpTrendMultiplier: scopedCfg.topUpTrendMultiplier ?? 1.3,
-        topUpMinSpotVsStrikePct: scopedCfg.topUpMinSpotVsStrikePct ?? 0.2,
-        earlyTakeProfitEnabled: scopedCfg.earlyTakeProfitEnabled ?? false,
-        earlyTakeProfitPrice: scopedCfg.earlyTakeProfitPrice ?? 0.95,
-        earlyTakeProfitMinMinutesLeft:
-          scopedCfg.earlyTakeProfitMinMinutesLeft ?? 8,
-        earlyTakeProfitMaxSpotDistancePct:
-          scopedCfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
-        earlyCutLossEnabled: scopedCfg.earlyCutLossEnabled ?? false,
-        earlyCutLossPrice: scopedCfg.earlyCutLossPrice ?? 0.05,
-        earlyCutLossMinMinutesLeft: scopedCfg.earlyCutLossMinMinutesLeft ?? 8,
-        exitMonitorEnabled: scopedCfg.exitMonitorEnabled ?? true,
-        stopLossPct: scopedCfg.stopLossPct ?? 18,
-        stopLossSpotProximityPct: scopedCfg.stopLossSpotProximityPct ?? 0.5,
-        cryptoEventPrefixes: normalizeCryptoPrefixes(
-          scopedCfg.cryptoEventPrefixes?.length
-            ? scopedCfg.cryptoEventPrefixes
-            : DEFAULT_CRYPTO_EVENT_PREFIXES,
-        ),
-        highEdgeDeferEnabled: scopedCfg.highEdgeDeferEnabled ?? true,
-        highEdgeDeferMinEdgePct: scopedCfg.highEdgeDeferMinEdgePct ?? 20,
-        highEdgeDeferMaxMarketAgeMinutes:
-          scopedCfg.highEdgeDeferMaxMarketAgeMinutes ?? 3,
-        highEdgeDeferMinSpread: scopedCfg.highEdgeDeferMinSpread ?? 0.04,
-        highEdgeDeferThinHistoryExtraSnapshots:
-          scopedCfg.highEdgeDeferThinHistoryExtraSnapshots ?? 0,
-        positionSizingMode: scopedCfg.positionSizingMode ?? "edge",
-        positionSizingTrendWeight: scopedCfg.positionSizingTrendWeight ?? 0.5,
-        positionSizingSpreadRef: scopedCfg.positionSizingSpreadRef ?? 0.15,
-        lossStreakPauseEnabled: scopedCfg.lossStreakPauseEnabled ?? false,
-        lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
-        lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
-        lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
-        lossStreakAutoResumeAfterHours: clampLossStreakAutoResumeHours(
-          scopedCfg.lossStreakAutoResumeAfterHours,
-        ),
-        minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
-        maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
-        cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
-        cheapEntryMinEdgeMultiplier:
-          scopedCfg.cheapEntryMinEdgeMultiplier ?? 1.5,
-        cheapEntryMinTrendStrengthMultiplier:
-          scopedCfg.cheapEntryMinTrendStrengthMultiplier ?? 1.2,
-      });
-    }
-    setUserEdited(false);
-    setLocked(true);
-  };
-
-  /** Lock: always return scope to global. Unlock: leave scope unchanged. */
-  const handleLockPress = () => {
-    if (locked) {
-      setLocked(false);
-      return;
-    }
-    if (hasChanges) {
-      handleRevert();
-    } else {
-      setLocked(true);
-    }
-    setEditingScope("global");
-  };
-
-  const update = (key: keyof typeof local) => (v: number) => {
-    setUserEdited(true);
-    setLocal((prev) => ({ ...prev, [key]: v }));
-  };
   const scopeChips = DASHBOARD_SCOPE_OPTIONS.map((opt) => {
     const selected = editingScope === opt.scope;
     return (
       <Pressable
         key={opt.scope}
         style={[styles.scopeChip, selected && styles.scopeChipSelected]}
-        onPress={() => {
-          setEditingScope(opt.scope);
-          setUserEdited(false);
-        }}
+        onPress={() => selectMarketScope(opt.scope)}
       >
         <Text
           style={[
@@ -2309,84 +1717,81 @@ export default function ControlsDashboard() {
             )}
           </View>
 
-          <View style={styles.groupCard}>
-            <SectionFoldHeader
-              title="STOP-LOSS"
-              expanded={sectionsOpen.stopLoss}
-              onToggle={() => toggleSection("stopLoss")}
-            />
-            {sectionsOpen.stopLoss && (
-              <>
-                <View style={styles.sectionToggleRow}>
-                  <View style={styles.sectionTitleWithBadge}>
-                    <View
-                      style={[
-                        styles.ruleStatusBadge,
-                        local.exitMonitorEnabled
-                          ? styles.ruleStatusBadgeOn
-                          : styles.ruleStatusBadgeOff,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.ruleStatusBadgeText,
-                          local.exitMonitorEnabled
-                            ? styles.ruleStatusBadgeTextOn
-                            : styles.ruleStatusBadgeTextOff,
-                        ]}
-                      >
-                        {local.exitMonitorEnabled ? "ON" : "OFF"}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.sectionToggleRight}>
-                    {(local.exitMonitorEnabled !==
-                      savedValues.exitMonitorEnabled ||
-                      local.stopLossPct !== savedValues.stopLossPct ||
-                      local.stopLossSpotProximityPct !==
-                        savedValues.stopLossSpotProximityPct) && (
-                      <View style={styles.dirtyDot} />
-                    )}
-                    <Pressable
-                      style={[
-                        styles.toggleTrack,
-                        styles.toggleTrackSmall,
-                        local.exitMonitorEnabled && styles.toggleTrackOn,
-                        locked && { opacity: 0.45 },
-                      ]}
-                      onPress={() => {
-                        if (locked) return;
-                        setUserEdited(true);
-                        setLocal((prev) => ({
-                          ...prev,
-                          exitMonitorEnabled: !prev.exitMonitorEnabled,
-                        }));
-                      }}
-                      disabled={locked}
-                    >
+          {isGlobalScope && (
+            <View style={styles.groupCard}>
+              <SectionFoldHeader
+                title="STOP-LOSS"
+                expanded={sectionsOpen.stopLoss}
+                onToggle={() => toggleSection("stopLoss")}
+              />
+              {sectionsOpen.stopLoss && (
+                <>
+                  <View style={styles.sectionToggleRow}>
+                    <View style={styles.sectionTitleWithBadge}>
                       <View
                         style={[
-                          styles.toggleThumb,
-                          styles.toggleThumbSmall,
-                          local.exitMonitorEnabled && styles.toggleThumbSmallOn,
+                          styles.ruleStatusBadge,
+                          local.exitMonitorEnabled
+                            ? styles.ruleStatusBadgeOn
+                            : styles.ruleStatusBadgeOff,
                         ]}
-                      />
-                    </Pressable>
+                      >
+                        <Text
+                          style={[
+                            styles.ruleStatusBadgeText,
+                            local.exitMonitorEnabled
+                              ? styles.ruleStatusBadgeTextOn
+                              : styles.ruleStatusBadgeTextOff,
+                          ]}
+                        >
+                          {local.exitMonitorEnabled ? "ON" : "OFF"}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.sectionToggleRight}>
+                      {stopLossSectionDirty && <View style={styles.dirtyDot} />}
+                      <Pressable
+                        style={[
+                          styles.toggleTrack,
+                          styles.toggleTrackSmall,
+                          local.exitMonitorEnabled && styles.toggleTrackOn,
+                          locked && { opacity: 0.45 },
+                        ]}
+                        onPress={() => {
+                          if (locked) return;
+                          setUserEdited(true);
+                          setLocal((prev) => ({
+                            ...prev,
+                            exitMonitorEnabled: !prev.exitMonitorEnabled,
+                          }));
+                        }}
+                        disabled={locked}
+                      >
+                        <View
+                          style={[
+                            styles.toggleThumb,
+                            styles.toggleThumbSmall,
+                            local.exitMonitorEnabled &&
+                              styles.toggleThumbSmallOn,
+                          ]}
+                        />
+                      </Pressable>
+                    </View>
                   </View>
-                </View>
-                {STOP_LOSS_CONTROLS.map((def) => (
-                  <ControlRow
-                    key={def.key}
-                    def={def}
-                    value={local[def.key]}
-                    savedValue={savedValues[def.key]}
-                    onChange={update(def.key)}
-                    disabled={locked || !local.exitMonitorEnabled}
-                  />
-                ))}
-              </>
-            )}
-          </View>
+                  {STOP_LOSS_CONTROLS.map((def) => (
+                    <ControlRow
+                      key={def.key}
+                      def={def}
+                      value={local[def.key]}
+                      savedValue={savedValues[def.key]}
+                      onChange={update(def.key)}
+                      disabled={locked || !local.exitMonitorEnabled}
+                    />
+                  ))}
+                </>
+              )}
+            </View>
+          )}
 
           <View style={styles.groupCard}>
             <SectionFoldHeader

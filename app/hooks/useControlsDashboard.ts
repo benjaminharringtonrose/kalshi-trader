@@ -1,0 +1,370 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { RuntimeConfig } from "../lib/types";
+import { cryptoPrefixesEqual } from "../lib/scanMarkets";
+import { useSendCommandMutation } from "../store/commandsApi";
+import {
+  CASH_LIMIT_KEYS,
+  ENTRY_GUARD_KEYS,
+  ENTRY_PRICE_KEYS,
+  HIGH_EDGE_DEFER_SLIDER_KEYS,
+  POSITION_LIMIT_KEYS,
+  POSITION_SIZING_SLIDER_KEYS,
+  TIME_WINDOW_KEYS,
+  TOP_UP_KEYS,
+} from "../components/ControlsDashboard/panelKeys";
+import {
+  DASHBOARD_SCOPE_OPTIONS,
+  INITIAL_SECTIONS_OPEN,
+  type DashboardScope,
+  type SectionKey,
+} from "../components/ControlsDashboard/panelTypes";
+import {
+  createDefaultLocal,
+  localFromRuntimeConfig,
+  type ControlsFormState,
+} from "../components/ControlsDashboard/formState";
+import { entryHoursEqual } from "../components/utils/controlsDashboard";
+
+export type { DashboardScope, SectionKey };
+export { DASHBOARD_SCOPE_OPTIONS };
+
+function computeDirtyAndHasChanges(
+  local: ControlsFormState,
+  savedValues: ControlsFormState,
+  isGlobalScope: boolean,
+) {
+  const cashLimitsDirty =
+    isGlobalScope && CASH_LIMIT_KEYS.some((k) => local[k] !== savedValues[k]);
+  const positionLimitsDirty = POSITION_LIMIT_KEYS.some(
+    (k) => local[k] !== savedValues[k],
+  );
+  const timeWindowsDirty = TIME_WINDOW_KEYS.some(
+    (k) => local[k] !== savedValues[k],
+  );
+  const disabledHoursDirty = !entryHoursEqual(
+    local.disabledEntryHoursEt,
+    savedValues.disabledEntryHoursEt,
+  );
+  const strictHoursConfigDirty =
+    local.entryHoursStrictModeEnabled !==
+      savedValues.entryHoursStrictModeEnabled ||
+    local.entryHoursStrictMinStrikeDistancePct !==
+      savedValues.entryHoursStrictMinStrikeDistancePct;
+  const impliedAskSectionDirty = ENTRY_PRICE_KEYS.some(
+    (k) => local[k] !== savedValues[k],
+  );
+  const entryGuardsDirty =
+    ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]) ||
+    local.autoStrikeDistance !== savedValues.autoStrikeDistance;
+
+  const highEdgeDeferSectionDirty =
+    isGlobalScope &&
+    (local.highEdgeDeferEnabled !== savedValues.highEdgeDeferEnabled ||
+      HIGH_EDGE_DEFER_SLIDER_KEYS.some((k) => local[k] !== savedValues[k]));
+
+  const positionSizingSectionDirty =
+    local.positionSizingMode !== savedValues.positionSizingMode ||
+    POSITION_SIZING_SLIDER_KEYS.some((k) => local[k] !== savedValues[k]);
+
+  const topUpSectionDirty =
+    local.topUpEnabled !== savedValues.topUpEnabled ||
+    TOP_UP_KEYS.some((k) => local[k] !== savedValues[k]);
+
+  const scanMarketsDirty = !cryptoPrefixesEqual(
+    local.cryptoEventPrefixes,
+    savedValues.cryptoEventPrefixes,
+  );
+
+  const lossStreakDirty =
+    isGlobalScope &&
+    (local.lossStreakPauseEnabled !== savedValues.lossStreakPauseEnabled ||
+      local.lossStreakMinLosses !== savedValues.lossStreakMinLosses ||
+      local.lossStreakWindowMinutes !== savedValues.lossStreakWindowMinutes ||
+      local.lossStreakMaxLossAmount !== savedValues.lossStreakMaxLossAmount ||
+      local.lossStreakAutoResumeAfterHours !==
+        savedValues.lossStreakAutoResumeAfterHours);
+
+  const stopLossSectionDirty =
+    isGlobalScope &&
+    (local.exitMonitorEnabled !== savedValues.exitMonitorEnabled ||
+      local.stopLossPct !== savedValues.stopLossPct ||
+      local.stopLossSpotProximityPct !== savedValues.stopLossSpotProximityPct);
+
+  const hasChanges =
+    (isGlobalScope && local.maxPositionSize !== savedValues.maxPositionSize) ||
+    (isGlobalScope &&
+      local.maxOpenPositions !== savedValues.maxOpenPositions) ||
+    (isGlobalScope && local.dailyLossLimit !== savedValues.dailyLossLimit) ||
+    (isGlobalScope &&
+      local.totalCapitalLimit !== savedValues.totalCapitalLimit) ||
+    (isGlobalScope &&
+      (local.minCloseHours !== savedValues.minCloseHours ||
+        local.shortTermMaxCloseHours !== savedValues.shortTermMaxCloseHours ||
+        local.shortTermMinCloseMinutes !==
+          savedValues.shortTermMinCloseMinutes ||
+        local.minMinutesAfterOpen !== savedValues.minMinutesAfterOpen ||
+        local.minMinutesBeforeClose !== savedValues.minMinutesBeforeClose ||
+        local.maxMinutesToClose !== savedValues.maxMinutesToClose ||
+        local.entryHoursStrictModeEnabled !==
+          savedValues.entryHoursStrictModeEnabled ||
+        local.entryHoursStrictMinStrikeDistancePct !==
+          savedValues.entryHoursStrictMinStrikeDistancePct ||
+        !entryHoursEqual(
+          local.disabledEntryHoursEt,
+          savedValues.disabledEntryHoursEt,
+        ))) ||
+    local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
+    local.autoStrikeDistance !== savedValues.autoStrikeDistance ||
+    local.autoStrikeDistanceAtrMultiple !==
+      savedValues.autoStrikeDistanceAtrMultiple ||
+    local.maxSpread !== savedValues.maxSpread ||
+    local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
+    local.minDisplacement !== savedValues.minDisplacement ||
+    local.minTrendStrength !== savedValues.minTrendStrength ||
+    local.minEntryImpliedAsk !== savedValues.minEntryImpliedAsk ||
+    local.maxEntryImpliedAsk !== savedValues.maxEntryImpliedAsk ||
+    local.cheapEntryMaxImpliedAsk !== savedValues.cheapEntryMaxImpliedAsk ||
+    local.cheapEntryMinEdgeMultiplier !==
+      savedValues.cheapEntryMinEdgeMultiplier ||
+    local.cheapEntryMinTrendStrengthMultiplier !==
+      savedValues.cheapEntryMinTrendStrengthMultiplier ||
+    positionSizingSectionDirty ||
+    highEdgeDeferSectionDirty ||
+    topUpSectionDirty ||
+    local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
+    local.earlyTakeProfitPrice !== savedValues.earlyTakeProfitPrice ||
+    local.earlyTakeProfitMinMinutesLeft !==
+      savedValues.earlyTakeProfitMinMinutesLeft ||
+    local.earlyTakeProfitMaxSpotDistancePct !==
+      savedValues.earlyTakeProfitMaxSpotDistancePct ||
+    local.earlyCutLossEnabled !== savedValues.earlyCutLossEnabled ||
+    local.earlyCutLossPrice !== savedValues.earlyCutLossPrice ||
+    local.earlyCutLossMinMinutesLeft !==
+      savedValues.earlyCutLossMinMinutesLeft ||
+    stopLossSectionDirty ||
+    (isGlobalScope && scanMarketsDirty) ||
+    lossStreakDirty;
+
+  return {
+    cashLimitsDirty,
+    positionLimitsDirty,
+    timeWindowsDirty,
+    disabledHoursDirty,
+    strictHoursConfigDirty,
+    impliedAskSectionDirty,
+    entryGuardsDirty,
+    highEdgeDeferSectionDirty,
+    positionSizingSectionDirty,
+    topUpSectionDirty,
+    scanMarketsDirty,
+    lossStreakDirty,
+    stopLossSectionDirty,
+    hasChanges,
+  };
+}
+
+export function useControlsDashboard(cfg: RuntimeConfig | null) {
+  const [sendCommand, { isLoading }] = useSendCommandMutation();
+  const [editingScope, setEditingScope] = useState<DashboardScope>("global");
+  const [locked, setLocked] = useState(true);
+  const [collapsed, setCollapsed] = useState(true);
+  const [sectionsOpen, setSectionsOpen] = useState<Record<SectionKey, boolean>>(
+    INITIAL_SECTIONS_OPEN,
+  );
+  const [local, setLocal] = useState(createDefaultLocal);
+  const [userEdited, setUserEdited] = useState(false);
+
+  const toggleSection = useCallback((key: SectionKey) => {
+    setSectionsOpen((s) => ({ ...s, [key]: !s[key] }));
+  }, []);
+
+  const scopedCfg = useMemo(
+    () =>
+      cfg
+        ? editingScope === "global"
+          ? cfg
+          : ({
+              ...cfg,
+              ...(cfg.perMarketOverrides?.[editingScope] ?? {}),
+            } as RuntimeConfig)
+        : null,
+    [cfg, editingScope],
+  );
+
+  useEffect(() => {
+    if (scopedCfg && !userEdited) {
+      setLocal(localFromRuntimeConfig(scopedCfg));
+    }
+  }, [scopedCfg, userEdited]);
+
+  const savedValues: ControlsFormState = scopedCfg
+    ? localFromRuntimeConfig(scopedCfg)
+    : local;
+
+  const isGlobalScope = editingScope === "global";
+
+  const {
+    cashLimitsDirty,
+    positionLimitsDirty,
+    timeWindowsDirty,
+    disabledHoursDirty,
+    strictHoursConfigDirty,
+    impliedAskSectionDirty,
+    entryGuardsDirty,
+    highEdgeDeferSectionDirty,
+    positionSizingSectionDirty,
+    topUpSectionDirty,
+    scanMarketsDirty,
+    lossStreakDirty,
+    stopLossSectionDirty,
+    hasChanges,
+  } = useMemo(
+    () => computeDirtyAndHasChanges(local, savedValues, isGlobalScope),
+    [local, savedValues, isGlobalScope],
+  );
+
+  const handleRevert = useCallback(() => {
+    if (scopedCfg) {
+      setLocal(localFromRuntimeConfig(scopedCfg));
+    }
+    setUserEdited(false);
+    setLocked(true);
+  }, [scopedCfg]);
+
+  const handleSave = useCallback(async () => {
+    const payloadBase =
+      editingScope === "global"
+        ? { ...local }
+        : (() => {
+            const {
+              maxPositionSize: _globalOnlyMaxPositionSize,
+              dailyLossLimit: _globalOnlyDailyLossLimit,
+              maxOpenPositions: _globalOnlyPosition,
+              minCloseHours: _globalOnlyMinCloseHours,
+              shortTermMaxCloseHours: _globalOnlyShortTermMaxCloseHours,
+              shortTermMinCloseMinutes: _globalOnlyShortTermMinCloseMinutes,
+              minMinutesAfterOpen: _globalOnlyMinMinutesAfterOpen,
+              minMinutesBeforeClose: _globalOnlyMinMinutesBeforeClose,
+              maxMinutesToClose: _globalOnlyMaxMinutesToClose,
+              disabledEntryHoursEt: _globalOnlyDisabledEntryHoursEt,
+              entryHoursStrictModeEnabled:
+                _globalOnlyEntryHoursStrictModeEnabled,
+              entryHoursStrictMinStrikeDistancePct:
+                _globalOnlyEntryHoursStrictMinStrikeDistancePct,
+              totalCapitalLimit: _globalOnlyTotalCapitalLimit,
+              lossStreakPauseEnabled: _globalOnlyLossStreakPause,
+              lossStreakMinLosses: _globalOnlyLossStreakMin,
+              lossStreakWindowMinutes: _globalOnlyLossStreakWin,
+              lossStreakMaxLossAmount: _globalOnlyLossStreakMaxLossAmount,
+              lossStreakAutoResumeAfterHours:
+                _globalOnlyLossStreakAutoResumeAfterHours,
+              cryptoEventPrefixes: _globalOnlyScanMarkets,
+              highEdgeDeferEnabled: _globalOnlyHighEdgeDeferEnabled,
+              highEdgeDeferMinEdgePct: _globalOnlyHighEdgeDeferMinEdgePct,
+              highEdgeDeferMaxMarketAgeMinutes:
+                _globalOnlyHighEdgeDeferMaxMarketAgeMinutes,
+              highEdgeDeferMinSpread: _globalOnlyHighEdgeDeferMinSpread,
+              highEdgeDeferThinHistoryExtraSnapshots:
+                _globalOnlyHighEdgeDeferThinHistoryExtraSnapshots,
+              exitMonitorEnabled: _globalOnlyExitMonitorEnabled,
+              stopLossPct: _globalOnlyStopLossPct,
+              stopLossSpotProximityPct: _globalOnlyStopLossSpotProximityPct,
+              ...rest
+            } = local;
+            return rest;
+          })();
+    const payload = Object.fromEntries(
+      Object.entries(payloadBase).filter(([key, value]) => {
+        if (key === "cryptoEventPrefixes") {
+          return !cryptoPrefixesEqual(
+            value as unknown as string[],
+            savedValues.cryptoEventPrefixes,
+          );
+        }
+        if (key === "disabledEntryHoursEt") {
+          return !entryHoursEqual(
+            value as unknown as number[],
+            savedValues.disabledEntryHoursEt,
+          );
+        }
+        return value !== (savedValues as Record<string, unknown>)[key];
+      }),
+    );
+    if (Object.keys(payload).length === 0) {
+      setUserEdited(false);
+      setLocked(true);
+      return;
+    }
+    await sendCommand({
+      command: "update_config",
+      marketScope: editingScope,
+      overrides: payload,
+    });
+    setUserEdited(false);
+    setLocked(true);
+  }, [editingScope, local, savedValues, sendCommand]);
+
+  const handleLockPress = useCallback(() => {
+    if (locked) {
+      setLocked(false);
+      return;
+    }
+    if (hasChanges) {
+      handleRevert();
+    } else {
+      setLocked(true);
+    }
+    setEditingScope("global");
+  }, [locked, hasChanges, handleRevert]);
+
+  const update = useCallback(
+    (key: keyof ControlsFormState) => (v: number) => {
+      setUserEdited(true);
+      setLocal((prev) => ({ ...prev, [key]: v }));
+    },
+    [],
+  );
+
+  const selectMarketScope = useCallback((scope: DashboardScope) => {
+    setEditingScope(scope);
+    setUserEdited(false);
+  }, []);
+
+  return {
+    isLoading,
+    editingScope,
+    setEditingScope,
+    locked,
+    setLocked,
+    collapsed,
+    setCollapsed,
+    sectionsOpen,
+    toggleSection,
+    local,
+    setLocal,
+    userEdited,
+    setUserEdited,
+    scopedCfg,
+    savedValues,
+    isGlobalScope,
+    cashLimitsDirty,
+    positionLimitsDirty,
+    timeWindowsDirty,
+    disabledHoursDirty,
+    strictHoursConfigDirty,
+    impliedAskSectionDirty,
+    entryGuardsDirty,
+    highEdgeDeferSectionDirty,
+    positionSizingSectionDirty,
+    topUpSectionDirty,
+    scanMarketsDirty,
+    lossStreakDirty,
+    stopLossSectionDirty,
+    hasChanges,
+    handleSave,
+    handleRevert,
+    handleLockPress,
+    update,
+    selectMarketScope,
+  };
+}

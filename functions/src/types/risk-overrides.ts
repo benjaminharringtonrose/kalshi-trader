@@ -34,6 +34,10 @@ export interface GlobalRiskOverrides {
   highEdgeDeferMaxMarketAgeMinutes?: number;
   highEdgeDeferMinSpread?: number;
   highEdgeDeferThinHistoryExtraSnapshots?: number;
+  /** Global-only (not stored in per-market overrides). */
+  exitMonitorEnabled?: boolean;
+  stopLossPct?: number;
+  stopLossSpotProximityPct?: number;
 }
 
 /**
@@ -68,9 +72,6 @@ export interface ScopedRiskOverrides {
   earlyCutLossEnabled?: boolean;
   earlyCutLossPrice?: number;
   earlyCutLossMinMinutesLeft?: number;
-  exitMonitorEnabled?: boolean;
-  stopLossPct?: number;
-  stopLossSpotProximityPct?: number;
   positionSizingMode?: "edge" | "trend_spread";
   positionSizingTrendWeight?: number;
   positionSizingSpreadRef?: number;
