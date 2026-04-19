@@ -127,9 +127,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function buildPriceHistoryMap(
-  candidates: MarketCandidate[],
-): Promise<{
+async function buildPriceHistoryMap(candidates: MarketCandidate[]): Promise<{
   priceHistoryMap: Map<string, PriceSnapshot[]>;
   peakRoiByTicker: Map<string, number | null>;
 }> {
@@ -601,10 +599,10 @@ async function maybePauseForLossStreak(
     sampleTickers.length > 0 ? ` (${sampleTickers.join(", ")})` : "";
   await addAlerts([
     {
-    id: uuidv4(),
-    severity: "critical",
-    message: `Loss-streak auto-pause: ${lossCount} losses/$${rollingLossAmount.toFixed(2)} in ${config.risk.lossStreakWindowMinutes} min (need ≥${minLosses} losses or ≥$${maxRollingLossAmount.toFixed(2)} loss; triggered: ${countTriggered ? "count" : ""}${countTriggered && amountTriggered ? "+" : ""}${amountTriggered ? "amount" : ""})${sample}`,
-    timestamp: new Date().toISOString(),
+      id: uuidv4(),
+      severity: "critical",
+      message: `Loss-streak auto-pause: ${lossCount} losses/$${rollingLossAmount.toFixed(2)} in ${config.risk.lossStreakWindowMinutes} min (need ≥${minLosses} losses or ≥$${maxRollingLossAmount.toFixed(2)} loss; triggered: ${countTriggered ? "count" : ""}${countTriggered && amountTriggered ? "+" : ""}${amountTriggered ? "amount" : ""})${sample}`,
+      timestamp: new Date().toISOString(),
     },
   ]);
 }
@@ -614,8 +612,10 @@ export async function runTradingCycle(): Promise<void> {
 
   applyPaperTradeOverride(state.paperTradeOverride);
 
-  const riskOverrides = await loadConfigOverrides();
-  const riskOverridesByMarket = await loadConfigOverridesByMarket();
+  const [riskOverrides, riskOverridesByMarket] = await Promise.all([
+    loadConfigOverrides(),
+    loadConfigOverridesByMarket(),
+  ]);
 
   applyRiskOverrides(riskOverrides);
 
@@ -746,10 +746,7 @@ export async function runTradingCycle(): Promise<void> {
 
     const idleAlerts: Alert[] = [];
 
-    if (
-      config.exit.enabled &&
-      (!state.paused || state.pausedByEntryHours)
-    ) {
+    if (config.exit.enabled && (!state.paused || state.pausedByEntryHours)) {
       const exitResult = await checkExits(
         riskManager,
         priceHistoryMap,
@@ -840,8 +837,10 @@ export async function runTradingCycle(): Promise<void> {
     log.info("No candidates with orderbooks");
     const trades = await loadTradesForTradingCycle(tradesSinceIso);
     syncDailyNetRealizedPnlFromTrades(state, trades);
-    await saveState(state);
-    await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
+    await Promise.all([
+      saveState(state),
+      writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket),
+    ]);
     return;
   }
 
