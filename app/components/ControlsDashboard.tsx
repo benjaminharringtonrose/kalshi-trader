@@ -1432,6 +1432,20 @@ export default function ControlsDashboard() {
     setLocked(true);
   };
 
+  /** Lock: always return scope to global. Unlock: leave scope unchanged. */
+  const handleLockPress = () => {
+    if (locked) {
+      setLocked(false);
+      return;
+    }
+    if (hasChanges) {
+      handleRevert();
+    } else {
+      setLocked(true);
+    }
+    setEditingScope("global");
+  };
+
   const update = (key: keyof typeof local) => (v: number) => {
     setUserEdited(true);
     setLocal((prev) => ({ ...prev, [key]: v }));
@@ -1489,12 +1503,7 @@ export default function ControlsDashboard() {
               !locked && styles.lockBtnUnlocked,
               useMobileHeaderLayout && styles.lockBtnMobile,
             ]}
-            onPress={() => {
-              if (!locked && hasChanges) {
-                handleRevert();
-              }
-              setLocked((v) => !v);
-            }}
+            onPress={handleLockPress}
           >
             <Ionicons
               name={locked ? "lock-closed" : "lock-open"}
@@ -1512,12 +1521,7 @@ export default function ControlsDashboard() {
             {!locked && <View style={styles.scopeRow}>{scopeChips}</View>}
             <Pressable
               style={[styles.lockBtn, !locked && styles.lockBtnUnlocked]}
-              onPress={() => {
-                if (!locked && hasChanges) {
-                  handleRevert();
-                }
-                setLocked((v) => !v);
-              }}
+              onPress={handleLockPress}
             >
               <Ionicons
                 name={locked ? "lock-closed" : "lock-open"}
