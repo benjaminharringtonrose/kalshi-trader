@@ -29,9 +29,9 @@ function optionalSubaccount(): number | undefined {
 }
 
 /** Earliest fill timestamp to request from Kalshi (Unix seconds). */
-function minTsFromLookback(lookbackDays: number): number {
+function minTsFromLookbackHours(lookbackHours: number): number {
   const sec = Math.floor(Date.now() / 1000);
-  return Math.max(0, sec - Math.max(1, lookbackDays) * 86_400);
+  return Math.max(0, sec - Math.max(1, lookbackHours) * 3600);
 }
 
 export async function fetchFillsSince(
@@ -270,7 +270,7 @@ export async function syncKalshiAppTradesFromApi(
   const trades = await loadTrades();
   const known = collectKnownOrderIds(trades);
 
-  const minTs = minTsFromLookback(config.syncKalshiAppTradesLookbackDays);
+  const minTs = minTsFromLookbackHours(config.syncKalshiAppTradesLookbackHours);
   let fills: Fill[];
   try {
     fills = await fetchFillsSince(minTs, optionalSubaccount());

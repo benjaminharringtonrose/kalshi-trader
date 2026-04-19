@@ -295,8 +295,8 @@ type Config = {
    * buy orders to Firestore as `external` trades (manual app trades).
    */
   syncKalshiAppTrades: boolean;
-  /** Lower bound for fills API `min_ts` (Unix seconds = now − lookback). */
-  syncKalshiAppTradesLookbackDays: number;
+  /** Lower bound for fills API `min_ts` (Unix seconds = now − this many hours). Default 24. */
+  syncKalshiAppTradesLookbackHours: number;
 };
 
 let _config: Config | null = null;
@@ -617,9 +617,9 @@ function buildConfig(): Config {
     },
 
     syncKalshiAppTrades: optionalBool("SYNC_KALSHI_APP_TRADES", false),
-    syncKalshiAppTradesLookbackDays: Math.max(
+    syncKalshiAppTradesLookbackHours: Math.max(
       1,
-      optionalNum("SYNC_KALSHI_APP_TRADES_LOOKBACK_DAYS", 365),
+      optionalNum("SYNC_KALSHI_APP_TRADES_LOOKBACK_HOURS", 24),
     ),
   };
 }
