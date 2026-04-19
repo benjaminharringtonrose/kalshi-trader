@@ -32,6 +32,7 @@ interface CommandPayload {
     lossStreakMinLosses?: number;
     lossStreakWindowMinutes?: number;
     lossStreakMaxLossAmount?: number;
+    lossStreakAutoResumeAfterHours?: number;
     minCloseHours?: number;
     shortTermMaxCloseHours?: number;
     shortTermMinCloseMinutes?: number;

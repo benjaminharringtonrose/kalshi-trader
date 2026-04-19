@@ -111,6 +111,7 @@ export const commandHandler = onCall(
       case "pause":
         state.paused = true;
         state.pausedByEntryHours = false;
+        state.lossStreakPausedAtMs = null;
         await saveState(state);
         return { success: true, message: "Bot paused" };
 
@@ -127,6 +128,7 @@ export const commandHandler = onCall(
         }
         state.paused = false;
         state.pausedByEntryHours = false;
+        state.lossStreakPausedAtMs = null;
         // Respect manual resume: ignore losses already settled up to this moment.
         state.lossStreakResumeAfterMs = Date.now();
         await saveState(state);
@@ -141,6 +143,7 @@ export const commandHandler = onCall(
         state.lastScanAt = null;
         state.lastResetDate = new Date().toISOString().slice(0, 10);
         state.lossStreakResumeAfterMs = 0;
+        state.lossStreakPausedAtMs = null;
         await saveState(state);
         await deleteAllTrades();
         await deleteAllPositions();
@@ -223,6 +226,8 @@ export const commandHandler = onCall(
             lossStreakMinLosses: _ignoredLossStreakMinLosses,
             lossStreakWindowMinutes: _ignoredLossStreakWindowMinutes,
             lossStreakMaxLossAmount: _ignoredLossStreakMaxLossAmount,
+            lossStreakAutoResumeAfterHours:
+              _ignoredLossStreakAutoResumeAfterHours,
             cryptoEventPrefixes: _ignoredCryptoEventPrefixes,
             ...marketOverrides
           } = overrides;

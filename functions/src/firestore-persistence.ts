@@ -89,6 +89,8 @@ export interface RiskOverrides {
   lossStreakMinLosses?: number;
   lossStreakWindowMinutes?: number;
   lossStreakMaxLossAmount?: number;
+  /** Hours until auto-resume after loss-streak pause (0 = off). Global only. */
+  lossStreakAutoResumeAfterHours?: number;
   minCloseHours?: number;
   shortTermMaxCloseHours?: number;
   shortTermMinCloseMinutes?: number;

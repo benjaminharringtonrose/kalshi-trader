@@ -33,6 +33,11 @@ export interface RuntimeConfig {
   lossStreakMinLosses?: number;
   lossStreakWindowMinutes?: number;
   lossStreakMaxLossAmount?: number;
+  /**
+   * After a loss-streak auto-pause, resume the bot when this many hours have elapsed (0 = off).
+   * Global only.
+   */
+  lossStreakAutoResumeAfterHours?: number;
   minMinutesAfterOpen: number;
   paperTrade: boolean;
   /** ET clock hours (0-23) where new entries are disabled. */
@@ -219,6 +224,11 @@ export interface PersistedState {
    * to trigger a new loss-streak auto-pause.
    */
   lossStreakResumeAfterMs?: number;
+  /**
+   * Set when `maybePauseForLossStreak` pauses the bot; cleared on resume (manual or auto).
+   * Used with `lossStreakAutoResumeAfterHours` to auto-resume after a delay.
+   */
+  lossStreakPausedAtMs?: number | null;
   /**
    * While entry hours are hard-blocked, we run exits/settlements at most once per Eastern
    * wall-clock hour; this stores the last ET hour (0–23) where that heavy idle pass ran.

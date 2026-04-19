@@ -564,6 +564,41 @@ function syncDailyNetRealizedPnlFromTrades(
   state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(trades);
 }
 
+/** Clears loss-streak pause after configured delay (same entry-hour guard as manual resume). */
+async function maybeAutoResumeFromLossStreak(
+  state: PersistedState,
+  dryRun: boolean,
+): Promise<void> {
+  if (dryRun) return;
+  const hours = config.risk.lossStreakAutoResumeAfterHours;
+  if (hours <= 0) return;
+  if (!state.paused || state.pausedByEntryHours) return;
+  const at = state.lossStreakPausedAtMs;
+  if (at == null || at <= 0) return;
+  if (Date.now() - at < hours * 3_600_000) return;
+  const { blocked, hourEt } = isEntryHourBlockedNow(Date.now());
+  if (blocked) {
+    log.info("Loss-streak auto-resume skipped (restricted entry hour)", {
+      hourEt,
+    });
+    return;
+  }
+  state.paused = false;
+  state.pausedByEntryHours = false;
+  state.lossStreakPausedAtMs = null;
+  state.lossStreakResumeAfterMs = Date.now();
+  await saveState(state);
+  await addAlerts([
+    {
+      id: uuidv4(),
+      severity: "info",
+      message: `Loss-streak auto-resume: ${hours}h elapsed since loss-streak pause`,
+      timestamp: new Date().toISOString(),
+    },
+  ]);
+  log.info("Loss-streak auto-resume", { hours, pausedAtMs: at });
+}
+
 async function maybePauseForLossStreak(
   state: PersistedState,
   riskManager: RiskManager,
@@ -598,6 +633,7 @@ async function maybePauseForLossStreak(
   if (!shouldPause) return;
 
   state.pausedByEntryHours = false;
+  state.lossStreakPausedAtMs = Date.now();
   await riskManager.setPaused(true);
   const sample =
     sampleTickers.length > 0 ? ` (${sampleTickers.join(", ")})` : "";
@@ -625,6 +661,8 @@ export async function runTradingCycle(
   ]);
 
   applyRiskOverrides(riskOverrides);
+
+  await maybeAutoResumeFromLossStreak(state, dryRun);
 
   if (config.syncKalshiAppTrades && !config.paperTrade) {
     try {
@@ -1041,6 +1079,8 @@ async function writeStatusDocs(
     lossStreakMinLosses: config.risk.lossStreakMinLosses,
     lossStreakWindowMinutes: config.risk.lossStreakWindowMinutes,
     lossStreakMaxLossAmount: config.risk.lossStreakMaxLossAmount,
+    lossStreakAutoResumeAfterHours:
+      config.risk.lossStreakAutoResumeAfterHours,
     paperTrade: config.paperTrade,
     minStrikeDistancePct: config.momentum.minStrikeDistancePct,
     autoStrikeDistance: config.momentum.autoStrikeDistance,

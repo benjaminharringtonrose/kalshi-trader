@@ -37,6 +37,8 @@ export interface RuntimeConfig {
   lossStreakMinLosses?: number;
   lossStreakWindowMinutes?: number;
   lossStreakMaxLossAmount?: number;
+  /** Resume after this many hours when paused by loss-streak rule (0 = off). Global only. */
+  lossStreakAutoResumeAfterHours?: number;
   paperTrade: boolean;
   minStrikeDistancePct: number;
   autoStrikeDistance?: boolean;

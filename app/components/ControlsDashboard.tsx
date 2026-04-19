@@ -75,7 +75,8 @@ interface ControlDef {
     | "entryHoursStrictMinStrikeDistancePct"
     | "lossStreakMinLosses"
     | "lossStreakWindowMinutes"
-    | "lossStreakMaxLossAmount";
+    | "lossStreakMaxLossAmount"
+    | "lossStreakAutoResumeAfterHours";
   label: string;
   sublabel?: string;
   min: number;
@@ -145,6 +146,17 @@ const RISK_CONTROLS: ControlDef[] = [
     max: 1000,
     step: 5,
     prefix: "$",
+  },
+  {
+    key: "lossStreakAutoResumeAfterHours",
+    label: "Auto-resume after",
+    sublabel:
+      "If paused by loss-streak only, resume after this many hours (0 = off). Respects entry-hour rules.",
+    min: 0,
+    max: 168,
+    step: 1,
+    prefix: "",
+    suffix: " h",
   },
   {
     key: "minCloseHours",
@@ -986,6 +998,7 @@ export default function ControlsDashboard() {
     lossStreakMinLosses: 3,
     lossStreakWindowMinutes: 60,
     lossStreakMaxLossAmount: 50,
+    lossStreakAutoResumeAfterHours: 0,
     minEntryImpliedAsk: 0.55,
     maxEntryImpliedAsk: 0.88,
     cheapEntryMaxImpliedAsk: 0.65,
@@ -1077,6 +1090,8 @@ export default function ControlsDashboard() {
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
         lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
+        lossStreakAutoResumeAfterHours:
+          scopedCfg.lossStreakAutoResumeAfterHours ?? 0,
         minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
         maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
         cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
@@ -1156,6 +1171,8 @@ export default function ControlsDashboard() {
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
         lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
+        lossStreakAutoResumeAfterHours:
+          scopedCfg.lossStreakAutoResumeAfterHours ?? 0,
         minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
         maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
         cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
@@ -1218,7 +1235,9 @@ export default function ControlsDashboard() {
     (local.lossStreakPauseEnabled !== savedValues.lossStreakPauseEnabled ||
       local.lossStreakMinLosses !== savedValues.lossStreakMinLosses ||
       local.lossStreakWindowMinutes !== savedValues.lossStreakWindowMinutes ||
-      local.lossStreakMaxLossAmount !== savedValues.lossStreakMaxLossAmount);
+      local.lossStreakMaxLossAmount !== savedValues.lossStreakMaxLossAmount ||
+      local.lossStreakAutoResumeAfterHours !==
+        savedValues.lossStreakAutoResumeAfterHours);
 
   const hasChanges =
     local.maxPositionSize !== savedValues.maxPositionSize ||
@@ -1300,6 +1319,8 @@ export default function ControlsDashboard() {
               lossStreakMinLosses: _globalOnlyLossStreakMin,
               lossStreakWindowMinutes: _globalOnlyLossStreakWin,
               lossStreakMaxLossAmount: _globalOnlyLossStreakMaxLossAmount,
+              lossStreakAutoResumeAfterHours:
+                _globalOnlyLossStreakAutoResumeAfterHours,
               cryptoEventPrefixes: _globalOnlyScanMarkets,
               ...rest
             } = local;
@@ -1405,6 +1426,8 @@ export default function ControlsDashboard() {
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
         lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
+        lossStreakAutoResumeAfterHours:
+          scopedCfg.lossStreakAutoResumeAfterHours ?? 0,
         minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
         maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
         cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
@@ -1631,6 +1654,7 @@ export default function ControlsDashboard() {
                       "lossStreakMinLosses",
                       "lossStreakWindowMinutes",
                       "lossStreakMaxLossAmount",
+                      "lossStreakAutoResumeAfterHours",
                     ] as const
                   ).map((key) => {
                     const def = RISK_CONTROL_MAP.get(key);
