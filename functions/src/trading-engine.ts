@@ -10,6 +10,7 @@ import {
   type MarketCandidate,
 } from "./scanner";
 import { isEntryHourBlockedNow } from "./entry-hours";
+import { computeTradesLowerBoundIso } from "./trading-cycle-trades";
 import { stableJson } from "./stable-json";
 import { evaluateCandidate } from "./evaluator";
 import { mergeStrategyConfigsForTicker } from "./strategies/ev-directional";
@@ -31,6 +32,7 @@ import {
   saveState,
   loadPositions,
   loadTrades,
+  loadTradesForTradingCycle,
   deletePosition,
   updateTrade,
   saveRisk,
@@ -564,6 +566,12 @@ export async function runTradingCycle(): Promise<void> {
 
   applyRiskOverrides(riskOverrides);
 
+  const tradesSinceIso = computeTradesLowerBoundIso(
+    Date.now(),
+    config.risk.lossStreakWindowMinutes * 60_000,
+    config.momentum.lossCooldownMs,
+  );
+
   const entrySchedule = isEntryHourBlockedNow(Date.now());
   let entryHoursScheduleDirty = false;
   if (!entrySchedule.blocked) {
@@ -593,7 +601,7 @@ export async function runTradingCycle(): Promise<void> {
 
   if (riskManager.isPaused() && !state.pausedByEntryHours) {
     log.info("Bot is paused (manual), skipping cycle");
-    const trades = await loadTrades();
+    const trades = await loadTradesForTradingCycle(tradesSinceIso);
     syncDailyNetRealizedPnlFromTrades(state, trades);
     await saveState(state);
     await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
@@ -609,7 +617,7 @@ export async function runTradingCycle(): Promise<void> {
         "Restricted entry hours — exits/settlements already ran this ET hour; minimal tick",
         { hourEt: entryBlock.hourEt },
       );
-      const trades = await loadTrades();
+      const trades = await loadTradesForTradingCycle(tradesSinceIso);
       syncDailyNetRealizedPnlFromTrades(state, trades);
       state.scanCount = (state.scanCount ?? 0) + 1;
       state.lastScanAt = new Date().toISOString();
@@ -622,7 +630,7 @@ export async function runTradingCycle(): Promise<void> {
       "Restricted entry hours — skipping broad market scan; running exits/settlements (once this ET hour)",
       { hourEt: entryBlock.hourEt },
     );
-    let trades = await loadTrades();
+    let trades = await loadTradesForTradingCycle(tradesSinceIso);
     riskManager.setDailyRealizedPnlByPrefix(dailyRealizedPnlByPrefix(trades));
     syncDailyNetRealizedPnlFromTrades(state, trades);
 
@@ -764,7 +772,7 @@ export async function runTradingCycle(): Promise<void> {
 
   if (candidates.length === 0) {
     log.info("No candidates with orderbooks");
-    const trades = await loadTrades();
+    const trades = await loadTradesForTradingCycle(tradesSinceIso);
     syncDailyNetRealizedPnlFromTrades(state, trades);
     await saveState(state);
     await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
@@ -827,7 +835,7 @@ export async function runTradingCycle(): Promise<void> {
     }
   }
 
-  let trades = await loadTrades();
+  let trades = await loadTradesForTradingCycle(tradesSinceIso);
 
   riskManager.setDailyRealizedPnlByPrefix(dailyRealizedPnlByPrefix(trades));
 

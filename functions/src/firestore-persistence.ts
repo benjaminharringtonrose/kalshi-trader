@@ -195,6 +195,52 @@ export async function saveSignalsAndScanned(
 
 // ── Trades ──
 
+/** Cap per cycle for `status === settled` + `pnl == null` backfill reads (see `loadTradesForTradingCycle`). */
+export const TRADING_CYCLE_NULL_PNL_BACKFILL_LIMIT = 300;
+
+function tradeFromDoc(
+  d: admin.firestore.QueryDocumentSnapshot,
+): TradeRecord {
+  const data = d.data() as TradeRecord;
+  return { ...data, id: data.id ?? d.id };
+}
+
+/**
+ * Bounded reads for `runTradingCycle`: open/partial, settled with `settledAt` in range,
+ * plus a limited slice of settled trades missing P&L for backfill. Not a full history
+ * scan — use `loadTrades` for reconcile / offline tools.
+ */
+export async function loadTradesForTradingCycle(
+  sinceIso: string,
+): Promise<TradeRecord[]> {
+  const [openSnap, settledSnap, nullPnlSnap] = await Promise.all([
+    tradesCol().where("status", "in", ["open", "partial"]).get(),
+    tradesCol()
+      .where("status", "==", "settled")
+      .where("settledAt", ">=", sinceIso)
+      .orderBy("settledAt", "desc")
+      .get(),
+    tradesCol()
+      .where("status", "==", "settled")
+      .where("pnl", "==", null)
+      .limit(TRADING_CYCLE_NULL_PNL_BACKFILL_LIMIT)
+      .get(),
+  ]);
+
+  const map = new Map<string, TradeRecord>();
+  for (const d of settledSnap.docs) {
+    map.set(d.id, tradeFromDoc(d));
+  }
+  for (const d of openSnap.docs) {
+    map.set(d.id, tradeFromDoc(d));
+  }
+  for (const d of nullPnlSnap.docs) {
+    map.set(d.id, tradeFromDoc(d));
+  }
+
+  return [...map.values()];
+}
+
 export async function loadTrades(): Promise<TradeRecord[]> {
   const snap = await tradesCol().orderBy("createdAt", "desc").get();
   return snap.docs.map((d) => d.data() as TradeRecord);
