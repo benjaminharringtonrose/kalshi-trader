@@ -11,7 +11,7 @@
     "prebuild": "expo prebuild",
     "prebuild:ios": "expo prebuild --platform ios",
     "prebuild:clean": "expo prebuild --clean",
-    "ios:device:release": "npx expo run:ios --configuration Release --device benji"
+    "ios:device": "npx expo run:ios --configuration Release --device benji"
   },
   "dependencies": {
     "@kalshi/cli-trade-analysis": "file:../packages/cli-trade-analysis",
