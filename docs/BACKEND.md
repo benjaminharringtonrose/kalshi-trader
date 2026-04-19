@@ -23,6 +23,7 @@ HTTPS callable
 ```
 
 Key execution path per cycle:
+
 1. Load state + overrides + positions.
 2. Fetch/filter markets and orderbooks.
 3. Build price history and optional Coinbase/Polymarket maps.
@@ -30,41 +31,42 @@ Key execution path per cycle:
 5. Run exits and settlements.
 6. Persist state/risk/config/signals/alerts.
 
-**Restricted entry hours (idle mode):** If the current Eastern hour is listed in `DISABLED_ENTRY_HOURS_ET` **and** strict entry-hours mode is **off** (same rule as `resume`—strict mode uses in-strategy strike-distance gates instead), the cycle **skips the broad market scan and strategy execution**. On the **first** scheduler tick of each Eastern hour while blocked, it still loads trades, runs exits, settlements, loss-streak logic, and writes status (empty signals/scanned). **Later ticks in the same ET hour** only sync P&amp;L and status (no exits/settlements). `entryHoursHeavyIdleLastEtHour` on `bot/state` tracks which ET hour already ran the heavy pass. This differs from **manual pause**, which skips the entire cycle except syncing P&amp;L and status.
+**Restricted entry hours (idle mode):** If the current Eastern hour is listed in `DISABLED_ENTRY_HOURS_ET` **and** strict entry-hours mode is **off** (same rule as `resume`—strict mode uses in-strategy strike-distance gates instead), the cycle **skips the broad market scan and strategy execution**. On the **first** scheduler tick of each Eastern hour while blocked, it still loads trades, runs exits, settlements, loss-streak logic, and writes status (empty signals/scanned). **Later ticks in the same ET hour** only sync P&L and status (no exits/settlements). `entryHoursHeavyIdleLastEtHour` on `bot/state` tracks which ET hour already ran the heavy pass. This differs from **manual pause**, which skips the entire cycle except syncing P&L and status.
 
 ---
 
 ## Core Entry Points
 
-| File | Purpose |
-| --- | --- |
-| `functions/src/index.ts` | Exports `tradingEngine`, `prunePriceHistoryDaily`, `commandHandler`. |
-| `functions/src/trading-engine.ts` | Main cycle orchestration, settlement reconciliation helper, status writes. |
-| `functions/src/config.ts` | Env/default source of truth + runtime override application. |
-| `functions/src/firestore-persistence.ts` | All Firestore reads/writes/deletes/pruning helpers. |
+| File                                     | Purpose                                                                    |
+| ---------------------------------------- | -------------------------------------------------------------------------- |
+| `functions/src/index.ts`                 | Exports `tradingEngine`, `prunePriceHistoryDaily`, `commandHandler`.       |
+| `functions/src/trading-engine.ts`        | Main cycle orchestration, settlement reconciliation helper, status writes. |
+| `functions/src/config.ts`                | Env/default source of truth + runtime override application.                |
+| `functions/src/firestore-persistence.ts` | All Firestore reads/writes/deletes/pruning helpers.                        |
 
 ---
 
 ## Firestore Model
 
-| Collection | Document | Notes |
-| --- | --- | --- |
-| `bot` | `state` | `PersistedState` (`paused`, `scanCount`, `paperBalance`, optional `paperTradeOverride`, etc.) |
-| `bot` | `risk` | `RiskStatus` snapshot for dashboard gauges |
-| `bot` | `config` | Runtime config mirror used by frontend |
-| `bot` | `configOverrides` | Global dashboard overrides |
-| `bot` | `configOverridesByMarket` | Per-market override map (`KXBTC/KXETH/KXSOL/KXXRP/KXDOGE/KXBNB`) |
-| `bot` | `signals` | Latest `signals` + `scannedMarkets` |
-| `trades` | `{id}` | `TradeRecord` rows (including top-up/hedge rows) |
-| `positions` | `{ticker}` | Open aggregated position by ticker |
-| `alerts` | `{id}` | Alert feed rows |
-| `priceHistory` | `{ticker}` | Recent snapshots plus `peakRoiPct` |
+| Collection     | Document                  | Notes                                                                                         |
+| -------------- | ------------------------- | --------------------------------------------------------------------------------------------- |
+| `bot`          | `state`                   | `PersistedState` (`paused`, `scanCount`, `paperBalance`, optional `paperTradeOverride`, etc.) |
+| `bot`          | `risk`                    | `RiskStatus` snapshot for dashboard gauges                                                    |
+| `bot`          | `config`                  | Runtime config mirror used by frontend                                                        |
+| `bot`          | `configOverrides`         | Global dashboard overrides                                                                    |
+| `bot`          | `configOverridesByMarket` | Per-market override map (`KXBTC/KXETH/KXSOL/KXXRP/KXDOGE/KXBNB`)                              |
+| `bot`          | `signals`                 | Latest `signals` + `scannedMarkets`                                                           |
+| `trades`       | `{id}`                    | `TradeRecord` rows (including top-up/hedge rows)                                              |
+| `positions`    | `{ticker}`                | Open aggregated position by ticker                                                            |
+| `alerts`       | `{id}`                    | Alert feed rows                                                                               |
+| `priceHistory` | `{ticker}`                | Recent snapshots plus `peakRoiPct`                                                            |
 
 ---
 
 ## Command Handler Semantics
 
 `commandHandler` accepts:
+
 - `pause` / `resume`
 - `reset_paper`
   - resets `bot/state` paper fields and counters
@@ -91,6 +93,7 @@ Key execution path per cycle:
 ## Auto-Pause Controls
 
 Loss-streak auto-pause is global and supports two triggers within a rolling window:
+
 - loss count threshold (`LOSS_STREAK_MIN_LOSSES`)
 - rolling loss amount threshold (`LOSS_STREAK_MAX_LOSS_AMOUNT`)
 
@@ -102,156 +105,156 @@ If either trigger is hit and auto-pause is enabled, the bot is paused and a crit
 
 ### Risk + global signal window
 
-| Variable | Default |
-| --- | --- |
-| `MAX_POSITION_SIZE` | `50` |
-| `MAX_OPEN_POSITIONS` | `7` |
-| `DAILY_LOSS_LIMIT` | `500` |
-| `TOTAL_CAPITAL_LIMIT` | `250` |
-| `LOSS_STREAK_PAUSE_ENABLED` | `false` |
-| `LOSS_STREAK_MIN_LOSSES` | `3` |
-| `LOSS_STREAK_WINDOW_MINUTES` | `60` |
-| `LOSS_STREAK_MAX_LOSS_AMOUNT` | `50` |
-| `MIN_EDGE_PCT` | `10` |
-| `MIN_VOLUME` | `25000` |
-| `MIN_VOLUME_15M` | unset unless explicitly provided |
-| `SHORT_TERM_ONLY` | `true` |
-| `SHORT_TERM_MAX_CLOSE_HOURS` | `12` |
-| `SHORT_TERM_MIN_CLOSE_MINUTES` | `1` |
-| `MIN_MINUTES_AFTER_OPEN` | `0` |
-| `MIN_MINUTES_BEFORE_CLOSE` | `1` |
-| `MAX_MINUTES_TO_CLOSE` | `16` |
-| `MIN_LEG_IMPLIED_ASK` | `0.55` |
-| `DISABLED_ENTRY_HOURS_ET` | `[]` |
-| `ENTRY_HOURS_STRICT_MODE_ENABLED` | `false` |
-| `ENTRY_HOURS_STRICT_MIN_STRIKE_DISTANCE_PCT` | `0.5` |
+| Variable                                     | Default                          |
+| -------------------------------------------- | -------------------------------- |
+| `MAX_POSITION_SIZE`                          | `50`                             |
+| `MAX_OPEN_POSITIONS`                         | `7`                              |
+| `DAILY_LOSS_LIMIT`                           | `500`                            |
+| `TOTAL_CAPITAL_LIMIT`                        | `250`                            |
+| `LOSS_STREAK_PAUSE_ENABLED`                  | `false`                          |
+| `LOSS_STREAK_MIN_LOSSES`                     | `3`                              |
+| `LOSS_STREAK_WINDOW_MINUTES`                 | `60`                             |
+| `LOSS_STREAK_MAX_LOSS_AMOUNT`                | `50`                             |
+| `MIN_EDGE_PCT`                               | `10`                             |
+| `MIN_VOLUME`                                 | `25000`                          |
+| `MIN_VOLUME_15M`                             | unset unless explicitly provided |
+| `SHORT_TERM_ONLY`                            | `true`                           |
+| `SHORT_TERM_MAX_CLOSE_HOURS`                 | `12`                             |
+| `SHORT_TERM_MIN_CLOSE_MINUTES`               | `1`                              |
+| `MIN_MINUTES_AFTER_OPEN`                     | `0`                              |
+| `MIN_MINUTES_BEFORE_CLOSE`                   | `1`                              |
+| `MAX_MINUTES_TO_CLOSE`                       | `16`                             |
+| `MIN_LEG_IMPLIED_ASK`                        | `0.55`                           |
+| `DISABLED_ENTRY_HOURS_ET`                    | `[]`                             |
+| `ENTRY_HOURS_STRICT_MODE_ENABLED`            | `false`                          |
+| `ENTRY_HOURS_STRICT_MIN_STRIKE_DISTANCE_PCT` | `0.5`                            |
 
 ### Momentum / strategy
 
-| Variable | Default |
-| --- | --- |
-| `MOMENTUM_MIN_SNAPSHOTS` | `4` |
-| `MOMENTUM_MIN_TREND_STRENGTH` | `0.6` |
-| `MOMENTUM_MIN_PRICE_MOVE` | `0.001` |
-| `MOMENTUM_MIN_EDGE_PCT` | `3` |
-| `MOMENTUM_MIN_ENTRY_IMPLIED_ASK` | `0.55` |
-| `MOMENTUM_MAX_ENTRY_IMPLIED_ASK` | `0.88` |
-| `MOMENTUM_CHEAP_ENTRY_MAX_IMPLIED_ASK` | `0.65` |
-| `MOMENTUM_CHEAP_ENTRY_MIN_EDGE_MULT` | `1.5` |
-| `MOMENTUM_CHEAP_ENTRY_MIN_TREND_MULT` | `1.2` |
-| `MOMENTUM_MIN_COUNTERPARTY_DEPTH` | `8` |
-| `MOMENTUM_OPENING_SNIPE_ENABLED` | `true` |
-| `MOMENTUM_OPENING_MIN_DOMINANCE` | `0.05` |
-| `MOMENTUM_LOOSE_LISTING_FILTER` | `true` |
-| `MOMENTUM_MIN_LISTING_VOLUME` | `0` |
-| `MOMENTUM_ALWAYS_OPEN_FAVORITE` | `false` |
-| `MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS` | `8000` |
-| `MOMENTUM_MAX_SPREAD` | `0.06` |
-| `MOMENTUM_MAX_DIRECTIONAL_SPREAD` | `0` |
-| `MOMENTUM_DEPTH_WEIGHT` | `0.05` |
-| `MOMENTUM_MIN_DISPLACEMENT` | `0.005` |
-| `MOMENTUM_PROB_BOOST_PER_STRENGTH` | `0.15` |
-| `MOMENTUM_MIN_POSITION_SIZE` | `20` |
-| `MOMENTUM_POSITION_SIZING_MODE` | `edge` |
-| `MOMENTUM_POSITION_SIZING_TREND_WEIGHT` | `0.5` |
-| `MOMENTUM_POSITION_SIZING_SPREAD_REF` | `0.15` |
-| `MOMENTUM_LOSS_COOLDOWN_MS` | `120000` |
-| `MOMENTUM_MIN_STRIKE_DISTANCE_PCT` | `0.2` |
-| `MOMENTUM_AUTO_STRIKE_DISTANCE` | `false` |
-| `MOMENTUM_AUTO_STRIKE_DISTANCE_ATR_MULT` | `1` |
-| `MOMENTUM_SPOT_DISTANCE_WEIGHT` | `0.1` |
-| `MOMENTUM_SPOT_MOMENTUM_WEIGHT` | `0.05` |
-| `MOMENTUM_ATR_MAX_SKIP_MULTIPLE` | `0` |
-| `MOMENTUM_SPOT_CONFIRMATION_REQUIRED` | `false` |
-| `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY` | `78` |
-| `MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY` | `0.6` |
-| `MOMENTUM_EMA_CROSS_CONFIRM_ENABLED` | `true` |
-| `MOMENTUM_POLY_SPREAD_WEIGHT` | `0.12` |
-| `MOMENTUM_POLY_MAX_DISAGREEMENT` | `0` |
-| `MOMENTUM_POLY_CONFIRMATION_REQUIRED` | `false` |
-| `MOMENTUM_TOP_UP_ENABLED` | `true` |
-| `MOMENTUM_TOP_UP_COOLDOWN_MS` | `60000` |
-| `MOMENTUM_TOP_UP_MIN_CYCLES_SINCE_OPEN` | `3` |
-| `MOMENTUM_TOP_UP_MIN_MS_SINCE_FIRST_OPEN` | `300000` |
-| `MOMENTUM_TOP_UP_MAX_COUNT` | `1` |
-| `MOMENTUM_TOP_UP_EDGE_MULTIPLIER` | `1.3` |
-| `MOMENTUM_TOP_UP_TREND_MULTIPLIER` | `1.5` |
-| `MOMENTUM_TOP_UP_MAX_MINUTES_TO_CLOSE` | `10` |
-| `MOMENTUM_TOP_UP_MIN_SPOT_VS_STRIKE_PCT` | `0.15` |
-| `MOMENTUM_HIGH_EDGE_DEFER_ENABLED` | `true` |
-| `MOMENTUM_HIGH_EDGE_DEFER_MIN_EDGE_PCT` | `20` |
-| `MOMENTUM_HIGH_EDGE_DEFER_MAX_MARKET_AGE_MINUTES` | `1` |
-| `MOMENTUM_HIGH_EDGE_DEFER_MIN_SPREAD` | `0.04` |
-| `MOMENTUM_HIGH_EDGE_DEFER_THIN_HISTORY_EXTRA` | `0` |
+| Variable                                          | Default  |
+| ------------------------------------------------- | -------- |
+| `MOMENTUM_MIN_SNAPSHOTS`                          | `4`      |
+| `MOMENTUM_MIN_TREND_STRENGTH`                     | `0.6`    |
+| `MOMENTUM_MIN_PRICE_MOVE`                         | `0.001`  |
+| `MOMENTUM_MIN_EDGE_PCT`                           | `3`      |
+| `MOMENTUM_MIN_ENTRY_IMPLIED_ASK`                  | `0.55`   |
+| `MOMENTUM_MAX_ENTRY_IMPLIED_ASK`                  | `0.88`   |
+| `MOMENTUM_CHEAP_ENTRY_MAX_IMPLIED_ASK`            | `0.65`   |
+| `MOMENTUM_CHEAP_ENTRY_MIN_EDGE_MULT`              | `1.5`    |
+| `MOMENTUM_CHEAP_ENTRY_MIN_TREND_MULT`             | `1.2`    |
+| `MOMENTUM_MIN_COUNTERPARTY_DEPTH`                 | `8`      |
+| `MOMENTUM_OPENING_SNIPE_ENABLED`                  | `true`   |
+| `MOMENTUM_OPENING_MIN_DOMINANCE`                  | `0.05`   |
+| `MOMENTUM_LOOSE_LISTING_FILTER`                   | `true`   |
+| `MOMENTUM_MIN_LISTING_VOLUME`                     | `0`      |
+| `MOMENTUM_ALWAYS_OPEN_FAVORITE`                   | `false`  |
+| `MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS`             | `8000`   |
+| `MOMENTUM_MAX_SPREAD`                             | `0.06`   |
+| `MOMENTUM_MAX_DIRECTIONAL_SPREAD`                 | `0`      |
+| `MOMENTUM_DEPTH_WEIGHT`                           | `0.05`   |
+| `MOMENTUM_MIN_DISPLACEMENT`                       | `0.005`  |
+| `MOMENTUM_PROB_BOOST_PER_STRENGTH`                | `0.15`   |
+| `MOMENTUM_MIN_POSITION_SIZE`                      | `20`     |
+| `MOMENTUM_POSITION_SIZING_MODE`                   | `edge`   |
+| `MOMENTUM_POSITION_SIZING_TREND_WEIGHT`           | `0.5`    |
+| `MOMENTUM_POSITION_SIZING_SPREAD_REF`             | `0.15`   |
+| `MOMENTUM_LOSS_COOLDOWN_MS`                       | `120000` |
+| `MOMENTUM_MIN_STRIKE_DISTANCE_PCT`                | `0.2`    |
+| `MOMENTUM_AUTO_STRIKE_DISTANCE`                   | `false`  |
+| `MOMENTUM_AUTO_STRIKE_DISTANCE_ATR_MULT`          | `1`      |
+| `MOMENTUM_SPOT_DISTANCE_WEIGHT`                   | `0.1`    |
+| `MOMENTUM_SPOT_MOMENTUM_WEIGHT`                   | `0.05`   |
+| `MOMENTUM_ATR_MAX_SKIP_MULTIPLE`                  | `0`      |
+| `MOMENTUM_SPOT_CONFIRMATION_REQUIRED`             | `false`  |
+| `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY`               | `78`     |
+| `MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY`             | `0.6`    |
+| `MOMENTUM_EMA_CROSS_CONFIRM_ENABLED`              | `true`   |
+| `MOMENTUM_POLY_SPREAD_WEIGHT`                     | `0.12`   |
+| `MOMENTUM_POLY_MAX_DISAGREEMENT`                  | `0`      |
+| `MOMENTUM_POLY_CONFIRMATION_REQUIRED`             | `false`  |
+| `MOMENTUM_TOP_UP_ENABLED`                         | `true`   |
+| `MOMENTUM_TOP_UP_COOLDOWN_MS`                     | `60000`  |
+| `MOMENTUM_TOP_UP_MIN_CYCLES_SINCE_OPEN`           | `3`      |
+| `MOMENTUM_TOP_UP_MIN_MS_SINCE_FIRST_OPEN`         | `300000` |
+| `MOMENTUM_TOP_UP_MAX_COUNT`                       | `1`      |
+| `MOMENTUM_TOP_UP_EDGE_MULTIPLIER`                 | `1.3`    |
+| `MOMENTUM_TOP_UP_TREND_MULTIPLIER`                | `1.5`    |
+| `MOMENTUM_TOP_UP_MAX_MINUTES_TO_CLOSE`            | `10`     |
+| `MOMENTUM_TOP_UP_MIN_SPOT_VS_STRIKE_PCT`          | `0.15`   |
+| `MOMENTUM_HIGH_EDGE_DEFER_ENABLED`                | `true`   |
+| `MOMENTUM_HIGH_EDGE_DEFER_MIN_EDGE_PCT`           | `20`     |
+| `MOMENTUM_HIGH_EDGE_DEFER_MAX_MARKET_AGE_MINUTES` | `1`      |
+| `MOMENTUM_HIGH_EDGE_DEFER_MIN_SPREAD`             | `0.04`   |
+| `MOMENTUM_HIGH_EDGE_DEFER_THIN_HISTORY_EXTRA`     | `0`      |
 
 ### Exit
 
-| Variable | Default |
-| --- | --- |
-| `EXIT_MONITOR_ENABLED` | `true` |
-| `EXIT_MIN_PROFIT_PCT` | `0` |
-| `EXIT_TP_DECLINING_SNAPSHOTS` | `4` |
-| `EXIT_TRAIL_GIVEBACK_PCT_POINTS` | `0` |
-| `EXIT_TRAIL_MIN_PEAK_PROFIT_PCT` | `2` |
-| `EXIT_CLOSE_DEADLINE_MINUTES` | `3` |
-| `EXIT_STOP_LOSS_PCT` | `18` |
-| `EXIT_STOP_LOSS_SPOT_PROXIMITY_PCT` | `0.5` |
-| `EXIT_REVERSAL_EXIT_ENABLED` | `true` |
-| `EXIT_REVERSAL_MIN_SNAPSHOTS` | `8` |
-| `EXIT_REVERSAL_TREND_STRENGTH` | `0.72` |
-| `EXIT_REVERSAL_MIN_HOLD_MS` | `120000` |
-| `EXIT_REVERSAL_MIN_DISPLACEMENT` | `0.012` |
-| `EXIT_REVERSAL_MIN_PRICE_MOVE` | `0.002` |
-| `EXIT_HEDGE_ENABLED` | `true` |
-| `EXIT_HEDGE_MAX_MINUTES_TO_CLOSE` | `5` |
-| `EXIT_HEDGE_SIZE_MULTIPLIER` | `1.5` |
-| `EXIT_EARLY_TP_ENABLED` | `true` |
-| `EXIT_EARLY_TP_PRICE` | `0.95` |
-| `EXIT_EARLY_TP_MIN_MINUTES_LEFT` | `8` |
-| `EXIT_EARLY_TP_MAX_SPOT_DISTANCE_PCT` | `0.03` |
-| `EXIT_EARLY_CL_ENABLED` | `false` |
-| `EXIT_EARLY_CL_PRICE` | `0.09` |
-| `EXIT_EARLY_CL_MIN_MINUTES_LEFT` | `9` |
+| Variable                              | Default  |
+| ------------------------------------- | -------- |
+| `EXIT_MONITOR_ENABLED`                | `true`   |
+| `EXIT_MIN_PROFIT_PCT`                 | `0`      |
+| `EXIT_TP_DECLINING_SNAPSHOTS`         | `4`      |
+| `EXIT_TRAIL_GIVEBACK_PCT_POINTS`      | `0`      |
+| `EXIT_TRAIL_MIN_PEAK_PROFIT_PCT`      | `2`      |
+| `EXIT_CLOSE_DEADLINE_MINUTES`         | `3`      |
+| `EXIT_STOP_LOSS_PCT`                  | `18`     |
+| `EXIT_STOP_LOSS_SPOT_PROXIMITY_PCT`   | `0.5`    |
+| `EXIT_REVERSAL_EXIT_ENABLED`          | `true`   |
+| `EXIT_REVERSAL_MIN_SNAPSHOTS`         | `8`      |
+| `EXIT_REVERSAL_TREND_STRENGTH`        | `0.72`   |
+| `EXIT_REVERSAL_MIN_HOLD_MS`           | `120000` |
+| `EXIT_REVERSAL_MIN_DISPLACEMENT`      | `0.012`  |
+| `EXIT_REVERSAL_MIN_PRICE_MOVE`        | `0.002`  |
+| `EXIT_HEDGE_ENABLED`                  | `true`   |
+| `EXIT_HEDGE_MAX_MINUTES_TO_CLOSE`     | `5`      |
+| `EXIT_HEDGE_SIZE_MULTIPLIER`          | `1.5`    |
+| `EXIT_EARLY_TP_ENABLED`               | `true`   |
+| `EXIT_EARLY_TP_PRICE`                 | `0.95`   |
+| `EXIT_EARLY_TP_MIN_MINUTES_LEFT`      | `8`      |
+| `EXIT_EARLY_TP_MAX_SPOT_DISTANCE_PCT` | `0.03`   |
+| `EXIT_EARLY_CL_ENABLED`               | `false`  |
+| `EXIT_EARLY_CL_PRICE`                 | `0.09`   |
+| `EXIT_EARLY_CL_MIN_MINUTES_LEFT`      | `9`      |
 
 ### Market universe + infra
 
-| Variable | Default |
-| --- | --- |
-| `PAPER_TRADE` | `false` |
-| `PAPER_INITIAL_BALANCE` | `10000` |
-| `SCAN_INTERVAL_MS` | `10000` |
-| `ORDERBOOK_MIN_INTERVAL_MS` | `120` |
-| `ORDERBOOK_MAX_RETRIES` | `12` |
-| `ORDERBOOK_RETRY_BASE_MS` | `500` |
-| `CRYPTO_ONLY` | `true` |
-| `CRYPTO_EXCLUDE_EVENT_PREFIXES` | `KXSOLAR` |
-| `CRYPTO_EVENT_PREFIXES` | `KXBTC,KXSOL,KXXRP,KXBNB` |
-| `CRYPTO_USE_SERIES_MARKET_FETCH` | `true` |
-| `CRYPTO_SERIES_TICKERS` | `[]` |
-| `CRYPTO_INTRADAY_ONLY` | `true` |
-| `CRYPTO_15M_ONLY` | `true` |
-| `CRYPTO_EXCLUDE_TICKER_PREFIXES` | `KXHYPE,KXDOGE` |
+| Variable                         | Default                   |
+| -------------------------------- | ------------------------- |
+| `PAPER_TRADE`                    | `false`                   |
+| `PAPER_INITIAL_BALANCE`          | `10000`                   |
+| `SCAN_INTERVAL_MS`               | `10000`                   |
+| `ORDERBOOK_MIN_INTERVAL_MS`      | `120`                     |
+| `ORDERBOOK_MAX_RETRIES`          | `12`                      |
+| `ORDERBOOK_RETRY_BASE_MS`        | `500`                     |
+| `CRYPTO_ONLY`                    | `true`                    |
+| `CRYPTO_EXCLUDE_EVENT_PREFIXES`  | `KXSOLAR`                 |
+| `CRYPTO_EVENT_PREFIXES`          | `KXBTC,KXSOL,KXXRP,KXBNB` |
+| `CRYPTO_USE_SERIES_MARKET_FETCH` | `true`                    |
+| `CRYPTO_SERIES_TICKERS`          | `[]`                      |
+| `CRYPTO_INTRADAY_ONLY`           | `true`                    |
+| `CRYPTO_15M_ONLY`                | `true`                    |
+| `CRYPTO_EXCLUDE_TICKER_PREFIXES` | `KXHYPE,KXDOGE`           |
 
 ---
 
 ## Scripts (`functions/package.json`)
 
-| Command | Purpose |
-| --- | --- |
-| `npm run build` / `build:watch` | Compile TypeScript |
-| `npm run test` / `test:watch` | Vitest |
-| `npm run serve` / `shell` | Local emulator / functions shell |
-| `npm run deploy` / `logs` | Deploy functions / stream logs |
-| `npm run analyze:trades` | Firestore trade analysis |
-| `npm run analyze:loss:trends` | Time-between-loss trend analysis from dump JSON |
-| `npm run analyze:mm-changes` | Market maker change inference |
-| `npm run analyze:spreads` | Spread analysis |
-| `npm run get:configs` | Dump global + per-market overrides |
-| `npm run reset:paper:trades` | Reset paper-focused trade state script |
-| `npm run backfill:paper:flag` | Backfill `paperTrade` field |
-| `npm run dump:trades` | Dump trades JSON |
-| `npm run fetch:kalshi:pnl` | Pull account-side Kalshi P&L data |
-| `npm run reconcile:trade:pnl` | Reconcile settled trade P&L rows |
+| Command                         | Purpose                                         |
+| ------------------------------- | ----------------------------------------------- |
+| `npm run build` / `build:watch` | Compile TypeScript                              |
+| `npm run test` / `test:watch`   | Vitest                                          |
+| `npm run serve` / `shell`       | Local emulator / functions shell                |
+| `npm run deploy` / `logs`       | Deploy functions / stream logs                  |
+| `npm run analyze:trades`        | Firestore trade analysis                        |
+| `npm run analyze:loss:trends`   | Time-between-loss trend analysis from dump JSON |
+| `npm run analyze:mm-changes`    | Market maker change inference                   |
+| `npm run analyze:spreads`       | Spread analysis                                 |
+| `npm run get:configs`           | Dump global + per-market overrides              |
+| `npm run reset:paper:trades`    | Reset paper-focused trade state script          |
+| `npm run backfill:paper:flag`   | Backfill `paperTrade` field                     |
+| `npm run dump:trades`           | Dump trades JSON                                |
+| `npm run fetch:kalshi:pnl`      | Pull account-side Kalshi P&L data               |
+| `npm run reconcile:trade:pnl`   | Reconcile settled trade P&L rows                |
 
 ---
 

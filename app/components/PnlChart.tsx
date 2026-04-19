@@ -303,7 +303,7 @@ export default function PnlChart() {
     return (
       <View style={styles.container} onLayout={onContainerLayout}>
         <View style={styles.headerRow}>
-          <Text style={styles.title}>P&amp;L</Text>
+          <Text style={styles.title}>P&L</Text>
           <Text style={[styles.totalValue, { color: LABEL_COLOR }]}>$0.00</Text>
         </View>
         <Text style={styles.subtitle}>
@@ -321,7 +321,7 @@ export default function PnlChart() {
     <View style={styles.container} onLayout={onContainerLayout}>
       <View style={styles.headerRow}>
         <Text style={styles.title}>
-          {selectedRange === "all" ? "P&amp;L (ALL TIME)" : "P&amp;L TODAY"}
+          {selectedRange === "all" ? "P&L (ALL TIME)" : "P&L TODAY"}
         </Text>
         <Text
           style={[

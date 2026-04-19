@@ -115,7 +115,7 @@ function ColumnHeaders() {
         Fee
       </Text>
       <Text style={[styles.headerLabel, colLayout("pnl"), styles.cellRight]}>
-        P&amp;L
+        P&L
       </Text>
       <View style={[colLayout("status"), styles.statusCol]}>
         <Text style={styles.headerLabel}>Status</Text>
@@ -143,7 +143,10 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
         {trade.ticker.replace(/^KX/, "").replace(/\d.*$/, "")}
       </Text>
       <Text style={[styles.cellTitle, colLayout("title")]} numberOfLines={2}>
-        {(trade.title || "—").replace(/\s*\/\s*[Tt]arget [Pp]rice:\s*TBD/g, "").replace(/[Tt]arget [Pp]rice:\s*/g, "Above ").replace(/(\$[\d,]+\.?\d*)$/, "$1?")}
+        {(trade.title || "—")
+          .replace(/\s*\/\s*[Tt]arget [Pp]rice:\s*TBD/g, "")
+          .replace(/[Tt]arget [Pp]rice:\s*/g, "Above ")
+          .replace(/(\$[\d,]+\.?\d*)$/, "$1?")}
       </Text>
       <Text style={[styles.cellMuted, colLayout("close")]} numberOfLines={2}>
         {formatClose(trade.marketCloseAt)}
@@ -243,7 +246,9 @@ export default function TradeBlotter() {
       <View style={styles.titleRow}>
         <Text style={styles.title}>TRADE BLOTTER</Text>
         <View style={styles.reconcileArea}>
-          {reconcileMsg && <Text style={styles.reconcileMsg}>{reconcileMsg}</Text>}
+          {reconcileMsg && (
+            <Text style={styles.reconcileMsg}>{reconcileMsg}</Text>
+          )}
           <Pressable
             style={[styles.reconcileBtn, reconciling && { opacity: 0.5 }]}
             onPress={handleReconcile}
@@ -271,9 +276,7 @@ export default function TradeBlotter() {
 
       {openTrades.length > 0 && (
         <>
-          <Text style={styles.sectionTitle}>
-            OPEN ({openTrades.length})
-          </Text>
+          <Text style={styles.sectionTitle}>OPEN ({openTrades.length})</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator
@@ -289,7 +292,12 @@ export default function TradeBlotter() {
         </>
       )}
 
-      <Text style={[styles.sectionTitle, { marginTop: openTrades.length > 0 ? 10 : 0 }]}>
+      <Text
+        style={[
+          styles.sectionTitle,
+          { marginTop: openTrades.length > 0 ? 10 : 0 },
+        ]}
+      >
         CLOSED ({closedTrades.length})
       </Text>
       <ScrollView style={styles.scrollArea}>

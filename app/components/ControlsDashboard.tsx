@@ -326,8 +326,7 @@ const RISK_CONTROLS: ControlDef[] = [
   {
     key: "cheapEntryMinTrendStrengthMultiplier",
     label: "Cheap entry trend multiplier",
-    sublabel:
-      "When in cheap band, min trend strength is base × this.",
+    sublabel: "When in cheap band, min trend strength is base × this.",
     min: 1,
     max: 3,
     step: 0.05,
@@ -1577,8 +1576,8 @@ export default function ControlsDashboard() {
               {sectionsOpen.lossStreak && (
                 <>
                   <Text style={styles.scanMarketsHint}>
-                    Pauses the bot when enough settled trades with negative
-                    P&amp;L occur within a rolling time window (same mode as
+                    Pauses the bot when enough settled trades with negative P&L
+                    occur within a rolling time window (same mode as
                     paper/live).
                   </Text>
                   <View style={styles.sectionToggleRow}>
@@ -1956,8 +1955,8 @@ export default function ControlsDashboard() {
             {sectionsOpen.impliedAsk && (
               <>
                 <Text style={styles.scanMarketsHint}>
-                  Min/max entry implied ask and cheap-entry band tune directional
-                  entries (per scope: global or asset prefix).
+                  Min/max entry implied ask and cheap-entry band tune
+                  directional entries (per scope: global or asset prefix).
                 </Text>
                 {ENTRY_PRICE_KEYS.map((key) => {
                   const def = RISK_CONTROL_MAP.get(key);
