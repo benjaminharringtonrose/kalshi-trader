@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   View,
   Text,
@@ -40,26 +40,70 @@ function StatusBadge({ status }: { status: string }) {
 function ColumnHeaders() {
   return (
     <View style={[styles.tradeRow, styles.headerRow]}>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("opened")]}>Open</Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("ticker")]}>Ticker</Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("title")]}>Market</Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("close")]}>Closes</Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("yes"), styles.cellRight]}>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("opened")]}>
+        Open
+      </Text>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("ticker")]}>
+        Ticker
+      </Text>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("title")]}>
+        Market
+      </Text>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("close")]}>
+        Closes
+      </Text>
+      <Text
+        style={[
+          styles.headerLabel,
+          tradeBlotterColLayout("yes"),
+          styles.cellRight,
+        ]}
+      >
         YES
       </Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("no"), styles.cellRight]}>
+      <Text
+        style={[
+          styles.headerLabel,
+          tradeBlotterColLayout("no"),
+          styles.cellRight,
+        ]}
+      >
         NO
       </Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("edge"), styles.cellRight]}>
+      <Text
+        style={[
+          styles.headerLabel,
+          tradeBlotterColLayout("edge"),
+          styles.cellRight,
+        ]}
+      >
         Edge
       </Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("cost"), styles.cellRight]}>
+      <Text
+        style={[
+          styles.headerLabel,
+          tradeBlotterColLayout("cost"),
+          styles.cellRight,
+        ]}
+      >
         Cost
       </Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("fees"), styles.cellRight]}>
+      <Text
+        style={[
+          styles.headerLabel,
+          tradeBlotterColLayout("fees"),
+          styles.cellRight,
+        ]}
+      >
         Fee
       </Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("pnl"), styles.cellRight]}>
+      <Text
+        style={[
+          styles.headerLabel,
+          tradeBlotterColLayout("pnl"),
+          styles.cellRight,
+        ]}
+      >
         P&L
       </Text>
       <View style={[tradeBlotterColLayout("status"), styles.statusCol]}>
@@ -85,22 +129,37 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
       <Text style={[styles.cellMuted, tradeBlotterColLayout("opened")]}>
         {formatShortTime(trade.createdAt)}
       </Text>
-      <Text style={[styles.tradeTicker, tradeBlotterColLayout("ticker")]} numberOfLines={2}>
+      <Text
+        style={[styles.tradeTicker, tradeBlotterColLayout("ticker")]}
+        numberOfLines={2}
+      >
         {trade.ticker.replace(/^KX/, "").replace(/\d.*$/, "")}
       </Text>
-      <Text style={[styles.cellTitle, tradeBlotterColLayout("title")]} numberOfLines={2}>
+      <Text
+        style={[styles.cellTitle, tradeBlotterColLayout("title")]}
+        numberOfLines={2}
+      >
         {(trade.title || "—")
           .replace(/\s*\/\s*[Tt]arget [Pp]rice:\s*TBD/g, "")
           .replace(/[Tt]arget [Pp]rice:\s*/g, "Above ")
           .replace(/(\$[\d,]+\.?\d*)$/, "$1?")}
       </Text>
-      <Text style={[styles.cellMuted, tradeBlotterColLayout("close")]} numberOfLines={2}>
+      <Text
+        style={[styles.cellMuted, tradeBlotterColLayout("close")]}
+        numberOfLines={2}
+      >
         {formatClose(trade.marketCloseAt)}
       </Text>
-      <Text style={[styles.cellNum, tradeBlotterColLayout("yes")]} numberOfLines={1}>
+      <Text
+        style={[styles.cellNum, tradeBlotterColLayout("yes")]}
+        numberOfLines={1}
+      >
         {yesLeg}
       </Text>
-      <Text style={[styles.cellNum, tradeBlotterColLayout("no")]} numberOfLines={1}>
+      <Text
+        style={[styles.cellNum, tradeBlotterColLayout("no")]}
+        numberOfLines={1}
+      >
         {noLeg}
       </Text>
       <Text
@@ -184,6 +243,15 @@ export default function TradeBlotter() {
   const openTrades = trades.filter(isOpenTrade);
   const closedTrades = trades.filter((t) => !isOpenTrade(t));
 
+  const totalPossibleOpenPnl = useMemo(() => {
+    let s = 0;
+    for (const t of openTrades) {
+      const m = predictedMaxWinPnl(t);
+      if (m !== null) s += m;
+    }
+    return Math.round(s * 100) / 100;
+  }, [openTrades]);
+
   const { width: windowW } = useWindowDimensions();
   /** Match ControlsDashboard: stack action buttons vertically on phones. */
   const slimScreen = windowW <= 430;
@@ -260,6 +328,12 @@ export default function TradeBlotter() {
               ))}
             </View>
           </ScrollView>
+          <View style={styles.openTotalRow}>
+            <Text style={styles.openTotalPossiblePnl} numberOfLines={1}>
+              TOTAL: {totalPossibleOpenPnl >= 0 ? "+" : ""}$
+              {totalPossibleOpenPnl.toFixed(2)}
+            </Text>
+          </View>
         </>
       )}
 
@@ -350,6 +424,21 @@ const styles = StyleSheet.create({
   reconcileMsg: {
     color: "#9ca3af",
     fontSize: 9,
+    fontFamily: "monospace",
+  },
+  openTotalRow: {
+    width: "100%",
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    marginTop: 6,
+    paddingRight: 4,
+    minHeight: 18,
+  },
+  openTotalPossiblePnl: {
+    color: "#6b7280",
+    fontSize: 8,
+    fontWeight: "600",
     fontFamily: "monospace",
   },
   sectionTitle: {
