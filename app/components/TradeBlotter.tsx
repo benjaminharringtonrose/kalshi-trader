@@ -18,6 +18,7 @@ import {
   formatShortTime,
   formatClose,
   tradeBlotterColLayout,
+  predictedMaxWinPnl,
 } from "./utils/tradeBlotter";
 
 function StatusBadge({ status }: { status: string }) {
@@ -77,6 +78,7 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
     trade.noContracts > 0
       ? `${trade.noContracts}@${trade.noPrice.toFixed(2)}`
       : "—";
+  const maxWin = predictedMaxWinPnl(trade);
 
   return (
     <View style={styles.tradeRow}>
@@ -124,10 +126,16 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
           tradeBlotterColLayout("pnl"),
           trade.pnl !== null
             ? { color: trade.pnl >= 0 ? "#10b981" : "#ef4444" }
-            : {},
+            : maxWin !== null
+              ? { color: "#9ca3af" }
+              : {},
         ]}
       >
-        {trade.pnl !== null ? `$${trade.pnl.toFixed(2)}` : "—"}
+        {trade.pnl !== null
+          ? `$${trade.pnl.toFixed(2)}`
+          : maxWin !== null
+            ? `${maxWin >= 0 ? "+" : ""}$${maxWin.toFixed(2)}`
+            : "—"}
       </Text>
       <View style={[tradeBlotterColLayout("status"), styles.statusCol]}>
         <StatusBadge status={trade.status} />

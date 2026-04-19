@@ -4,6 +4,19 @@ export function isOpenTrade(t: TradeRecord): boolean {
   return t.status === "open" || t.status === "partial";
 }
 
+/**
+ * Best-case P&L if the held side wins at $1/contract (Kalshi binary), minus this row's
+ * `totalCost` — same idea as executor "max win P&L" (`contracts * 1 - totalCost`).
+ * Uses YES leg if any YES contracts, else NO (matches exit-monitor holding side).
+ */
+export function predictedMaxWinPnl(trade: TradeRecord): number | null {
+  if (!isOpenTrade(trade)) return null;
+  const holdingYes = trade.yesContracts > 0;
+  const contracts = holdingYes ? trade.yesContracts : trade.noContracts;
+  if (contracts <= 0) return null;
+  return Math.round((contracts * 1.0 - trade.totalCost) * 100) / 100;
+}
+
 export function formatShortTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
