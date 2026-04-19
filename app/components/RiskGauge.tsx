@@ -30,11 +30,27 @@ function GaugeBar({
 
 export default function RiskGauge() {
   const risk = useSelector((s: RootState) => s.bot.risk);
+  const persistedKalshiBalance = useSelector(
+    (s: RootState) => s.bot.persistedKalshiBalance,
+  );
+  const cfg = useSelector((s: RootState) => s.bot.config);
+  const status = useSelector((s: RootState) => s.bot.status);
+  const isPaper =
+    typeof status?.paperTradeOverride === "boolean"
+      ? status.paperTradeOverride
+      : (cfg?.paperTrade ?? true);
+  const displayKalshiBalance =
+    risk?.kalshiBalance ?? (!isPaper ? persistedKalshiBalance : null);
 
   if (!risk) {
     return (
       <View style={styles.container}>
         <Text style={styles.title}>RISK</Text>
+        {displayKalshiBalance != null && (
+          <Text style={styles.balance}>
+            Kalshi Balance: ${displayKalshiBalance.toFixed(2)}
+          </Text>
+        )}
         <Text style={styles.placeholder}>Waiting for data...</Text>
       </View>
     );
@@ -46,9 +62,9 @@ export default function RiskGauge() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>RISK</Text>
-      {risk.kalshiBalance != null && (
+      {displayKalshiBalance != null && (
         <Text style={styles.balance}>
-          Kalshi Balance: ${risk.kalshiBalance.toFixed(2)}
+          Kalshi Balance: ${displayKalshiBalance.toFixed(2)}
         </Text>
       )}
       <Text style={[styles.netPnl, { color: netColor }]}>

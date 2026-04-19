@@ -6,6 +6,8 @@ interface BotSliceState {
   risk: RiskStatus | null;
   config: RuntimeConfig | null;
   connected: boolean;
+  /** Last non-null Kalshi balance from `bot/risk`; redux-persist restores for cold start / offline. */
+  persistedKalshiBalance: number | null;
 }
 
 const initialState: BotSliceState = {
@@ -13,6 +15,7 @@ const initialState: BotSliceState = {
   risk: null,
   config: null,
   connected: false,
+  persistedKalshiBalance: null,
 };
 
 const botSlice = createSlice({
@@ -24,6 +27,9 @@ const botSlice = createSlice({
     },
     setRisk(state, action: PayloadAction<RiskStatus>) {
       state.risk = action.payload;
+      if (action.payload.kalshiBalance != null) {
+        state.persistedKalshiBalance = action.payload.kalshiBalance;
+      }
     },
     setConfig(state, action: PayloadAction<RuntimeConfig>) {
       state.config = action.payload;

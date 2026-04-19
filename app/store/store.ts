@@ -25,11 +25,18 @@ const tradesPersistConfig = {
   whitelist: ["fullHistoryTrades"],
 };
 
+const botPersistConfig = {
+  key: "kalshi-trader:bot",
+  storage: AsyncStorage,
+  whitelist: ["persistedKalshiBalance"],
+};
+
 const persistedTradesReducer = persistReducer(tradesPersistConfig, tradesReducer);
+const persistedBotReducer = persistReducer(botPersistConfig, botReducer);
 
 export const store = configureStore({
   reducer: {
-    bot: botReducer,
+    bot: persistedBotReducer,
     trades: persistedTradesReducer,
     positions: positionsReducer,
     signals: signalsReducer,
