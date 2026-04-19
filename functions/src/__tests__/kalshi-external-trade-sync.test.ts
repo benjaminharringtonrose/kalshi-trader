@@ -3,6 +3,7 @@ import type { Fill } from "kalshi-typescript";
 import {
   aggregateBuyFillsForOrder,
   collectKnownOrderIds,
+  isFingerprintDuplicate,
 } from "../kalshi-external-trade-sync";
 import type { TradeRecord } from "../types";
 
@@ -62,6 +63,32 @@ describe("aggregateBuyFillsForOrder", () => {
 });
 
 describe("collectKnownOrderIds", () => {
+  it("trims order ids", () => {
+    const trades: TradeRecord[] = [
+      {
+        id: "a",
+        ticker: "t",
+        title: "",
+        yesOrderId: "  y1  ",
+        noOrderId: "",
+        yesPrice: 0.5,
+        noPrice: 0,
+        yesContracts: 1,
+        noContracts: 0,
+        totalCost: 1,
+        totalFees: 0,
+        edgePct: 0,
+        status: "open",
+        pnl: null,
+        settledAt: null,
+        marketCloseAt: null,
+        createdAt: "",
+      },
+    ];
+    const s = collectKnownOrderIds(trades);
+    expect(s.has("y1")).toBe(true);
+  });
+
   it("collects yes and no order ids", () => {
     const trades: TradeRecord[] = [
       {
@@ -106,5 +133,88 @@ describe("collectKnownOrderIds", () => {
     const s = collectKnownOrderIds(trades);
     expect(s.has("y1")).toBe(true);
     expect(s.has("n2")).toBe(true);
+  });
+});
+
+describe("isFingerprintDuplicate", () => {
+  it("returns true when settled trade matches ticker side size cost", () => {
+    const trades: TradeRecord[] = [
+      {
+        id: "x",
+        ticker: "KX-1",
+        title: "",
+        yesOrderId: "ord-1",
+        noOrderId: "",
+        yesPrice: 0.5,
+        noPrice: 0,
+        yesContracts: 10,
+        noContracts: 0,
+        totalCost: 5.25,
+        totalFees: 0.25,
+        edgePct: 0,
+        status: "settled",
+        pnl: 1,
+        settledAt: "2026-01-02",
+        marketCloseAt: null,
+        createdAt: "",
+      },
+    ];
+    expect(
+      isFingerprintDuplicate(trades, "KX-1", "yes", 10, 5.25),
+    ).toBe(true);
+  });
+
+  it("returns true when order id missing on that side (legacy)", () => {
+    const trades: TradeRecord[] = [
+      {
+        id: "x",
+        ticker: "KX-1",
+        title: "",
+        yesOrderId: "",
+        noOrderId: "",
+        yesPrice: 0.5,
+        noPrice: 0,
+        yesContracts: 10,
+        noContracts: 0,
+        totalCost: 5.25,
+        totalFees: 0,
+        edgePct: 0,
+        status: "open",
+        pnl: null,
+        settledAt: null,
+        marketCloseAt: null,
+        createdAt: "",
+      },
+    ];
+    expect(
+      isFingerprintDuplicate(trades, "KX-1", "yes", 10, 5.25),
+    ).toBe(true);
+  });
+
+  it("returns false when only another open trade with different cost", () => {
+    const trades: TradeRecord[] = [
+      {
+        id: "x",
+        ticker: "KX-1",
+        title: "",
+        yesOrderId: "a",
+        noOrderId: "",
+        yesPrice: 0.5,
+        noPrice: 0,
+        yesContracts: 10,
+        noContracts: 0,
+        totalCost: 9,
+        totalFees: 0,
+        edgePct: 0,
+        status: "open",
+        pnl: null,
+        settledAt: null,
+        marketCloseAt: null,
+        createdAt: "",
+      },
+    ];
+    expect(
+      isFingerprintDuplicate(trades, "KX-1", "yes", 10, 5.25),
+    ).toBe(false);
   });
 });

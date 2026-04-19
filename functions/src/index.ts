@@ -250,7 +250,7 @@ export const commandHandler = onCall(
         const result = await syncKalshiAppTradesFromApi({ ignoreConfig: true });
         return {
           success: true,
-          message: `Kalshi app sync: imported ${result.imported}, skipped tracked ${result.skippedAlreadyTracked}, skipped non-buy ${result.skippedNoBuyFills}, errors ${result.errors}`,
+          message: `Kalshi app sync: imported ${result.imported}, skipped tracked ${result.skippedAlreadyTracked}, skipped duplicate ${result.skippedLikelyDuplicate}, skipped non-buy ${result.skippedNoBuyFills}, errors ${result.errors}`,
           ...result,
         };
       }

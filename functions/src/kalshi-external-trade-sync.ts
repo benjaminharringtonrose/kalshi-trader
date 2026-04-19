@@ -59,13 +59,69 @@ export async function fetchFillsSince(
   return fills;
 }
 
+function normOrderId(id: string | undefined): string {
+  return (id ?? "").trim();
+}
+
 export function collectKnownOrderIds(trades: TradeRecord[]): Set<string> {
   const s = new Set<string>();
   for (const t of trades) {
-    if (t.yesOrderId) s.add(t.yesOrderId);
-    if (t.noOrderId) s.add(t.noOrderId);
+    const y = normOrderId(t.yesOrderId);
+    const n = normOrderId(t.noOrderId);
+    if (y) s.add(y);
+    if (n) s.add(n);
   }
   return s;
+}
+
+/**
+ * Avoid importing a fill we already represent: legacy rows without order ids, or any
+ * settled row with the same ticker / side / size / cost (Kalshi-only duplicate).
+ */
+export function isFingerprintDuplicate(
+  trades: TradeRecord[],
+  ticker: string,
+  side: "yes" | "no",
+  contracts: number,
+  totalCost: number,
+): boolean {
+  for (const t of trades) {
+    if (t.ticker !== ticker) continue;
+    const tContracts = side === "yes" ? t.yesContracts : t.noContracts;
+    if (tContracts <= 0) continue;
+    if (Math.abs(tContracts - contracts) > 0.0001) continue;
+    if (Math.abs(t.totalCost - totalCost) > 0.05) continue;
+    const oid =
+      side === "yes" ? normOrderId(t.yesOrderId) : normOrderId(t.noOrderId);
+    if (!oid) return true;
+    if (t.status === "settled") return true;
+  }
+  return false;
+}
+
+function marketHasBinaryResult(market: {
+  status?: string;
+  result?: string | null;
+}): market is typeof market & { result: "yes" | "no" } {
+  const settled =
+    market.status === "finalized" ||
+    market.status === "determined" ||
+    (market.result !== undefined &&
+      market.result !== null &&
+      market.result !== "");
+  const r = market.result;
+  return settled && (r === "yes" || r === "no");
+}
+
+function settlementPnlForTrade(
+  trade: Pick<
+    TradeRecord,
+    "yesContracts" | "noContracts" | "totalCost"
+  >,
+  result: "yes" | "no",
+): number {
+  const payout = result === "yes" ? trade.yesContracts : trade.noContracts;
+  return Math.round((payout - trade.totalCost) * 100) / 100;
 }
 
 /**
@@ -131,7 +187,7 @@ async function buildTradeRecordFromOrder(
   const yesPrice = agg.side === "yes" ? price : 0;
   const noPrice = agg.side === "no" ? price : 0;
 
-  return {
+  const base: Omit<TradeRecord, "status" | "pnl" | "settledAt"> = {
     id: uuidv4(),
     ticker: agg.ticker,
     title,
@@ -146,13 +202,32 @@ async function buildTradeRecordFromOrder(
     totalCost,
     totalFees,
     edgePct: 0,
-    status: "open",
-    pnl: null,
-    settledAt: null,
     marketCloseAt: market.close_time ?? null,
     createdAt: agg.createdAt,
     paperTrade: false,
     external: true,
+  };
+
+  if (marketHasBinaryResult(market)) {
+    const result = market.result;
+    const pnl = settlementPnlForTrade(
+      { yesContracts, noContracts, totalCost },
+      result,
+    );
+    const settledAt = new Date().toISOString();
+    return {
+      ...base,
+      status: "settled",
+      pnl,
+      settledAt,
+    };
+  }
+
+  return {
+    ...base,
+    status: "open",
+    pnl: null,
+    settledAt: null,
   };
 }
 
@@ -160,6 +235,7 @@ export interface SyncKalshiAppTradesResult {
   imported: number;
   skippedAlreadyTracked: number;
   skippedNoBuyFills: number;
+  skippedLikelyDuplicate: number;
   errors: number;
 }
 
@@ -179,6 +255,7 @@ export async function syncKalshiAppTradesFromApi(
     imported: 0,
     skippedAlreadyTracked: 0,
     skippedNoBuyFills: 0,
+    skippedLikelyDuplicate: 0,
     errors: 0,
   };
 
@@ -214,7 +291,9 @@ export async function syncKalshiAppTradesFromApi(
   }
 
   for (const [orderId, orderFills] of byOrder) {
-    if (known.has(orderId)) {
+    const oid = normOrderId(orderId);
+    if (!oid) continue;
+    if (known.has(oid)) {
       out.skippedAlreadyTracked++;
       continue;
     }
@@ -223,20 +302,37 @@ export async function syncKalshiAppTradesFromApi(
       out.skippedNoBuyFills++;
       continue;
     }
+
+    const provisionalCost = Math.round((agg.gross + agg.fees) * 100) / 100;
+    if (
+      isFingerprintDuplicate(
+        trades,
+        agg.ticker,
+        agg.side,
+        agg.contracts,
+        provisionalCost,
+      )
+    ) {
+      out.skippedLikelyDuplicate++;
+      continue;
+    }
+
     try {
-      const record = await buildTradeRecordFromOrder(orderId, agg);
+      const record = await buildTradeRecordFromOrder(oid, agg);
       await saveTrade(record);
-      known.add(orderId);
+      if (normOrderId(record.yesOrderId)) known.add(normOrderId(record.yesOrderId));
+      if (normOrderId(record.noOrderId)) known.add(normOrderId(record.noOrderId));
       out.imported++;
       log.info("Imported Kalshi app trade", {
-        orderId,
+        orderId: oid,
         ticker: record.ticker,
         side: agg.side,
+        status: record.status,
       });
     } catch (err) {
       out.errors++;
       log.warn("Failed to import Kalshi order", {
-        orderId,
+        orderId: oid,
         error: err instanceof Error ? err.message : String(err),
       });
     }
