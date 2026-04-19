@@ -5,7 +5,7 @@ import type { RootState } from "../store/store";
 import type { TickerData } from "../store/cryptoPricesSlice";
 import { LIVE_PRICE_PRODUCTS } from "../lib/liveCryptoAssets";
 import { formatPrice, parseStrike } from "./utils/cryptoPrices";
-import type { ScannedMarket, Signal } from "../lib/types";
+import type { ScannedMarket, Signal, TradeRecord } from "../lib/types";
 
 const PRODUCTS = LIVE_PRICE_PRODUCTS;
 
@@ -30,6 +30,37 @@ function referenceStrikeFromScan(
     if (k !== null) return k;
   }
   return null;
+}
+
+/**
+ * When scan/signals are empty (e.g. restricted entry hours clear `scannedMarkets`),
+ * still show % from strike using the most recent trade for this series.
+ */
+function referenceStrikeFromRecentTrades(
+  kalshiPrefix: string,
+  trades: TradeRecord[],
+): number | null {
+  const matching = trades.filter((t) => t.ticker.startsWith(kalshiPrefix));
+  const sorted = [...matching].sort(
+    (a, b) =>
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+  for (const t of sorted) {
+    const k = parseStrike(t.title);
+    if (k !== null) return k;
+  }
+  return null;
+}
+
+function referenceStrikeForDistance(
+  prefix: string,
+  scanned: ScannedMarket[],
+  signals: Signal[],
+  trades: TradeRecord[],
+): number | null {
+  const fromScan = referenceStrikeFromScan(prefix, scanned, signals);
+  if (fromScan !== null) return fromScan;
+  return referenceStrikeFromRecentTrades(prefix, trades);
 }
 
 function PriceCard({
@@ -140,7 +171,12 @@ export default function CryptoPrices() {
         }
         const ref =
           tradeStrike === null
-            ? referenceStrikeFromScan(prefix, scannedMarkets, signals)
+            ? referenceStrikeForDistance(
+                prefix,
+                scannedMarkets,
+                signals,
+                trades,
+              )
             : null;
         const dist = tradeStrike ?? ref;
         if (dist !== null) distanceStrikes[p.symbol] = dist;
