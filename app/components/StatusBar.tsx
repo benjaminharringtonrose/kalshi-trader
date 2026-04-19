@@ -24,15 +24,18 @@ export default function StatusBar() {
     isPaused &&
     (status?.pausedByEntryHours === true ||
       (status?.pausedByEntryHours == null && isEntryHourHardBlockedNow(cfg)));
-  const botState = !connected ? "DISCONNECTED" : isPaused ? "PAUSED" : "RUNNING";
+  const botState = !connected
+    ? "DISCONNECTED"
+    : isPaused
+      ? "PAUSED"
+      : "RUNNING";
 
   /** Firestore `bot/state` updates immediately on toggle; `bot/config` only updates each engine cycle. */
   const isPaper =
     typeof status?.paperTradeOverride === "boolean"
       ? status.paperTradeOverride
       : (cfg?.paperTrade ?? true);
-  const paperBalance =
-    status?.paperBalance ?? risk?.paperBalance ?? null;
+  const paperBalance = status?.paperBalance ?? risk?.paperBalance ?? null;
 
   const stateColor =
     botState === "RUNNING"
@@ -82,7 +85,11 @@ export default function StatusBar() {
     }
     RNAlert.alert(`Switch to ${target}`, msg, [
       { text: "Cancel", style: "cancel" },
-      { text: target, style: isPaper ? "destructive" : "default", onPress: run },
+      {
+        text: target,
+        style: isPaper ? "destructive" : "default",
+        onPress: run,
+      },
     ]);
   };
 
@@ -91,22 +98,22 @@ export default function StatusBar() {
       <View style={styles.topRow}>
         <View style={styles.statusRow}>
           <View style={[styles.dot, { backgroundColor: stateColor }]} />
-          <Text style={[styles.stateText, { color: stateColor }]}>{botState}</Text>
-          <Pressable
-            onPress={handleTogglePaper}
-            disabled={toggling}
-          >
+          <Text style={[styles.stateText, { color: stateColor }]}>
+            {botState}
+          </Text>
+          <Pressable onPress={handleTogglePaper} disabled={toggling}>
             {isPaper ? (
               <View style={styles.paperBadge}>
                 <Text style={styles.paperText}>
-                  PAPER{paperBalance != null ? ` $${Number(paperBalance).toFixed(0)}` : ""}
+                  PAPER
+                  {paperBalance != null
+                    ? ` $${Number(paperBalance).toFixed(0)}`
+                    : ""}
                 </Text>
               </View>
             ) : (
               <View style={styles.liveBadge}>
-                <Text style={styles.liveText}>
-                  LIVE{cfg ? ` $${cfg.totalCapitalLimit}` : ""}
-                </Text>
+                <Text style={styles.liveText}>LIVE</Text>
               </View>
             )}
           </Pressable>
@@ -146,7 +153,10 @@ export default function StatusBar() {
       <View style={styles.infoRow}>
         <Text style={styles.infoText}>
           Scans: {status?.scanCount ?? 0}
-          {"  "}Last: {status?.lastScanAt ? new Date(status.lastScanAt).toLocaleTimeString() : "--"}
+          {"  "}Last:{" "}
+          {status?.lastScanAt
+            ? new Date(status.lastScanAt).toLocaleTimeString()
+            : "--"}
         </Text>
       </View>
     </View>
