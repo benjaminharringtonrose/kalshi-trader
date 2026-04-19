@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { StrategyRegistry } from "../../strategies/registry";
-import type { MarketCandidate } from "../../scanner";
+import { StrategyRegistry } from "../../bot/strategies/registry";
+import type { MarketCandidate } from "../../bot/scanner";
 
 describe("StrategyRegistry", () => {
   it("dedupes signals by ticker across strategies", () => {

@@ -8,7 +8,7 @@ import {
   clampCheapEntryMaxAsk,
   clampImpliedAskOverride,
   config,
-} from "../config";
+} from "../../config";
 import type {
   OpenPosition,
   ParsedOrderbook,
@@ -16,16 +16,16 @@ import type {
   TradeRecord,
   SpotSnapshot,
   PolymarketSnapshot,
-} from "../types";
+} from "../../types";
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { takerFeePerContract } from "./types";
 import { impliedYesTrendStrength } from "./momentum-trend";
-import { createLogger } from "../logger";
+import { createLogger } from "../../logger";
 import type {
   MarketScope,
   RiskOverrides,
   RiskOverridesByMarket,
-} from "../firestore-persistence";
+} from "../../firestore-persistence";
 
 const log = createLogger("strategy:ev-directional");
 const STRATEGY_ID = "custom" as const;

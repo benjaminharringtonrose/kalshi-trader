@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { applyRiskOverrides, config, resetConfigCacheForTests } from "../config";
-import { RiskManager } from "../risk";
+import { RiskManager } from "../bot/risk";
 import type { OpenPosition, PersistedState } from "../types";
 
 vi.mock("../firestore-persistence", () => ({

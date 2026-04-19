@@ -12,7 +12,7 @@ import {
   resolvePositionSize,
   shouldDeferHighEdgeEarlyCycle,
   topUpBlockedBySpotVsStrike,
-} from "../../strategies/ev-directional";
+} from "../../bot/strategies/ev-directional";
 import type { Market } from "kalshi-typescript";
 
 const mc = (): typeof config.momentum => ({ ...config.momentum });

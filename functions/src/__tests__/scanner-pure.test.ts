@@ -6,7 +6,7 @@ import {
   marketEligibleForNewEntriesAfterOpen,
   parseOrderbook,
   yesMidFromMarket,
-} from "../scanner";
+} from "../bot/scanner";
 
 describe("parseOrderbook", () => {
   it("parses ladders and picks best bids at end of sorted arrays", () => {

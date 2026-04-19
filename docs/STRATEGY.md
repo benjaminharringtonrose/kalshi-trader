@@ -1,13 +1,13 @@
 # Strategy Reference
 
-This document describes the active strategy and exit logic in `functions/src/strategies/ev-directional.ts`, `executor.ts`, and `exit-monitor.ts`.
+This document describes the active strategy and exit logic in `functions/src/bot/strategies/ev-directional.ts`, `functions/src/bot/executor.ts`, and `functions/src/bot/exit-monitor.ts`.
 
 ---
 
 ## End-to-End Decision Flow
 
 ```text
-scanner.ts
+bot/scanner.ts
   -> market filters + orderbooks
   -> price history snapshots
   -> optional Coinbase spot map
@@ -248,9 +248,9 @@ Values below are from `functions/src/config.ts`.
 
 ## 5) Key Source Files
 
-- `functions/src/strategies/ev-directional.ts`
-- `functions/src/strategies/momentum-trend.ts`
-- `functions/src/strategies/registry.ts`
-- `functions/src/executor.ts`
-- `functions/src/exit-monitor.ts`
+- `functions/src/bot/strategies/ev-directional.ts`
+- `functions/src/bot/strategies/momentum-trend.ts`
+- `functions/src/bot/strategies/registry.ts`
+- `functions/src/bot/executor.ts`
+- `functions/src/bot/exit-monitor.ts`
 - `functions/src/config.ts`

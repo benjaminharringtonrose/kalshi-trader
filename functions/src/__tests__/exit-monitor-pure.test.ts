@@ -3,8 +3,8 @@ import {
   impliedHeldLegStrictlyDecliningLastN,
   isWithinCloseDeadline,
   takerFee,
-} from "../exit-monitor";
-import { takerFeePerContract } from "../strategies/types";
+} from "../bot/exit-monitor";
+import { takerFeePerContract } from "../bot/strategies/types";
 import type { PriceSnapshot } from "../types";
 
 describe("takerFee matches strategies/types helper", () => {

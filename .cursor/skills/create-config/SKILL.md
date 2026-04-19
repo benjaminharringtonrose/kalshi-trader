@@ -15,7 +15,7 @@ description: >-
 
 Use this skill for **dashboard-editable overrides** that flow: **ControlsDashboard → `update_config` → `saveConfigOverrides` / `saveConfigOverridesForMarket` → `applyRiskOverrides` → live `config` → optional `writeStatusDocs` mirror to `bot/config`**.
 
-If the feature needs **timestamps, timers, or “remember until next cycle”** (e.g. “auto-resume after X hours from loss-streak pause”), you usually need **`PersistedState` in `bot/state`**, plus logic in **`trading-engine.ts`** / **`commandHandler`**—not config alone.
+If the feature needs **timestamps, timers, or “remember until next cycle”** (e.g. “auto-resume after X hours from loss-streak pause”), you usually need **`PersistedState` in `bot/state`**, plus logic in **`functions/src/bot/trading-engine.ts`** / **`commandHandler`**—not config alone.
 
 ---
 
@@ -49,7 +49,7 @@ If the feature needs **timestamps, timers, or “remember until next cycle”** 
 
 - If **`RuntimeConfig`** (or equivalent client-facing shape) should include it for typing elsewhere, add the optional field (barrel: `functions/src/types/index.ts`).
 
-### D. `functions/src/trading-engine.ts` — `writeStatusDocs`
+### D. `functions/src/bot/trading-engine.ts` — `writeStatusDocs`
 
 - Add **`yourField: config.risk.yourField`** (or the right subtree) to the **`runtimeConfig`** object inside `writeStatusDocs` so Firestore **`bot/config`** stays in sync for the UI listener (`useFirestoreSync`).
 
@@ -123,7 +123,7 @@ These are **not** persisted per-market. The dashboard save path **removes** them
 | `functions/src/config.ts` | Source of truth for runtime `config`; env defaults; `applyRiskOverrides`. |
 | `functions/src/types/risk-overrides.ts` | `RiskOverrides` type; **`firestore-persistence`** re-exports it for merge helpers. |
 | `functions/src/firestore-persistence.ts` | Firestore load/save; merges overrides using `RiskOverrides`. |
-| `functions/src/trading-engine.ts` | `writeStatusDocs` → **`bot/config`** snapshot for UI. |
+| `functions/src/bot/trading-engine.ts` | `writeStatusDocs` → **`bot/config`** snapshot for UI. |
 | `functions/src/index.ts` | `update_config`; per-market global-key strip list. |
 | `app/lib/types.ts` | `RuntimeConfig` for Redux / components. |
 | `app/store/commandsApi.ts` | Typed `overrides` for callable. |

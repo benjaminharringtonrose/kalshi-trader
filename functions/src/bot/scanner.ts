@@ -1,12 +1,12 @@
 import type { Market } from "kalshi-typescript";
-import { getMarketApi } from "./services/kalshi-client";
-import { config } from "./config";
+import { getMarketApi } from "../services/kalshi-client";
+import { config } from "../config";
 import {
   validateGetMarketOrderbookResponse,
   validateGetMarketsResponse,
-} from "./services/kalshi-response-validation";
-import { createLogger } from "./logger";
-import type { ParsedOrderbook, OrderbookLevel } from "./types";
+} from "../services/kalshi-response-validation";
+import { createLogger } from "../logger";
+import type { ParsedOrderbook, OrderbookLevel } from "../types";
 
 const log = createLogger("scanner");
 

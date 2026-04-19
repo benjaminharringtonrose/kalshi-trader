@@ -3,7 +3,7 @@ import {
   applyRiskOverrides,
   resetConfigCacheForTests,
 } from "../config";
-import { currentEtHour, isEntryHourBlockedNow } from "../entry-hours";
+import { currentEtHour, isEntryHourBlockedNow } from "../bot/entry-hours";
 
 describe("entry-hours", () => {
   beforeEach(() => {

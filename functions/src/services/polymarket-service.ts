@@ -6,7 +6,7 @@
 import { config } from "../config";
 import { createLogger } from "../logger";
 import type { PolymarketSnapshot } from "../types";
-import type { MarketCandidate } from "../scanner";
+import type { MarketCandidate } from "../bot/scanner";
 
 const log = createLogger("polymarket");
 

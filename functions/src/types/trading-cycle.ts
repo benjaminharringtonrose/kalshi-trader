@@ -1,5 +1,5 @@
 /**
- * Options for {@link runTradingCycle} (`functions/src/trading-engine.ts`).
+ * Options for {@link runTradingCycle} (`functions/src/bot/trading-engine.ts`).
  */
 export interface RunTradingCycleOptions {
   /** Scan/evaluate and refresh dashboard signals; skip bot orders (entries/exits), settlements, and loss-streak pause. Kalshi app trade sync still runs when enabled. */

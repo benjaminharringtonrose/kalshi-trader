@@ -1,13 +1,13 @@
-import { config } from "./config";
-import { saveState } from "./firestore-persistence";
-import { sumSettledPnlForUtcDay } from "./utils/pnl";
+import { config } from "../config";
+import { saveState } from "../firestore-persistence";
+import { sumSettledPnlForUtcDay } from "../utils/pnl";
 import type {
   PersistedState,
   RiskStatus,
   OpenPosition,
   TradeRecord,
-} from "./types";
-import { createLogger } from "./logger";
+} from "../types";
+import { createLogger } from "../logger";
 
 const log = createLogger("risk");
 

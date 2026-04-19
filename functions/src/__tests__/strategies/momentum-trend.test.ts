@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { impliedYesTrendStrength } from "../../strategies/momentum-trend";
+import { impliedYesTrendStrength } from "../../bot/strategies/momentum-trend";
 import type { PriceSnapshot } from "../../types";
 
 function snap(impliedYesAsk: number): PriceSnapshot {

@@ -1,5 +1,5 @@
 import type { RiskManager } from "./risk";
-import type { Signal } from "./types";
+import type { Signal } from "../types";
 
 /** Snapshot of risk/bookkeeping at log time (for post-hoc analysis). */
 export function riskContext(risk: RiskManager): Record<string, unknown> {

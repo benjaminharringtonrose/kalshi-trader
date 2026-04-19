@@ -1,4 +1,4 @@
-import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "./crypto-scan-prefixes";
+import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "./bot/crypto-scan-prefixes";
 
 function requireEnv(key: string): string {
   const val = process.env[key];

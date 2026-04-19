@@ -14,8 +14,8 @@ vi.mock("../../logger", () => ({
 }));
 
 import { applyRiskOverrides, resetConfigCacheForTests } from "../../config";
-import { custom, mergeStrategyConfigsForTicker } from "../../strategies/ev-directional";
-import type { StrategyContext } from "../../strategies/types";
+import { custom, mergeStrategyConfigsForTicker } from "../../bot/strategies/ev-directional";
+import type { StrategyContext } from "../../bot/strategies/types";
 import type { Market } from "kalshi-typescript";
 
 function emptyCtx(): StrategyContext {

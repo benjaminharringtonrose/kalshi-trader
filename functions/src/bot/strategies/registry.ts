@@ -5,11 +5,11 @@ import type {
   TradeRecord,
   SpotSnapshot,
   PolymarketSnapshot,
-} from "../types";
+} from "../../types";
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { custom } from "./ev-directional";
-import { createLogger } from "../logger";
-import type { RiskOverridesByMarket } from "../firestore-persistence";
+import { createLogger } from "../../logger";
+import type { RiskOverridesByMarket } from "../../firestore-persistence";
 
 const log = createLogger("strategy-registry");
 

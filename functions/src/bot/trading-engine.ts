@@ -1,8 +1,8 @@
 import { v4 as uuidv4 } from "uuid";
-import { config, applyPaperTradeOverride, applyRiskOverrides } from "./config";
-import { getMarketApi, getPortfolioApi } from "./services/kalshi-client";
-import { getMarketLiveOrHistorical } from "./services/kalshi-market-lookup";
-import { validateGetMarketResponse } from "./services/kalshi-response-validation";
+import { config, applyPaperTradeOverride, applyRiskOverrides } from "../config";
+import { getMarketApi, getPortfolioApi } from "../services/kalshi-client";
+import { getMarketLiveOrHistorical } from "../services/kalshi-market-lookup";
+import { validateGetMarketResponse } from "../services/kalshi-response-validation";
 import {
   fetchOpenMarkets,
   tradeableMarketsForActiveStrategies,
@@ -12,7 +12,7 @@ import {
 } from "./scanner";
 import { isEntryHourBlockedNow } from "./entry-hours";
 import { computeTradesLowerBoundIso } from "./trading-cycle-trades";
-import { stableJson } from "./utils/stable-json";
+import { stableJson } from "../utils/stable-json";
 import { buildScannedMarket } from "./scanned-market";
 import { executeTrade } from "./executor";
 import { checkExits } from "./exit-monitor";
@@ -29,7 +29,7 @@ import type {
   RunTradingCycleOptions,
   SpotSnapshot,
   PolymarketSnapshot,
-} from "./types";
+} from "../types";
 import {
   loadState,
   saveState,
@@ -47,14 +47,14 @@ import {
   loadConfigOverrides,
   loadConfigOverridesByMarket,
   type RiskOverridesByMarket,
-} from "./firestore-persistence";
-import { CoinbaseService } from "./services/coinbase-service";
-import { PolymarketService } from "./services/polymarket-service";
-import { createLogger } from "./logger";
-import { sumSettledPnlForUtcDay } from "./utils/pnl";
-import { formatTickerShort } from "./utils/ticker-display";
+} from "../firestore-persistence";
+import { CoinbaseService } from "../services/coinbase-service";
+import { PolymarketService } from "../services/polymarket-service";
+import { createLogger } from "../logger";
+import { sumSettledPnlForUtcDay } from "../utils/pnl";
+import { formatTickerShort } from "../utils/ticker-display";
 import { evaluateLossStreakPause } from "./loss-streak-pause";
-import { syncKalshiAppTradesFromApi } from "./services/kalshi-external-trade-sync";
+import { syncKalshiAppTradesFromApi } from "../services/kalshi-external-trade-sync";
 
 export type { RunTradingCycleOptions };
 

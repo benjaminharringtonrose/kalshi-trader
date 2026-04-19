@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { riskContext, signalContext } from "../activity-log";
-import type { RiskManager } from "../risk";
+import { riskContext, signalContext } from "../bot/activity-log";
+import type { RiskManager } from "../bot/risk";
 import type { Signal } from "../types";
 
 describe("riskContext", () => {

@@ -1,4 +1,4 @@
-import type { PriceSnapshot } from "../types";
+import type { PriceSnapshot } from "../../types";
 
 export interface TrendResult {
   upStrength: number;

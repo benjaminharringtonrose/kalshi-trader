@@ -1,6 +1,6 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { runTradingCycle, reconcileSettlementPnl } from "./trading-engine";
+import { runTradingCycle, reconcileSettlementPnl } from "./bot/trading-engine";
 import {
   KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS,
   syncKalshiAppTradesFromApi,
@@ -25,7 +25,7 @@ import {
 import { v4 as uuidv4 } from "uuid";
 import { createLogger } from "./logger";
 import { config, applyPaperTradeOverride, applyRiskOverrides } from "./config";
-import { isEntryHourBlockedNow } from "./entry-hours";
+import { isEntryHourBlockedNow } from "./bot/entry-hours";
 
 const log = createLogger("index");
 

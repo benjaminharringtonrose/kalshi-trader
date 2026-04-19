@@ -1,4 +1,4 @@
-import { config } from "./config";
+import { config } from "../config";
 
 const ET_HOUR_FMT = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",

@@ -1,18 +1,18 @@
 import { v4 as uuidv4 } from "uuid";
-import { getOrdersApi, getPortfolioApi } from "./services/kalshi-client";
-import { config } from "./config";
+import { getOrdersApi, getPortfolioApi } from "../services/kalshi-client";
+import { config } from "../config";
 import type { RiskManager } from "./risk";
-import type { Signal, TradeRecord, OpenPosition, Alert, TradeSide } from "./types";
-import { savePosition, saveTrade } from "./firestore-persistence";
-import { createLogger } from "./logger";
-import { retry, RetryPredicateRejectedError } from "./utils/retry";
-import { apiErrorLogFields, formatApiError } from "./services/kalshi-api-error";
-import { formatTickerShort, formatTickerShortPadded } from "./utils/ticker-display";
+import type { Signal, TradeRecord, OpenPosition, Alert, TradeSide } from "../types";
+import { savePosition, saveTrade } from "../firestore-persistence";
+import { createLogger } from "../logger";
+import { retry, RetryPredicateRejectedError } from "../utils/retry";
+import { apiErrorLogFields, formatApiError } from "../services/kalshi-api-error";
+import { formatTickerShort, formatTickerShortPadded } from "../utils/ticker-display";
 import {
   kalshiSidePriceCentsError,
   parseKalshiOrderDollars,
   priceDollarsToKalshiCents,
-} from "./services/kalshi-order-params";
+} from "../services/kalshi-order-params";
 
 const log = createLogger("executor");
 
