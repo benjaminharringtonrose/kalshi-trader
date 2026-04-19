@@ -56,6 +56,11 @@ import { syncKalshiAppTradesFromApi } from "./kalshi-external-trade-sync";
 
 const log = createLogger("trading-engine");
 
+export interface RunTradingCycleOptions {
+  /** Scan/evaluate and refresh dashboard signals; skip bot orders (entries/exits), settlements, and loss-streak pause. Kalshi app trade sync still runs when enabled. */
+  dryRun?: boolean;
+}
+
 /** Per warm instance: skip dashboard writes when payload unchanged. */
 let lastSavedRiskJson = "";
 let lastSavedConfigJson = "";
@@ -606,7 +611,10 @@ async function maybePauseForLossStreak(
   ]);
 }
 
-export async function runTradingCycle(): Promise<void> {
+export async function runTradingCycle(
+  options?: RunTradingCycleOptions,
+): Promise<void> {
+  const dryRun = options?.dryRun === true;
   const state: PersistedState = await loadState();
 
   applyPaperTradeOverride(state.paperTradeOverride);
@@ -664,7 +672,7 @@ export async function runTradingCycle(): Promise<void> {
   const positions = await loadPositions();
   const riskManager = new RiskManager(state, positions);
 
-  if (riskManager.isPaused() && !state.pausedByEntryHours) {
+  if (riskManager.isPaused() && !state.pausedByEntryHours && !dryRun) {
     log.info("Bot is paused (manual), skipping cycle");
     const trades = await loadTradesForTradingCycle(tradesSinceIso);
     syncDailyNetRealizedPnlFromTrades(state, trades);
@@ -745,7 +753,11 @@ export async function runTradingCycle(): Promise<void> {
 
     const idleAlerts: Alert[] = [];
 
-    if (config.exit.enabled && (!state.paused || state.pausedByEntryHours)) {
+    if (
+      !dryRun &&
+      config.exit.enabled &&
+      (!state.paused || state.pausedByEntryHours)
+    ) {
       const exitResult = await checkExits(
         riskManager,
         priceHistoryMap,
@@ -758,10 +770,11 @@ export async function runTradingCycle(): Promise<void> {
       trades = exitResult.updatedTrades;
     }
 
-    const settlementResult = await checkSettlements(riskManager, trades);
-    idleAlerts.push(...settlementResult.alerts);
-
-    await maybePauseForLossStreak(state, riskManager, trades);
+    if (!dryRun) {
+      const settlementResult = await checkSettlements(riskManager, trades);
+      idleAlerts.push(...settlementResult.alerts);
+      await maybePauseForLossStreak(state, riskManager, trades);
+    }
 
     state.scanCount = (state.scanCount ?? 0) + 1;
     state.lastScanAt = new Date().toISOString();
@@ -790,12 +803,17 @@ export async function runTradingCycle(): Promise<void> {
       await addAlerts(idleAlerts);
     }
 
-    log.info("Trading cycle complete (restricted entry hours idle)", {
-      scanCount: state.scanCount,
-      positionTickers: tickers.length,
-      alerts: idleAlerts.length,
-      hourEt: entryBlock.hourEt,
-    });
+    log.info(
+      dryRun
+        ? "Trading cycle complete (restricted entry hours idle, dry run)"
+        : "Trading cycle complete (restricted entry hours idle)",
+      {
+        scanCount: state.scanCount,
+        positionTickers: tickers.length,
+        alerts: idleAlerts.length,
+        hourEt: entryBlock.hourEt,
+      },
+    );
     return;
   }
 
@@ -909,41 +927,43 @@ export async function runTradingCycle(): Promise<void> {
 
   const allAlerts: Alert[] = [];
 
-  for (const signal of signals) {
-    if (riskManager.isPaused()) break;
-    const result = await executeTrade(
-      signal,
-      riskManager,
-      state.scanCount ?? 0,
-      riskCfgForTicker(signal.ticker, riskOverridesByMarket),
-    );
-    allAlerts.push(...result.alerts);
-    if (result.trade) {
-      trades.unshift(result.trade);
+  if (!dryRun) {
+    for (const signal of signals) {
+      if (riskManager.isPaused()) break;
+      const result = await executeTrade(
+        signal,
+        riskManager,
+        state.scanCount ?? 0,
+        riskCfgForTicker(signal.ticker, riskOverridesByMarket),
+      );
+      allAlerts.push(...result.alerts);
+      if (result.trade) {
+        trades.unshift(result.trade);
+      }
+      if (result.shouldPause) {
+        await riskManager.setPaused(true);
+        break;
+      }
     }
-    if (result.shouldPause) {
-      await riskManager.setPaused(true);
-      break;
+
+    if (config.exit.enabled && !riskManager.isPaused()) {
+      const exitResult = await checkExits(
+        riskManager,
+        priceHistoryMap,
+        trades,
+        spotDataMap,
+        riskOverridesByMarket,
+        peakRoiByTicker,
+      );
+      allAlerts.push(...exitResult.alerts);
     }
+
+    const settlementResult = await checkSettlements(riskManager, trades);
+
+    allAlerts.push(...settlementResult.alerts);
+
+    await maybePauseForLossStreak(state, riskManager, trades);
   }
-
-  if (config.exit.enabled && !riskManager.isPaused()) {
-    const exitResult = await checkExits(
-      riskManager,
-      priceHistoryMap,
-      trades,
-      spotDataMap,
-      riskOverridesByMarket,
-      peakRoiByTicker,
-    );
-    allAlerts.push(...exitResult.alerts);
-  }
-
-  const settlementResult = await checkSettlements(riskManager, trades);
-
-  allAlerts.push(...settlementResult.alerts);
-
-  await maybePauseForLossStreak(state, riskManager, trades);
 
   state.scanCount = (state.scanCount ?? 0) + 1;
   state.lastScanAt = new Date().toISOString();
@@ -975,7 +995,7 @@ export async function runTradingCycle(): Promise<void> {
     await addAlerts(allAlerts);
   }
 
-  log.info("Trading cycle complete", {
+  log.info(dryRun ? "Trading cycle complete (dry run)" : "Trading cycle complete", {
     scanCount: state.scanCount,
     candidates: candidates.length,
     signals: signals.length,

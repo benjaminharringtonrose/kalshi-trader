@@ -45,6 +45,20 @@ export default function StatusBar() {
     sendCommand({ command: isPaused ? "resume" : "pause" });
   };
 
+  const handleDryRun = () => {
+    const msg =
+      "Run one full trading cycle without placing trades (no entries, exits, or settlements)?";
+    const run = () => sendCommand({ command: "dry_run_cycle" });
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined" && window.confirm(msg)) run();
+      return;
+    }
+    RNAlert.alert("Dry run", msg, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Run", onPress: run },
+    ]);
+  };
+
   const handleReset = () => {
     const runReset = () => sendCommand({ command: "reset_paper" });
     const msg = "Reset all paper trades, positions, and balance?";
@@ -78,7 +92,10 @@ export default function StatusBar() {
         <View style={styles.statusRow}>
           <View style={[styles.dot, { backgroundColor: stateColor }]} />
           <Text style={[styles.stateText, { color: stateColor }]}>{botState}</Text>
-          <Pressable onPress={handleTogglePaper} disabled={toggling}>
+          <Pressable
+            onPress={handleTogglePaper}
+            disabled={toggling}
+          >
             {isPaper ? (
               <View style={styles.paperBadge}>
                 <Text style={styles.paperText}>
@@ -95,7 +112,11 @@ export default function StatusBar() {
           </Pressable>
         </View>
         <View style={styles.actions}>
-          <Pressable style={styles.btn} onPress={handlePauseResume}>
+          <Pressable
+            style={styles.btn}
+            onPress={handlePauseResume}
+            disabled={toggling}
+          >
             <Text style={styles.btnText}>
               {isPaused
                 ? pausedDuringRestrictedEntryHours
@@ -104,8 +125,19 @@ export default function StatusBar() {
                 : "PAUSE"}
             </Text>
           </Pressable>
+          <Pressable
+            style={[styles.btn, styles.dryRunBtn]}
+            onPress={handleDryRun}
+            disabled={toggling}
+          >
+            <Text style={styles.btnText}>DRY RUN</Text>
+          </Pressable>
           {isPaper && (
-            <Pressable style={[styles.btn, styles.resetBtn]} onPress={handleReset}>
+            <Pressable
+              style={[styles.btn, styles.resetBtn]}
+              onPress={handleReset}
+              disabled={toggling}
+            >
               <Text style={styles.btnText}>RESET</Text>
             </Pressable>
           )}
@@ -187,6 +219,9 @@ const styles = StyleSheet.create({
   },
   resetBtn: {
     backgroundColor: "#7f1d1d",
+  },
+  dryRunBtn: {
+    backgroundColor: "#1e3a8a",
   },
   btnText: {
     color: "#d1d5db",

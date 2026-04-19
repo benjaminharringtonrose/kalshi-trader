@@ -90,7 +90,8 @@ export const prunePriceHistoryDaily = onSchedule(
 
 export const commandHandler = onCall(
   {
-    memory: "256MiB",
+    memory: "512MiB",
+    timeoutSeconds: 120,
     region: "us-central1",
     cors: true,
     /** Required for web/Expo: Cloud Run must allow unauthenticated invoke; SDK sends no user IAM token. */
@@ -258,6 +259,14 @@ export const commandHandler = onCall(
           success: true,
           message: `Kalshi app sync: imported ${result.imported}, skipped tracked ${result.skippedAlreadyTracked}, skipped duplicate ${result.skippedLikelyDuplicate}, skipped non-buy ${result.skippedNoBuyFills}, errors ${result.errors}`,
           ...result,
+        };
+      }
+
+      case "dry_run_cycle": {
+        await runTradingCycle({ dryRun: true });
+        return {
+          success: true,
+          message: "Dry run complete (no trades)",
         };
       }
 

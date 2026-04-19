@@ -11,7 +11,8 @@ interface CommandPayload {
     | "toggle_paper"
     | "update_config"
     | "reconcile_pnl"
-    | "sync_kalshi_app_trades";
+    | "sync_kalshi_app_trades"
+    | "dry_run_cycle";
   strategyId?: string;
   marketScope?:
     | "global"
