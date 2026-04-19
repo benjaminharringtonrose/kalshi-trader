@@ -10,15 +10,17 @@ import {
 import { useSelector, useDispatch } from "react-redux";
 import { LineChart } from "react-native-gifted-charts";
 import type { RootState } from "../store/store";
-import type { TradeRecord } from "../lib/types";
 import { fetchAllTradesOnce } from "../lib/fetchAllTrades";
 import { setFullHistoryTrades } from "../store/tradesSlice";
-
-interface DataPoint {
-  time: string;
-  epochMs: number;
-  cumulativePnl: number;
-}
+import {
+  buildTodayPnlSeries,
+  buildAllTimePnlSeries,
+  filterDataForWindow,
+  sumAllTimeSettledPnl,
+  niceStep,
+  formatEpochLocal,
+  formatEpochPointerLabel,
+} from "./utils/pnlChart";
 
 type TimeRange = "1h" | "3h" | "6h" | "12h" | "all";
 
@@ -29,147 +31,6 @@ const TIME_RANGES: { key: TimeRange; label: string; ms: number | null }[] = [
   { key: "12h", label: "12H", ms: 12 * 3_600_000 },
   { key: "all", label: "ALL", ms: null },
 ];
-
-function utcDatePrefix(iso: string): string {
-  return iso.slice(0, 10);
-}
-
-function currentUtcDatePrefix(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-/** Cumulative settled P&L over one day (UTC), for intraday range buttons. */
-function buildTodayPnlSeries(
-  trades: TradeRecord[],
-  isPaper: boolean,
-): DataPoint[] {
-  const day = currentUtcDatePrefix();
-  const settled = trades
-    .filter(
-      (t) =>
-        t.status === "settled" &&
-        t.pnl !== null &&
-        t.settledAt &&
-        utcDatePrefix(t.settledAt) === day &&
-        (t.paperTrade === undefined || t.paperTrade === isPaper),
-    )
-    .sort(
-      (a, b) =>
-        new Date(a.settledAt!).getTime() - new Date(b.settledAt!).getTime(),
-    );
-
-  return cumulativeSeriesFromSettled(settled);
-}
-
-/** Cumulative settled P&L across all time, sorted by settlement (ALL range). */
-function buildAllTimePnlSeries(
-  trades: TradeRecord[],
-  isPaper: boolean,
-): DataPoint[] {
-  const settled = trades
-    .filter(
-      (t) =>
-        t.status === "settled" &&
-        t.pnl !== null &&
-        t.settledAt &&
-        (t.paperTrade === undefined || t.paperTrade === isPaper),
-    )
-    .sort(
-      (a, b) =>
-        new Date(a.settledAt!).getTime() - new Date(b.settledAt!).getTime(),
-    );
-
-  return cumulativeSeriesFromSettled(settled);
-}
-
-function cumulativeSeriesFromSettled(
-  settled: NonNullable<TradeRecord>[],
-): DataPoint[] {
-  if (settled.length === 0) return [];
-
-  const firstIso = settled[0]!.settledAt!;
-  const firstEpoch = new Date(firstIso).getTime();
-  const firstHms =
-    firstIso.length >= 19
-      ? firstIso.slice(11, 19)
-      : new Date(firstIso).toISOString().slice(11, 19);
-
-  const points: DataPoint[] = [
-    { time: `${firstHms}Z`, epochMs: firstEpoch - 1000, cumulativePnl: 0 },
-  ];
-  let cumulative = 0;
-  for (const t of settled) {
-    cumulative += t.pnl!;
-    const iso = t.settledAt!;
-    const epoch = new Date(iso).getTime();
-    const utcHms =
-      iso.length >= 19
-        ? iso.slice(11, 19)
-        : new Date(iso).toISOString().slice(11, 19);
-    points.push({
-      time: `${utcHms}Z`,
-      epochMs: epoch,
-      cumulativePnl: Math.round(cumulative * 100) / 100,
-    });
-  }
-  return points;
-}
-
-function filterDataForWindow(
-  fullData: DataPoint[],
-  windowStartMs: number,
-  windowEndMs: number,
-): DataPoint[] {
-  if (fullData.length === 0) return [];
-
-  const inWindow = fullData.filter(
-    (d) => d.epochMs >= windowStartMs && d.epochMs <= windowEndMs,
-  );
-
-  const beforeWindow = fullData.filter((d) => d.epochMs < windowStartMs);
-  if (beforeWindow.length > 0) {
-    const lastBefore = beforeWindow[beforeWindow.length - 1]!;
-    inWindow.unshift({
-      time: new Date(windowStartMs).toISOString().slice(11, 19) + "Z",
-      epochMs: windowStartMs,
-      cumulativePnl: lastBefore.cumulativePnl,
-    });
-  }
-
-  return inWindow;
-}
-
-function sumAllTimeSettledPnl(trades: TradeRecord[], isPaper: boolean): number {
-  let s = 0;
-  for (const t of trades) {
-    if (
-      t.status === "settled" &&
-      t.pnl !== null &&
-      (t.paperTrade === undefined || t.paperTrade === isPaper)
-    )
-      s += t.pnl;
-  }
-  return Math.round(s * 100) / 100;
-}
-
-function niceStep(range: number, targetTicks: number): number {
-  if (range <= 0) return 1;
-  const rough = range / targetTicks;
-  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
-  const residual = rough / mag;
-  let nice: number;
-  if (residual <= 1.5) nice = 1;
-  else if (residual <= 3) nice = 2;
-  else if (residual <= 7) nice = 5;
-  else nice = 10;
-  return nice * mag;
-}
-
-function formatEpochLocal(epochMs: number): string {
-  const d = new Date(epochMs);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-}
 
 const POSITIVE_COLOR = "#10b981";
 const NEGATIVE_COLOR = "#ef4444";
@@ -465,7 +326,7 @@ export default function PnlChart() {
                 {visibleData[pointerIdx]!.cumulativePnl.toFixed(2)}
               </Text>
               <Text style={styles.pointerTime}>
-                {formatEpochLocal(visibleData[pointerIdx]!.epochMs)}
+                {formatEpochPointerLabel(visibleData[pointerIdx]!.epochMs)}
               </Text>
             </View>
           )}

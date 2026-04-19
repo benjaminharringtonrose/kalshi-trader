@@ -27,6 +27,15 @@ import {
   normalizeCryptoPrefixes,
   cryptoPrefixesEqual,
 } from "../lib/scanMarkets";
+import {
+  MAX_LOSS_STREAK_AUTO_RESUME_HOURS,
+  clampLossStreakAutoResumeHours,
+  normalizeEntryHoursEt,
+  entryHoursEqual,
+  formatEtHourLabel,
+  clamp,
+  snapToStep,
+} from "./utils/controlsDashboard";
 
 interface ControlDef {
   key:
@@ -85,15 +94,6 @@ interface ControlDef {
   prefix: string;
   suffix?: string;
   decimals?: number;
-}
-
-const MAX_LOSS_STREAK_AUTO_RESUME_HOURS = 12;
-
-function clampLossStreakAutoResumeHours(n: number | undefined): number {
-  return Math.min(
-    MAX_LOSS_STREAK_AUTO_RESUME_HOURS,
-    Math.max(0, n ?? 0),
-  );
 }
 
 const RISK_CONTROLS: ControlDef[] = [
@@ -382,30 +382,6 @@ const RISK_CONTROL_MAP = new Map(RISK_CONTROLS.map((def) => [def.key, def]));
 
 const ET_HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => h);
 
-function normalizeEntryHoursEt(hours: number[] | undefined): number[] {
-  if (!hours) return [];
-  return [...new Set(hours)]
-    .filter((h) => Number.isInteger(h) && h >= 0 && h <= 23)
-    .sort((a, b) => a - b);
-}
-
-function entryHoursEqual(
-  a: number[] | undefined,
-  b: number[] | undefined,
-): boolean {
-  const na = normalizeEntryHoursEt(a);
-  const nb = normalizeEntryHoursEt(b);
-  if (na.length !== nb.length) return false;
-  return na.every((v, i) => v === nb[i]);
-}
-
-function formatEtHourLabel(hour24: number): string {
-  const h = ((hour24 % 24) + 24) % 24;
-  const ampm = h < 12 ? "AM" : "PM";
-  const hour12 = h % 12 === 0 ? 12 : h % 12;
-  return `ET ${hour12} ${ampm}`;
-}
-
 const CASH_LIMIT_KEYS = [
   "maxPositionSize",
   "dailyLossLimit",
@@ -630,14 +606,6 @@ const EARLY_CL_CONTROLS: ControlDef[] = [
     suffix: " min",
   },
 ];
-
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.min(hi, Math.max(lo, v));
-}
-
-function snapToStep(v: number, step: number, min: number): number {
-  return Math.round((v - min) / step) * step + min;
-}
 
 function CustomSlider({
   value,

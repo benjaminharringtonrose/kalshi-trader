@@ -13,69 +13,12 @@ import type { RootState } from "../store/store";
 import type { TradeRecord } from "../lib/types";
 import { useSendCommandMutation } from "../store/commandsApi";
 import { RECENT_TRADES_LISTENER_LIMIT } from "../store/tradesSlice";
-
-function isOpenTrade(t: TradeRecord): boolean {
-  return t.status === "open" || t.status === "partial";
-}
-
-function formatShortTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
-function formatClose(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString([], {
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-/** Flex proportions for each column (applied on a row with explicit total width). */
-const col = {
-  opened: 3,
-  ticker: 2.5,
-  title: 7,
-  close: 5,
-  yes: 4.5,
-  no: 4.5,
-  edge: 3.5,
-  cost: 3.5,
-  fees: 3,
-  pnl: 3.5,
-  status: 3.5,
-} as const;
-
-/** Minimum pixel widths so numeric/time columns stay readable; title can shrink. */
-const colMin = {
-  opened: 52,
-  ticker: 38,
-  title: 100,
-  close: 82,
-  yes: 62,
-  no: 62,
-  edge: 46,
-  cost: 54,
-  fees: 44,
-  pnl: 56,
-  status: 58,
-} as const;
-
-type ColKey = keyof typeof col;
-
-function colLayout(key: ColKey) {
-  return {
-    flex: col[key],
-    minWidth: colMin[key],
-    flexShrink: key === "title" ? 1 : 0,
-  };
-}
+import {
+  isOpenTrade,
+  formatShortTime,
+  formatClose,
+  tradeBlotterColLayout,
+} from "./utils/tradeBlotter";
 
 function StatusBadge({ status }: { status: string }) {
   const color =
@@ -96,29 +39,29 @@ function StatusBadge({ status }: { status: string }) {
 function ColumnHeaders() {
   return (
     <View style={[styles.tradeRow, styles.headerRow]}>
-      <Text style={[styles.headerLabel, colLayout("opened")]}>Open</Text>
-      <Text style={[styles.headerLabel, colLayout("ticker")]}>Ticker</Text>
-      <Text style={[styles.headerLabel, colLayout("title")]}>Market</Text>
-      <Text style={[styles.headerLabel, colLayout("close")]}>Closes</Text>
-      <Text style={[styles.headerLabel, colLayout("yes"), styles.cellRight]}>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("opened")]}>Open</Text>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("ticker")]}>Ticker</Text>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("title")]}>Market</Text>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("close")]}>Closes</Text>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("yes"), styles.cellRight]}>
         YES
       </Text>
-      <Text style={[styles.headerLabel, colLayout("no"), styles.cellRight]}>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("no"), styles.cellRight]}>
         NO
       </Text>
-      <Text style={[styles.headerLabel, colLayout("edge"), styles.cellRight]}>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("edge"), styles.cellRight]}>
         Edge
       </Text>
-      <Text style={[styles.headerLabel, colLayout("cost"), styles.cellRight]}>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("cost"), styles.cellRight]}>
         Cost
       </Text>
-      <Text style={[styles.headerLabel, colLayout("fees"), styles.cellRight]}>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("fees"), styles.cellRight]}>
         Fee
       </Text>
-      <Text style={[styles.headerLabel, colLayout("pnl"), styles.cellRight]}>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("pnl"), styles.cellRight]}>
         P&L
       </Text>
-      <View style={[colLayout("status"), styles.statusCol]}>
+      <View style={[tradeBlotterColLayout("status"), styles.statusCol]}>
         <Text style={styles.headerLabel}>Status</Text>
       </View>
     </View>
@@ -137,48 +80,48 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
 
   return (
     <View style={styles.tradeRow}>
-      <Text style={[styles.cellMuted, colLayout("opened")]}>
+      <Text style={[styles.cellMuted, tradeBlotterColLayout("opened")]}>
         {formatShortTime(trade.createdAt)}
       </Text>
-      <Text style={[styles.tradeTicker, colLayout("ticker")]} numberOfLines={2}>
+      <Text style={[styles.tradeTicker, tradeBlotterColLayout("ticker")]} numberOfLines={2}>
         {trade.ticker.replace(/^KX/, "").replace(/\d.*$/, "")}
       </Text>
-      <Text style={[styles.cellTitle, colLayout("title")]} numberOfLines={2}>
+      <Text style={[styles.cellTitle, tradeBlotterColLayout("title")]} numberOfLines={2}>
         {(trade.title || "—")
           .replace(/\s*\/\s*[Tt]arget [Pp]rice:\s*TBD/g, "")
           .replace(/[Tt]arget [Pp]rice:\s*/g, "Above ")
           .replace(/(\$[\d,]+\.?\d*)$/, "$1?")}
       </Text>
-      <Text style={[styles.cellMuted, colLayout("close")]} numberOfLines={2}>
+      <Text style={[styles.cellMuted, tradeBlotterColLayout("close")]} numberOfLines={2}>
         {formatClose(trade.marketCloseAt)}
       </Text>
-      <Text style={[styles.cellNum, colLayout("yes")]} numberOfLines={1}>
+      <Text style={[styles.cellNum, tradeBlotterColLayout("yes")]} numberOfLines={1}>
         {yesLeg}
       </Text>
-      <Text style={[styles.cellNum, colLayout("no")]} numberOfLines={1}>
+      <Text style={[styles.cellNum, tradeBlotterColLayout("no")]} numberOfLines={1}>
         {noLeg}
       </Text>
       <Text
         style={[
           styles.cellEdge,
-          colLayout("edge"),
+          tradeBlotterColLayout("edge"),
           trade.edgePct < 0 ? { color: "#f87171" } : {},
         ]}
       >
         {trade.edgePct >= 0 ? "+" : ""}
         {trade.edgePct.toFixed(1)}%
       </Text>
-      <Text style={[styles.cellNum, colLayout("cost")]}>
+      <Text style={[styles.cellNum, tradeBlotterColLayout("cost")]}>
         ${trade.totalCost.toFixed(2)}
       </Text>
-      <Text style={[styles.cellNum, colLayout("fees")]}>
+      <Text style={[styles.cellNum, tradeBlotterColLayout("fees")]}>
         ${trade.totalFees.toFixed(2)}
       </Text>
       <Text
         style={[
           styles.cellNum,
           styles.tradePnl,
-          colLayout("pnl"),
+          tradeBlotterColLayout("pnl"),
           trade.pnl !== null
             ? { color: trade.pnl >= 0 ? "#10b981" : "#ef4444" }
             : {},
@@ -186,7 +129,7 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
       >
         {trade.pnl !== null ? `$${trade.pnl.toFixed(2)}` : "—"}
       </Text>
-      <View style={[colLayout("status"), styles.statusCol]}>
+      <View style={[tradeBlotterColLayout("status"), styles.statusCol]}>
         <StatusBadge status={trade.status} />
       </View>
     </View>

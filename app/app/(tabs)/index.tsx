@@ -1,5 +1,11 @@
 import React from "react";
-import { ScrollView, View, Text, StyleSheet, useWindowDimensions } from "react-native";
+import {
+  ScrollView,
+  View,
+  Text,
+  StyleSheet,
+  useWindowDimensions,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useCoinbaseTicker } from "../../hooks/useCoinbaseTicker";
@@ -66,11 +72,15 @@ export default function Dashboard() {
             <SignalFeed />
           </View>
           {isWide && <View style={styles.spacer} />}
-          <View style={[isWide ? styles.flex1 : undefined, !isWide && styles.gapTop]}>
+          <View
+            style={[
+              isWide ? styles.flex1 : undefined,
+              !isWide && styles.gapTop,
+            ]}
+          >
             <AlertFeed />
           </View>
         </View>
-
       </ScrollView>
     </SafeAreaView>
   );
