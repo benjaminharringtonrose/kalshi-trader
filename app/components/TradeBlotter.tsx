@@ -12,6 +12,7 @@ import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import type { TradeRecord } from "../lib/types";
 import { useSendCommandMutation } from "../store/commandsApi";
+import { RECENT_TRADES_LISTENER_LIMIT } from "../store/tradesSlice";
 
 function isOpenTrade(t: TradeRecord): boolean {
   return t.status === "open" || t.status === "partial";
@@ -193,7 +194,7 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
 }
 
 export default function TradeBlotter() {
-  const trades = useSelector((s: RootState) => s.trades.trades);
+  const trades = useSelector((s: RootState) => s.trades.recentTrades);
   const [sendCommand] = useSendCommandMutation();
   const [reconciling, setReconciling] = useState(false);
   const [syncingKalshi, setSyncingKalshi] = useState(false);
@@ -244,7 +245,12 @@ export default function TradeBlotter() {
   return (
     <View style={styles.container}>
       <View style={styles.titleRow}>
-        <Text style={styles.title}>TRADE BLOTTER</Text>
+        <View>
+          <Text style={styles.title}>TRADE BLOTTER</Text>
+          <Text style={styles.blotterHint}>
+            Last {RECENT_TRADES_LISTENER_LIMIT} trades (live, by created time)
+          </Text>
+        </View>
         <View style={styles.reconcileArea}>
           {reconcileMsg && (
             <Text style={styles.reconcileMsg}>{reconcileMsg}</Text>
@@ -333,7 +339,7 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
     marginBottom: 8,
   },
   title: {
@@ -341,6 +347,12 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     fontFamily: "monospace",
+  },
+  blotterHint: {
+    color: "#6b7280",
+    fontSize: 9,
+    fontFamily: "monospace",
+    marginTop: 2,
   },
   reconcileArea: {
     flexDirection: "row",

@@ -296,7 +296,11 @@ function renderCliPrint(model: CliPrintModel): React.ReactNode[] {
 }
 
 export default function TradeAnalysisScreen() {
-  const trades = useSelector((s: RootState) => s.trades.trades);
+  const recentTrades = useSelector((s: RootState) => s.trades.recentTrades);
+  const fullHistoryTrades = useSelector(
+    (s: RootState) => s.trades.fullHistoryTrades,
+  );
+  const trades = fullHistoryTrades ?? recentTrades;
   const tabBarHeight = useBottomTabBarHeight();
 
   const model = useMemo(

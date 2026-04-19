@@ -4,7 +4,11 @@ import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 
 export default function StrategyPanel() {
-  const trades = useSelector((s: RootState) => s.trades.trades);
+  const recentTrades = useSelector((s: RootState) => s.trades.recentTrades);
+  const fullHistoryTrades = useSelector(
+    (s: RootState) => s.trades.fullHistoryTrades,
+  );
+  const trades = fullHistoryTrades ?? recentTrades;
   const status = useSelector((s: RootState) => s.bot.status);
   const cfg = useSelector((s: RootState) => s.bot.config);
   const isPaper =

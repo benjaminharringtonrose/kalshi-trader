@@ -4,11 +4,15 @@ import {
   Text,
   StyleSheet,
   Pressable,
+  ActivityIndicator,
   type LayoutChangeEvent,
 } from "react-native";
-import { useSelector } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
 import { LineChart } from "react-native-gifted-charts";
 import type { RootState } from "../store/store";
+import type { TradeRecord } from "../lib/types";
+import { fetchAllTradesOnce } from "../lib/fetchAllTrades";
+import { setFullHistoryTrades } from "../store/tradesSlice";
 
 interface DataPoint {
   time: string;
@@ -36,7 +40,7 @@ function currentUtcDatePrefix(): string {
 
 /** Cumulative settled P&L over one day (UTC), for intraday range buttons. */
 function buildTodayPnlSeries(
-  trades: RootState["trades"]["trades"],
+  trades: TradeRecord[],
   isPaper: boolean,
 ): DataPoint[] {
   const day = currentUtcDatePrefix();
@@ -59,7 +63,7 @@ function buildTodayPnlSeries(
 
 /** Cumulative settled P&L across all time, sorted by settlement (ALL range). */
 function buildAllTimePnlSeries(
-  trades: RootState["trades"]["trades"],
+  trades: TradeRecord[],
   isPaper: boolean,
 ): DataPoint[] {
   const settled = trades
@@ -79,7 +83,7 @@ function buildAllTimePnlSeries(
 }
 
 function cumulativeSeriesFromSettled(
-  settled: NonNullable<RootState["trades"]["trades"][number]>[],
+  settled: NonNullable<TradeRecord>[],
 ): DataPoint[] {
   if (settled.length === 0) return [];
 
@@ -135,10 +139,7 @@ function filterDataForWindow(
   return inWindow;
 }
 
-function sumAllTimeSettledPnl(
-  trades: RootState["trades"]["trades"],
-  isPaper: boolean,
-): number {
+function sumAllTimeSettledPnl(trades: TradeRecord[], isPaper: boolean): number {
   let s = 0;
   for (const t of trades) {
     if (
@@ -178,7 +179,18 @@ const CHART_HEIGHT = 180;
 const Y_AXIS_WIDTH = 50;
 
 export default function PnlChart() {
-  const trades = useSelector((s: RootState) => s.trades.trades);
+  const dispatch = useDispatch();
+  const recentTrades = useSelector((s: RootState) => s.trades.recentTrades);
+  const fullHistoryTrades = useSelector(
+    (s: RootState) => s.trades.fullHistoryTrades,
+  );
+  const fullHistoryStale = useSelector(
+    (s: RootState) => s.trades.fullHistoryStale,
+  );
+  /** Chart + all-time totals: explicit full fetch when available; else last 200 from listener. */
+  const chartTrades = fullHistoryTrades ?? recentTrades;
+  const chartIsPartial = fullHistoryTrades === null;
+
   const status = useSelector((s: RootState) => s.bot.status);
   const cfg = useSelector((s: RootState) => s.bot.config);
   const isPaper =
@@ -186,18 +198,34 @@ export default function PnlChart() {
       ? status.paperTradeOverride
       : (cfg?.paperTrade ?? true);
   const todayData = useMemo(
-    () => buildTodayPnlSeries(trades, isPaper),
-    [trades, isPaper],
+    () => buildTodayPnlSeries(chartTrades, isPaper),
+    [chartTrades, isPaper],
   );
   const allTimeData = useMemo(
-    () => buildAllTimePnlSeries(trades, isPaper),
-    [trades, isPaper],
+    () => buildAllTimePnlSeries(chartTrades, isPaper),
+    [chartTrades, isPaper],
   );
   const allTimeTotal = useMemo(
-    () => sumAllTimeSettledPnl(trades, isPaper),
-    [trades, isPaper],
+    () => sumAllTimeSettledPnl(chartTrades, isPaper),
+    [chartTrades, isPaper],
   );
   const [selectedRange, setSelectedRange] = useState<TimeRange>("6h");
+  const [fullHistoryLoading, setFullHistoryLoading] = useState(false);
+  const [fullHistoryError, setFullHistoryError] = useState<string | null>(null);
+
+  const loadFullHistory = useCallback(async () => {
+    setFullHistoryLoading(true);
+    setFullHistoryError(null);
+    try {
+      const all = await fetchAllTradesOnce();
+      dispatch(setFullHistoryTrades(all));
+    } catch (e) {
+      setFullHistoryError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setFullHistoryLoading(false);
+    }
+  }, [dispatch]);
+
   const [containerWidth, setContainerWidth] = useState(0);
   const [pointerIdx, setPointerIdx] = useState(-1);
 
@@ -309,9 +337,35 @@ export default function PnlChart() {
         <Text style={styles.subtitle}>
           All-time settled: {allTimeTotal >= 0 ? "+" : ""}$
           {allTimeTotal.toFixed(2)}
+          {chartIsPartial ? " · last 200 trades (live)" : ""}
         </Text>
+        <View style={styles.historyActions}>
+          <Pressable
+            style={[
+              styles.loadHistoryBtn,
+              fullHistoryLoading && styles.loadHistoryBtnDisabled,
+            ]}
+            onPress={loadFullHistory}
+            disabled={fullHistoryLoading}
+          >
+            {fullHistoryLoading ? (
+              <ActivityIndicator color="#d1d5db" size="small" />
+            ) : (
+              <Text style={styles.loadHistoryBtnText}>
+                {chartIsPartial ? "Load full history" : "Refresh full history"}
+              </Text>
+            )}
+          </Pressable>
+        </View>
+        {fullHistoryError ? (
+          <Text style={styles.errorText}>{fullHistoryError}</Text>
+        ) : null}
         <View style={styles.emptyBox}>
-          <Text style={styles.placeholder}>No settled trades yet</Text>
+          <Text style={styles.placeholder}>
+            {chartIsPartial
+              ? "No settled trades in the live sample — load full history above if you have older settlements."
+              : "No settled trades yet"}
+          </Text>
         </View>
       </View>
     );
@@ -335,8 +389,36 @@ export default function PnlChart() {
       <Text style={styles.subtitle}>
         All-time settled: {allTimeTotal >= 0 ? "+" : ""}$
         {allTimeTotal.toFixed(2)}
-        {selectedRange === "all" ? " · full history" : ""}
+        {chartIsPartial
+          ? " · last 200 trades (live)"
+          : fullHistoryStale
+            ? " · full history (may be outdated)"
+            : selectedRange === "all"
+              ? " · full history"
+              : ""}
       </Text>
+
+      <View style={styles.historyActions}>
+        <Pressable
+          style={[
+            styles.loadHistoryBtn,
+            fullHistoryLoading && styles.loadHistoryBtnDisabled,
+          ]}
+          onPress={loadFullHistory}
+          disabled={fullHistoryLoading}
+        >
+          {fullHistoryLoading ? (
+            <ActivityIndicator color="#d1d5db" size="small" />
+          ) : (
+            <Text style={styles.loadHistoryBtnText}>
+              {chartIsPartial ? "Load full history" : "Refresh full history"}
+            </Text>
+          )}
+        </Pressable>
+      </View>
+      {fullHistoryError ? (
+        <Text style={styles.errorText}>{fullHistoryError}</Text>
+      ) : null}
 
       <View style={styles.rangeRow}>
         {TIME_RANGES.map((r) => (
@@ -485,7 +567,35 @@ const styles = StyleSheet.create({
     color: "#6b7280",
     fontSize: 10,
     fontFamily: "monospace",
+    marginBottom: 6,
+  },
+  historyActions: {
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: 8,
+    gap: 8,
+  },
+  loadHistoryBtn: {
+    alignSelf: "flex-start",
+    backgroundColor: "#1e3a8a",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 4,
+  },
+  loadHistoryBtnDisabled: {
+    opacity: 0.6,
+  },
+  loadHistoryBtnText: {
+    color: "#d1d5db",
+    fontSize: 11,
+    fontWeight: "600",
+    fontFamily: "monospace",
+  },
+  errorText: {
+    color: "#f87171",
+    fontSize: 10,
+    fontFamily: "monospace",
+    marginBottom: 6,
   },
   totalValue: {
     fontSize: 14,

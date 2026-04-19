@@ -85,7 +85,7 @@ export default function CryptoPrices() {
   const { tickers, connected } = useSelector(
     (s: RootState) => s.cryptoPrices,
   );
-  const trades = useSelector((s: RootState) => s.trades.trades);
+  const trades = useSelector((s: RootState) => s.trades.recentTrades);
   const positions = useSelector((s: RootState) => s.positions.positions);
   const { width } = useWindowDimensions();
   const columns = width >= 900 ? 3 : 2;

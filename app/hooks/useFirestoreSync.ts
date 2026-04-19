@@ -21,7 +21,10 @@ import type {
 } from "../lib/types";
 import { coerceRiskStatus } from "../lib/coerceRiskStatus";
 import { setStatus, setRisk, setConfig, setConnected } from "../store/botSlice";
-import { setTrades } from "../store/tradesSlice";
+import {
+  RECENT_TRADES_LISTENER_LIMIT,
+  setRecentTrades,
+} from "../store/tradesSlice";
 import { setPositions } from "../store/positionsSlice";
 import { setSignalsAndScanned } from "../store/signalsSlice";
 import { setAlerts } from "../store/alertsSlice";
@@ -75,11 +78,12 @@ export function useFirestoreSync() {
     const tradesQuery = query(
       collection(firestore, "trades"),
       orderBy("createdAt", "desc"),
+      limit(RECENT_TRADES_LISTENER_LIMIT),
     );
     unsubscribers.push(
       onSnapshot(tradesQuery, (snap) => {
         const trades = snap.docs.map((d) => d.data() as TradeRecord);
-        dispatch(setTrades(trades));
+        dispatch(setRecentTrades(trades));
       }),
     );
 
