@@ -1,0 +1,73 @@
+export type TradeSide = "yes" | "no" | "both";
+
+export interface Signal {
+  ticker: string;
+  title: string;
+  bestYesBidPrice: number;
+  bestNoBidPrice: number;
+  impliedYesAsk: number;
+  impliedNoAsk: number;
+  takerFeeYes: number;
+  takerFeeNo: number;
+  totalCostPerContract: number;
+  edgePct: number;
+  yesDepth: number;
+  noDepth: number;
+  volume: number;
+  detectedAt: string;
+  marketCloseAt?: string;
+  strategy?: string;
+  side?: TradeSide;
+  entryReason?: string;
+  suggestedPositionSize?: number;
+  isTopUp?: boolean;
+  /** Strength (0–1) used for `trend_spread` position sizing. */
+  sizingStrength?: number;
+  /** Combined YES+NO implied spread at signal time (`impliedYesAsk + impliedNoAsk - 1`). */
+  combinedSpreadAtEntry?: number;
+}
+
+export interface TradeRecord {
+  id: string;
+  ticker: string;
+  title: string;
+  strategy?: string;
+  entryReason?: string;
+  yesOrderId: string;
+  noOrderId: string;
+  yesPrice: number;
+  noPrice: number;
+  yesContracts: number;
+  noContracts: number;
+  totalCost: number;
+  totalFees: number;
+  edgePct: number;
+  status: "open" | "settled" | "failed" | "partial";
+  pnl: number | null;
+  settledAt: string | null;
+  marketCloseAt: string | null;
+  createdAt: string;
+  /** True when the trade was placed in paper mode. Missing on legacy trades. */
+  paperTrade?: boolean;
+  /** True when created from Kalshi portfolio fill import (not the bot executor). */
+  external?: boolean;
+}
+
+export interface OpenPosition {
+  ticker: string;
+  title: string;
+  yesOrderId: string;
+  noOrderId: string;
+  yesClientOrderId: string;
+  noClientOrderId: string;
+  yesPrice: number;
+  noPrice: number;
+  yesContracts: number;
+  noContracts: number;
+  totalCost: number;
+  openedAt: string;
+  /** `state.scanCount` at initial entry; used for top-up min-cycle gate. */
+  openedAtScanCount?: number;
+  topUpCount?: number;
+  lastEntryAt?: string;
+}

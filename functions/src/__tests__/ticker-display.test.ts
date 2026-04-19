@@ -3,7 +3,7 @@ import {
   formatTickerAssetAbbrev,
   formatTickerShort,
   formatTickerShortPadded,
-} from "../ticker-display";
+} from "../utils/ticker-display";
 
 describe("formatTickerShortPadded", () => {
   it("parses 15m crypto ticker to symbol and padded time", () => {

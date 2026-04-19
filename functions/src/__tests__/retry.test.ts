@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { retry, RetryPredicateRejectedError } from "../retry";
+import { retry, RetryPredicateRejectedError } from "../utils/retry";
 
 describe("retry", () => {
   it("returns first success when no shouldAccept", async () => {

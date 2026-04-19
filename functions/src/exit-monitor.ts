@@ -22,7 +22,7 @@ import {
   parseKalshiOrderDollars,
   priceDollarsToKalshiCents,
 } from "./kalshi-order-params";
-import { formatTickerAssetAbbrev } from "./ticker-display";
+import { formatTickerAssetAbbrev } from "./utils/ticker-display";
 
 const log = createLogger("exit-monitor");
 

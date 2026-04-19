@@ -12,7 +12,7 @@ import {
 } from "./scanner";
 import { isEntryHourBlockedNow } from "./entry-hours";
 import { computeTradesLowerBoundIso } from "./trading-cycle-trades";
-import { stableJson } from "./stable-json";
+import { stableJson } from "./utils/stable-json";
 import { buildScannedMarket } from "./scanned-market";
 import { executeTrade } from "./executor";
 import { checkExits } from "./exit-monitor";
@@ -26,6 +26,9 @@ import type {
   Signal,
   ScannedMarket,
   PriceSnapshot,
+  RunTradingCycleOptions,
+  SpotSnapshot,
+  PolymarketSnapshot,
 } from "./types";
 import {
   loadState,
@@ -47,24 +50,15 @@ import {
 } from "./firestore-persistence";
 import { CoinbaseService } from "./coinbase-service";
 import { PolymarketService } from "./polymarket-service";
-import type { SpotSnapshot, PolymarketSnapshot } from "./types";
 import { createLogger } from "./logger";
-import { sumSettledPnlForUtcDay } from "./pnl-utils";
-import { formatTickerShort } from "./ticker-display";
+import { sumSettledPnlForUtcDay } from "./utils/pnl";
+import { formatTickerShort } from "./utils/ticker-display";
 import { evaluateLossStreakPause } from "./loss-streak-pause";
 import { syncKalshiAppTradesFromApi } from "./kalshi-external-trade-sync";
 
-const log = createLogger("trading-engine");
+export type { RunTradingCycleOptions };
 
-export interface RunTradingCycleOptions {
-  /** Scan/evaluate and refresh dashboard signals; skip bot orders (entries/exits), settlements, and loss-streak pause. Kalshi app trade sync still runs when enabled. */
-  dryRun?: boolean;
-  /**
-   * When false, skip Kalshi app fills import for this cycle (scheduler uses this so sync runs
-   * at most once per scheduled invocation among multiple iterations). Omitted = run when config allows.
-   */
-  runKalshiAppTradeSync?: boolean;
-}
+const log = createLogger("trading-engine");
 
 /** Per warm instance: skip dashboard writes when payload unchanged. */
 let lastSavedRiskJson = "";
@@ -1052,12 +1046,15 @@ export async function runTradingCycle(
     await addAlerts(allAlerts);
   }
 
-  log.info(dryRun ? "Trading cycle complete (dry run)" : "Trading cycle complete", {
-    scanCount: state.scanCount,
-    candidates: candidates.length,
-    signals: signals.length,
-    alerts: allAlerts.length,
-  });
+  log.info(
+    dryRun ? "Trading cycle complete (dry run)" : "Trading cycle complete",
+    {
+      scanCount: state.scanCount,
+      candidates: candidates.length,
+      signals: signals.length,
+      alerts: allAlerts.length,
+    },
+  );
 }
 
 async function writeStatusDocs(
@@ -1098,8 +1095,7 @@ async function writeStatusDocs(
     lossStreakMinLosses: config.risk.lossStreakMinLosses,
     lossStreakWindowMinutes: config.risk.lossStreakWindowMinutes,
     lossStreakMaxLossAmount: config.risk.lossStreakMaxLossAmount,
-    lossStreakAutoResumeAfterHours:
-      config.risk.lossStreakAutoResumeAfterHours,
+    lossStreakAutoResumeAfterHours: config.risk.lossStreakAutoResumeAfterHours,
     paperTrade: config.paperTrade,
     minStrikeDistancePct: config.momentum.minStrikeDistancePct,
     autoStrikeDistance: config.momentum.autoStrikeDistance,

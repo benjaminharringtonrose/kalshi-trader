@@ -42,6 +42,8 @@ Key execution path per cycle:
 | `functions/src/index.ts`                 | Exports `tradingEngine`, `prunePriceHistoryDaily`, `commandHandler`.       |
 | `functions/src/trading-engine.ts`        | Main cycle orchestration, settlement reconciliation helper, status writes. |
 | `functions/src/config.ts`                | Env/default source of truth + runtime override application.                |
+| `functions/src/types/`                   | Shared domain types (`index.ts` barrel; split across `bot`, `state`, `trading`, …). |
+| `functions/src/utils/`                   | Small pure helpers (`stable-json`, `pnl`, `ticker-display`, `retry`, …).            |
 | `functions/src/firestore-persistence.ts` | All Firestore reads/writes/deletes/pruning helpers.                        |
 
 ---

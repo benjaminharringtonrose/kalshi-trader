@@ -1,0 +1,104 @@
+export type BotState = "running" | "paused" | "error";
+
+export interface StrategyInfo {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+}
+
+export interface RuntimeConfig {
+  scanIntervalMs: number;
+  minEdgePct: number;
+  minVolume: number;
+  minCloseHours: number;
+  shortTermOnly: boolean;
+  shortTermMaxCloseHours: number;
+  shortTermMinCloseMinutes: number;
+  coinFlipMaxMidDeviation: number;
+  minMinutesBeforeClose: number;
+  maxMinutesToClose: number;
+  /** Directional entry band + cheap-entry tuning (effective global values). */
+  minEntryImpliedAsk?: number;
+  maxEntryImpliedAsk?: number;
+  cheapEntryMaxImpliedAsk?: number;
+  cheapEntryMinEdgeMultiplier?: number;
+  cheapEntryMinTrendStrengthMultiplier?: number;
+  maxPositionSize: number;
+  maxOpenPositions: number;
+  dailyLossLimit: number;
+  totalCapitalLimit: number;
+  /** Rolling loss-streak auto-pause (global). */
+  lossStreakPauseEnabled?: boolean;
+  lossStreakMinLosses?: number;
+  lossStreakWindowMinutes?: number;
+  lossStreakMaxLossAmount?: number;
+  /**
+   * After a loss-streak auto-pause, resume the bot when this many hours have elapsed (0 = off).
+   * Global only.
+   */
+  lossStreakAutoResumeAfterHours?: number;
+  minMinutesAfterOpen: number;
+  paperTrade: boolean;
+  /** ET clock hours (0-23) where new entries are disabled. */
+  disabledEntryHoursEt?: number[];
+  entryHoursStrictModeEnabled?: boolean;
+  entryHoursStrictMinStrikeDistancePct?: number;
+  minStrikeDistancePct: number;
+  /** When true, effective min strike distance scales with Coinbase ATR% (see momentum config). */
+  autoStrikeDistance?: boolean;
+  autoStrikeDistanceAtrMultiple?: number;
+  positionSizingMode?: "edge" | "trend_spread";
+  positionSizingTrendWeight?: number;
+  positionSizingSpreadRef?: number;
+  maxSpread: number;
+  /** 0 = use combined spread only; > 0 = gate on chosen leg (ask − bid). */
+  maxDirectionalSpread?: number;
+  minDisplacement: number;
+  /** Minimum up/down strength (0–1) from implied YES trend to allow entry. */
+  minTrendStrength?: number;
+  topUpEnabled: boolean;
+  topUpMinSpotVsStrikePct: number;
+  topUpCooldownSec: number;
+  topUpMinCyclesSinceOpen: number;
+  topUpMinMinutesSinceFirstOpen: number;
+  topUpMaxCount: number;
+  topUpEdgeMultiplier: number;
+  topUpTrendMultiplier: number;
+  topUpMaxMinutesToClose: number;
+  earlyTakeProfitEnabled: boolean;
+  earlyTakeProfitPrice: number;
+  earlyTakeProfitMinMinutesLeft: number;
+  earlyTakeProfitMaxSpotDistancePct: number;
+  earlyCutLossEnabled: boolean;
+  earlyCutLossPrice: number;
+  earlyCutLossMinMinutesLeft: number;
+  exitMonitorEnabled: boolean;
+  stopLossPct: number;
+  stopLossSpotProximityPct: number;
+  cryptoEventPrefixes?: string[];
+  /** Defer one cycle on very high edge early in market life (see momentum high-edge defer). */
+  highEdgeDeferEnabled?: boolean;
+  /** Min model edge (%) to qualify for deferral; 0 disables the edge gate. */
+  highEdgeDeferMinEdgePct?: number;
+  /** Only defer when minutes since open is strictly below this. */
+  highEdgeDeferMaxMarketAgeMinutes?: number;
+  /** Combined YES+NO spread threshold (“wide book”). */
+  highEdgeDeferMinSpread?: number;
+  /** Thin history if snapshots ≤ minSnapshots + this. */
+  highEdgeDeferThinHistoryExtraSnapshots?: number;
+  /** Market-specific dashboard overrides keyed by market prefix. */
+  perMarketOverrides?: Record<string, Partial<RuntimeConfig>>;
+}
+
+export interface BotStatus {
+  state: BotState;
+  uptime: number;
+  scanCount: number;
+  lastScanAt: string | null;
+  startedAt: string;
+  paperMode: boolean;
+  paperBalance: number | null;
+  strategies: StrategyInfo[];
+  runtimeConfig: RuntimeConfig;
+}

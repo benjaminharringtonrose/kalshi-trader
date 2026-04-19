@@ -9,7 +9,12 @@ import type {
   ScannedMarket,
   PriceSnapshot,
   RuntimeConfig,
+  RiskOverrides,
+  MarketScope,
+  RiskOverridesByMarket,
 } from "./types";
+
+export type { RiskOverrides, MarketScope, RiskOverridesByMarket };
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -78,87 +83,6 @@ export async function mergeBotConfig(
 }
 
 // ── Config Overrides ──
-
-export interface RiskOverrides {
-  maxPositionSize?: number;
-  maxOpenPositions?: number;
-  dailyLossLimit?: number;
-  totalCapitalLimit?: number;
-  /** Pause when this many losing settled trades occur within the window (global). */
-  lossStreakPauseEnabled?: boolean;
-  lossStreakMinLosses?: number;
-  lossStreakWindowMinutes?: number;
-  lossStreakMaxLossAmount?: number;
-  /** Hours until auto-resume after loss-streak pause (0 = off). Global only. */
-  lossStreakAutoResumeAfterHours?: number;
-  minCloseHours?: number;
-  shortTermMaxCloseHours?: number;
-  shortTermMinCloseMinutes?: number;
-  minMinutesAfterOpen?: number;
-  minMinutesBeforeClose?: number;
-  maxMinutesToClose?: number;
-  disabledEntryHoursEt?: number[];
-  entryHoursStrictModeEnabled?: boolean;
-  entryHoursStrictMinStrikeDistancePct?: number;
-  minStrikeDistancePct?: number;
-  /** When true, strike-distance gate uses max(minStrikeDistancePct, ATR mult × ATR%). */
-  autoStrikeDistance?: boolean;
-  autoStrikeDistanceAtrMultiple?: number;
-  maxSpread?: number;
-  /** When > 0, directional leg spread gate replaces combined `maxSpread` for entries. */
-  maxDirectionalSpread?: number;
-  minDisplacement?: number;
-  /** Minimum up/down strength (0–1) from implied YES trend to allow entry. */
-  minTrendStrength?: number;
-  topUpEnabled?: boolean;
-  topUpMinSpotVsStrikePct?: number;
-  /** UI: seconds; engine uses ms */
-  topUpCooldownSec?: number;
-  topUpMinCyclesSinceOpen?: number;
-  /** UI: minutes; engine uses ms */
-  topUpMinMinutesSinceFirstOpen?: number;
-  topUpMaxCount?: number;
-  topUpEdgeMultiplier?: number;
-  topUpTrendMultiplier?: number;
-  topUpMaxMinutesToClose?: number;
-  earlyTakeProfitEnabled?: boolean;
-  earlyTakeProfitPrice?: number;
-  earlyTakeProfitMinMinutesLeft?: number;
-  earlyTakeProfitMaxSpotDistancePct?: number;
-  earlyCutLossEnabled?: boolean;
-  earlyCutLossPrice?: number;
-  earlyCutLossMinMinutesLeft?: number;
-  exitMonitorEnabled?: boolean;
-  stopLossPct?: number;
-  stopLossSpotProximityPct?: number;
-  cryptoEventPrefixes?: string[];
-  highEdgeDeferEnabled?: boolean;
-  highEdgeDeferMinEdgePct?: number;
-  highEdgeDeferMaxMarketAgeMinutes?: number;
-  highEdgeDeferMinSpread?: number;
-  highEdgeDeferThinHistoryExtraSnapshots?: number;
-  positionSizingMode?: "edge" | "trend_spread";
-  positionSizingTrendWeight?: number;
-  positionSizingSpreadRef?: number;
-  /** Directional: chosen leg implied ask lower bound (`MOMENTUM_MIN_ENTRY_IMPLIED_ASK`). */
-  minEntryImpliedAsk?: number;
-  /** Directional: chosen leg implied ask upper bound (`MOMENTUM_MAX_ENTRY_IMPLIED_ASK`). */
-  maxEntryImpliedAsk?: number;
-  /** Cheap-entry band upper bound; 0 = off (`MOMENTUM_CHEAP_ENTRY_MAX_IMPLIED_ASK`). */
-  cheapEntryMaxImpliedAsk?: number;
-  cheapEntryMinEdgeMultiplier?: number;
-  cheapEntryMinTrendStrengthMultiplier?: number;
-}
-
-export type MarketScope =
-  | "KXBTC"
-  | "KXETH"
-  | "KXSOL"
-  | "KXXRP"
-  | "KXDOGE"
-  | "KXBNB"
-  | "KXHYPE";
-export type RiskOverridesByMarket = Partial<Record<MarketScope, RiskOverrides>>;
 
 export async function loadConfigOverrides(): Promise<RiskOverrides> {
   const snap = await botConfigOverridesRef().get();

@@ -5,9 +5,9 @@ import type { RiskManager } from "./risk";
 import type { Signal, TradeRecord, OpenPosition, Alert, TradeSide } from "./types";
 import { savePosition, saveTrade } from "./firestore-persistence";
 import { createLogger } from "./logger";
-import { retry, RetryPredicateRejectedError } from "./retry";
+import { retry, RetryPredicateRejectedError } from "./utils/retry";
 import { apiErrorLogFields, formatApiError } from "./kalshi-api-error";
-import { formatTickerShort, formatTickerShortPadded } from "./ticker-display";
+import { formatTickerShort, formatTickerShortPadded } from "./utils/ticker-display";
 import {
   kalshiSidePriceCentsError,
   parseKalshiOrderDollars,

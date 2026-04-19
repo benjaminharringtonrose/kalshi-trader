@@ -1,7 +1,12 @@
 import { config } from "./config";
 import { saveState } from "./firestore-persistence";
-import { sumSettledPnlForUtcDay } from "./pnl-utils";
-import type { PersistedState, RiskStatus, OpenPosition, TradeRecord } from "./types";
+import { sumSettledPnlForUtcDay } from "./utils/pnl";
+import type {
+  PersistedState,
+  RiskStatus,
+  OpenPosition,
+  TradeRecord,
+} from "./types";
 import { createLogger } from "./logger";
 
 const log = createLogger("risk");
@@ -21,7 +26,9 @@ export class RiskManager {
     this.openPositions = positions;
     if (config.paperTrade && this.state.paperBalance === null) {
       this.state.paperBalance = config.paperInitialBalance;
-      log.info("Paper balance initialized", { balance: this.state.paperBalance });
+      log.info("Paper balance initialized", {
+        balance: this.state.paperBalance,
+      });
     }
     this.maybeResetDailyLoss();
   }

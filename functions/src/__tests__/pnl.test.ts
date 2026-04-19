@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sumSettledPnlForUtcDay, utcDayPrefix } from "../pnl-utils";
+import { sumSettledPnlForUtcDay, utcDayPrefix } from "../utils/pnl";
 import type { TradeRecord } from "../types";
 
 function trade(partial: Partial<TradeRecord> & Pick<TradeRecord, "id">): TradeRecord {

@@ -1,4 +1,4 @@
-import type { TradeRecord } from "./types";
+import type { TradeRecord } from "../types";
 
 /** YYYY-MM-DD in UTC for `iso` (default: now). */
 export function utcDayPrefix(iso = new Date().toISOString()): string {

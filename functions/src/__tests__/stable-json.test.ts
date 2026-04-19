@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stableJson } from "../stable-json";
+import { stableJson } from "../utils/stable-json";
 
 describe("stableJson", () => {
   it("is independent of object key insertion order", () => {
