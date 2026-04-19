@@ -12,6 +12,9 @@ const log = createLogger("kalshi-external-sync");
 const PAGE_LIMIT = 100;
 const STRATEGY = "kalshi-app";
 
+/** Lookback for one-shot `sync_kalshi_app_trades` (HTTPS / app button). Engine sync uses env default. */
+export const KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS = 2;
+
 function toNum(value: string | number | undefined | null): number {
   if (typeof value === "number") return value;
   if (typeof value === "string") {
@@ -242,6 +245,8 @@ export interface SyncKalshiAppTradesResult {
 export type SyncKalshiAppTradesOptions = {
   /** When true (e.g. HTTPS `sync_kalshi_app_trades`), run even if `SYNC_KALSHI_APP_TRADES` is false. */
   ignoreConfig?: boolean;
+  /** Overrides `SYNC_KALSHI_APP_TRADES_LOOKBACK_HOURS` for this run (minimum 1 hour). */
+  lookbackHours?: number;
 };
 
 /**
@@ -270,7 +275,11 @@ export async function syncKalshiAppTradesFromApi(
   const trades = await loadTrades();
   const known = collectKnownOrderIds(trades);
 
-  const minTs = minTsFromLookbackHours(config.syncKalshiAppTradesLookbackHours);
+  const lookbackHours = Math.max(
+    1,
+    options?.lookbackHours ?? config.syncKalshiAppTradesLookbackHours,
+  );
+  const minTs = minTsFromLookbackHours(lookbackHours);
   let fills: Fill[];
   try {
     fills = await fetchFillsSince(minTs, optionalSubaccount());

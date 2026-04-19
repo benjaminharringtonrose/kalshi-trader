@@ -1,7 +1,10 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { runTradingCycle, reconcileSettlementPnl } from "./trading-engine";
-import { syncKalshiAppTradesFromApi } from "./kalshi-external-trade-sync";
+import {
+  KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS,
+  syncKalshiAppTradesFromApi,
+} from "./kalshi-external-trade-sync";
 import {
   loadState,
   saveState,
@@ -247,7 +250,10 @@ export const commandHandler = onCall(
       }
 
       case "sync_kalshi_app_trades": {
-        const result = await syncKalshiAppTradesFromApi({ ignoreConfig: true });
+        const result = await syncKalshiAppTradesFromApi({
+          ignoreConfig: true,
+          lookbackHours: KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS,
+        });
         return {
           success: true,
           message: `Kalshi app sync: imported ${result.imported}, skipped tracked ${result.skippedAlreadyTracked}, skipped duplicate ${result.skippedLikelyDuplicate}, skipped non-buy ${result.skippedNoBuyFills}, errors ${result.errors}`,
