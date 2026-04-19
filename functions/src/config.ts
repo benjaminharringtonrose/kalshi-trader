@@ -473,9 +473,9 @@ function buildConfig(): Config {
         0.01,
         optionalNum("LOSS_STREAK_MAX_LOSS_AMOUNT", 50),
       ),
-      lossStreakAutoResumeAfterHours: Math.max(
-        0,
-        optionalNum("LOSS_STREAK_AUTO_RESUME_AFTER_HOURS", 0),
+      lossStreakAutoResumeAfterHours: Math.min(
+        12,
+        Math.max(0, optionalNum("LOSS_STREAK_AUTO_RESUME_AFTER_HOURS", 0)),
       ),
     },
 
@@ -737,9 +737,9 @@ export function applyRiskOverrides(overrides: {
       overrides.lossStreakMaxLossAmount,
     );
   if (overrides.lossStreakAutoResumeAfterHours !== undefined)
-    _config.risk.lossStreakAutoResumeAfterHours = Math.max(
-      0,
-      overrides.lossStreakAutoResumeAfterHours,
+    _config.risk.lossStreakAutoResumeAfterHours = Math.min(
+      12,
+      Math.max(0, overrides.lossStreakAutoResumeAfterHours),
     );
   if (overrides.minCloseHours !== undefined)
     _config.signal.minCloseHours = overrides.minCloseHours;

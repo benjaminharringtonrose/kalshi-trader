@@ -87,6 +87,15 @@ interface ControlDef {
   decimals?: number;
 }
 
+const MAX_LOSS_STREAK_AUTO_RESUME_HOURS = 12;
+
+function clampLossStreakAutoResumeHours(n: number | undefined): number {
+  return Math.min(
+    MAX_LOSS_STREAK_AUTO_RESUME_HOURS,
+    Math.max(0, n ?? 0),
+  );
+}
+
 const RISK_CONTROLS: ControlDef[] = [
   {
     key: "maxPositionSize",
@@ -153,7 +162,7 @@ const RISK_CONTROLS: ControlDef[] = [
     sublabel:
       "If paused by loss-streak only, resume after this many hours (0 = off). Respects entry-hour rules.",
     min: 0,
-    max: 168,
+    max: MAX_LOSS_STREAK_AUTO_RESUME_HOURS,
     step: 1,
     prefix: "",
     suffix: " h",
@@ -370,6 +379,7 @@ const RISK_CONTROLS: ControlDef[] = [
 ];
 
 const RISK_CONTROL_MAP = new Map(RISK_CONTROLS.map((def) => [def.key, def]));
+
 const ET_HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => h);
 
 function normalizeEntryHoursEt(hours: number[] | undefined): number[] {
@@ -1090,8 +1100,9 @@ export default function ControlsDashboard() {
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
         lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
-        lossStreakAutoResumeAfterHours:
-          scopedCfg.lossStreakAutoResumeAfterHours ?? 0,
+        lossStreakAutoResumeAfterHours: clampLossStreakAutoResumeHours(
+          scopedCfg.lossStreakAutoResumeAfterHours,
+        ),
         minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
         maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
         cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
@@ -1171,8 +1182,9 @@ export default function ControlsDashboard() {
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
         lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
-        lossStreakAutoResumeAfterHours:
-          scopedCfg.lossStreakAutoResumeAfterHours ?? 0,
+        lossStreakAutoResumeAfterHours: clampLossStreakAutoResumeHours(
+          scopedCfg.lossStreakAutoResumeAfterHours,
+        ),
         minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
         maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
         cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
@@ -1426,8 +1438,9 @@ export default function ControlsDashboard() {
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
         lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
-        lossStreakAutoResumeAfterHours:
-          scopedCfg.lossStreakAutoResumeAfterHours ?? 0,
+        lossStreakAutoResumeAfterHours: clampLossStreakAutoResumeHours(
+          scopedCfg.lossStreakAutoResumeAfterHours,
+        ),
         minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
         maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
         cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
