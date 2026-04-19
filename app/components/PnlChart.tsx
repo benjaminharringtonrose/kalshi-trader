@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  ActivityIndicator,
   type LayoutChangeEvent,
   Platform,
 } from "react-native";
@@ -21,6 +20,7 @@ import {
   formatEpochLocal,
   formatEpochPointerLabel,
 } from "./utils/pnlChart";
+import ActionButton from "./ActionButton";
 
 type TimeRange = "1h" | "3h" | "6h" | "12h" | "all";
 
@@ -183,22 +183,13 @@ export default function PnlChart() {
           {chartIsPartial ? " · last 200 trades (live)" : ""}
         </Text>
         <View style={styles.historyActions}>
-          <Pressable
-            style={[
-              styles.loadHistoryBtn,
-              fullHistoryLoading && styles.loadHistoryBtnDisabled,
-            ]}
+          <ActionButton
+            label={
+              chartIsPartial ? "Load full history" : "Refresh full history"
+            }
             onPress={loadFullHistory}
-            disabled={fullHistoryLoading}
-          >
-            {fullHistoryLoading ? (
-              <ActivityIndicator color="#d1d5db" size="small" />
-            ) : (
-              <Text style={styles.loadHistoryBtnText}>
-                {chartIsPartial ? "Load full history" : "Refresh full history"}
-              </Text>
-            )}
-          </Pressable>
+            loading={fullHistoryLoading}
+          />
         </View>
         {fullHistoryError ? (
           <Text style={styles.errorText}>{fullHistoryError}</Text>
@@ -242,22 +233,11 @@ export default function PnlChart() {
       </Text>
 
       <View style={styles.historyActions}>
-        <Pressable
-          style={[
-            styles.loadHistoryBtn,
-            fullHistoryLoading && styles.loadHistoryBtnDisabled,
-          ]}
+        <ActionButton
+          label={chartIsPartial ? "Load full history" : "Refresh full history"}
           onPress={loadFullHistory}
-          disabled={fullHistoryLoading}
-        >
-          {fullHistoryLoading ? (
-            <ActivityIndicator color="#d1d5db" size="small" />
-          ) : (
-            <Text style={styles.loadHistoryBtnText}>
-              {chartIsPartial ? "Load full history" : "Refresh full history"}
-            </Text>
-          )}
-        </Pressable>
+          loading={fullHistoryLoading}
+        />
       </View>
       {fullHistoryError ? (
         <Text style={styles.errorText}>{fullHistoryError}</Text>
@@ -417,22 +397,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 8,
     gap: 8,
-  },
-  loadHistoryBtn: {
-    alignSelf: "flex-start",
-    backgroundColor: "#1e3a8a",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 4,
-  },
-  loadHistoryBtnDisabled: {
-    opacity: 0.6,
-  },
-  loadHistoryBtnText: {
-    color: "#d1d5db",
-    fontSize: 11,
-    fontWeight: "600",
-    fontFamily: "monospace",
   },
   errorText: {
     color: "#f87171",

@@ -1,12 +1,5 @@
 import React, { useMemo } from "react";
-import {
-  ScrollView,
-  View,
-  Text,
-  StyleSheet,
-  Pressable,
-  ActivityIndicator,
-} from "react-native";
+import { ScrollView, View, Text, StyleSheet } from "react-native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import {
   buildCliPrintModel,
@@ -15,6 +8,7 @@ import {
 import { firebaseConfig } from "../lib/firebase";
 import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
 import AnalyticsModelView from "./analytics/AnalyticsModelView";
+import ActionButton from "./ActionButton";
 
 export default function TradeAnalysisScreen() {
   const {
@@ -58,22 +52,14 @@ export default function TradeAnalysisScreen() {
               : "Full history loaded."}
         </Text>
         <View style={styles.scopeActions}>
-          <Pressable
-            style={[
-              styles.loadBtn,
-              fullHistoryLoading && styles.loadBtnDisabled,
-            ]}
+          <ActionButton
+            label={
+              isPartialDataset ? "Load full history" : "Refresh full history"
+            }
             onPress={loadFullHistory}
-            disabled={fullHistoryLoading}
-          >
-            {fullHistoryLoading ? (
-              <ActivityIndicator color="#d1d5db" size="small" />
-            ) : (
-              <Text style={styles.loadBtnText}>
-                {isPartialDataset ? "Load full history" : "Refresh full history"}
-              </Text>
-            )}
-          </Pressable>
+            loading={fullHistoryLoading}
+            style={styles.scopeActionBtn}
+          />
         </View>
         {fullHistoryError ? (
           <Text style={styles.errorText}>{fullHistoryError}</Text>
@@ -133,21 +119,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
-  loadBtn: {
+  scopeActionBtn: {
     alignSelf: "flex-start",
-    backgroundColor: "#1e3a8a",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 4,
-  },
-  loadBtnDisabled: {
-    opacity: 0.6,
-  },
-  loadBtnText: {
-    color: "#d1d5db",
-    fontSize: 11,
-    fontWeight: "600",
-    fontFamily: "monospace",
   },
   errorText: {
     color: "#f87171",
