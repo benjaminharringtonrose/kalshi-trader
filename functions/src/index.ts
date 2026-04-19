@@ -243,6 +243,14 @@ export const commandHandler = onCall(
             exitMonitorEnabled: _ignoredExitMonitorEnabled,
             stopLossPct: _ignoredStopLossPct,
             stopLossSpotProximityPct: _ignoredStopLossSpotProximityPct,
+            earlyTakeProfitEnabled: _ignoredEarlyTakeProfitEnabled,
+            earlyTakeProfitPrice: _ignoredEarlyTakeProfitPrice,
+            earlyTakeProfitMinMinutesLeft: _ignoredEarlyTakeProfitMinMinutesLeft,
+            earlyTakeProfitMaxSpotDistancePct:
+              _ignoredEarlyTakeProfitMaxSpotDistancePct,
+            earlyCutLossEnabled: _ignoredEarlyCutLossEnabled,
+            earlyCutLossPrice: _ignoredEarlyCutLossPrice,
+            earlyCutLossMinMinutesLeft: _ignoredEarlyCutLossMinMinutesLeft,
             ...marketOverrides
           } = overrides;
           await saveConfigOverridesForMarket(scope, marketOverrides);

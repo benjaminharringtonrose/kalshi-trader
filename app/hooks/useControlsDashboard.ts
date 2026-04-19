@@ -19,6 +19,7 @@ import {
   type SectionKey,
 } from "../components/ControlsDashboard/panelTypes";
 import {
+  applyGlobalOnlyEarlyExitFromRoot,
   createDefaultLocal,
   localFromRuntimeConfig,
   type ControlsFormState,
@@ -131,16 +132,17 @@ function computeDirtyAndHasChanges(
     positionSizingSectionDirty ||
     highEdgeDeferSectionDirty ||
     topUpSectionDirty ||
-    local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
-    local.earlyTakeProfitPrice !== savedValues.earlyTakeProfitPrice ||
-    local.earlyTakeProfitMinMinutesLeft !==
-      savedValues.earlyTakeProfitMinMinutesLeft ||
-    local.earlyTakeProfitMaxSpotDistancePct !==
-      savedValues.earlyTakeProfitMaxSpotDistancePct ||
-    local.earlyCutLossEnabled !== savedValues.earlyCutLossEnabled ||
-    local.earlyCutLossPrice !== savedValues.earlyCutLossPrice ||
-    local.earlyCutLossMinMinutesLeft !==
-      savedValues.earlyCutLossMinMinutesLeft ||
+    (isGlobalScope &&
+      (local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
+        local.earlyTakeProfitPrice !== savedValues.earlyTakeProfitPrice ||
+        local.earlyTakeProfitMinMinutesLeft !==
+          savedValues.earlyTakeProfitMinMinutesLeft ||
+        local.earlyTakeProfitMaxSpotDistancePct !==
+          savedValues.earlyTakeProfitMaxSpotDistancePct ||
+        local.earlyCutLossEnabled !== savedValues.earlyCutLossEnabled ||
+        local.earlyCutLossPrice !== savedValues.earlyCutLossPrice ||
+        local.earlyCutLossMinMinutesLeft !==
+          savedValues.earlyCutLossMinMinutesLeft)) ||
     stopLossSectionDirty ||
     (isGlobalScope && scanMarketsDirty) ||
     lossStreakDirty;
@@ -193,13 +195,22 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
 
   useEffect(() => {
     if (scopedCfg && !userEdited) {
-      setLocal(localFromRuntimeConfig(scopedCfg));
+      let next = localFromRuntimeConfig(scopedCfg);
+      if (cfg && editingScope !== "global") {
+        next = applyGlobalOnlyEarlyExitFromRoot(next, cfg);
+      }
+      setLocal(next);
     }
-  }, [scopedCfg, userEdited]);
+  }, [scopedCfg, cfg, editingScope, userEdited]);
 
-  const savedValues: ControlsFormState = scopedCfg
-    ? localFromRuntimeConfig(scopedCfg)
-    : local;
+  const savedValues: ControlsFormState = useMemo(() => {
+    if (!scopedCfg) return local;
+    let base = localFromRuntimeConfig(scopedCfg);
+    if (cfg && editingScope !== "global") {
+      base = applyGlobalOnlyEarlyExitFromRoot(base, cfg);
+    }
+    return base;
+  }, [scopedCfg, cfg, editingScope, local]);
 
   const isGlobalScope = editingScope === "global";
 
@@ -225,11 +236,15 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
 
   const handleRevert = useCallback(() => {
     if (scopedCfg) {
-      setLocal(localFromRuntimeConfig(scopedCfg));
+      let next = localFromRuntimeConfig(scopedCfg);
+      if (cfg && editingScope !== "global") {
+        next = applyGlobalOnlyEarlyExitFromRoot(next, cfg);
+      }
+      setLocal(next);
     }
     setUserEdited(false);
     setLocked(true);
-  }, [scopedCfg]);
+  }, [scopedCfg, cfg, editingScope]);
 
   const handleSave = useCallback(async () => {
     const payloadBase =
@@ -269,6 +284,13 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
               exitMonitorEnabled: _globalOnlyExitMonitorEnabled,
               stopLossPct: _globalOnlyStopLossPct,
               stopLossSpotProximityPct: _globalOnlyStopLossSpotProximityPct,
+              earlyTakeProfitEnabled: _globalOnlyEarlyTpEn,
+              earlyTakeProfitPrice: _globalOnlyEarlyTpPrice,
+              earlyTakeProfitMinMinutesLeft: _globalOnlyEarlyTpMinLeft,
+              earlyTakeProfitMaxSpotDistancePct: _globalOnlyEarlyTpMaxSpot,
+              earlyCutLossEnabled: _globalOnlyEarlyClEn,
+              earlyCutLossPrice: _globalOnlyEarlyClPrice,
+              earlyCutLossMinMinutesLeft: _globalOnlyEarlyClMinLeft,
               ...rest
             } = local;
             return rest;

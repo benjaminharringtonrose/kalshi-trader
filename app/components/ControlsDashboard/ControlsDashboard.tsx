@@ -1793,89 +1793,96 @@ export default function ControlsDashboard() {
             </View>
           )}
 
-          <View style={styles.groupCard}>
-            <SectionFoldHeader
-              title="EARLY TAKE-PROFIT"
-              expanded={sectionsOpen.earlyTp}
-              onToggle={() => toggleSection("earlyTp")}
-            />
-            {sectionsOpen.earlyTp && (
-              <>
-                <View style={styles.sectionToggleRow}>
-                  <View style={styles.sectionTitleWithBadge}>
-                    <View
-                      style={[
-                        styles.ruleStatusBadge,
-                        local.earlyTakeProfitEnabled
-                          ? styles.ruleStatusBadgeOn
-                          : styles.ruleStatusBadgeOff,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.ruleStatusBadgeText,
-                          local.earlyTakeProfitEnabled
-                            ? styles.ruleStatusBadgeTextOn
-                            : styles.ruleStatusBadgeTextOff,
-                        ]}
-                      >
-                        {local.earlyTakeProfitEnabled ? "ENABLED" : "DISABLED"}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.sectionToggleRight}>
-                    {local.earlyTakeProfitEnabled !==
-                      savedValues.earlyTakeProfitEnabled && (
-                      <View style={styles.dirtyDot} />
-                    )}
-                    <Pressable
-                      style={[
-                        styles.toggleTrack,
-                        styles.toggleTrackSmall,
-                        local.earlyTakeProfitEnabled && styles.toggleTrackOn,
-                        locked && { opacity: 0.45 },
-                      ]}
-                      onPress={() => {
-                        if (locked) return;
-                        setUserEdited(true);
-                        setLocal((prev) => ({
-                          ...prev,
-                          earlyTakeProfitEnabled: !prev.earlyTakeProfitEnabled,
-                        }));
-                      }}
-                      disabled={locked}
-                    >
+          {isGlobalScope && (
+            <View style={styles.groupCard}>
+              <SectionFoldHeader
+                title="EARLY TAKE-PROFIT"
+                expanded={sectionsOpen.earlyTp}
+                onToggle={() => toggleSection("earlyTp")}
+              />
+              {sectionsOpen.earlyTp && (
+                <>
+                  <View style={styles.sectionToggleRow}>
+                    <View style={styles.sectionTitleWithBadge}>
                       <View
                         style={[
-                          styles.toggleThumb,
-                          styles.toggleThumbSmall,
-                          local.earlyTakeProfitEnabled &&
-                            styles.toggleThumbSmallOn,
+                          styles.ruleStatusBadge,
+                          local.earlyTakeProfitEnabled
+                            ? styles.ruleStatusBadgeOn
+                            : styles.ruleStatusBadgeOff,
                         ]}
-                      />
-                    </Pressable>
+                      >
+                        <Text
+                          style={[
+                            styles.ruleStatusBadgeText,
+                            local.earlyTakeProfitEnabled
+                              ? styles.ruleStatusBadgeTextOn
+                              : styles.ruleStatusBadgeTextOff,
+                          ]}
+                        >
+                          {local.earlyTakeProfitEnabled
+                            ? "ENABLED"
+                            : "DISABLED"}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.sectionToggleRight}>
+                      {local.earlyTakeProfitEnabled !==
+                        savedValues.earlyTakeProfitEnabled && (
+                        <View style={styles.dirtyDot} />
+                      )}
+                      <Pressable
+                        style={[
+                          styles.toggleTrack,
+                          styles.toggleTrackSmall,
+                          local.earlyTakeProfitEnabled &&
+                            styles.toggleTrackOn,
+                          locked && { opacity: 0.45 },
+                        ]}
+                        onPress={() => {
+                          if (locked) return;
+                          setUserEdited(true);
+                          setLocal((prev) => ({
+                            ...prev,
+                            earlyTakeProfitEnabled:
+                              !prev.earlyTakeProfitEnabled,
+                          }));
+                        }}
+                        disabled={locked}
+                      >
+                        <View
+                          style={[
+                            styles.toggleThumb,
+                            styles.toggleThumbSmall,
+                            local.earlyTakeProfitEnabled &&
+                              styles.toggleThumbSmallOn,
+                          ]}
+                        />
+                      </Pressable>
+                    </View>
                   </View>
-                </View>
-                {EARLY_TP_CONTROLS.map((def) => (
-                  <ControlRow
-                    key={def.key}
-                    def={def}
-                    value={local[def.key]}
-                    savedValue={savedValues[def.key]}
-                    onChange={update(def.key)}
-                    disabled={locked || !local.earlyTakeProfitEnabled}
-                  />
-                ))}
-              </>
-            )}
-          </View>
+                  {EARLY_TP_CONTROLS.map((def) => (
+                    <ControlRow
+                      key={def.key}
+                      def={def}
+                      value={local[def.key]}
+                      savedValue={savedValues[def.key]}
+                      onChange={update(def.key)}
+                      disabled={locked || !local.earlyTakeProfitEnabled}
+                    />
+                  ))}
+                </>
+              )}
+            </View>
+          )}
 
-          <View style={styles.groupCard}>
-            <SectionFoldHeader
-              title="EARLY CUT-LOSS"
-              expanded={sectionsOpen.earlyCl}
-              onToggle={() => toggleSection("earlyCl")}
-            />
+          {isGlobalScope && (
+            <View style={styles.groupCard}>
+              <SectionFoldHeader
+                title="EARLY CUT-LOSS"
+                expanded={sectionsOpen.earlyCl}
+                onToggle={() => toggleSection("earlyCl")}
+              />
             {sectionsOpen.earlyCl && (
               <>
                 <View style={styles.sectionToggleRow}>
@@ -1945,7 +1952,8 @@ export default function ControlsDashboard() {
                 ))}
               </>
             )}
-          </View>
+            </View>
+          )}
 
           {!locked && (
             <View style={styles.buttonRow}>

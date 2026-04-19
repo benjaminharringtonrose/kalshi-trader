@@ -4,7 +4,7 @@
 
 /**
  * Keys stripped before `saveConfigOverridesForMarket` in `update_config` — never stored
- * under per-market scope (see `functions/src/index.ts`).
+ * under per-market scope (see `functions/src/index.ts`). Includes early TP/CL (global exit rules).
  */
 export interface GlobalRiskOverrides {
   maxPositionSize?: number;
@@ -38,6 +38,14 @@ export interface GlobalRiskOverrides {
   exitMonitorEnabled?: boolean;
   stopLossPct?: number;
   stopLossSpotProximityPct?: number;
+  /** Global-only — early exit rules apply across all markets. */
+  earlyTakeProfitEnabled?: boolean;
+  earlyTakeProfitPrice?: number;
+  earlyTakeProfitMinMinutesLeft?: number;
+  earlyTakeProfitMaxSpotDistancePct?: number;
+  earlyCutLossEnabled?: boolean;
+  earlyCutLossPrice?: number;
+  earlyCutLossMinMinutesLeft?: number;
 }
 
 /**
@@ -65,13 +73,6 @@ export interface ScopedRiskOverrides {
   topUpEdgeMultiplier?: number;
   topUpTrendMultiplier?: number;
   topUpMaxMinutesToClose?: number;
-  earlyTakeProfitEnabled?: boolean;
-  earlyTakeProfitPrice?: number;
-  earlyTakeProfitMinMinutesLeft?: number;
-  earlyTakeProfitMaxSpotDistancePct?: number;
-  earlyCutLossEnabled?: boolean;
-  earlyCutLossPrice?: number;
-  earlyCutLossMinMinutesLeft?: number;
   positionSizingMode?: "edge" | "trend_spread";
   positionSizingTrendWeight?: number;
   positionSizingSpreadRef?: number;

@@ -152,3 +152,22 @@ export function localFromRuntimeConfig(scopedCfg: RuntimeConfig): ControlsFormSt
       scopedCfg.cheapEntryMinTrendStrengthMultiplier ?? 1.2,
   };
 }
+
+/** When editing a per-market scope, early TP/CL always mirror root config (global-only knobs). */
+export function applyGlobalOnlyEarlyExitFromRoot(
+  state: ControlsFormState,
+  rootCfg: RuntimeConfig,
+): ControlsFormState {
+  return {
+    ...state,
+    earlyTakeProfitEnabled: rootCfg.earlyTakeProfitEnabled ?? false,
+    earlyTakeProfitPrice: rootCfg.earlyTakeProfitPrice ?? 0.95,
+    earlyTakeProfitMinMinutesLeft:
+      rootCfg.earlyTakeProfitMinMinutesLeft ?? 8,
+    earlyTakeProfitMaxSpotDistancePct:
+      rootCfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
+    earlyCutLossEnabled: rootCfg.earlyCutLossEnabled ?? false,
+    earlyCutLossPrice: rootCfg.earlyCutLossPrice ?? 0.05,
+    earlyCutLossMinMinutesLeft: rootCfg.earlyCutLossMinMinutesLeft ?? 8,
+  };
+}
