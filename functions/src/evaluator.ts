@@ -86,7 +86,9 @@ export function evaluateCandidate(
     minLeg > 0 &&
     (impliedYesAsk < minLeg || impliedNoAsk < minLeg)
   ) {
-    return noSignal(`Leg implied ask below ${minLeg}`);
+    return noSignal(
+      `Leg implied ask below ${minLeg} (yesAsk=${impliedYesAsk.toFixed(4)}, noAsk=${impliedNoAsk.toFixed(4)})`,
+    );
   }
 
   const rawCost = impliedYesAsk + impliedNoAsk;
