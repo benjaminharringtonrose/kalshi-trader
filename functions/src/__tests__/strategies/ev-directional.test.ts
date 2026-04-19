@@ -52,16 +52,14 @@ function deferralMessages(): string[] {
 }
 
 describe("mergeStrategyConfigsForTicker", () => {
-  it("merges minLeg and entry implied-ask overrides for asset prefix", () => {
+  it("merges entry implied-ask overrides for asset prefix", () => {
     resetConfigCacheForTests();
     const merged = mergeStrategyConfigsForTicker("KXBTC15M-TEST", {
       KXBTC: {
-        minLegImpliedAsk: 0.72,
         minEntryImpliedAsk: 0.5,
         maxEntryImpliedAsk: 0.91,
       },
     });
-    expect(merged.signalCfg.minLegImpliedAsk).toBe(0.72);
     expect(merged.momentumCfg.minEntryImpliedAsk).toBe(0.5);
     expect(merged.momentumCfg.maxEntryImpliedAsk).toBe(0.91);
   });

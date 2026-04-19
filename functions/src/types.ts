@@ -18,7 +18,6 @@ export interface RuntimeConfig {
   coinFlipMaxMidDeviation: number;
   minMinutesBeforeClose: number;
   maxMinutesToClose: number;
-  minLegImpliedAsk: number;
   /** Directional entry band + cheap-entry tuning (effective global values). */
   minEntryImpliedAsk?: number;
   maxEntryImpliedAsk?: number;

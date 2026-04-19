@@ -9,7 +9,7 @@ import type {
 import type { MarketCandidate } from "../scanner";
 import type { RiskOverridesByMarket } from "../firestore-persistence";
 
-export type TradeMode = "arb" | "directional";
+export type TradeMode = "directional";
 export type TradeSide = "yes" | "no" | "both";
 
 export interface StrategySignal extends Signal {

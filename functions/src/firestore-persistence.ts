@@ -138,8 +138,6 @@ export interface RiskOverrides {
   positionSizingMode?: "edge" | "trend_spread";
   positionSizingTrendWeight?: number;
   positionSizingSpreadRef?: number;
-  /** Scan gate: both legs' implied asks must be ≥ this (see `MIN_LEG_IMPLIED_ASK`). */
-  minLegImpliedAsk?: number;
   /** Directional: chosen leg implied ask lower bound (`MOMENTUM_MIN_ENTRY_IMPLIED_ASK`). */
   minEntryImpliedAsk?: number;
   /** Directional: chosen leg implied ask upper bound (`MOMENTUM_MAX_ENTRY_IMPLIED_ASK`). */

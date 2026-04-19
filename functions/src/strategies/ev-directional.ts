@@ -184,9 +184,6 @@ function withMarketOverrides(
   return {
     signalCfg: {
       ...config.signal,
-      ...(ov.minLegImpliedAsk !== undefined
-        ? { minLegImpliedAsk: clampImpliedAskOverride(ov.minLegImpliedAsk) }
-        : {}),
     },
     riskCfg: {
       ...config.risk,
@@ -316,7 +313,7 @@ function withMarketOverrides(
 
 /**
  * Per-ticker merged signal/momentum/risk config (global + optional market prefix overrides).
- * Used by the scan evaluator and the directional strategy so per-market Firestore overrides apply consistently.
+ * Used by the directional strategy so per-market Firestore overrides apply consistently.
  */
 export function mergeStrategyConfigsForTicker(
   ticker: string,

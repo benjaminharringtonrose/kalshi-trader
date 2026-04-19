@@ -81,7 +81,6 @@ type Config = {
     lossStreakMaxLossAmount: number;
   };
   signal: {
-    minEdgePct: number;
     minVolume: number;
     minVolume15m: number | undefined;
     minCloseHours: number;
@@ -94,8 +93,6 @@ type Config = {
     minMinutesBeforeClose: number;
     /** Skip entries when more than this many minutes remain (0 = no upper bound). */
     maxMinutesToClose: number;
-    /** Arb / scan: both legs must be at least this implied ask (filters cheap-tail risk). */
-    minLegImpliedAsk: number;
     /** Block new entries during these ET clock hours (0-23). */
     disabledEntryHoursEt: number[];
     /** If true, toggled ET hours are tradable but use stricter strike-distance threshold. */
@@ -470,7 +467,6 @@ function buildConfig(): Config {
     },
 
     signal: {
-      minEdgePct: optionalNum("MIN_EDGE_PCT", 10),
       minVolume: optionalNum("MIN_VOLUME", 25_000),
       minVolume15m: envDefined("MIN_VOLUME_15M")
         ? optionalNum("MIN_VOLUME_15M", 0)
@@ -483,7 +479,6 @@ function buildConfig(): Config {
       coinFlipMaxMidDeviation: optionalNum("COIN_FLIP_MAX_MID_DEVIATION", 0),
       minMinutesBeforeClose: optionalNum("MIN_MINUTES_BEFORE_CLOSE", 1),
       maxMinutesToClose: optionalNum("MAX_MINUTES_TO_CLOSE", 16),
-      minLegImpliedAsk: optionalNum("MIN_LEG_IMPLIED_ASK", 0.55),
       disabledEntryHoursEt: normalizeHoursEt(
         optionalCommaList("DISABLED_ENTRY_HOURS_ET", []).map((h) => Number(h)),
       ),
@@ -689,7 +684,6 @@ export function applyRiskOverrides(overrides: {
   positionSizingMode?: "edge" | "trend_spread";
   positionSizingTrendWeight?: number;
   positionSizingSpreadRef?: number;
-  minLegImpliedAsk?: number;
   minEntryImpliedAsk?: number;
   maxEntryImpliedAsk?: number;
   cheapEntryMaxImpliedAsk?: number;
@@ -830,10 +824,6 @@ export function applyRiskOverrides(overrides: {
   if (overrides.positionSizingSpreadRef !== undefined)
     _config.momentum.positionSizingSpreadRef =
       overrides.positionSizingSpreadRef;
-  if (overrides.minLegImpliedAsk !== undefined)
-    _config.signal.minLegImpliedAsk = clampImpliedAskOverride(
-      overrides.minLegImpliedAsk,
-    );
   if (overrides.minEntryImpliedAsk !== undefined)
     _config.momentum.minEntryImpliedAsk = clampImpliedAskOverride(
       overrides.minEntryImpliedAsk,

@@ -23,7 +23,6 @@ export interface RuntimeConfig {
   disabledEntryHoursEt?: number[];
   entryHoursStrictModeEnabled?: boolean;
   entryHoursStrictMinStrikeDistancePct?: number;
-  minLegImpliedAsk: number;
   minEntryImpliedAsk?: number;
   maxEntryImpliedAsk?: number;
   cheapEntryMaxImpliedAsk?: number;

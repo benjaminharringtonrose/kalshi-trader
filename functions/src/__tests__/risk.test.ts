@@ -56,12 +56,10 @@ describe("RiskManager.canTrade", () => {
     expect(rm.canTrade(10).allowed).toBe(false);
   });
 
-  it("blocks when cost exceeds dual-leg max when dualLegArb", () => {
+  it("blocks when cost exceeds single-leg max trade limit", () => {
     const rm = new RiskManager(baseState(), []);
-    const max = config.risk.maxPositionSize * 2 + 25;
-    expect(
-      rm.canTrade(max + 1, { dualLegArb: true }).allowed,
-    ).toBe(false);
+    const max = config.risk.maxPositionSize + 10;
+    expect(rm.canTrade(max + 1).allowed).toBe(false);
   });
 
   it("blocks when daily loss limit used", () => {

@@ -74,7 +74,6 @@ export class RiskManager {
   canTrade(
     cost: number,
     opts?: {
-      dualLegArb?: boolean;
       ticker?: string;
       riskCfg?: {
         maxPositionSize: number;
@@ -99,7 +98,7 @@ export class RiskManager {
     }
 
     const perLeg = rc.maxPositionSize;
-    const maxTradeCost = opts?.dualLegArb ? perLeg * 2 + 25 : perLeg + 10;
+    const maxTradeCost = perLeg + 10;
     if (cost > maxTradeCost) {
       return {
         allowed: false,

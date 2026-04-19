@@ -12,8 +12,7 @@ import {
 import { isEntryHourBlockedNow } from "./entry-hours";
 import { computeTradesLowerBoundIso } from "./trading-cycle-trades";
 import { stableJson } from "./stable-json";
-import { evaluateCandidate } from "./evaluator";
-import { mergeStrategyConfigsForTicker } from "./strategies/ev-directional";
+import { buildScannedMarket } from "./scanned-market";
 import { executeTrade } from "./executor";
 import { checkExits } from "./exit-monitor";
 import { RiskManager } from "./risk";
@@ -786,16 +785,7 @@ export async function runTradingCycle(): Promise<void> {
   const currentPositions = riskManager.getPositions();
 
   for (const candidate of candidates) {
-    const { signalCfg } = mergeStrategyConfigsForTicker(
-      candidate.market.ticker,
-      riskOverridesByMarket,
-    );
-    const { scanned } = evaluateCandidate(
-      candidate,
-      currentPositions,
-      signalCfg,
-    );
-    scannedMarkets.push(scanned);
+    scannedMarkets.push(buildScannedMarket(candidate));
   }
 
   let spotDataMap: Map<string, SpotSnapshot> | undefined;
@@ -944,7 +934,7 @@ async function writeStatusDocs(
 
   const runtimeConfig = {
     scanIntervalMs: config.scanIntervalMs,
-    minEdgePct: config.signal.minEdgePct,
+    minEdgePct: config.momentum.minEdgePct,
     minVolume: config.signal.minVolume,
     minCloseHours: config.signal.minCloseHours,
     shortTermOnly: config.signal.shortTermOnly,
@@ -954,7 +944,6 @@ async function writeStatusDocs(
     coinFlipMaxMidDeviation: config.signal.coinFlipMaxMidDeviation,
     minMinutesBeforeClose: config.signal.minMinutesBeforeClose,
     maxMinutesToClose: config.signal.maxMinutesToClose,
-    minLegImpliedAsk: config.signal.minLegImpliedAsk,
     disabledEntryHoursEt: [...config.signal.disabledEntryHoursEt],
     entryHoursStrictModeEnabled: config.signal.entryHoursStrictModeEnabled,
     entryHoursStrictMinStrikeDistancePct:

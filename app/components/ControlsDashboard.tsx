@@ -67,7 +67,6 @@ interface ControlDef {
     | "highEdgeDeferThinHistoryExtraSnapshots"
     | "positionSizingTrendWeight"
     | "positionSizingSpreadRef"
-    | "minLegImpliedAsk"
     | "minEntryImpliedAsk"
     | "maxEntryImpliedAsk"
     | "cheapEntryMaxImpliedAsk"
@@ -281,17 +280,6 @@ const RISK_CONTROLS: ControlDef[] = [
     decimals: 2,
   },
   {
-    key: "minLegImpliedAsk",
-    label: "Min leg implied ask",
-    sublabel:
-      "Scan/arbitrage path: reject if either leg implied ask is below this (both legs).",
-    min: 0.01,
-    max: 0.99,
-    step: 0.01,
-    prefix: "",
-    decimals: 2,
-  },
-  {
     key: "minEntryImpliedAsk",
     label: "Min entry implied ask",
     sublabel:
@@ -421,7 +409,6 @@ const ENTRY_GUARD_KEYS = [
 ] as const;
 
 const ENTRY_PRICE_KEYS = [
-  "minLegImpliedAsk",
   "minEntryImpliedAsk",
   "maxEntryImpliedAsk",
   "cheapEntryMaxImpliedAsk",
@@ -1000,7 +987,6 @@ export default function ControlsDashboard() {
     lossStreakMinLosses: 3,
     lossStreakWindowMinutes: 60,
     lossStreakMaxLossAmount: 50,
-    minLegImpliedAsk: 0.55,
     minEntryImpliedAsk: 0.55,
     maxEntryImpliedAsk: 0.88,
     cheapEntryMaxImpliedAsk: 0.65,
@@ -1092,7 +1078,6 @@ export default function ControlsDashboard() {
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
         lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
-        minLegImpliedAsk: scopedCfg.minLegImpliedAsk ?? 0.55,
         minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
         maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
         cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
@@ -1172,7 +1157,6 @@ export default function ControlsDashboard() {
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
         lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
-        minLegImpliedAsk: scopedCfg.minLegImpliedAsk ?? 0.55,
         minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
         maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
         cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
@@ -1268,7 +1252,6 @@ export default function ControlsDashboard() {
     local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
     local.minDisplacement !== savedValues.minDisplacement ||
     local.minTrendStrength !== savedValues.minTrendStrength ||
-    local.minLegImpliedAsk !== savedValues.minLegImpliedAsk ||
     local.minEntryImpliedAsk !== savedValues.minEntryImpliedAsk ||
     local.maxEntryImpliedAsk !== savedValues.maxEntryImpliedAsk ||
     local.cheapEntryMaxImpliedAsk !== savedValues.cheapEntryMaxImpliedAsk ||
@@ -1423,7 +1406,6 @@ export default function ControlsDashboard() {
         lossStreakMinLosses: scopedCfg.lossStreakMinLosses ?? 3,
         lossStreakWindowMinutes: scopedCfg.lossStreakWindowMinutes ?? 60,
         lossStreakMaxLossAmount: scopedCfg.lossStreakMaxLossAmount ?? 50,
-        minLegImpliedAsk: scopedCfg.minLegImpliedAsk ?? 0.55,
         minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
         maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
         cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
@@ -1974,9 +1956,8 @@ export default function ControlsDashboard() {
             {sectionsOpen.impliedAsk && (
               <>
                 <Text style={styles.scanMarketsHint}>
-                  Min leg gates the dual-leg scan path. Min/max entry implied ask
-                  and cheap-entry band tune directional entries (per scope: global
-                  or asset prefix).
+                  Min/max entry implied ask and cheap-entry band tune directional
+                  entries (per scope: global or asset prefix).
                 </Text>
                 {ENTRY_PRICE_KEYS.map((key) => {
                   const def = RISK_CONTROL_MAP.get(key);
