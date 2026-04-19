@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { config, applyPaperTradeOverride, applyRiskOverrides } from "./config";
 import { getMarketApi, getPortfolioApi } from "./kalshi-client";
+import { getMarketLiveOrHistorical } from "./kalshi-market-lookup";
 import { validateGetMarketResponse } from "./kalshi-response-validation";
 import {
   fetchOpenMarkets,
@@ -267,8 +268,7 @@ async function checkSettlements(
 
   for (const pos of positions) {
     try {
-      const resp = await getMarketApi().getMarket(pos.ticker);
-      const { market } = validateGetMarketResponse(resp.data);
+      const market = await getMarketLiveOrHistorical(pos.ticker);
 
       const isSettled =
         market.status === "finalized" ||
@@ -288,7 +288,9 @@ async function checkSettlements(
       if (!config.paperTrade) {
         const real = await fetchRealSettlementPnl(pos.ticker);
         if (real) {
-          if (Math.abs(pnl - computedPnl) > 0.01) {
+          pnl = real.pnl;
+          pnlSource = "kalshi";
+          if (Math.abs(real.pnl - computedPnl) > 0.01) {
             log.warn("Settlement P&L mismatch — using Kalshi value", {
               ticker: pos.ticker,
               kalshiPnl: real.pnl.toFixed(2),
@@ -383,8 +385,7 @@ async function checkSettlements(
 
   for (const [ticker, openList] of externalOnlyByTicker) {
     try {
-      const resp = await getMarketApi().getMarket(ticker);
-      const { market } = validateGetMarketResponse(resp.data);
+      const market = await getMarketLiveOrHistorical(ticker);
       const isSettled =
         market.status === "finalized" ||
         market.status === "determined" ||
@@ -433,8 +434,7 @@ async function checkSettlements(
       try {
         let result = marketCache.get(trade.ticker);
         if (!result) {
-          const resp = await getMarketApi().getMarket(trade.ticker);
-          const { market } = validateGetMarketResponse(resp.data);
+          const market = await getMarketLiveOrHistorical(trade.ticker);
           result = market.result ?? "";
           if (result) marketCache.set(trade.ticker, result);
         }
@@ -501,8 +501,7 @@ export async function reconcileSettlementPnl(): Promise<{
     checked += tickerTrades.length;
     let result: string | null = null;
     try {
-      const resp = await getMarketApi().getMarket(ticker);
-      const { market } = validateGetMarketResponse(resp.data);
+      const market = await getMarketLiveOrHistorical(ticker);
       result = market.result ?? null;
     } catch (err) {
       skipped += tickerTrades.length;

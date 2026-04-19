@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import type { Fill } from "kalshi-typescript";
-import { getMarketApi, getPortfolioApi } from "./kalshi-client";
-import { validateGetMarketResponse } from "./kalshi-response-validation";
+import { getPortfolioApi } from "./kalshi-client";
+import { getMarketLiveOrHistorical } from "./kalshi-market-lookup";
 import type { TradeRecord } from "./types";
 import { loadTrades, saveTradeIfOrderIdUnused } from "./firestore-persistence";
 import { createLogger } from "./logger";
@@ -173,8 +173,7 @@ async function buildTradeRecordFromOrder(
   orderId: string,
   agg: NonNullable<ReturnType<typeof aggregateBuyFillsForOrder>>,
 ): Promise<TradeRecord> {
-  const resp = await getMarketApi().getMarket(agg.ticker);
-  const { market } = validateGetMarketResponse(resp.data);
+  const market = await getMarketLiveOrHistorical(agg.ticker);
   const title = market.yes_sub_title
     ? `${market.yes_sub_title} / ${market.no_sub_title}`
     : (market.title ?? agg.ticker);
