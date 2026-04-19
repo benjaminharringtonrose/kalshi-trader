@@ -730,15 +730,32 @@ export async function runTradingCycle(
       state.entryHoursHeavyIdleLastEtHour === entryBlock.hourEt;
     if (alreadyRanHeavyThisEtHour) {
       log.info(
-        "Restricted entry hours — exits/settlements already ran this ET hour; minimal tick",
+        "Restricted entry hours — exits already ran this ET hour; minimal tick",
         { hourEt: entryBlock.hourEt },
       );
       const trades = await loadTradesForTradingCycle(tradesSinceIso);
       syncDailyNetRealizedPnlFromTrades(state, trades);
+
+      const idleAlerts: Alert[] = [];
+      if (!dryRun) {
+        const needsSettlementPoll =
+          riskManager.getPositions().length > 0 ||
+          trades.some((t) => t.status === "open");
+        if (needsSettlementPoll) {
+          const settlementResult = await checkSettlements(riskManager, trades);
+          idleAlerts.push(...settlementResult.alerts);
+          await maybePauseForLossStreak(state, riskManager, trades);
+          syncDailyNetRealizedPnlFromTrades(state, trades);
+        }
+      }
+
       state.scanCount = (state.scanCount ?? 0) + 1;
       state.lastScanAt = new Date().toISOString();
       await saveState(state);
       await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
+      if (idleAlerts.length > 0) {
+        await addAlerts(idleAlerts);
+      }
       return;
     }
 
