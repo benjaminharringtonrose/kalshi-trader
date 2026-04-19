@@ -70,25 +70,17 @@ function assetPrefixFromTicker(ticker: string): string {
   return first.replace(/\d+[Mm]$/, "") || first;
 }
 
-function riskCfgForTicker(
-  ticker: string,
-  riskOverridesByMarket: RiskOverridesByMarket,
-): {
+/** Bot-wide risk limits (cash limits and caps are not read from per-market overrides). */
+function riskCfgForTicker(): {
   maxPositionSize: number;
   maxOpenPositions: number;
   dailyLossLimit: number;
   totalCapitalLimit: number;
 } {
-  const ov =
-    riskOverridesByMarket[
-      assetPrefixFromTicker(ticker) as keyof RiskOverridesByMarket
-    ];
   return {
-    maxPositionSize: ov?.maxPositionSize ?? config.risk.maxPositionSize,
-    // Global-only: max open positions is bot-wide, not per-market.
+    maxPositionSize: config.risk.maxPositionSize,
     maxOpenPositions: config.risk.maxOpenPositions,
-    dailyLossLimit: ov?.dailyLossLimit ?? config.risk.dailyLossLimit,
-    // Global-only: total capital limit is bot-wide, not per-market.
+    dailyLossLimit: config.risk.dailyLossLimit,
     totalCapitalLimit: config.risk.totalCapitalLimit,
   };
 }
@@ -985,7 +977,7 @@ export async function runTradingCycle(
         signal,
         riskManager,
         state.scanCount ?? 0,
-        riskCfgForTicker(signal.ticker, riskOverridesByMarket),
+        riskCfgForTicker(),
       );
       allAlerts.push(...result.alerts);
       if (result.trade) {
