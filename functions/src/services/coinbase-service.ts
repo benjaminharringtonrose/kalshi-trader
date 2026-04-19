@@ -1,6 +1,6 @@
 import { CBAdvancedTradeClient } from "coinbase-api";
 import { config } from "../config";
-import { createLogger } from "../logger";
+import { createLogger } from "../utils/logger";
 import type { SpotSnapshot } from "../types";
 
 const log = createLogger("coinbase");

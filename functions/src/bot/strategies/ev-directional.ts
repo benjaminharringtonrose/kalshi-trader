@@ -20,7 +20,7 @@ import type {
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { takerFeePerContract } from "./types";
 import { impliedYesTrendStrength } from "./momentum-trend";
-import { createLogger } from "../../logger";
+import { createLogger } from "../../utils/logger";
 import type {
   MarketScope,
   RiskOverrides,

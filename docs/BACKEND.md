@@ -43,7 +43,7 @@ Key execution path per cycle:
 | `functions/src/bot/`                     | Trading bot: cycle (`trading-engine`), execution (`executor`), exits (`exit-monitor`), `risk`, `scanner`, `strategies/`, entry hours, loss-streak pause, etc. |
 | `functions/src/config.ts`                | Env/default source of truth + runtime override application.                |
 | `functions/src/types/`                   | Shared domain types (`index.ts` barrel; split across `bot`, `state`, `trading`, …). |
-| `functions/src/utils/`                   | Small pure helpers (`stable-json`, `pnl`, `ticker-display`, `retry`, …).            |
+| `functions/src/utils/`                   | Shared helpers: `logger` (Firebase-structured `createLogger`), `stable-json`, `pnl`, `ticker-display`, `retry`, …). |
 | `functions/src/services/`                | External integrations: Kalshi SDK client, Coinbase, Polymarket, order/response helpers, app trade sync. |
 | `functions/src/firestore-persistence.ts` | All Firestore reads/writes/deletes/pruning helpers.                        |
 

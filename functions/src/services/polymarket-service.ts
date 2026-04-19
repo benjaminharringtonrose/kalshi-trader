@@ -4,7 +4,7 @@
  * matching and prices do not require them today (see https://docs.polymarket.com/quickstart ).
  */
 import { config } from "../config";
-import { createLogger } from "../logger";
+import { createLogger } from "../utils/logger";
 import type { PolymarketSnapshot } from "../types";
 import type { MarketCandidate } from "../bot/scanner";
 

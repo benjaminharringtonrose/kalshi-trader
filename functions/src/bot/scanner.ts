@@ -5,7 +5,7 @@ import {
   validateGetMarketOrderbookResponse,
   validateGetMarketsResponse,
 } from "../services/kalshi-response-validation";
-import { createLogger } from "../logger";
+import { createLogger } from "../utils/logger";
 import type { ParsedOrderbook, OrderbookLevel } from "../types";
 
 const log = createLogger("scanner");

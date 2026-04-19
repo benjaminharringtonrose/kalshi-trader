@@ -4,7 +4,7 @@ import { config } from "../config";
 import type { RiskManager } from "./risk";
 import type { Signal, TradeRecord, OpenPosition, Alert, TradeSide } from "../types";
 import { savePosition, saveTrade } from "../firestore-persistence";
-import { createLogger } from "../logger";
+import { createLogger } from "../utils/logger";
 import { retry, RetryPredicateRejectedError } from "../utils/retry";
 import { apiErrorLogFields, formatApiError } from "../services/kalshi-api-error";
 import { formatTickerShort, formatTickerShortPadded } from "../utils/ticker-display";

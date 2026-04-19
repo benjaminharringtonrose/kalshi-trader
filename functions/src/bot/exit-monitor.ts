@@ -15,7 +15,7 @@ import type { RiskOverridesByMarket } from "../firestore-persistence";
 import type { RiskManager } from "./risk";
 import type { OpenPosition, TradeRecord, Alert, ParsedOrderbook, PriceSnapshot, SpotSnapshot } from "../types";
 import { impliedYesTrendStrength } from "./strategies/momentum-trend";
-import { createLogger } from "../logger";
+import { createLogger } from "../utils/logger";
 import { apiErrorLogFields, formatApiError } from "../services/kalshi-api-error";
 import {
   kalshiSidePriceCentsError,

@@ -23,7 +23,7 @@ import {
   type RiskOverrides,
 } from "./firestore-persistence";
 import { v4 as uuidv4 } from "uuid";
-import { createLogger } from "./logger";
+import { createLogger } from "./utils/logger";
 import { config, applyPaperTradeOverride, applyRiskOverrides } from "./config";
 import { isEntryHourBlockedNow } from "./bot/entry-hours";
 

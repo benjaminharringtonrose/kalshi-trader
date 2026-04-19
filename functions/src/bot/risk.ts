@@ -7,7 +7,7 @@ import type {
   OpenPosition,
   TradeRecord,
 } from "../types";
-import { createLogger } from "../logger";
+import { createLogger } from "../utils/logger";
 
 const log = createLogger("risk");
 

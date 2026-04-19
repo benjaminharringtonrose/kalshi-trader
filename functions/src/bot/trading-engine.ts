@@ -50,7 +50,7 @@ import {
 } from "../firestore-persistence";
 import { CoinbaseService } from "../services/coinbase-service";
 import { PolymarketService } from "../services/polymarket-service";
-import { createLogger } from "../logger";
+import { createLogger } from "../utils/logger";
 import { sumSettledPnlForUtcDay } from "../utils/pnl";
 import { formatTickerShort } from "../utils/ticker-display";
 import { evaluateLossStreakPause } from "./loss-streak-pause";
