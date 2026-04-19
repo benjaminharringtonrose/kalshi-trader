@@ -1,4 +1,15 @@
 import { configureStore } from "@reduxjs/toolkit";
+import {
+  persistReducer,
+  persistStore,
+  FLUSH,
+  REHYDRATE,
+  PAUSE,
+  PERSIST,
+  PURGE,
+  REGISTER,
+} from "redux-persist";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import botReducer from "./botSlice";
 import tradesReducer from "./tradesSlice";
 import positionsReducer from "./positionsSlice";
@@ -7,10 +18,19 @@ import alertsReducer from "./alertsSlice";
 import cryptoPricesReducer from "./cryptoPricesSlice";
 import { commandsApi } from "./commandsApi";
 
+const tradesPersistConfig = {
+  key: "kalshi-trader:trades",
+  storage: AsyncStorage,
+  /** Only persist full-history snapshot from "Refresh full history" (charts / analysis). */
+  whitelist: ["fullHistoryTrades"],
+};
+
+const persistedTradesReducer = persistReducer(tradesPersistConfig, tradesReducer);
+
 export const store = configureStore({
   reducer: {
     bot: botReducer,
-    trades: tradesReducer,
+    trades: persistedTradesReducer,
     positions: positionsReducer,
     signals: signalsReducer,
     alerts: alertsReducer,
@@ -18,8 +38,14 @@ export const store = configureStore({
     [commandsApi.reducerPath]: commandsApi.reducer,
   },
   middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware().concat(commandsApi.middleware),
+    getDefaultMiddleware({
+      serializableCheck: {
+        ignoredActions: [FLUSH, REHYDRATE, PAUSE, PERSIST, PURGE, REGISTER],
+      },
+    }).concat(commandsApi.middleware),
 });
+
+export const persistor = persistStore(store);
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

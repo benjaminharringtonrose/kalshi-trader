@@ -1,7 +1,8 @@
 import React from "react";
 import { Stack } from "expo-router";
 import { Provider } from "react-redux";
-import { store } from "../store/store";
+import { PersistGate } from "redux-persist/integration/react";
+import { store, persistor } from "../store/store";
 import { StatusBar } from "expo-status-bar";
 import { useFirestoreSync } from "../hooks/useFirestoreSync";
 
@@ -13,14 +14,16 @@ function FirestoreSync() {
 export default function RootLayout() {
   return (
     <Provider store={store}>
-      <FirestoreSync />
-      <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: "#030712" },
-        }}
-      />
+      <PersistGate loading={null} persistor={persistor}>
+        <FirestoreSync />
+        <StatusBar style="light" />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: "#030712" },
+          }}
+        />
+      </PersistGate>
     </Provider>
   );
 }
