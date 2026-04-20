@@ -200,6 +200,28 @@ function normalizeEnabledStrategies(ids: string[] | undefined): string[] {
   return base.map((id) => (id === "momentum" ? "custom" : id));
 }
 
+/**
+ * Kalshi open markets + orderbooks only (no Coinbase / strategy evaluation).
+ * During hard-blocked entry hours the trading loop skips the full cycle, but the
+ * dashboard still needs current scanned markets (titles/strikes) for 15m windows.
+ */
+async function fetchScannedMarketsForDashboardSnapshot(): Promise<
+  ScannedMarket[]
+> {
+  let allMarkets: Awaited<ReturnType<typeof fetchOpenMarkets>>;
+  try {
+    allMarkets = await fetchOpenMarkets();
+  } catch (err) {
+    log.warn("Dashboard snapshot: fetch open markets failed", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return [];
+  }
+  const filtered = tradeableMarketsForActiveStrategies(allMarkets);
+  const candidates = await fetchOrderbooksForMarkets(filtered);
+  return candidates.map((c) => buildScannedMarket(c));
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -891,7 +913,15 @@ export async function runTradingCycle(
       state.scanCount = (state.scanCount ?? 0) + 1;
       state.lastScanAt = new Date().toISOString();
       await saveState(state);
-      await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
+      const dashboardScannedMinimal =
+        await fetchScannedMarketsForDashboardSnapshot();
+      await writeStatusDocs(
+        state,
+        riskManager,
+        [],
+        dashboardScannedMinimal,
+        riskOverridesByMarket,
+      );
       if (idleAlerts.length > 0) {
         await addAlerts(idleAlerts);
       }
@@ -968,7 +998,15 @@ export async function runTradingCycle(
       refreshKalshiBalanceIfLive(riskManager),
     ]);
 
-    await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
+    const dashboardScannedIdle =
+      await fetchScannedMarketsForDashboardSnapshot();
+    await writeStatusDocs(
+      state,
+      riskManager,
+      [],
+      dashboardScannedIdle,
+      riskOverridesByMarket,
+    );
 
     if (idleAlerts.length > 0) {
       await addAlerts(idleAlerts);
