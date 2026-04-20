@@ -5,7 +5,6 @@ import {
   StyleSheet,
   Pressable,
   type LayoutChangeEvent,
-  Platform,
 } from "react-native";
 import { useSelector } from "react-redux";
 import { LineChart } from "react-native-gifted-charts";
