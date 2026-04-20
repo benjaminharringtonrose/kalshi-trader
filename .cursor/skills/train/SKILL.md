@@ -1,6 +1,6 @@
 ---
 name: train
-description: Run iterative LSTM tuning for this repo by executing npm run train:lstm across 10 tuning iterations, then revert/apply to the single best-performing configuration. Use when the user invokes /train or asks to improve model training metrics automatically.
+description: Run iterative LSTM tuning for this repo by executing npm run train:lstm across 10 tuning iterations, then revert/apply to the single best-performing configuration. This skill can tune multiple config knobs at once when it improves search efficiency, and it should proactively suggest new training logic or ideas when results plateau. Use when the user invokes /train or asks to improve model training metrics automatically.
 ---
 
 # Train
@@ -10,6 +10,8 @@ Use this skill to run repeatable LSTM metric tuning in `functions/`.
 ## Goal
 
 Improve validation quality (primary: `valAuc`, secondary: `valLoss`) by running all 10 tuning iterations. After all runs complete, set the repo/config back to the best performer among baseline + iterations.
+
+This skill may adjust a small bundle of related configs in the same iteration (for example, LR + batch size + epochs) when that is more effective than isolated changes.
 
 ## Execution Rules
 
@@ -25,6 +27,7 @@ Improve validation quality (primary: `valAuc`, secondary: `valLoss`) by running 
    - Each iteration must run:
      - `cd functions && npm run train:lstm`
    - Use env-var overrides for quick experiments when possible.
+   - It is acceptable to change multiple related knobs in one iteration; document exactly which knobs changed.
    - Only persist code changes that are promising.
 4. **Metric Selection**
    - Primary winner: highest `valAuc`.
@@ -38,13 +41,19 @@ Improve validation quality (primary: `valAuc`, secondary: `valLoss`) by running 
    - Provide:
      - Baseline metrics
      - Metrics for all attempted iterations (`Iter1..Iter10`)
+     - Knob changes per iteration (including multi-knob bundles)
      - Best source (`Baseline` or `IterX`)
      - Final decision: `reverted_to_best` or `kept_as_best`
      - Exact files kept (if any)
 
+7. **Proactive Ideas and Logic**
+   - If metrics stagnate, propose at least 1-3 concrete ideas before later iterations.
+   - Do not hesitate to introduce new training-side logic when justified (for example: regularization adjustments, callback strategy changes, or dataset split strategy tweaks).
+   - Keep proposals scoped to model training/evaluation; do not change trading execution behavior in this workflow.
+
 ## Recommended Knob Order
 
-Change one cluster per iteration so results are attributable:
+Prefer changing one cluster per iteration so results are attributable, but use bundled multi-knob changes when a coordinated move is likely better:
 
 1. **Optimization knobs**
    - `AI_MODEL_LEARNING_RATE`
@@ -57,6 +66,10 @@ Change one cluster per iteration so results are attributable:
    - `AI_MODEL_DROPOUT_RATE`
 3. **Class handling**
    - `AI_MODEL_AUTO_CLASS_WEIGHT`
+4. **Coordinated bundles (allowed)**
+   - Learning dynamics bundle: `AI_MODEL_LEARNING_RATE` + `AI_MODEL_BATCH_SIZE` + `AI_MODEL_EPOCHS`
+   - Capacity bundle: `AI_MODEL_SEQUENCE_LENGTH` + `AI_MODEL_LSTM_UNITS` + `AI_MODEL_DENSE_UNITS`
+   - Generalization bundle: `AI_MODEL_DROPOUT_RATE` + class-weight strategy
 
 ## Safe Workflow Template
 
