@@ -38,7 +38,10 @@ function MetricRow({
 /** Report order = CLI / table order; metrics = resort by column. */
 type ReportOrderSort = "report" | "trades" | "pnl" | "winRate";
 
-function sortedBucketRows(rows: BucketRow[], sort: ReportOrderSort): BucketRow[] {
+function sortedBucketRows(
+  rows: BucketRow[],
+  sort: ReportOrderSort,
+): BucketRow[] {
   if (sort === "report") return rows;
   const copy = [...rows];
   if (sort === "trades") copy.sort((a, b) => b.count - a.count);
@@ -74,10 +77,7 @@ function RankableBucketTable({
     () => bucketSortOptions(orderChipLabel),
     [orderChipLabel],
   );
-  const sorted = useMemo(
-    () => sortedBucketRows(rows, sort),
-    [rows, sort],
-  );
+  const sorted = useMemo(() => sortedBucketRows(rows, sort), [rows, sort]);
 
   if (!rows.length) return null;
 
@@ -91,10 +91,7 @@ function RankableBucketTable({
             <HapticPressable
               key={key}
               onPress={() => setSort(key)}
-              style={[
-                styles.rankChip,
-                sort === key && styles.rankChipActive,
-              ]}
+              style={[styles.rankChip, sort === key && styles.rankChipActive]}
             >
               <Text
                 style={[
@@ -156,7 +153,10 @@ const ENTRY_DATE_SORT_OPTIONS: {
   { key: "winRate", label: "Win %" },
 ];
 
-function sortedEntryDateRows(rows: BucketRow[], sort: EntryDateSort): BucketRow[] {
+function sortedEntryDateRows(
+  rows: BucketRow[],
+  sort: EntryDateSort,
+): BucketRow[] {
   if (sort === "date") {
     return [...rows].sort((a, b) => a.bucket.localeCompare(b.bucket));
   }
@@ -166,10 +166,7 @@ function sortedEntryDateRows(rows: BucketRow[], sort: EntryDateSort): BucketRow[
 /** Entry date (ET) bucket table with “Rank by” controls. */
 function EntryDateBucketTable({ rows }: { rows: BucketRow[] }) {
   const [sort, setSort] = useState<EntryDateSort>("date");
-  const sorted = useMemo(
-    () => sortedEntryDateRows(rows, sort),
-    [rows, sort],
-  );
+  const sorted = useMemo(() => sortedEntryDateRows(rows, sort), [rows, sort]);
 
   if (!rows.length) return null;
 
@@ -183,10 +180,7 @@ function EntryDateBucketTable({ rows }: { rows: BucketRow[] }) {
             <HapticPressable
               key={key}
               onPress={() => setSort(key)}
-              style={[
-                styles.rankChip,
-                sort === key && styles.rankChipActive,
-              ]}
+              style={[styles.rankChip, sort === key && styles.rankChipActive]}
             >
               <Text
                 style={[
@@ -246,13 +240,14 @@ const DAY_OF_WEEK_SORT_OPTIONS: {
 ];
 
 function dayOfWeekOrderIndex(bucket: string): number {
-  const i = (
-    DAY_OF_WEEK_ORDER_ET as readonly string[]
-  ).indexOf(bucket);
+  const i = (DAY_OF_WEEK_ORDER_ET as readonly string[]).indexOf(bucket);
   return i >= 0 ? i : 999;
 }
 
-function sortedDayOfWeekRows(rows: BucketRow[], sort: DayOfWeekSort): BucketRow[] {
+function sortedDayOfWeekRows(
+  rows: BucketRow[],
+  sort: DayOfWeekSort,
+): BucketRow[] {
   if (sort === "day") {
     return [...rows].sort(
       (a, b) => dayOfWeekOrderIndex(a.bucket) - dayOfWeekOrderIndex(b.bucket),
@@ -264,10 +259,7 @@ function sortedDayOfWeekRows(rows: BucketRow[], sort: DayOfWeekSort): BucketRow[
 /** Entry day of week (ET) bucket table with “Rank by” controls. */
 function DayOfWeekBucketTable({ rows }: { rows: BucketRow[] }) {
   const [sort, setSort] = useState<DayOfWeekSort>("day");
-  const sorted = useMemo(
-    () => sortedDayOfWeekRows(rows, sort),
-    [rows, sort],
-  );
+  const sorted = useMemo(() => sortedDayOfWeekRows(rows, sort), [rows, sort]);
 
   if (!rows.length) return null;
 
@@ -281,10 +273,7 @@ function DayOfWeekBucketTable({ rows }: { rows: BucketRow[] }) {
             <HapticPressable
               key={key}
               onPress={() => setSort(key)}
-              style={[
-                styles.rankChip,
-                sort === key && styles.rankChipActive,
-              ]}
+              style={[styles.rankChip, sort === key && styles.rankChipActive]}
             >
               <Text
                 style={[
@@ -325,9 +314,7 @@ type AssetPrefixWindow = "allTime" | "last14";
 function AssetPrefixSection({ model }: { model: CliPrintModel }) {
   const [window, setWindow] = useState<AssetPrefixWindow>("allTime");
   const rows =
-    window === "allTime"
-      ? model.byAssetPrefix
-      : model.byAssetPrefixLast14Days;
+    window === "allTime" ? model.byAssetPrefix : model.byAssetPrefixLast14Days;
   const meta = model.assetPrefixLast14DaysMeta;
 
   return (
@@ -409,10 +396,7 @@ function BestWorstHighlightsSection({
         <View style={styles.rankChips}>
           <HapticPressable
             onPress={() => setMode("best")}
-            style={[
-              styles.rankChip,
-              mode === "best" && styles.rankChipActive,
-            ]}
+            style={[styles.rankChip, mode === "best" && styles.rankChipActive]}
           >
             <Text
               style={[
@@ -425,10 +409,7 @@ function BestWorstHighlightsSection({
           </HapticPressable>
           <HapticPressable
             onPress={() => setMode("worst")}
-            style={[
-              styles.rankChip,
-              mode === "worst" && styles.rankChipActive,
-            ]}
+            style={[styles.rankChip, mode === "worst" && styles.rankChipActive]}
           >
             <Text
               style={[
@@ -467,7 +448,11 @@ function BestWorstHighlightsSection({
   );
 }
 
-export default function AnalyticsModelView({ model }: { model: CliPrintModel }) {
+export default function AnalyticsModelView({
+  model,
+}: {
+  model: CliPrintModel;
+}) {
   const s = model.settled;
 
   return (
@@ -477,10 +462,7 @@ export default function AnalyticsModelView({ model }: { model: CliPrintModel }) 
         <Text style={styles.meta}>
           Generated {model.generatedAt} · {model.projectId} · {model.outputPath}
         </Text>
-        <MetricRow
-          label="Documents"
-          value={model.summary.totalDocuments}
-        />
+        <MetricRow label="Documents" value={model.summary.totalDocuments} />
         {Object.entries(model.summary.byStatus).map(([k, v]) => (
           <MetricRow key={k} label={`Status: ${k}`} value={v} />
         ))}
@@ -490,16 +472,16 @@ export default function AnalyticsModelView({ model }: { model: CliPrintModel }) 
         <View style={styles.card}>
           <SectionTitle>SETTLED</SectionTitle>
           <MetricRow label="Count" value={s.count} />
-          <MetricRow label="W / L / flat" value={`${s.wins} / ${s.losses} / ${s.flat}`} />
+          <MetricRow
+            label="W / L / flat"
+            value={`${s.wins} / ${s.losses} / ${s.flat}`}
+          />
           <MetricRow label="Win rate" value={fmtPct(s.winRate)} />
           <MetricRow label="Total P&amp;L" value={fmtMoney(s.totalPnl)} />
           <MetricRow label="Avg P&amp;L" value={fmtMoney(s.avgPnl)} />
           <MetricRow label="Total fees" value={`$${s.totalFees.toFixed(2)}`} />
           <MetricRow label="Total cost" value={`$${s.totalCost.toFixed(2)}`} />
-          <MetricRow
-            label="Fee / cost"
-            value={fmtPct(s.feeToCostRatio)}
-          />
+          <MetricRow label="Fee / cost" value={fmtPct(s.feeToCostRatio)} />
           <MetricRow label="Avg edge %" value={`${s.avgEdgePct.toFixed(1)}%`} />
           <MetricRow label="Avg win" value={fmtMoney(s.avgWin)} />
           <MetricRow label="Avg loss" value={fmtMoney(s.avgLoss)} />
@@ -540,7 +522,7 @@ export default function AnalyticsModelView({ model }: { model: CliPrintModel }) 
         rows={model.buckets.byTimeToCloseAtEntry}
       />
       <RankableBucketTable
-        title="By entry hour (ET)"
+        title="By entry hour bucket (ET)"
         rows={model.buckets.byEntryHourEt}
       />
       <HourOfDayBucketTable rows={model.buckets.byEntryHourOfDayEt} />
