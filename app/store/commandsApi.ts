@@ -67,6 +67,7 @@ interface CommandPayload {
     earlyCutLossEnabled?: boolean;
     earlyCutLossPrice?: number;
     earlyCutLossMinMinutesLeft?: number;
+    aiModelEnabled?: boolean;
     exitMonitorEnabled?: boolean;
     stopLossPct?: number;
     stopLossSpotProximityPct?: number;

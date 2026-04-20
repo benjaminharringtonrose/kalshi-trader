@@ -4,7 +4,7 @@ import { promises as fs } from "fs";
 import * as tfTypes from "@tensorflow/tfjs";
 import * as admin from "firebase-admin";
 import type { Signal, TradeRecord } from "../types";
-import { buildAiModelConfigFromEnv } from "../config";
+import { config } from "../config";
 import { loadAiModelStatus } from "../persistence/firestore-persistence";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
 import {
@@ -155,8 +155,7 @@ export async function predictTradeOutcome(args: {
   contracts: number;
   createdAtIso: string;
 }): Promise<TradeAiPrediction | null> {
-  const aiCfg = buildAiModelConfigFromEnv();
-  if (!aiCfg.enabled) return null;
+  if (!config.aiModel.enabled) return null;
   const loaded = await loadModelFromStatus();
   if (!loaded) return null;
   const seq = buildInferenceSequence({
@@ -174,7 +173,7 @@ export async function predictTradeOutcome(args: {
   return {
     aiPredWinProb: p,
     aiPredConfidence: Math.max(p, 1 - p),
-    aiPredLabel: p >= aiCfg.confidenceThreshold ? "win" : "loss",
+    aiPredLabel: p >= config.aiModel.confidenceThreshold ? "win" : "loss",
     aiModelVersion: loaded.modelVersion,
     aiPredAt: args.createdAtIso,
   };

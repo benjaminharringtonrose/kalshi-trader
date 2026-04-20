@@ -92,6 +92,8 @@ function computeDirtyAndHasChanges(
       local.lossStreakMaxLossAmount !== savedValues.lossStreakMaxLossAmount ||
       local.lossStreakAutoResumeAfterHours !==
         savedValues.lossStreakAutoResumeAfterHours);
+  const aiModelDirty =
+    isGlobalScope && local.aiModelEnabled !== savedValues.aiModelEnabled;
 
   const stopLossSectionDirty =
     isGlobalScope &&
@@ -117,7 +119,8 @@ function computeDirtyAndHasChanges(
     stopLossSectionDirty ||
     earlyExitRulesDirty ||
     positionLimitsDirty ||
-    lossStreakDirty;
+    lossStreakDirty ||
+    aiModelDirty;
 
   const hasChanges =
     (isGlobalScope && local.maxPositionSize !== savedValues.maxPositionSize) ||
@@ -169,7 +172,8 @@ function computeDirtyAndHasChanges(
           savedValues.earlyCutLossMinMinutesLeft)) ||
     stopLossSectionDirty ||
     (isGlobalScope && scanMarketsDirty) ||
-    lossStreakDirty;
+    lossStreakDirty ||
+    aiModelDirty;
 
   return {
     cashLimitsDirty,
@@ -184,6 +188,7 @@ function computeDirtyAndHasChanges(
     topUpSectionDirty,
     scanMarketsDirty,
     lossStreakDirty,
+    aiModelDirty,
     stopLossSectionDirty,
     positionRulesSectionDirty,
     hasChanges,
@@ -252,6 +257,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
     topUpSectionDirty,
     scanMarketsDirty,
     lossStreakDirty,
+    aiModelDirty,
     stopLossSectionDirty,
     positionRulesSectionDirty,
     hasChanges,
@@ -305,6 +311,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
               lossStreakMaxLossAmount: _globalOnlyLossStreakMaxLossAmount,
               lossStreakAutoResumeAfterHours:
                 _globalOnlyLossStreakAutoResumeAfterHours,
+              aiModelEnabled: _globalOnlyAiModelEnabled,
               cryptoEventPrefixes: _globalOnlyScanMarkets,
               highEdgeDeferEnabled: _globalOnlyHighEdgeDeferEnabled,
               highEdgeDeferMinEdgePct: _globalOnlyHighEdgeDeferMinEdgePct,
@@ -413,6 +420,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
     topUpSectionDirty,
     scanMarketsDirty,
     lossStreakDirty,
+    aiModelDirty,
     stopLossSectionDirty,
     positionRulesSectionDirty,
     hasChanges,

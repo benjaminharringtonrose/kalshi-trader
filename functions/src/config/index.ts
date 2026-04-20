@@ -766,6 +766,7 @@ export function applyRiskOverrides(overrides: {
   cheapEntryMaxImpliedAsk?: number;
   cheapEntryMinEdgeMultiplier?: number;
   cheapEntryMinTrendStrengthMultiplier?: number;
+  aiModelEnabled?: boolean;
 }): void {
   if (!_config) _config = buildConfig();
   if (overrides.maxPositionSize !== undefined)
@@ -937,6 +938,9 @@ export function applyRiskOverrides(overrides: {
     _config.momentum.cheapEntryMinTrendStrengthMultiplier = Number.isFinite(m)
       ? Math.max(1, m)
       : _config.momentum.cheapEntryMinTrendStrengthMultiplier;
+  }
+  if (overrides.aiModelEnabled !== undefined) {
+    _config.aiModel.enabled = overrides.aiModelEnabled;
   }
 }
 

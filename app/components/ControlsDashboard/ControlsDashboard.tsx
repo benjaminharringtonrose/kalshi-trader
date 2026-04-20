@@ -831,6 +831,7 @@ export default function ControlsDashboard() {
     topUpSectionDirty,
     scanMarketsDirty,
     stopLossSectionDirty,
+    aiModelDirty,
     positionRulesSectionDirty,
     hasChanges,
     handleSave,
@@ -1521,6 +1522,67 @@ export default function ControlsDashboard() {
             </View>
             {sectionsOpen.positionRules && (
               <View style={styles.positionRulesNested}>
+                {isGlobalScope && (
+                  <View style={styles.groupCardNested}>
+                    <SectionFoldHeader
+                      nested
+                      title="AI MODEL"
+                      expanded={sectionsOpen.aiModel}
+                      onToggle={() => toggleSection("aiModel")}
+                    />
+                    {sectionsOpen.aiModel && (
+                      <>
+                        <Text style={styles.scanMarketsHint}>
+                          Global switch for AI inference/prediction capture on
+                          new trades. Turning this off keeps trading behavior
+                          unchanged and stops writing AI prediction fields.
+                        </Text>
+                        <View style={styles.sectionToggleRow}>
+                          <View style={styles.sectionTitleWithBadge}>
+                            <View style={styles.toggleTitleCol}>
+                              <Text style={styles.sectionHeaderInline}>
+                                Enable AI model predictions
+                              </Text>
+                              <Text style={styles.toggleRowSublabel}>
+                                Global-only. Applies to all markets.
+                              </Text>
+                            </View>
+                          </View>
+                          <View style={styles.sectionToggleRight}>
+                            {aiModelDirty && <View style={styles.dirtyDot} />}
+                            <HapticPressable
+                              style={[
+                                styles.toggleTrack,
+                                styles.toggleTrackSmall,
+                                local.aiModelEnabled && styles.toggleTrackOn,
+                                locked && { opacity: 0.45 },
+                              ]}
+                              onPress={() => {
+                                if (locked) return;
+                                setUserEdited(true);
+                                setLocal((prev) => ({
+                                  ...prev,
+                                  aiModelEnabled: !prev.aiModelEnabled,
+                                }));
+                              }}
+                              disabled={locked}
+                            >
+                              <View
+                                style={[
+                                  styles.toggleThumb,
+                                  styles.toggleThumbSmall,
+                                  local.aiModelEnabled &&
+                                    styles.toggleThumbSmallOn,
+                                ]}
+                              />
+                            </HapticPressable>
+                          </View>
+                        </View>
+                      </>
+                    )}
+                  </View>
+                )}
+
                 {isGlobalScope && (
                   <View style={styles.groupCardNested}>
                     <SectionFoldHeader

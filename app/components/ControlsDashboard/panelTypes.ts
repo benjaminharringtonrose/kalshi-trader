@@ -1,6 +1,7 @@
 export type SectionKey =
   | "cashLimits"
   | "lossStreak"
+  | "aiModel"
   | "positionLimits"
   | "timeWindows"
   | "disabledHours"
@@ -42,6 +43,7 @@ export const DASHBOARD_SCOPE_OPTIONS: Array<{
 export const INITIAL_SECTIONS_OPEN: Record<SectionKey, boolean> = {
   cashLimits: false,
   lossStreak: false,
+  aiModel: false,
   positionLimits: false,
   timeWindows: false,
   disabledHours: false,

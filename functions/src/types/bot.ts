@@ -85,6 +85,8 @@ export interface RuntimeConfig {
   highEdgeDeferMinSpread?: number;
   /** Thin history if snapshots ≤ minSnapshots + this. */
   highEdgeDeferThinHistoryExtraSnapshots?: number;
+  /** Global-only master switch for AI prediction capture and inference. */
+  aiModelEnabled?: boolean;
   /** Market-specific dashboard overrides keyed by market prefix. */
   perMarketOverrides?: Record<string, Partial<RuntimeConfig>>;
 }

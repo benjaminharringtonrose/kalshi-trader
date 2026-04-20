@@ -46,6 +46,8 @@ export interface GlobalRiskOverrides {
   earlyCutLossEnabled?: boolean;
   earlyCutLossPrice?: number;
   earlyCutLossMinMinutesLeft?: number;
+  /** Global-only master switch for AI prediction capture. */
+  aiModelEnabled?: boolean;
 }
 
 /**
