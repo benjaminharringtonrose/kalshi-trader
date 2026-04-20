@@ -17,6 +17,24 @@ function fmtPct(n: number) {
   return `${(n * 100).toFixed(1)}%`;
 }
 
+/** Matches backend `AI_MODEL_CONFIDENCE_THRESHOLD` default when `aiPredLabel` is missing. */
+const DEFAULT_AI_WIN_THRESHOLD = 0.6;
+
+/** True if the model would have suggested taking this trade (same idea as the live gate). */
+function aiWouldTakeTrade(t: TradeRecord): boolean {
+  if (t.aiPredLabel === "win") return true;
+  if (t.aiPredLabel === "loss") return false;
+  return (t.aiPredWinProb ?? 0) >= DEFAULT_AI_WIN_THRESHOLD;
+}
+
+/** Counterfactual P&L: include realized P&L only when the model would have taken the trade; otherwise 0 (skipped). */
+function trustSuggestionPnl(rows: TradeRecord[]): number {
+  return rows.reduce((sum, t) => {
+    const pnl = t.pnl ?? 0;
+    return sum + (aiWouldTakeTrade(t) ? pnl : 0);
+  }, 0);
+}
+
 const ENTRY_DATE_SHORT_WEEKDAYS = [
   "Sun",
   "Mon",
@@ -714,6 +732,7 @@ function AiModelSection({
           count: rows.length,
           winRate: rows.length > 0 ? wins / rows.length : 0,
           avgPred,
+          trustPnl: trustSuggestionPnl(rows),
         };
       })
       .filter((r) => r.count > 0);
@@ -751,6 +770,10 @@ function AiModelSection({
 
       <View style={styles.settledDivider} />
       <Text style={styles.settledGroupLabel}>Observed win rate by confidence</Text>
+      <Text style={styles.aiTrustHint}>
+        Trust P&amp;L: sum of realized P&amp;L if you only kept trades the model called a win
+        (predicted loss → skipped, $0).
+      </Text>
       {bucketRows.length === 0 ? (
         <Text style={styles.muted}>
           No settled trades with recorded AI predictions yet.
@@ -762,6 +785,7 @@ function AiModelSection({
             <Text style={styles.th}>N</Text>
             <Text style={styles.th}>Pred %</Text>
             <Text style={styles.th}>Win %</Text>
+            <Text style={[styles.th, styles.thTrustPnl]}>Trust P&amp;L</Text>
           </View>
           {bucketRows.map((r) => (
             <View key={r.bucket} style={styles.tableRow}>
@@ -769,6 +793,16 @@ function AiModelSection({
               <Text style={styles.td}>{r.count}</Text>
               <Text style={styles.td}>{fmtPct(r.avgPred)}</Text>
               <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
+              <Text
+                style={[
+                  styles.td,
+                  styles.tdTrustPnl,
+                  styles.tableCellPnl,
+                  pnlColorStyle(r.trustPnl),
+                ]}
+              >
+                {fmtMoney(r.trustPnl)}
+              </Text>
             </View>
           ))}
         </>
@@ -1028,5 +1062,18 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     marginBottom: 4,
     marginTop: 0,
+  },
+  aiTrustHint: {
+    color: "#4b5563",
+    fontSize: 8,
+    fontFamily: "monospace",
+    marginBottom: 6,
+    lineHeight: 12,
+  },
+  thTrustPnl: {
+    width: 72,
+  },
+  tdTrustPnl: {
+    width: 72,
   },
 });
