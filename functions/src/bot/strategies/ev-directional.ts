@@ -506,6 +506,16 @@ function getStrikePrice(market: Market): number | null {
   return null;
 }
 
+function marketHasTbdTargetTitle(market: Market): boolean {
+  const yes = (market.yes_sub_title ?? "").trim();
+  const no = (market.no_sub_title ?? "").trim();
+  const combined = yes && no ? `${yes} / ${no}` : `${yes} ${no}`.trim();
+  if (!combined) return false;
+  if (/target\s*price\s*:\s*tbd/i.test(combined)) return true;
+  if (/\babove\s+tbd\b/i.test(combined)) return true;
+  return false;
+}
+
 /**
  * Effective min strike distance (% points): fixed `minStrikeDistancePct`, or when `autoStrikeDistance`
  * is on, max of that floor and (ATR / spot × 100) × `autoStrikeDistanceAtrMultiple` from Coinbase.
@@ -637,6 +647,7 @@ export const custom: Strategy = {
 
     const skipped = {
       noBook: 0,
+      tbdTitle: 0,
       open: 0,
       topUpTooSoon: 0,
       topUpCloseWindow: 0,
@@ -682,6 +693,18 @@ export const custom: Strategy = {
       if (!bestYesBid || !bestNoBid) {
         skipped.noBook++;
         logBuyDeferral(ticker, "missing best bid(s)");
+        continue;
+      }
+      if (marketHasTbdTargetTitle(market)) {
+        skipped.tbdTitle++;
+        logBuyDeferral(
+          ticker,
+          "market title unresolved (TBD target) — skipping entries",
+          {
+            yesSubTitle: market.yes_sub_title,
+            noSubTitle: market.no_sub_title,
+          },
+        );
         continue;
       }
       const closeMs = new Date(market.close_time).getTime();
