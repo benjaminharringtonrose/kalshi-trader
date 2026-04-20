@@ -10,10 +10,9 @@ This document describes the active strategy and exit logic in `functions/src/bot
 bot/scanner.ts
   -> market filters + orderbooks
   -> price history snapshots
-  -> optional Coinbase spot map
-  -> optional Polymarket map
+  -> (main path) Coinbase + Polymarket + loadTrades in parallel
   -> StrategyRegistry.evaluate (custom only)
-  -> executor (directional IOC+retry)
+  -> executor (directional IOC + retry; see below)
   -> exit-monitor (time/reversal/early TP/early CL/stop/trail/TP)
   -> settlement + persistence
 ```
@@ -27,7 +26,7 @@ bot/scanner.ts
 Primary gates are driven by `config.signal` + `config.markets`:
 - crypto-only and prefix include/exclude lists
 - intraday / 15m-only gating
-- close-time window (`shortTerm*`, `minMinutesBeforeClose`, `maxMinutesToClose`)
+- close-time window: **`shortTermMinCloseMinutes`** / **`shortTermMaxCloseHours`** (earliest/latest close relative to now), plus **`minMinutesBeforeClose`** and **`maxMinutesToClose`** for entry timing within the 15m window
 - volume thresholds (`MIN_VOLUME`, optional `MIN_VOLUME_15M`)
 - binary-market eligibility
 
@@ -97,9 +96,9 @@ Execution is in `executor.ts`.
 
 ### Directional orders
 
-- Mode: IOC buy orders with retries (not FOK).
-- Min-fill requirement: at least `min(5, requestedContracts)` contracts per accepted fill.
-- If fill is below min threshold, order is treated as retryable.
+- Mode: **immediate-or-cancel** buy orders (`time_in_force: immediate_or_cancel`), not FOK.
+- **`retry`** ([`functions/src/utils/retry.ts`](../functions/src/utils/retry.ts)) wraps `createOrder` with **`IOC_ORDER_MAX_ATTEMPTS`** (currently **2** in [`executor.ts`](../functions/src/bot/executor.ts)), exponential backoff (`baseDelayMs` 500), and optional `shouldAccept`: fill count must be at least **`min(5, requestedContracts)`** (see `IOC_MIN_FILLED_CONTRACTS`).
+- A new attempt runs if the API **throws** or if the returned order fails **`shouldAccept`** (e.g. partial/zero fill). There is no separate “probe” order beyond these attempts.
 - Position and trade rows are persisted on accepted fills.
 - In paper mode, fills are simulated with synthetic IDs.
 

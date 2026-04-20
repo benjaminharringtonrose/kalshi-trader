@@ -20,7 +20,12 @@ RTK Query command API
   -> Firebase callable function (commandHandler)
 ```
 
-Main screen: `app/app/index.tsx`.
+### Screens (Expo Router)
+
+| Route | File | Role |
+| ----- | ---- | ---- |
+| Dashboard (default tab) | `app/app/(tabs)/index.tsx` | Main ops dashboard (status, chart, controls, blotter, signals, alerts) |
+| Analysis | `app/app/(tabs)/analysis.tsx` | `app/components/TradeAnalysisScreen.tsx` — trade analytics |
 
 ---
 
@@ -74,7 +79,7 @@ Supported commands:
 
 `update_config` supports:
 - global scope
-- per-market scope (`KXBTC`, `KXETH`, `KXSOL`, `KXXRP`, `KXDOGE`, `KXBNB`)
+- per-market scope (`KXBTC`, `KXETH`, `KXSOL`, `KXXRP`, `KXDOGE`, `KXBNB`, `KXHYPE`)
 - override payload including risk, momentum, entry-hour, top-up, early-exit, loss-streak, spread, and sizing controls.
 
 ---
@@ -86,7 +91,7 @@ Rendered on dashboard (in order):
 - `StrategyPanel`
 - `PnlChart`
 - `RiskGauge`
-- `ControlsDashboard`
+- `ControlsDashboard` (`app/components/ControlsDashboard/ControlsDashboard.tsx`)
 - `CryptoPrices`
 - `TradeBlotter`
 - `SignalFeed`
@@ -100,14 +105,18 @@ Rendered on dashboard (in order):
 
 ### `ControlsDashboard`
 
+- Implementation: `app/components/ControlsDashboard/ControlsDashboard.tsx` (shared types/keys in the same folder).
 - Exposes runtime config controls by category.
-- Supports global vs market-scoped overrides.
-- Includes:
+- Supports global vs market-scoped overrides (global-only knobs for early TP/CL are mirrored from root config when a per-market scope is selected).
+- **POSITION RULES** is a parent fold containing collapsible sub-sections:
+  - **TOP-UP**
+  - **STOP-LOSS** (live exit monitor)
+  - **EARLY TAKE-PROFIT** / **EARLY CUT-LOSS** (global-only in overrides)
+- Other sections include:
   - loss-streak controls, including rolling loss amount (`lossStreakMaxLossAmount`)
   - entry-hour controls (`disabledEntryHoursEt`, strict-mode options)
   - spread/displacement/trend/sizing controls
-  - top-up and high-edge defer controls
-  - early TP / early CL controls
+  - high-edge defer (entry deferral when edge is high on young markets)
 - Mobile behavior:
   - lock button stays right-aligned in header row
   - scope chips render on a separate wrapped line
@@ -154,7 +163,8 @@ Rendered on dashboard (in order):
 
 ## Layout / Responsiveness
 
-`app/app/index.tsx`:
+`app/app/(tabs)/index.tsx` (dashboard tab):
+
 - `<768px`: single-column stacked layout
 - `>=768px`: two-column sections for chart/risk and signal/alerts
 - max content width `1200px`
@@ -180,9 +190,10 @@ npx expo start
 
 ## Source of Truth
 
-- Screen composition: `app/app/index.tsx`
+- Dashboard tab: `app/app/(tabs)/index.tsx`
+- Analysis tab: `app/app/(tabs)/analysis.tsx`, `app/components/TradeAnalysisScreen.tsx`
 - Commands/API: `app/store/commandsApi.ts`
 - Firestore sync: `app/hooks/useFirestoreSync.ts`
 - Coinbase live feed: `app/hooks/useCoinbaseTicker.ts`
-- Controls UI: `app/components/ControlsDashboard.tsx`
+- Controls UI: `app/components/ControlsDashboard/ControlsDashboard.tsx`
 - Chart behavior: `app/components/PnlChart.tsx`

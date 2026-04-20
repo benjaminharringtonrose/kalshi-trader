@@ -1,0 +1,8 @@
+# Documentation index
+
+| Doc | Contents |
+| --- | -------- |
+| [BACKEND.md](./BACKEND.md) | Firebase Functions runtime, scheduler, Firestore, commands, env defaults, trading-cycle performance |
+| [STRATEGY.md](./STRATEGY.md) | Scanner gates, EV directional strategy, IOC execution, exits |
+| [FRONTEND.md](./FRONTEND.md) | Expo app, Redux, Controls dashboard, tabs |
+| [BACKEND_LATENCY_FOLLOWUPS.md](./BACKEND_LATENCY_FOLLOWUPS.md) | Pointer to remaining latency ideas (see BACKEND) |

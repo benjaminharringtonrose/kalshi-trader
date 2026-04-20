@@ -5,11 +5,11 @@ It owns market scanning, strategy execution, exits/settlements, risk enforcement
 
 ---
 
-## Runtime Overview
+## Runtime overview
 
 ```text
 Cloud Scheduler
-  ├─ tradingEngine (every 1 min, 5 inner iterations paced by SCAN_INTERVAL_MS)
+  ├─ tradingEngine (every 1 min; see inner loop below)
   └─ prunePriceHistoryDaily (1:35 PM America/New_York)
 
 HTTPS callable
@@ -22,20 +22,43 @@ HTTPS callable
       └─ reconcile_pnl
 ```
 
+**`tradingEngine` inner loop** ([`functions/src/index.ts`](functions/src/index.ts)): each scheduled run executes **`runTradingCycle`** up to **`iterationsPerRun` (5)** times. After each iteration (except the last), the function sleeps so that **elapsed + sleep ≥ `SCAN_INTERVAL_MS`** (default 10s). That yields up to ~50s of trading activity per minute when each cycle is slow.
+
+**Optional Kalshi app trade sync:** On the **first** iteration of a run, `runTradingCycle` may call `syncKalshiAppTradesFromApi` when `SYNC_KALSHI_APP_TRADES` is true and the min-interval throttle allows ([`functions/src/bot/trading-engine.ts`](functions/src/bot/trading-engine.ts)). This backfills Firestore `trades` from Portfolio fills for orders not created by the bot.
+
 Key execution path per cycle:
 
 1. Load state + overrides + positions.
-2. Fetch/filter markets and orderbooks.
-3. Build price history and optional Coinbase/Polymarket maps.
+2. Fetch/filter markets and orderbooks (unless restricted entry-hours path; see below).
+3. Build price history; load **Coinbase**, **Polymarket**, and **recent trades** in parallel where applicable (see [Trading cycle performance](#trading-cycle-performance-and-latency)).
 4. Evaluate strategies and execute entries.
 5. Run exits and settlements.
-6. Persist state/risk/config/signals/alerts.
+6. Persist state (`saveState`) and Kalshi balance refresh in parallel when live; then risk/config/signals status writes.
 
 **Restricted entry hours (idle mode):** If the current Eastern hour is listed in `DISABLED_ENTRY_HOURS_ET` **and** strict entry-hours mode is **off** (same rule as `resume`—strict mode uses in-strategy strike-distance gates instead), the cycle **skips the broad market scan and strategy execution**. On the **first** scheduler tick of each Eastern hour while blocked, it still loads trades, runs exits, settlements, loss-streak logic, and writes status (empty signals/scanned). **Later ticks in the same ET hour** skip the broad scan and exit monitor, but still run **settlements** (and loss-streak checks after settlement) when there are open positions or open trades, so markets that finalize after the first tick of the hour are not stuck until the next hour. `entryHoursHeavyIdleLastEtHour` on `bot/state` tracks which ET hour already ran the heavy pass. This differs from **manual pause**, which skips the entire cycle except syncing P&L and status.
 
 ---
 
-## Core Entry Points
+## Trading cycle performance and latency
+
+Implemented in [`functions/src/bot/trading-engine.ts`](functions/src/bot/trading-engine.ts):
+
+- **Main path (full scan):** After `buildPriceHistoryMap`, **Coinbase spot map**, **Polymarket map**, and **`loadTradesForTradingCycle`** run concurrently (`Promise.all`). Helpers: `fetchCoinbaseSpotMapForFullCycle`, `fetchPolymarketMapForFullCycle`.
+- **Entry-hours idle path (open positions only):** Coinbase and Polymarket fetches run in parallel; `fetchMarketCandidatesForTickers` loads each ticker’s market + orderbook with **`ENTRY_HOURS_IDLE_TICKER_FETCH_CONCURRENCY`** (default 4) via `mapWithConcurrency`.
+- **Price history:** Per-ticker Firestore load/save uses **`PRICE_HISTORY_FIRESTORE_CONCURRENCY`** (default 8) and `mapWithConcurrency`.
+- **End of cycle:** **`refreshKalshiBalanceIfLive`** (live only) runs in parallel with **`saveState`**; **`writeStatusDocs`** runs after both so `risk` status includes an up-to-date Kalshi balance.
+
+**Live IOC orders** ([`functions/src/bot/executor.ts`](functions/src/bot/executor.ts)): directional buys use `immediate_or_cancel` with **`retry`** up to **`IOC_ORDER_MAX_ATTEMPTS`** (2), with exponential backoff between attempts. Retries run when the API throws or when the fill is below the minimum contracts threshold.
+
+### Further optimizations (not implemented)
+
+- Tune **`ORDERBOOK_MIN_INTERVAL_MS`** (default 120 ms) in [`functions/src/bot/scanner.ts`](functions/src/bot/scanner.ts) if Kalshi rate limits allow (fewer gaps between sequential orderbook fetches).
+- Optional **bounded concurrency** for `getMarketOrderbook` (today: throttle + sequential) — higher throughput but easier to hit 429s.
+- **Firebase / Cloud Functions:** **min instances** (or similar) to reduce cold-start tail latency — infrastructure setting, not app code.
+
+---
+
+## Core entry points
 
 | File                                     | Purpose                                                                    |
 | ---------------------------------------- | -------------------------------------------------------------------------- |
@@ -49,7 +72,7 @@ Key execution path per cycle:
 
 ---
 
-## Firestore Model
+## Firestore model
 
 | Collection     | Document                  | Notes                                                                                         |
 | -------------- | ------------------------- | --------------------------------------------------------------------------------------------- |
@@ -57,7 +80,7 @@ Key execution path per cycle:
 | `bot`          | `risk`                    | `RiskStatus` snapshot for dashboard gauges                                                    |
 | `bot`          | `config`                  | Runtime config mirror used by frontend                                                        |
 | `bot`          | `configOverrides`         | Global dashboard overrides                                                                    |
-| `bot`          | `configOverridesByMarket` | Per-market override map (`KXBTC/KXETH/KXSOL/KXXRP/KXDOGE/KXBNB`)                              |
+| `bot`          | `configOverridesByMarket` | Per-market override map (`KXBTC`, `KXETH`, `KXSOL`, `KXXRP`, `KXDOGE`, `KXBNB`, `KXHYPE`, …)   |
 | `bot`          | `signals`                 | Latest `signals` + `scannedMarkets`                                                           |
 | `trades`       | `{id}`                    | `TradeRecord` rows (including top-up/hedge rows)                                              |
 | `positions`    | `{ticker}`                | Open aggregated position by ticker                                                            |
@@ -66,7 +89,7 @@ Key execution path per cycle:
 
 ---
 
-## Command Handler Semantics
+## Command handler semantics
 
 `commandHandler` accepts:
 
@@ -85,7 +108,7 @@ Key execution path per cycle:
 
 ---
 
-## Settlement / P&L Notes
+## Settlement / P&L notes
 
 - Settlement is position-level at market finalization, but **trade rows now receive allocated P&L**.
 - When multiple open trades share a ticker, total realized P&L is allocated by trade cost share (with final rounding remainder applied to last row).
@@ -93,20 +116,24 @@ Key execution path per cycle:
 
 ---
 
-## Auto-Pause Controls
+## Auto-pause controls
 
 Loss-streak auto-pause is global and supports two triggers within a rolling window:
 
 - loss count threshold (`LOSS_STREAK_MIN_LOSSES`)
 - rolling loss amount threshold (`LOSS_STREAK_MAX_LOSS_AMOUNT`)
 
+Optional auto-resume after N hours when paused **only** by loss-streak: `LOSS_STREAK_AUTO_RESUME_AFTER_HOURS` (default `0` = off; capped at 12 in config).
+
 If either trigger is hit and auto-pause is enabled, the bot is paused and a critical alert is emitted.
 
 ---
 
-## Current Defaults (from `functions/src/config/index.ts`)
+## Current defaults (from `functions/src/config/index.ts`)
 
-### Risk + global signal window
+Defaults below match `optionalNum` / `optionalBool` fallbacks. Close-time window defaults for **`SHORT_TERM_MAX_CLOSE_HOURS`** and **`SHORT_TERM_MIN_CLOSE_MINUTES`** are seeded from [`functions/src/constants/fifteenMinuteScanner.ts`](functions/src/constants/fifteenMinuteScanner.ts) (currently **2** hours and **1** minute) unless overridden by env.
+
+### Risk + signal (scanner filters)
 
 | Variable                                     | Default                          |
 | -------------------------------------------- | -------------------------------- |
@@ -118,19 +145,20 @@ If either trigger is hit and auto-pause is enabled, the bot is paused and a crit
 | `LOSS_STREAK_MIN_LOSSES`                     | `3`                              |
 | `LOSS_STREAK_WINDOW_MINUTES`                 | `60`                             |
 | `LOSS_STREAK_MAX_LOSS_AMOUNT`                | `50`                             |
-| `MIN_EDGE_PCT`                               | `10`                             |
+| `LOSS_STREAK_AUTO_RESUME_AFTER_HOURS`        | `0`                              |
 | `MIN_VOLUME`                                 | `25000`                          |
 | `MIN_VOLUME_15M`                             | unset unless explicitly provided |
-| `SHORT_TERM_ONLY`                            | `true`                           |
-| `SHORT_TERM_MAX_CLOSE_HOURS`                 | `12`                             |
+| `SHORT_TERM_MAX_CLOSE_HOURS`                 | `2` (from `FIFTEEN_MINUTE_SCANNER_DEFAULTS` unless env set) |
 | `SHORT_TERM_MIN_CLOSE_MINUTES`               | `1`                              |
 | `MIN_MINUTES_AFTER_OPEN`                     | `0`                              |
 | `MIN_MINUTES_BEFORE_CLOSE`                   | `1`                              |
 | `MAX_MINUTES_TO_CLOSE`                       | `16`                             |
-| `MIN_LEG_IMPLIED_ASK`                        | `0.55`                           |
+| `COIN_FLIP_MAX_MID_DEVIATION`                | `0`                              |
 | `DISABLED_ENTRY_HOURS_ET`                    | `[]`                             |
 | `ENTRY_HOURS_STRICT_MODE_ENABLED`            | `false`                          |
 | `ENTRY_HOURS_STRICT_MIN_STRIKE_DISTANCE_PCT` | `0.5`                            |
+
+Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTermMaxCloseHours`** only (no separate `SHORT_TERM_ONLY` flag).
 
 ### Momentum / strategy
 
@@ -184,11 +212,11 @@ If either trigger is hit and auto-pause is enabled, the bot is paused and a crit
 | `MOMENTUM_TOP_UP_TREND_MULTIPLIER`                | `1.5`    |
 | `MOMENTUM_TOP_UP_MAX_MINUTES_TO_CLOSE`            | `10`     |
 | `MOMENTUM_TOP_UP_MIN_SPOT_VS_STRIKE_PCT`          | `0.15`   |
-| `MOMENTUM_HIGH_EDGE_DEFER_ENABLED`                | `true`   |
 | `MOMENTUM_HIGH_EDGE_DEFER_MIN_EDGE_PCT`           | `20`     |
 | `MOMENTUM_HIGH_EDGE_DEFER_MAX_MARKET_AGE_MINUTES` | `1`      |
 | `MOMENTUM_HIGH_EDGE_DEFER_MIN_SPREAD`             | `0.04`   |
 | `MOMENTUM_HIGH_EDGE_DEFER_THIN_HISTORY_EXTRA`     | `0`      |
+| `MOMENTUM_HIGH_EDGE_DEFER_ENABLED`                | `true`   |
 
 ### Exit
 
@@ -221,47 +249,47 @@ If either trigger is hit and auto-pause is enabled, the bot is paused and a crit
 
 ### Market universe + infra
 
-| Variable                         | Default                   |
-| -------------------------------- | ------------------------- |
-| `PAPER_TRADE`                    | `false`                   |
-| `PAPER_INITIAL_BALANCE`          | `10000`                   |
-| `SCAN_INTERVAL_MS`               | `10000`                   |
-| `ORDERBOOK_MIN_INTERVAL_MS`      | `120`                     |
-| `ORDERBOOK_MAX_RETRIES`          | `12`                      |
-| `ORDERBOOK_RETRY_BASE_MS`        | `500`                     |
-| `CRYPTO_ONLY`                    | `true`                    |
-| `CRYPTO_EXCLUDE_EVENT_PREFIXES`  | `KXSOLAR`                 |
-| `CRYPTO_EVENT_PREFIXES`          | `KXBTC,KXSOL,KXXRP,KXBNB` |
-| `CRYPTO_USE_SERIES_MARKET_FETCH` | `true`                    |
-| `CRYPTO_SERIES_TICKERS`          | `[]`                      |
-| `CRYPTO_INTRADAY_ONLY`           | `true`                    |
-| `CRYPTO_15M_ONLY`                | `true`                    |
-| `CRYPTO_EXCLUDE_TICKER_PREFIXES` | `KXHYPE,KXDOGE`           |
+| Variable                         | Default                                                                 |
+| -------------------------------- | ----------------------------------------------------------------------- |
+| `PAPER_TRADE`                    | `false`                                                                 |
+| `PAPER_INITIAL_BALANCE`          | `10000`                                                                 |
+| `SCAN_INTERVAL_MS`               | `10000`                                                                 |
+| `ORDERBOOK_MIN_INTERVAL_MS`      | `120`                                                                   |
+| `ORDERBOOK_MAX_RETRIES`          | `12`                                                                    |
+| `ORDERBOOK_RETRY_BASE_MS`        | `500`                                                                   |
+| `CRYPTO_ONLY`                    | `true`                                                                  |
+| `CRYPTO_EXCLUDE_EVENT_PREFIXES`  | `KXSOLAR`                                                               |
+| `CRYPTO_EVENT_PREFIXES`          | `KXBTC`, `KXSOL`, `KXXRP`, `KXBNB`, `KXETH`, `KXDOGE` (comma env list)   |
+| `CRYPTO_USE_SERIES_MARKET_FETCH` | `true`                                                                  |
+| `CRYPTO_SERIES_TICKERS`          | `[]`                                                                    |
+| `CRYPTO_INTRADAY_ONLY`           | `true`                                                                  |
+| `CRYPTO_15M_ONLY`                | `true`                                                                  |
+| `CRYPTO_EXCLUDE_TICKER_PREFIXES` | `[]` (optional comma list to exclude series/ticker prefixes)            |
+| `SYNC_KALSHI_APP_TRADES`         | `false`                                                                 |
+| `SYNC_KALSHI_APP_TRADES_LOOKBACK_HOURS` | `24`                                                              |
+| `SYNC_KALSHI_APP_TRADES_MIN_INTERVAL_MS` | `0`                                                            |
 
 ---
 
 ## Scripts (`functions/package.json`)
 
-| Command                         | Purpose                                         |
-| ------------------------------- | ----------------------------------------------- |
-| `npm run build` / `build:watch` | Compile TypeScript                              |
-| `npm run test` / `test:watch`   | Vitest                                          |
-| `npm run serve` / `shell`       | Local emulator / functions shell                |
-| `npm run deploy` / `logs`       | Deploy functions / stream logs                  |
-| `npm run analyze:trades`        | Firestore trade analysis                        |
-| `npm run analyze:loss:trends`   | Time-between-loss trend analysis from dump JSON |
-| `npm run analyze:mm-changes`    | Market maker change inference                   |
-| `npm run analyze:spreads`       | Spread analysis                                 |
-| `npm run get:configs`           | Dump global + per-market overrides              |
-| `npm run reset:paper:trades`    | Reset paper-focused trade state script          |
-| `npm run backfill:paper:flag`   | Backfill `paperTrade` field                     |
-| `npm run dump:trades`           | Dump trades JSON                                |
-| `npm run fetch:kalshi:pnl`      | Pull account-side Kalshi P&L data               |
-| `npm run reconcile:trade:pnl`   | Reconcile settled trade P&L rows                |
+| Command                       | Purpose                                         |
+| ----------------------------- | ----------------------------------------------- |
+| `npm run build` / `build:watch` | Compile TypeScript                            |
+| `npm run test` / `test:watch` | Vitest                                          |
+| `npm run serve` / `shell`     | Local emulator / functions shell                |
+| `npm run deploy` / `logs`     | Deploy functions / stream logs                  |
+| `npm run analyze:trades`      | Firestore trade analysis                        |
+| `npm run get:configs`         | Dump global + per-market overrides              |
+| `npm run reset:paper:trades`  | Reset paper-focused trade state script          |
+| `npm run backfill:paper:flag` | Backfill `paperTrade` field                     |
+| `npm run dump:trades`         | Dump trades JSON                                |
+| `npm run fetch:kalshi:pnl`    | Pull account-side Kalshi P&L data               |
+| `npm run reconcile:trade:pnl` | Reconcile settled trade P&L rows                |
 
 ---
 
-## Source of Truth
+## Source of truth
 
 - Runtime behavior: `functions/src/bot/trading-engine.ts`, `functions/src/bot/exit-monitor.ts`, `functions/src/bot/executor.ts`
 - Commands and schedules: `functions/src/index.ts`
