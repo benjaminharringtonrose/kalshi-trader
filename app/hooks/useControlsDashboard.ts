@@ -43,9 +43,9 @@ function computeDirtyAndHasChanges(
 ) {
   const cashLimitsDirty =
     isGlobalScope && CASH_LIMIT_KEYS.some((k) => local[k] !== savedValues[k]);
-  const positionLimitsDirty = POSITION_LIMIT_KEYS.some(
-    (k) => local[k] !== savedValues[k],
-  );
+  const positionLimitsDirty =
+    isGlobalScope &&
+    POSITION_LIMIT_KEYS.some((k) => local[k] !== savedValues[k]);
   const timeWindowsDirty = TIME_WINDOW_KEYS.some(
     (k) => local[k] !== savedValues[k],
   );
@@ -113,12 +113,15 @@ function computeDirtyAndHasChanges(
         savedValues.earlyCutLossMinMinutesLeft);
 
   const positionRulesSectionDirty =
-    topUpSectionDirty || stopLossSectionDirty || earlyExitRulesDirty;
+    topUpSectionDirty ||
+    stopLossSectionDirty ||
+    earlyExitRulesDirty ||
+    positionLimitsDirty ||
+    lossStreakDirty;
 
   const hasChanges =
     (isGlobalScope && local.maxPositionSize !== savedValues.maxPositionSize) ||
-    (isGlobalScope &&
-      local.maxOpenPositions !== savedValues.maxOpenPositions) ||
+    positionLimitsDirty ||
     (isGlobalScope && local.dailyLossLimit !== savedValues.dailyLossLimit) ||
     (isGlobalScope &&
       local.totalCapitalLimit !== savedValues.totalCapitalLimit) ||

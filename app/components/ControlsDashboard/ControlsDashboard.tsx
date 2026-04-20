@@ -821,7 +821,6 @@ export default function ControlsDashboard() {
     savedValues,
     isGlobalScope,
     cashLimitsDirty,
-    positionLimitsDirty,
     timeWindowsDirty,
     disabledHoursDirty,
     strictHoursConfigDirty,
@@ -831,7 +830,6 @@ export default function ControlsDashboard() {
     positionSizingSectionDirty,
     topUpSectionDirty,
     scanMarketsDirty,
-    lossStreakDirty,
     stopLossSectionDirty,
     positionRulesSectionDirty,
     hasChanges,
@@ -950,131 +948,6 @@ export default function ControlsDashboard() {
               </View>
               {sectionsOpen.cashLimits &&
                 CASH_LIMIT_KEYS.map((key) => {
-                  const def = RISK_CONTROL_MAP.get(key);
-                  if (!def) return null;
-                  return (
-                    <ControlRow
-                      key={def.key}
-                      def={def}
-                      value={local[def.key]}
-                      savedValue={savedValues[def.key]}
-                      onChange={update(def.key)}
-                      disabled={locked}
-                    />
-                  );
-                })}
-            </View>
-          )}
-
-          {isGlobalScope && (
-            <View style={styles.groupCard}>
-              <View style={styles.scanMarketsFoldRow}>
-                <View style={styles.scanMarketsFoldTitle}>
-                  <SectionFoldHeader
-                    title="LOSS-STREAK AUTO-PAUSE"
-                    expanded={sectionsOpen.lossStreak}
-                    onToggle={() => toggleSection("lossStreak")}
-                  />
-                </View>
-                {sectionsOpen.lossStreak && lossStreakDirty && (
-                  <View style={styles.dirtyDot} />
-                )}
-              </View>
-              {sectionsOpen.lossStreak && (
-                <>
-                  <Text style={styles.scanMarketsHint}>
-                    Pauses the bot when enough settled trades with negative P&L
-                    occur within a rolling time window (same mode as
-                    paper/live).
-                  </Text>
-                  <View style={styles.sectionToggleRow}>
-                    <View style={styles.sectionTitleWithBadge}>
-                      <View style={styles.toggleTitleCol}>
-                        <Text style={styles.sectionHeaderInline}>
-                          Enable loss-streak auto-pause
-                        </Text>
-                        <Text style={styles.toggleRowSublabel}>
-                          Uses each trade&apos;s settled time; counts losses in
-                          the last window minutes.
-                        </Text>
-                      </View>
-                    </View>
-                    <View style={styles.sectionToggleRight}>
-                      {local.lossStreakPauseEnabled !==
-                        savedValues.lossStreakPauseEnabled && (
-                        <View style={styles.dirtyDot} />
-                      )}
-                      <Pressable
-                        style={[
-                          styles.toggleTrack,
-                          styles.toggleTrackSmall,
-                          local.lossStreakPauseEnabled && styles.toggleTrackOn,
-                          locked && { opacity: 0.45 },
-                        ]}
-                        onPress={() => {
-                          if (locked) return;
-                          setUserEdited(true);
-                          setLocal((prev) => ({
-                            ...prev,
-                            lossStreakPauseEnabled:
-                              !prev.lossStreakPauseEnabled,
-                          }));
-                        }}
-                        disabled={locked}
-                      >
-                        <View
-                          style={[
-                            styles.toggleThumb,
-                            styles.toggleThumbSmall,
-                            local.lossStreakPauseEnabled &&
-                              styles.toggleThumbSmallOn,
-                          ]}
-                        />
-                      </Pressable>
-                    </View>
-                  </View>
-                  {(
-                    [
-                      "lossStreakMinLosses",
-                      "lossStreakWindowMinutes",
-                      "lossStreakMaxLossAmount",
-                      "lossStreakAutoResumeAfterHours",
-                    ] as const
-                  ).map((key) => {
-                    const def = RISK_CONTROL_MAP.get(key);
-                    if (!def) return null;
-                    return (
-                      <ControlRow
-                        key={def.key}
-                        def={def}
-                        value={local[def.key]}
-                        savedValue={savedValues[def.key]}
-                        onChange={update(def.key)}
-                        disabled={locked || !local.lossStreakPauseEnabled}
-                      />
-                    );
-                  })}
-                </>
-              )}
-            </View>
-          )}
-
-          {isGlobalScope && (
-            <View style={styles.groupCard}>
-              <View style={styles.scanMarketsFoldRow}>
-                <View style={styles.scanMarketsFoldTitle}>
-                  <SectionFoldHeader
-                    title="POSITION LIMITS"
-                    expanded={sectionsOpen.positionLimits}
-                    onToggle={() => toggleSection("positionLimits")}
-                  />
-                </View>
-                {sectionsOpen.positionLimits && positionLimitsDirty && (
-                  <View style={styles.dirtyDot} />
-                )}
-              </View>
-              {sectionsOpen.positionLimits &&
-                POSITION_LIMIT_KEYS.map((key) => {
                   const def = RISK_CONTROL_MAP.get(key);
                   if (!def) return null;
                   return (
@@ -1648,6 +1521,129 @@ export default function ControlsDashboard() {
             </View>
             {sectionsOpen.positionRules && (
               <View style={styles.positionRulesNested}>
+                {isGlobalScope && (
+                  <View style={styles.groupCardNested}>
+                    <SectionFoldHeader
+                      nested
+                      title="MAX OPEN POSITIONS"
+                      expanded={sectionsOpen.positionLimits}
+                      onToggle={() => toggleSection("positionLimits")}
+                    />
+                    {sectionsOpen.positionLimits && (
+                      <>
+                        <Text style={styles.scanMarketsHint}>
+                          Global cap on concurrent open positions (across
+                          markets).
+                        </Text>
+                        {POSITION_LIMIT_KEYS.map((key) => {
+                          const def = RISK_CONTROL_MAP.get(key);
+                          if (!def) return null;
+                          return (
+                            <ControlRow
+                              key={def.key}
+                              def={def}
+                              value={local[def.key]}
+                              savedValue={savedValues[def.key]}
+                              onChange={update(def.key)}
+                              disabled={locked}
+                            />
+                          );
+                        })}
+                      </>
+                    )}
+                  </View>
+                )}
+
+                {isGlobalScope && (
+                  <View style={styles.groupCardNested}>
+                    <SectionFoldHeader
+                      nested
+                      title="LOSS-STREAK AUTO-PAUSE"
+                      expanded={sectionsOpen.lossStreak}
+                      onToggle={() => toggleSection("lossStreak")}
+                    />
+                    {sectionsOpen.lossStreak && (
+                      <>
+                        <Text style={styles.scanMarketsHint}>
+                          Pauses the bot when enough settled trades with negative
+                          P&L occur within a rolling time window (same mode as
+                          paper/live).
+                        </Text>
+                        <View style={styles.sectionToggleRow}>
+                          <View style={styles.sectionTitleWithBadge}>
+                            <View style={styles.toggleTitleCol}>
+                              <Text style={styles.sectionHeaderInline}>
+                                Enable loss-streak auto-pause
+                              </Text>
+                              <Text style={styles.toggleRowSublabel}>
+                                Uses each trade&apos;s settled time; counts losses
+                                in the last window minutes.
+                              </Text>
+                            </View>
+                          </View>
+                          <View style={styles.sectionToggleRight}>
+                            {local.lossStreakPauseEnabled !==
+                              savedValues.lossStreakPauseEnabled && (
+                              <View style={styles.dirtyDot} />
+                            )}
+                            <Pressable
+                              style={[
+                                styles.toggleTrack,
+                                styles.toggleTrackSmall,
+                                local.lossStreakPauseEnabled &&
+                                  styles.toggleTrackOn,
+                                locked && { opacity: 0.45 },
+                              ]}
+                              onPress={() => {
+                                if (locked) return;
+                                setUserEdited(true);
+                                setLocal((prev) => ({
+                                  ...prev,
+                                  lossStreakPauseEnabled:
+                                    !prev.lossStreakPauseEnabled,
+                                }));
+                              }}
+                              disabled={locked}
+                            >
+                              <View
+                                style={[
+                                  styles.toggleThumb,
+                                  styles.toggleThumbSmall,
+                                  local.lossStreakPauseEnabled &&
+                                    styles.toggleThumbSmallOn,
+                                ]}
+                              />
+                            </Pressable>
+                          </View>
+                        </View>
+                        {(
+                          [
+                            "lossStreakMinLosses",
+                            "lossStreakWindowMinutes",
+                            "lossStreakMaxLossAmount",
+                            "lossStreakAutoResumeAfterHours",
+                          ] as const
+                        ).map((key) => {
+                          const def = RISK_CONTROL_MAP.get(key);
+                          if (!def) return null;
+                          return (
+                            <ControlRow
+                              key={def.key}
+                              def={def}
+                              value={local[def.key]}
+                              savedValue={savedValues[def.key]}
+                              onChange={update(def.key)}
+                              disabled={
+                                locked || !local.lossStreakPauseEnabled
+                              }
+                            />
+                          );
+                        })}
+                      </>
+                    )}
+                  </View>
+                )}
+
                 <View style={styles.groupCardNested}>
                   <SectionFoldHeader
                     nested
