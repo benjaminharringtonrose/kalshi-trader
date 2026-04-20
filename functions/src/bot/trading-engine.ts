@@ -43,6 +43,7 @@ import {
   loadTradesForTradingCycle,
   deletePosition,
   updateTrade,
+  savePosition,
   saveRisk,
   saveConfig,
   saveSignalsAndScanned,
@@ -198,6 +199,113 @@ async function fetchPolymarketMapForEntryHoursIdle(
 function normalizeEnabledStrategies(ids: string[] | undefined): string[] {
   const base = ids?.length ? ids : ["custom"];
   return base.map((id) => (id === "momentum" ? "custom" : id));
+}
+
+function hasPlaceholderMarketTitle(ticker: string, title: string | null | undefined): boolean {
+  const text = (title ?? "").trim();
+  if (!text) return true;
+  if (text === ticker) return true;
+  if (/target\s*price\s*:\s*tbd/i.test(text)) return true;
+  if (/\babove\s+tbd\b/i.test(text)) return true;
+  return false;
+}
+
+function marketDisplayTitle(market: {
+  ticker: string;
+  yes_sub_title?: string | null;
+  no_sub_title?: string | null;
+  title?: string | null;
+}): string {
+  const yes = (market.yes_sub_title ?? "").trim();
+  const no = (market.no_sub_title ?? "").trim();
+  if (yes && no) return `${yes} / ${no}`;
+  const generic = (market.title ?? "").trim();
+  if (generic) return generic;
+  return market.ticker;
+}
+
+/**
+ * Early fills can carry placeholder labels (`Target Price: TBD` or ticker fallback).
+ * Backfill open-trade / open-position titles once Kalshi later exposes concrete strikes.
+ */
+async function backfillOpenTitlesFromMarketData(
+  riskManager: RiskManager,
+  trades: TradeRecord[],
+  dryRun: boolean,
+): Promise<void> {
+  if (dryRun) return;
+
+  const openTrades = trades.filter(
+    (t) =>
+      (t.status === "open" || t.status === "partial") &&
+      hasPlaceholderMarketTitle(t.ticker, t.title),
+  );
+  const openPositions = riskManager
+    .getPositions()
+    .filter((p) => hasPlaceholderMarketTitle(p.ticker, p.title));
+
+  const tickers = [
+    ...new Set([
+      ...openTrades.map((t) => t.ticker),
+      ...openPositions.map((p) => p.ticker),
+    ]),
+  ];
+  if (tickers.length === 0) return;
+
+  const resolvedTitleByTicker = new Map<string, string>();
+  for (const ticker of tickers) {
+    try {
+      const market = await getMarketLiveOrHistorical(ticker);
+      const nextTitle = marketDisplayTitle(market);
+      if (!hasPlaceholderMarketTitle(ticker, nextTitle)) {
+        resolvedTitleByTicker.set(ticker, nextTitle);
+      }
+    } catch (err) {
+      log.debug("Title backfill skipped (market lookup failed)", {
+        ticker,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+  if (resolvedTitleByTicker.size === 0) return;
+
+  let updatedTrades = 0;
+  for (const trade of openTrades) {
+    const nextTitle = resolvedTitleByTicker.get(trade.ticker);
+    if (!nextTitle || trade.title === nextTitle) continue;
+    await updateTrade(trade.id, { title: nextTitle });
+    trade.title = nextTitle;
+    updatedTrades++;
+  }
+
+  const currentPositions = riskManager.getPositions();
+  let updatedPositions = 0;
+  const patchedPositions = currentPositions.map((pos) => {
+    const nextTitle = resolvedTitleByTicker.get(pos.ticker);
+    if (!nextTitle || pos.title === nextTitle) return pos;
+    updatedPositions++;
+    return { ...pos, title: nextTitle };
+  });
+  if (updatedPositions > 0) {
+    await Promise.all(
+      patchedPositions.map((pos, i) => {
+        const prev = currentPositions[i];
+        if (prev && prev.title !== pos.title) {
+          return savePosition(pos);
+        }
+        return Promise.resolve();
+      }),
+    );
+    riskManager.setPositions(patchedPositions);
+  }
+
+  if (updatedTrades > 0 || updatedPositions > 0) {
+    log.info("Backfilled placeholder market titles", {
+      updatedTrades,
+      updatedPositions,
+      tickersChecked: tickers.length,
+    });
+  }
 }
 
 /**
@@ -879,6 +987,7 @@ export async function runTradingCycle(
   if (riskManager.isPaused() && !state.pausedByEntryHours && !dryRun) {
     log.info("Bot is paused (manual), skipping cycle");
     const trades = await loadTradesForTradingCycle(tradesSinceIso);
+    await backfillOpenTitlesFromMarketData(riskManager, trades, dryRun);
     syncDailyNetRealizedPnlFromTrades(state, trades);
     await saveState(state);
     await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
@@ -895,6 +1004,7 @@ export async function runTradingCycle(
         { hourEt: entryBlock.hourEt },
       );
       const trades = await loadTradesForTradingCycle(tradesSinceIso);
+      await backfillOpenTitlesFromMarketData(riskManager, trades, dryRun);
       syncDailyNetRealizedPnlFromTrades(state, trades);
 
       const idleAlerts: Alert[] = [];
@@ -933,6 +1043,7 @@ export async function runTradingCycle(
       { hourEt: entryBlock.hourEt },
     );
     let trades = await loadTradesForTradingCycle(tradesSinceIso);
+    await backfillOpenTitlesFromMarketData(riskManager, trades, dryRun);
     riskManager.setDailyRealizedPnlByPrefix(dailyRealizedPnlByPrefix(trades));
     syncDailyNetRealizedPnlFromTrades(state, trades);
 
@@ -1062,6 +1173,7 @@ export async function runTradingCycle(
   if (candidates.length === 0) {
     log.info("No candidates with orderbooks");
     const trades = await loadTradesForTradingCycle(tradesSinceIso);
+    await backfillOpenTitlesFromMarketData(riskManager, trades, dryRun);
     syncDailyNetRealizedPnlFromTrades(state, trades);
     await Promise.all([
       saveState(state),
@@ -1090,6 +1202,7 @@ export async function runTradingCycle(
   ]);
 
   let trades = tradesLoaded;
+  await backfillOpenTitlesFromMarketData(riskManager, trades, dryRun);
 
   riskManager.setDailyRealizedPnlByPrefix(dailyRealizedPnlByPrefix(trades));
 
