@@ -1,6 +1,11 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { View, Text, StyleSheet } from "react-native";
-import type { CliPrintModel, TradeHighlight } from "@kalshi/cli-trade-analysis";
+import type {
+  BucketRow,
+  CliPrintModel,
+  TradeHighlight,
+} from "@kalshi/cli-trade-analysis";
+import HapticPressable from "../HapticPressable";
 
 function fmtMoney(n: number) {
   const sign = n >= 0 ? "+" : "";
@@ -26,6 +31,86 @@ function MetricRow({
     <View style={styles.metricRow}>
       <Text style={styles.metricLabel}>{label}</Text>
       <Text style={styles.metricValue}>{value}</Text>
+    </View>
+  );
+}
+
+type HourOfDaySort = "hour" | "trades" | "pnl" | "winRate";
+
+const HOUR_OF_DAY_SORT_OPTIONS: {
+  key: HourOfDaySort;
+  label: string;
+}[] = [
+  { key: "hour", label: "Hour" },
+  { key: "trades", label: "Trades" },
+  { key: "pnl", label: "P&L" },
+  { key: "winRate", label: "Win %" },
+];
+
+function sortedHourOfDayRows(rows: BucketRow[], sort: HourOfDaySort): BucketRow[] {
+  if (sort === "hour") return rows;
+  const copy = [...rows];
+  if (sort === "trades") copy.sort((a, b) => b.count - a.count);
+  else if (sort === "pnl") copy.sort((a, b) => b.totalPnl - a.totalPnl);
+  else copy.sort((a, b) => b.winRate - a.winRate);
+  return copy;
+}
+
+/** Hour-of-day bucket table with “Rank by” controls (chronological vs sort metrics). */
+function HourOfDayBucketTable({ rows }: { rows: BucketRow[] }) {
+  const [sort, setSort] = useState<HourOfDaySort>("hour");
+  const sorted = useMemo(
+    () => sortedHourOfDayRows(rows, sort),
+    [rows, sort],
+  );
+
+  if (!rows.length) return null;
+
+  return (
+    <View style={styles.card}>
+      <SectionTitle>By entry hour of day (ET)</SectionTitle>
+      <View style={styles.rankByRow}>
+        <Text style={styles.rankByLabel}>Rank by</Text>
+        <View style={styles.rankChips}>
+          {HOUR_OF_DAY_SORT_OPTIONS.map(({ key, label }) => (
+            <HapticPressable
+              key={key}
+              onPress={() => setSort(key)}
+              style={[
+                styles.rankChip,
+                sort === key && styles.rankChipActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.rankChipText,
+                  sort === key && styles.rankChipTextActive,
+                ]}
+              >
+                {label}
+              </Text>
+            </HapticPressable>
+          ))}
+        </View>
+      </View>
+      <View style={styles.tableHeader}>
+        <Text style={[styles.th, styles.thBucket]}>Bucket</Text>
+        <Text style={styles.th}>N</Text>
+        <Text style={styles.th}>Win%</Text>
+        <Text style={styles.th}>P&amp;L</Text>
+      </View>
+      {sorted.map((r) => (
+        <View key={r.bucket} style={styles.tableRow}>
+          <Text style={[styles.td, styles.tdBucket]} numberOfLines={1}>
+            {r.bucket}
+          </Text>
+          <Text style={styles.td}>{r.count}</Text>
+          <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
+          <Text style={[styles.td, r.totalPnl < 0 && styles.negative]}>
+            {fmtMoney(r.totalPnl)}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -69,35 +154,80 @@ function BucketTable({
   );
 }
 
-function HighlightList({
-  title,
-  items,
+function BestWorstHighlightsSection({
+  best5,
+  worst5,
 }: {
-  title: string;
-  items: TradeHighlight[];
+  best5: TradeHighlight[];
+  worst5: TradeHighlight[];
 }) {
-  if (!items.length) return null;
+  const [mode, setMode] = useState<"best" | "worst">("best");
+  if (!best5.length && !worst5.length) return null;
+
+  const items = mode === "best" ? best5 : worst5;
+
   return (
     <View style={styles.card}>
-      <SectionTitle>{title}</SectionTitle>
-      {items.map((h) => (
-        <View key={h.id} style={styles.highlightRow}>
-          <Text style={styles.highlightTicker} numberOfLines={1}>
-            {h.ticker}
-          </Text>
-          <Text
+      <SectionTitle>Best / worst 5 (by P&amp;L)</SectionTitle>
+      <View style={styles.rankByRow}>
+        <Text style={styles.rankByLabel}>Show</Text>
+        <View style={styles.rankChips}>
+          <HapticPressable
+            onPress={() => setMode("best")}
             style={[
-              styles.highlightPnl,
-              h.pnl >= 0 ? styles.positive : styles.negative,
+              styles.rankChip,
+              mode === "best" && styles.rankChipActive,
             ]}
           >
-            {fmtMoney(h.pnl)}
-          </Text>
-          <Text style={styles.highlightMeta}>
-            edge {h.edgePct.toFixed(1)}%
-          </Text>
+            <Text
+              style={[
+                styles.rankChipText,
+                mode === "best" && styles.rankChipTextActive,
+              ]}
+            >
+              Best 5
+            </Text>
+          </HapticPressable>
+          <HapticPressable
+            onPress={() => setMode("worst")}
+            style={[
+              styles.rankChip,
+              mode === "worst" && styles.rankChipActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.rankChipText,
+                mode === "worst" && styles.rankChipTextActive,
+              ]}
+            >
+              Worst 5
+            </Text>
+          </HapticPressable>
         </View>
-      ))}
+      </View>
+      {items.length === 0 ? (
+        <Text style={styles.muted}>No trades in this list.</Text>
+      ) : (
+        items.map((h) => (
+          <View key={h.id} style={styles.highlightRow}>
+            <Text style={styles.highlightTicker} numberOfLines={1}>
+              {h.ticker}
+            </Text>
+            <Text
+              style={[
+                styles.highlightPnl,
+                h.pnl >= 0 ? styles.positive : styles.negative,
+              ]}
+            >
+              {fmtMoney(h.pnl)}
+            </Text>
+            <Text style={styles.highlightMeta}>
+              edge {h.edgePct.toFixed(1)}%
+            </Text>
+          </View>
+        ))
+      )}
     </View>
   );
 }
@@ -158,16 +288,7 @@ export default function AnalyticsModelView({ model }: { model: CliPrintModel }) 
       )}
 
       {s ? (
-        <>
-          <HighlightList title="Best 5 (by P&amp;L)" items={s.best5} />
-          <HighlightList title="Worst 5 (by P&amp;L)" items={s.worst5} />
-        </>
-      ) : null}
-
-      {model.edgeHighLowNote ? (
-        <View style={styles.card}>
-          <Text style={styles.note}>{model.edgeHighLowNote}</Text>
-        </View>
+        <BestWorstHighlightsSection best5={s.best5} worst5={s.worst5} />
       ) : null}
 
       <BucketTable
@@ -187,10 +308,7 @@ export default function AnalyticsModelView({ model }: { model: CliPrintModel }) 
         title="By entry hour (ET)"
         rows={model.buckets.byEntryHourEt}
       />
-      <BucketTable
-        title="By entry hour of day (ET)"
-        rows={model.buckets.byEntryHourOfDayEt}
-      />
+      <HourOfDayBucketTable rows={model.buckets.byEntryHourOfDayEt} />
       <BucketTable
         title="By entry day of week (ET)"
         rows={model.buckets.byEntryDayOfWeekEt}
@@ -302,12 +420,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: "monospace",
   },
-  note: {
-    color: "#d1d5db",
-    fontSize: 11,
-    fontFamily: "monospace",
-    lineHeight: 16,
-  },
   metricRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -405,5 +517,44 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: "monospace",
     marginBottom: 4,
+  },
+  rankByRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 10,
+  },
+  rankByLabel: {
+    color: "#6b7280",
+    fontSize: 10,
+    fontFamily: "monospace",
+    fontWeight: "600",
+  },
+  rankChips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  rankChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#374151",
+    backgroundColor: "#1f2937",
+  },
+  rankChipActive: {
+    borderColor: "#a5b4fc",
+    backgroundColor: "rgba(165, 180, 252, 0.12)",
+  },
+  rankChipText: {
+    color: "#9ca3af",
+    fontSize: 10,
+    fontFamily: "monospace",
+    fontWeight: "600",
+  },
+  rankChipTextActive: {
+    color: "#c7d2fe",
   },
 });
