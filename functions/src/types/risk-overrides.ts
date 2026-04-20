@@ -90,6 +90,30 @@ export interface RiskOverrides
   extends GlobalRiskOverrides,
     ScopedRiskOverrides {}
 
+/**
+ * Entry guard / momentum gate fields — **per-market only** in Firestore (`configOverridesByMarket`).
+ * Global `configOverrides` must not store these; see `stripEntryGuardKeysFromGlobalOverrides`.
+ */
+export const ENTRY_GUARD_OVERRIDE_FIELD_NAMES = [
+  "minStrikeDistancePct",
+  "autoStrikeDistance",
+  "autoStrikeDistanceAtrMultiple",
+  "maxSpread",
+  "maxDirectionalSpread",
+  "minDisplacement",
+  "minTrendStrength",
+] as const satisfies ReadonlyArray<keyof ScopedRiskOverrides>;
+
+export function stripEntryGuardKeysFromGlobalOverrides(
+  overrides: RiskOverrides,
+): RiskOverrides {
+  const o = { ...overrides } as Record<string, unknown>;
+  for (const k of ENTRY_GUARD_OVERRIDE_FIELD_NAMES) {
+    delete o[k];
+  }
+  return o as RiskOverrides;
+}
+
 export type MarketScope =
   | "KXBTC"
   | "KXETH"

@@ -30,6 +30,12 @@ import { entryHoursEqual } from "../components/utils/controlsDashboard";
 export type { DashboardScope, SectionKey };
 export { DASHBOARD_SCOPE_OPTIONS };
 
+/** Strike / spread / trend entry gates — editable only for per-market scope. */
+const ENTRY_GUARD_FORM_KEYS = [
+  ...ENTRY_GUARD_KEYS,
+  "autoStrikeDistance",
+] as const;
+
 function computeDirtyAndHasChanges(
   local: ControlsFormState,
   savedValues: ControlsFormState,
@@ -56,8 +62,9 @@ function computeDirtyAndHasChanges(
     (k) => local[k] !== savedValues[k],
   );
   const entryGuardsDirty =
-    ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]) ||
-    local.autoStrikeDistance !== savedValues.autoStrikeDistance;
+    !isGlobalScope &&
+    (ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]) ||
+      local.autoStrikeDistance !== savedValues.autoStrikeDistance);
 
   const highEdgeDeferSectionDirty =
     isGlobalScope &&
@@ -127,14 +134,15 @@ function computeDirtyAndHasChanges(
           local.disabledEntryHoursEt,
           savedValues.disabledEntryHoursEt,
         ))) ||
-    local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
-    local.autoStrikeDistance !== savedValues.autoStrikeDistance ||
-    local.autoStrikeDistanceAtrMultiple !==
-      savedValues.autoStrikeDistanceAtrMultiple ||
-    local.maxSpread !== savedValues.maxSpread ||
-    local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
-    local.minDisplacement !== savedValues.minDisplacement ||
-    local.minTrendStrength !== savedValues.minTrendStrength ||
+    (!isGlobalScope &&
+      (local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
+        local.autoStrikeDistance !== savedValues.autoStrikeDistance ||
+        local.autoStrikeDistanceAtrMultiple !==
+          savedValues.autoStrikeDistanceAtrMultiple ||
+        local.maxSpread !== savedValues.maxSpread ||
+        local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
+        local.minDisplacement !== savedValues.minDisplacement ||
+        local.minTrendStrength !== savedValues.minTrendStrength)) ||
     local.minEntryImpliedAsk !== savedValues.minEntryImpliedAsk ||
     local.maxEntryImpliedAsk !== savedValues.maxEntryImpliedAsk ||
     local.cheapEntryMaxImpliedAsk !== savedValues.cheapEntryMaxImpliedAsk ||
@@ -264,7 +272,14 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
   const handleSave = useCallback(async () => {
     const payloadBase =
       editingScope === "global"
-        ? { ...local, ...FIFTEEN_MINUTE_SCANNER_DEFAULTS }
+        ? (() => {
+            const merged = { ...local, ...FIFTEEN_MINUTE_SCANNER_DEFAULTS };
+            const o = { ...merged };
+            for (const k of ENTRY_GUARD_FORM_KEYS) {
+              delete o[k];
+            }
+            return o;
+          })()
         : (() => {
             const {
               maxPositionSize: _globalOnlyMaxPositionSize,

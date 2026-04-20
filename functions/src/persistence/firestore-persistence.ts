@@ -13,6 +13,7 @@ import type {
   MarketScope,
   RiskOverridesByMarket,
 } from "../types";
+import { ENTRY_GUARD_OVERRIDE_FIELD_NAMES } from "../types/risk-overrides";
 
 export type { RiskOverrides, MarketScope, RiskOverridesByMarket };
 
@@ -98,6 +99,15 @@ export async function saveConfigOverrides(
 ): Promise<void> {
   // Dashboard sends partial global updates; merge to avoid wiping unrelated keys.
   await botConfigOverridesRef().set(overrides, { merge: true });
+}
+
+/** Drops legacy global entry-guard keys; those knobs live only in `configOverridesByMarket`. */
+export async function removeGlobalConfigOverridesEntryGuardFields(): Promise<void> {
+  const dels: Record<string, ReturnType<typeof FieldValue.delete>> = {};
+  for (const k of ENTRY_GUARD_OVERRIDE_FIELD_NAMES) {
+    dels[k] = FieldValue.delete();
+  }
+  await botConfigOverridesRef().set(dels, { merge: true });
 }
 
 export async function loadConfigOverridesByMarket(): Promise<RiskOverridesByMarket> {

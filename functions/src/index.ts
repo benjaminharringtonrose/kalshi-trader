@@ -18,13 +18,20 @@ import {
   prunePriceHistoryToEasternToday,
   saveConfigOverrides,
   saveConfigOverridesForMarket,
+  removeGlobalConfigOverridesEntryGuardFields,
   addAlert,
   type MarketScope,
   type RiskOverrides,
 } from "./persistence/firestore-persistence";
 import { v4 as uuidv4 } from "uuid";
 import { createLogger } from "./utils/logger";
-import { config, applyPaperTradeOverride, applyRiskOverrides } from "./config";
+import {
+  config,
+  applyPaperTradeOverride,
+  applyRiskOverrides,
+  resetMomentumEntryGuardsToEnvDefaults,
+} from "./config";
+import { stripEntryGuardKeysFromGlobalOverrides } from "./types/risk-overrides";
 import { isEntryHourBlockedNow } from "./bot/entry-hours";
 
 const log = createLogger("index");
@@ -206,9 +213,15 @@ export const commandHandler = onCall(
         if (!overrides)
           throw new HttpsError("invalid-argument", "overrides required");
         const scope = marketScope ?? "global";
+        const globalSanitized =
+          scope === "global"
+            ? stripEntryGuardKeysFromGlobalOverrides(overrides)
+            : null;
         if (scope === "global") {
-          await saveConfigOverrides(overrides);
-          applyRiskOverrides(overrides);
+          await saveConfigOverrides(globalSanitized!);
+          await removeGlobalConfigOverridesEntryGuardFields();
+          applyRiskOverrides(globalSanitized!);
+          resetMomentumEntryGuardsToEnvDefaults();
         } else {
           // Global-only knobs should never be persisted under per-market scope.
           const {
@@ -254,7 +267,9 @@ export const commandHandler = onCall(
           } = overrides;
           await saveConfigOverridesForMarket(scope, marketOverrides);
         }
-        const changedKeys = Object.keys(overrides);
+        const changedKeys = Object.keys(
+          scope === "global" ? globalSanitized! : overrides,
+        );
         await addAlert({
           id: uuidv4(),
           severity: "info",

@@ -1,5 +1,10 @@
 import { v4 as uuidv4 } from "uuid";
-import { config, applyPaperTradeOverride, applyRiskOverrides } from "../config";
+import {
+  config,
+  applyPaperTradeOverride,
+  applyRiskOverrides,
+  resetMomentumEntryGuardsToEnvDefaults,
+} from "../config";
 import { getMarketApi, getPortfolioApi } from "../services/kalshi-client";
 import { getMarketLiveOrHistorical } from "../services/kalshi-market-lookup";
 import { validateGetMarketResponse } from "../services/kalshi-response-validation";
@@ -785,6 +790,7 @@ export async function runTradingCycle(
   ]);
 
   applyRiskOverrides(riskOverrides);
+  resetMomentumEntryGuardsToEnvDefaults();
 
   await maybeAutoResumeFromLossStreak(state, dryRun);
 

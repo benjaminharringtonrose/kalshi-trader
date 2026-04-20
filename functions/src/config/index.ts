@@ -900,3 +900,20 @@ export function applyPaperTradeOverride(override: boolean | undefined): void {
     _config.paperTrade = override;
   }
 }
+
+/**
+ * Base `config.momentum` entry-guard fields always match env defaults; per-market overrides
+ * supply `minStrikeDistancePct` / spread / trend gates via `configOverridesByMarket` only.
+ */
+export function resetMomentumEntryGuardsToEnvDefaults(): void {
+  if (!_config) _config = buildConfig();
+  const envMom = buildConfig().momentum;
+  _config.momentum.minStrikeDistancePct = envMom.minStrikeDistancePct;
+  _config.momentum.autoStrikeDistance = envMom.autoStrikeDistance;
+  _config.momentum.autoStrikeDistanceAtrMultiple =
+    envMom.autoStrikeDistanceAtrMultiple;
+  _config.momentum.maxSpread = envMom.maxSpread;
+  _config.momentum.maxDirectionalSpread = envMom.maxDirectionalSpread;
+  _config.momentum.minDisplacement = envMom.minDisplacement;
+  _config.momentum.minTrendStrength = envMom.minTrendStrength;
+}
