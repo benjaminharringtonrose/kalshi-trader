@@ -39,6 +39,7 @@ export default function TradeAnalysisScreen() {
         { paddingBottom: tabBarHeight + 28 },
       ]}
       nestedScrollEnabled
+      showsVerticalScrollIndicator={false}
     >
       <Text style={styles.header}>ANALYTICS</Text>
 

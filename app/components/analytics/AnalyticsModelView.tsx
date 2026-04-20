@@ -35,20 +35,11 @@ function MetricRow({
   );
 }
 
-type HourOfDaySort = "hour" | "trades" | "pnl" | "winRate";
+/** Report order = CLI / table order; metrics = resort by column. */
+type ReportOrderSort = "report" | "trades" | "pnl" | "winRate";
 
-const HOUR_OF_DAY_SORT_OPTIONS: {
-  key: HourOfDaySort;
-  label: string;
-}[] = [
-  { key: "hour", label: "Hour" },
-  { key: "trades", label: "Trades" },
-  { key: "pnl", label: "P&L" },
-  { key: "winRate", label: "Win %" },
-];
-
-function sortedHourOfDayRows(rows: BucketRow[], sort: HourOfDaySort): BucketRow[] {
-  if (sort === "hour") return rows;
+function sortedBucketRows(rows: BucketRow[], sort: ReportOrderSort): BucketRow[] {
+  if (sort === "report") return rows;
   const copy = [...rows];
   if (sort === "trades") copy.sort((a, b) => b.count - a.count);
   else if (sort === "pnl") copy.sort((a, b) => b.totalPnl - a.totalPnl);
@@ -56,11 +47,35 @@ function sortedHourOfDayRows(rows: BucketRow[], sort: HourOfDaySort): BucketRow[
   return copy;
 }
 
-/** Hour-of-day bucket table with “Rank by” controls (chronological vs sort metrics). */
-function HourOfDayBucketTable({ rows }: { rows: BucketRow[] }) {
-  const [sort, setSort] = useState<HourOfDaySort>("hour");
+function bucketSortOptions(orderChipLabel: string) {
+  return [
+    { key: "report" as const, label: orderChipLabel },
+    { key: "trades" as const, label: "Trades" },
+    { key: "pnl" as const, label: "P&L" },
+    { key: "winRate" as const, label: "Win %" },
+  ];
+}
+
+/** Bucket table with Rank by: report order vs N / P&amp;L / win rate. */
+function RankableBucketTable({
+  title,
+  rows,
+  showAvgEdge,
+  orderChipLabel = "Bucket",
+}: {
+  title: string;
+  rows: BucketRow[];
+  showAvgEdge?: boolean;
+  /** First chip label (e.g. &quot;Hour&quot; for hour-of-day buckets). */
+  orderChipLabel?: string;
+}) {
+  const [sort, setSort] = useState<ReportOrderSort>("report");
+  const options = useMemo(
+    () => bucketSortOptions(orderChipLabel),
+    [orderChipLabel],
+  );
   const sorted = useMemo(
-    () => sortedHourOfDayRows(rows, sort),
+    () => sortedBucketRows(rows, sort),
     [rows, sort],
   );
 
@@ -68,11 +83,103 @@ function HourOfDayBucketTable({ rows }: { rows: BucketRow[] }) {
 
   return (
     <View style={styles.card}>
-      <SectionTitle>By entry hour of day (ET)</SectionTitle>
+      <SectionTitle>{title}</SectionTitle>
       <View style={styles.rankByRow}>
         <Text style={styles.rankByLabel}>Rank by</Text>
         <View style={styles.rankChips}>
-          {HOUR_OF_DAY_SORT_OPTIONS.map(({ key, label }) => (
+          {options.map(({ key, label }) => (
+            <HapticPressable
+              key={key}
+              onPress={() => setSort(key)}
+              style={[
+                styles.rankChip,
+                sort === key && styles.rankChipActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.rankChipText,
+                  sort === key && styles.rankChipTextActive,
+                ]}
+              >
+                {label}
+              </Text>
+            </HapticPressable>
+          ))}
+        </View>
+      </View>
+      <View style={styles.tableHeader}>
+        <Text style={[styles.th, styles.thBucket]}>Bucket</Text>
+        <Text style={styles.th}>N</Text>
+        <Text style={styles.th}>Win%</Text>
+        <Text style={styles.th}>P&amp;L</Text>
+        {showAvgEdge ? <Text style={styles.th}>Avg edge</Text> : null}
+      </View>
+      {sorted.map((r) => (
+        <View key={r.bucket} style={styles.tableRow}>
+          <Text style={[styles.td, styles.tdBucket]} numberOfLines={1}>
+            {r.bucket}
+          </Text>
+          <Text style={styles.td}>{r.count}</Text>
+          <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
+          <Text style={[styles.td, r.totalPnl < 0 && styles.negative]}>
+            {fmtMoney(r.totalPnl)}
+          </Text>
+          {showAvgEdge ? (
+            <Text style={styles.td}>{r.avgEdgePct.toFixed(1)}%</Text>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function HourOfDayBucketTable({ rows }: { rows: BucketRow[] }) {
+  return (
+    <RankableBucketTable
+      title="By entry hour of day (ET)"
+      rows={rows}
+      orderChipLabel="Hour"
+    />
+  );
+}
+
+type EntryDateSort = "date" | "trades" | "pnl" | "winRate";
+
+const ENTRY_DATE_SORT_OPTIONS: {
+  key: EntryDateSort;
+  label: string;
+}[] = [
+  { key: "date", label: "Date" },
+  { key: "trades", label: "Trades" },
+  { key: "pnl", label: "P&L" },
+  { key: "winRate", label: "Win %" },
+];
+
+function sortedEntryDateRows(rows: BucketRow[], sort: EntryDateSort): BucketRow[] {
+  if (sort === "date") {
+    return [...rows].sort((a, b) => a.bucket.localeCompare(b.bucket));
+  }
+  return sortedBucketRows(rows, sort);
+}
+
+/** Entry date (ET) bucket table with “Rank by” controls. */
+function EntryDateBucketTable({ rows }: { rows: BucketRow[] }) {
+  const [sort, setSort] = useState<EntryDateSort>("date");
+  const sorted = useMemo(
+    () => sortedEntryDateRows(rows, sort),
+    [rows, sort],
+  );
+
+  if (!rows.length) return null;
+
+  return (
+    <View style={styles.card}>
+      <SectionTitle>By entry date (ET)</SectionTitle>
+      <View style={styles.rankByRow}>
+        <Text style={styles.rankByLabel}>Rank by</Text>
+        <View style={styles.rankChips}>
+          {ENTRY_DATE_SORT_OPTIONS.map(({ key, label }) => (
             <HapticPressable
               key={key}
               onPress={() => setSort(key)}
@@ -115,27 +222,89 @@ function HourOfDayBucketTable({ rows }: { rows: BucketRow[] }) {
   );
 }
 
-function BucketTable({
-  title,
-  rows,
-  showAvgEdge,
-}: {
-  title: string;
-  rows: CliPrintModel["buckets"]["byReportedEdgePct"];
-  showAvgEdge?: boolean;
-}) {
+/** Matches `cli-trade-analysis` DAY_OF_WEEK_ORDER_ET (Monday → Sunday). */
+const DAY_OF_WEEK_ORDER_ET = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+
+type DayOfWeekSort = "day" | "trades" | "pnl" | "winRate";
+
+const DAY_OF_WEEK_SORT_OPTIONS: {
+  key: DayOfWeekSort;
+  label: string;
+}[] = [
+  { key: "day", label: "Day" },
+  { key: "trades", label: "Trades" },
+  { key: "pnl", label: "P&L" },
+  { key: "winRate", label: "Win %" },
+];
+
+function dayOfWeekOrderIndex(bucket: string): number {
+  const i = (
+    DAY_OF_WEEK_ORDER_ET as readonly string[]
+  ).indexOf(bucket);
+  return i >= 0 ? i : 999;
+}
+
+function sortedDayOfWeekRows(rows: BucketRow[], sort: DayOfWeekSort): BucketRow[] {
+  if (sort === "day") {
+    return [...rows].sort(
+      (a, b) => dayOfWeekOrderIndex(a.bucket) - dayOfWeekOrderIndex(b.bucket),
+    );
+  }
+  return sortedBucketRows(rows, sort);
+}
+
+/** Entry day of week (ET) bucket table with “Rank by” controls. */
+function DayOfWeekBucketTable({ rows }: { rows: BucketRow[] }) {
+  const [sort, setSort] = useState<DayOfWeekSort>("day");
+  const sorted = useMemo(
+    () => sortedDayOfWeekRows(rows, sort),
+    [rows, sort],
+  );
+
   if (!rows.length) return null;
+
   return (
     <View style={styles.card}>
-      <SectionTitle>{title}</SectionTitle>
+      <SectionTitle>By entry day of week (ET)</SectionTitle>
+      <View style={styles.rankByRow}>
+        <Text style={styles.rankByLabel}>Rank by</Text>
+        <View style={styles.rankChips}>
+          {DAY_OF_WEEK_SORT_OPTIONS.map(({ key, label }) => (
+            <HapticPressable
+              key={key}
+              onPress={() => setSort(key)}
+              style={[
+                styles.rankChip,
+                sort === key && styles.rankChipActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.rankChipText,
+                  sort === key && styles.rankChipTextActive,
+                ]}
+              >
+                {label}
+              </Text>
+            </HapticPressable>
+          ))}
+        </View>
+      </View>
       <View style={styles.tableHeader}>
         <Text style={[styles.th, styles.thBucket]}>Bucket</Text>
         <Text style={styles.th}>N</Text>
         <Text style={styles.th}>Win%</Text>
         <Text style={styles.th}>P&amp;L</Text>
-        {showAvgEdge ? <Text style={styles.th}>Avg edge</Text> : null}
       </View>
-      {rows.map((r) => (
+      {sorted.map((r) => (
         <View key={r.bucket} style={styles.tableRow}>
           <Text style={[styles.td, styles.tdBucket]} numberOfLines={1}>
             {r.bucket}
@@ -145,11 +314,77 @@ function BucketTable({
           <Text style={[styles.td, r.totalPnl < 0 && styles.negative]}>
             {fmtMoney(r.totalPnl)}
           </Text>
-          {showAvgEdge ? (
-            <Text style={styles.td}>{r.avgEdgePct.toFixed(1)}%</Text>
-          ) : null}
         </View>
       ))}
+    </View>
+  );
+}
+
+type AssetPrefixWindow = "allTime" | "last14";
+
+function AssetPrefixSection({ model }: { model: CliPrintModel }) {
+  const [window, setWindow] = useState<AssetPrefixWindow>("allTime");
+  const rows =
+    window === "allTime"
+      ? model.byAssetPrefix
+      : model.byAssetPrefixLast14Days;
+  const meta = model.assetPrefixLast14DaysMeta;
+
+  return (
+    <View style={styles.card}>
+      <SectionTitle>By asset prefix</SectionTitle>
+      <View style={styles.rankByRow}>
+        <Text style={styles.rankByLabel}>Window</Text>
+        <View style={styles.rankChips}>
+          <HapticPressable
+            onPress={() => setWindow("allTime")}
+            style={[
+              styles.rankChip,
+              window === "allTime" && styles.rankChipActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.rankChipText,
+                window === "allTime" && styles.rankChipTextActive,
+              ]}
+            >
+              All time
+            </Text>
+          </HapticPressable>
+          <HapticPressable
+            onPress={() => setWindow("last14")}
+            style={[
+              styles.rankChip,
+              window === "last14" && styles.rankChipActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.rankChipText,
+                window === "last14" && styles.rankChipTextActive,
+              ]}
+            >
+              Last 14 days
+            </Text>
+          </HapticPressable>
+        </View>
+      </View>
+      {window === "last14" ? (
+        <Text style={styles.meta}>
+          Window ≥ {meta.entryCreatedAtGte} · as of {meta.asOf} ·{" "}
+          {meta.settledTradesInWindow} settled in window
+        </Text>
+      ) : null}
+      {rows.length === 0 ? (
+        <Text style={styles.muted}>No settled trades in this window.</Text>
+      ) : (
+        rows.map((a) => (
+          <Text key={a.prefix} style={styles.assetLine}>
+            {a.prefix}: {a.count} · {fmtPct(a.winRate)} · {fmtMoney(a.totalPnl)}
+          </Text>
+        ))
+      )}
     </View>
   );
 }
@@ -291,96 +526,28 @@ export default function AnalyticsModelView({ model }: { model: CliPrintModel }) 
         <BestWorstHighlightsSection best5={s.best5} worst5={s.worst5} />
       ) : null}
 
-      <BucketTable
+      <RankableBucketTable
         title="By reported edge %"
         rows={model.buckets.byReportedEdgePct}
         showAvgEdge
       />
-      <BucketTable
+      <RankableBucketTable
         title="By effective entry price"
         rows={model.buckets.byEffectiveEntryPrice}
       />
-      <BucketTable
+      <RankableBucketTable
         title="By time to close at entry"
         rows={model.buckets.byTimeToCloseAtEntry}
       />
-      <BucketTable
+      <RankableBucketTable
         title="By entry hour (ET)"
         rows={model.buckets.byEntryHourEt}
       />
       <HourOfDayBucketTable rows={model.buckets.byEntryHourOfDayEt} />
-      <BucketTable
-        title="By entry day of week (ET)"
-        rows={model.buckets.byEntryDayOfWeekEt}
-      />
-      <BucketTable
-        title="By entry date (ET)"
-        rows={model.buckets.byEntryDateEt}
-      />
+      <DayOfWeekBucketTable rows={model.buckets.byEntryDayOfWeekEt} />
+      <EntryDateBucketTable rows={model.buckets.byEntryDateEt} />
 
-      {model.entryHourOfDayEtRankings ? (
-        <View style={styles.card}>
-          <SectionTitle>Entry hour rankings (ET)</SectionTitle>
-          <Text style={styles.subheading}>By trade count</Text>
-          {model.entryHourOfDayEtRankings.byTradeCount.slice(0, 8).map((r) => (
-            <Text key={`c-${r.bucket}`} style={styles.rankLine}>
-              #{r.rank} {r.bucket}: {r.count} trades · {fmtPct(r.winRate)} P&amp;L{" "}
-              {fmtMoney(r.totalPnl)} ({fmtPct(r.pctOfSettled)} of settled)
-            </Text>
-          ))}
-          <Text style={styles.subheading}>By total P&amp;L</Text>
-          {model.entryHourOfDayEtRankings.byTotalPnlDesc
-            .slice(0, 8)
-            .map((r) => (
-              <Text key={`p-${r.bucket}`} style={styles.rankLine}>
-                {r.bucket}: {fmtMoney(r.totalPnl)} · {r.count} trades ·{" "}
-                {fmtPct(r.winRate)}
-              </Text>
-            ))}
-        </View>
-      ) : null}
-
-      {model.entryDayOfWeekEtRankings ? (
-        <View style={styles.card}>
-          <SectionTitle>Day of week (ET)</SectionTitle>
-          <Text style={styles.subheading}>Most trades first</Text>
-          {model.entryDayOfWeekEtRankings.mostTradesFirst.map((r) => (
-            <Text key={`m-${r.bucket}`} style={styles.rankLine}>
-              {r.bucket}: {r.count} · {fmtPct(r.winRate)} · {fmtMoney(r.totalPnl)}
-            </Text>
-          ))}
-          <Text style={styles.subheading}>Least trades first</Text>
-          {model.entryDayOfWeekEtRankings.leastTradesFirst.map((r) => (
-            <Text key={`l-${r.bucket}`} style={styles.rankLine}>
-              {r.bucket}: {r.count} · {fmtPct(r.winRate)} · {fmtMoney(r.totalPnl)}
-            </Text>
-          ))}
-        </View>
-      ) : null}
-
-      <View style={styles.card}>
-        <SectionTitle>By asset prefix (all time)</SectionTitle>
-        {model.byAssetPrefix.map((a) => (
-          <Text key={a.prefix} style={styles.assetLine}>
-            {a.prefix}: {a.count} · {fmtPct(a.winRate)} · {fmtMoney(a.totalPnl)}
-          </Text>
-        ))}
-      </View>
-
-      <View style={styles.card}>
-        <SectionTitle>By asset prefix (last 14 days)</SectionTitle>
-        <Text style={styles.meta}>
-          Window ≥ {model.assetPrefixLast14DaysMeta.entryCreatedAtGte} · as of{" "}
-          {model.assetPrefixLast14DaysMeta.asOf} ·{" "}
-          {model.assetPrefixLast14DaysMeta.settledTradesInWindow} settled in
-          window
-        </Text>
-        {model.byAssetPrefixLast14Days.map((a) => (
-          <Text key={a.prefix} style={styles.assetLine}>
-            {a.prefix}: {a.count} · {fmtPct(a.winRate)} · {fmtMoney(a.totalPnl)}
-          </Text>
-        ))}
-      </View>
+      <AssetPrefixSection model={model} />
     </View>
   );
 }
@@ -401,13 +568,6 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     marginBottom: 8,
     letterSpacing: 1,
-  },
-  subheading: {
-    color: "#6b7280",
-    fontSize: 10,
-    fontFamily: "monospace",
-    marginTop: 8,
-    marginBottom: 4,
   },
   meta: {
     color: "#6b7280",
@@ -505,12 +665,6 @@ const styles = StyleSheet.create({
     color: "#6b7280",
     fontSize: 10,
     fontFamily: "monospace",
-  },
-  rankLine: {
-    color: "#d1d5db",
-    fontSize: 10,
-    fontFamily: "monospace",
-    marginBottom: 4,
   },
   assetLine: {
     color: "#d1d5db",
