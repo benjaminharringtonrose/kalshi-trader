@@ -388,8 +388,9 @@ export async function syncKalshiAppTradesFromApi(
         trade.pnl = nextPnl;
         out.settledFromSells++;
       } else {
-        const ratio = alloc / sideContracts;
-        const nextTotalCost = Math.max(0, trade.totalCost - trade.totalCost * ratio);
+        const priorPnl = trade.pnl ?? 0;
+        const nextPnl = Math.round((priorPnl + realizedPnl) * 100) / 100;
+        const nextTotalCost = Math.max(0, trade.totalCost - entryCostAlloc);
         const nextTotalFees = Math.max(0, trade.totalFees - entryFeesAlloc);
         await updateTrade(trade.id, {
           status: "partial",
@@ -397,6 +398,7 @@ export async function syncKalshiAppTradesFromApi(
           noContracts: Math.round(nextNo * 10000) / 10000,
           totalCost: Math.round(nextTotalCost * 100) / 100,
           totalFees: Math.round(nextTotalFees * 100) / 100,
+          pnl: nextPnl,
           entryReason: `${trade.entryReason ?? ""}${trade.entryReason ? " | " : ""}partially closed via Kalshi app sync`,
         });
         trade.status = "partial";
@@ -404,6 +406,7 @@ export async function syncKalshiAppTradesFromApi(
         trade.noContracts = Math.round(nextNo * 10000) / 10000;
         trade.totalCost = Math.round(nextTotalCost * 100) / 100;
         trade.totalFees = Math.round(nextTotalFees * 100) / 100;
+        trade.pnl = nextPnl;
         out.partialFromSells++;
       }
     }
