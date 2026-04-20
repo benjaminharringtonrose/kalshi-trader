@@ -3,10 +3,12 @@ import * as path from "path";
 import { promises as fs } from "fs";
 import * as tfTypes from "@tensorflow/tfjs";
 import * as admin from "firebase-admin";
+import type { Bucket, File } from "@google-cloud/storage";
 import type { Signal, TradeRecord } from "../types";
 import { config } from "../config";
 import { loadAiModelStatus } from "../persistence/firestore-persistence";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
+import { createLogger } from "../utils/logger";
 import {
   buildSignalFeatureVector,
   buildTradeFeatureVector,
@@ -31,19 +33,53 @@ interface LoadedInferenceModel {
 }
 
 let cachedModel: LoadedInferenceModel | null = null;
+const log = createLogger("lstm-inference");
+let resolvedBucket: Bucket | null = null;
+
+async function getModelBucket(): Promise<Bucket> {
+  if (resolvedBucket) return resolvedBucket;
+  const projectId = ensureAdminApp();
+  const configured = admin.app().options.storageBucket;
+  const candidates = [
+    process.env["FIREBASE_STORAGE_BUCKET"],
+    process.env["GCLOUD_STORAGE_BUCKET"],
+    process.env["STORAGE_BUCKET"],
+    typeof configured === "string" ? configured : undefined,
+    `${projectId}.appspot.com`,
+    `${projectId}.firebasestorage.app`,
+  ].filter((x): x is string => !!x && x.trim().length > 0);
+
+  for (const name of [...new Set(candidates)]) {
+    const probe = admin.storage().bucket(name);
+    try {
+      const [exists] = await probe.exists();
+      if (exists) {
+        resolvedBucket = probe;
+        return probe;
+      }
+    } catch {
+      // Try next candidate bucket name.
+    }
+  }
+
+  throw new Error(
+    `No accessible Cloud Storage bucket found for AI model inference. Set FIREBASE_STORAGE_BUCKET. Tried: ${[
+      ...new Set(candidates),
+    ].join(", ")}`,
+  );
+}
 
 async function downloadLatestModelFiles(prefix: string, localDir: string): Promise<void> {
-  ensureAdminApp();
-  const bucket = admin.storage().bucket();
+  const bucket = await getModelBucket();
   const [files] = await bucket.getFiles({ prefix });
-  const named = files.filter((f) => !f.name.endsWith("/"));
+  const named = files.filter((f: File) => !f.name.endsWith("/"));
   if (named.length === 0) {
     throw new Error(`No model files found in storage prefix: ${prefix}`);
   }
   await fs.rm(localDir, { recursive: true, force: true });
   await fs.mkdir(localDir, { recursive: true });
   await Promise.all(
-    named.map(async (file) => {
+    named.map(async (file: File) => {
       const name = file.name.split("/").pop();
       if (!name) return;
       await file.download({ destination: path.join(localDir, name) });
@@ -155,7 +191,15 @@ export async function predictTradeOutcome(args: {
   contracts: number;
   createdAtIso: string;
 }): Promise<TradeAiPrediction | null> {
-  const loaded = await loadModelFromStatus();
+  let loaded: LoadedInferenceModel | null = null;
+  try {
+    loaded = await loadModelFromStatus();
+  } catch (error) {
+    log.warn("AI inference unavailable; continuing without prediction", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
   if (!loaded) return null;
   const seq = buildInferenceSequence({
     ...args,
