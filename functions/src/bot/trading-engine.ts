@@ -114,6 +114,81 @@ function getPolymarketService(): PolymarketService | null {
   return polymarketService;
 }
 
+async function fetchCoinbaseSpotMapForFullCycle(
+  cb: CoinbaseService | null,
+  candidates: MarketCandidate[],
+): Promise<Map<string, SpotSnapshot> | undefined> {
+  if (!cb) return undefined;
+  try {
+    const prefixes = [
+      ...new Set(
+        candidates.map((c) => assetPrefixFromTicker(c.market.ticker)),
+      ),
+    ];
+    return await cb.buildSpotDataMap(prefixes);
+  } catch (err) {
+    log.warn("Coinbase spot data fetch failed, continuing without", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return undefined;
+  }
+}
+
+async function fetchCoinbaseSpotMapForEntryHoursIdle(
+  cb: CoinbaseService | null,
+  candidates: MarketCandidate[],
+): Promise<Map<string, SpotSnapshot> | undefined> {
+  if (!cb) return undefined;
+  try {
+    const prefixes = [
+      ...new Set(
+        candidates.map((c) => assetPrefixFromTicker(c.market.ticker)),
+      ),
+    ];
+    return await cb.buildSpotDataMap(prefixes);
+  } catch (err) {
+    log.warn("Coinbase spot data fetch failed (entry-hours idle)", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return undefined;
+  }
+}
+
+async function fetchPolymarketMapForFullCycle(
+  pm: PolymarketService | null,
+  candidates: MarketCandidate[],
+): Promise<Map<string, PolymarketSnapshot> | undefined> {
+  if (!pm) return undefined;
+  log.info("Polymarket cross-check (engine): fetching", {
+    candidateCount: candidates.length,
+  });
+  try {
+    const m = await pm.buildPolymarketMap(candidates);
+    log.info("Polymarket cross-check (engine): ok", { matchCount: m.size });
+    return m;
+  } catch (err) {
+    log.warn("Polymarket cross-check failed, continuing without", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return undefined;
+  }
+}
+
+async function fetchPolymarketMapForEntryHoursIdle(
+  pm: PolymarketService | null,
+  candidates: MarketCandidate[],
+): Promise<Map<string, PolymarketSnapshot> | undefined> {
+  if (!pm) return undefined;
+  try {
+    return await pm.buildPolymarketMap(candidates);
+  } catch (err) {
+    log.warn("Polymarket cross-check failed (entry-hours idle)", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return undefined;
+  }
+}
+
 /** Firestore may still list legacy `momentum` after strategy rename. */
 function normalizeEnabledStrategies(ids: string[] | undefined): string[] {
   const base = ids?.length ? ids : ["custom"];
@@ -124,6 +199,34 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Parallel Firestore load+save per ticker; cap avoids hammering quotas on wide scans. */
+const PRICE_HISTORY_FIRESTORE_CONCURRENCY = 8;
+
+/** Parallel Kalshi market + orderbook fetches for entry-hours idle path (open positions). */
+const ENTRY_HOURS_IDLE_TICKER_FETCH_CONCURRENCY = 4;
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results: R[] = new Array(items.length);
+  let nextIndex = 0;
+
+  async function worker(): Promise<void> {
+    for (;;) {
+      const i = nextIndex++;
+      if (i >= items.length) return;
+      results[i] = await fn(items[i]!);
+    }
+  }
+
+  const n = Math.max(1, Math.min(concurrency, items.length));
+  await Promise.all(Array.from({ length: n }, () => worker()));
+  return results;
+}
+
 async function buildPriceHistoryMap(candidates: MarketCandidate[]): Promise<{
   priceHistoryMap: Map<string, PriceSnapshot[]>;
   peakRoiByTicker: Map<string, number | null>;
@@ -132,26 +235,37 @@ async function buildPriceHistoryMap(candidates: MarketCandidate[]): Promise<{
   const peakRoiByTicker = new Map<string, number | null>();
   const now = Date.now();
 
-  for (const { market, orderbook } of candidates) {
-    const { bestYesBid, bestNoBid } = orderbook;
-    if (!bestYesBid || !bestNoBid) continue;
+  const eligible = candidates.filter(
+    (c) => c.orderbook.bestYesBid && c.orderbook.bestNoBid,
+  );
 
-    const { snapshots: existing, peakRoiPct } = await loadPriceHistoryDoc(
-      market.ticker,
-    );
-    peakRoiByTicker.set(market.ticker, peakRoiPct);
-    const snapshot: PriceSnapshot = {
-      bestYesBid: bestYesBid.price,
-      bestNoBid: bestNoBid.price,
-      impliedYesAsk: 1.0 - bestNoBid.price,
-      impliedNoAsk: 1.0 - bestYesBid.price,
-      timestamp: now,
-    };
+  const rows = await mapWithConcurrency(
+    eligible,
+    PRICE_HISTORY_FIRESTORE_CONCURRENCY,
+    async ({ market, orderbook }) => {
+      const bestYesBid = orderbook.bestYesBid!;
+      const bestNoBid = orderbook.bestNoBid!;
+      const { snapshots: existing, peakRoiPct } = await loadPriceHistoryDoc(
+        market.ticker,
+      );
+      const snapshot: PriceSnapshot = {
+        bestYesBid: bestYesBid.price,
+        bestNoBid: bestNoBid.price,
+        impliedYesAsk: 1.0 - bestNoBid.price,
+        impliedNoAsk: 1.0 - bestYesBid.price,
+        timestamp: now,
+      };
 
-    existing.push(snapshot);
-    const trimmed = existing.length > 20 ? existing.slice(-20) : existing;
-    await savePriceHistory(market.ticker, trimmed);
-    map.set(market.ticker, trimmed);
+      existing.push(snapshot);
+      const trimmed = existing.length > 20 ? existing.slice(-20) : existing;
+      await savePriceHistory(market.ticker, trimmed);
+      return { ticker: market.ticker, trimmed, peakRoiPct };
+    },
+  );
+
+  for (const row of rows) {
+    map.set(row.ticker, row.trimmed);
+    peakRoiByTicker.set(row.ticker, row.peakRoiPct);
   }
 
   return { priceHistoryMap: map, peakRoiByTicker };
@@ -167,21 +281,27 @@ async function fetchMarketCandidatesForTickers(
     seen.add(t);
     return true;
   });
-  const candidates: MarketCandidate[] = [];
-  for (const ticker of unique) {
-    try {
-      const resp = await getMarketApi().getMarket(ticker);
-      const { market } = validateGetMarketResponse(resp.data);
-      const orderbook = await fetchOrderbookWithRetry(ticker);
-      candidates.push({ market, orderbook });
-    } catch (err) {
-      log.warn("Failed to load market/orderbook for entry-hours idle path", {
-        ticker,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
-  return candidates;
+
+  const rows = await mapWithConcurrency(
+    unique,
+    ENTRY_HOURS_IDLE_TICKER_FETCH_CONCURRENCY,
+    async (ticker): Promise<MarketCandidate | null> => {
+      try {
+        const resp = await getMarketApi().getMarket(ticker);
+        const { market } = validateGetMarketResponse(resp.data);
+        const orderbook = await fetchOrderbookWithRetry(ticker);
+        return { market, orderbook };
+      } catch (err) {
+        log.warn("Failed to load market/orderbook for entry-hours idle path", {
+          ticker,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        return null;
+      }
+    },
+  );
+
+  return rows.filter((c): c is MarketCandidate => c !== null);
 }
 
 /**
@@ -781,34 +901,14 @@ export async function runTradingCycle(
     }
 
     let spotDataMap: Map<string, SpotSnapshot> | undefined;
-    const cbIdle = getCoinbaseService();
-    if (cbIdle && positionCandidates.length > 0) {
-      try {
-        const prefixes = [
-          ...new Set(
-            positionCandidates.map((c) =>
-              assetPrefixFromTicker(c.market.ticker),
-            ),
-          ),
-        ];
-        spotDataMap = await cbIdle.buildSpotDataMap(prefixes);
-      } catch (err) {
-        log.warn("Coinbase spot data fetch failed (entry-hours idle)", {
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
-
     let polymarketMap: Map<string, PolymarketSnapshot> | undefined;
-    const pmIdle = getPolymarketService();
-    if (pmIdle && positionCandidates.length > 0) {
-      try {
-        polymarketMap = await pmIdle.buildPolymarketMap(positionCandidates);
-      } catch (err) {
-        log.warn("Polymarket cross-check failed (entry-hours idle)", {
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
+    if (positionCandidates.length > 0) {
+      const cbIdle = getCoinbaseService();
+      const pmIdle = getPolymarketService();
+      [spotDataMap, polymarketMap] = await Promise.all([
+        fetchCoinbaseSpotMapForEntryHoursIdle(cbIdle, positionCandidates),
+        fetchPolymarketMapForEntryHoursIdle(pmIdle, positionCandidates),
+      ]);
     }
 
     const idleAlerts: Alert[] = [];
@@ -931,44 +1031,16 @@ export async function runTradingCycle(
     scannedMarkets.push(buildScannedMarket(candidate));
   }
 
-  let spotDataMap: Map<string, SpotSnapshot> | undefined;
   const cb = getCoinbaseService();
-
-  if (cb) {
-    try {
-      const prefixes = [
-        ...new Set(
-          candidates.map((c) => assetPrefixFromTicker(c.market.ticker)),
-        ),
-      ];
-      spotDataMap = await cb.buildSpotDataMap(prefixes);
-    } catch (err) {
-      log.warn("Coinbase spot data fetch failed, continuing without", {
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
-
-  let polymarketMap: Map<string, PolymarketSnapshot> | undefined;
   const pm = getPolymarketService();
 
-  if (pm) {
-    log.info("Polymarket cross-check (engine): fetching", {
-      candidateCount: candidates.length,
-    });
-    try {
-      polymarketMap = await pm.buildPolymarketMap(candidates);
-      log.info("Polymarket cross-check (engine): ok", {
-        matchCount: polymarketMap.size,
-      });
-    } catch (err) {
-      log.warn("Polymarket cross-check failed, continuing without", {
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
+  const [spotDataMap, polymarketMap, tradesLoaded] = await Promise.all([
+    fetchCoinbaseSpotMapForFullCycle(cb, candidates),
+    fetchPolymarketMapForFullCycle(pm, candidates),
+    loadTradesForTradingCycle(tradesSinceIso),
+  ]);
 
-  let trades = await loadTradesForTradingCycle(tradesSinceIso);
+  let trades = tradesLoaded;
 
   riskManager.setDailyRealizedPnlByPrefix(dailyRealizedPnlByPrefix(trades));
 
