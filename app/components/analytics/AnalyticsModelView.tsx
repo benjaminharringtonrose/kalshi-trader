@@ -134,7 +134,7 @@ function RankableBucketTable({
 function HourOfDayBucketTable({ rows }: { rows: BucketRow[] }) {
   return (
     <RankableBucketTable
-      title="By entry hour of day (ET)"
+      title="By entry hour of day"
       rows={rows}
       orderChipLabel="Hour"
     />
@@ -163,7 +163,7 @@ function sortedEntryDateRows(
   return sortedBucketRows(rows, sort);
 }
 
-/** Entry date (ET) bucket table with “Rank by” controls. */
+/** Entry date bucket table with “Rank by” controls. */
 function EntryDateBucketTable({ rows }: { rows: BucketRow[] }) {
   const [sort, setSort] = useState<EntryDateSort>("date");
   const sorted = useMemo(() => sortedEntryDateRows(rows, sort), [rows, sort]);
@@ -172,7 +172,7 @@ function EntryDateBucketTable({ rows }: { rows: BucketRow[] }) {
 
   return (
     <View style={styles.card}>
-      <SectionTitle>By entry date (ET)</SectionTitle>
+      <SectionTitle>By entry date</SectionTitle>
       <View style={styles.rankByRow}>
         <Text style={styles.rankByLabel}>Rank by</Text>
         <View style={styles.rankChips}>
@@ -256,7 +256,7 @@ function sortedDayOfWeekRows(
   return sortedBucketRows(rows, sort);
 }
 
-/** Entry day of week (ET) bucket table with “Rank by” controls. */
+/** Entry day of week bucket table with “Rank by” controls. */
 function DayOfWeekBucketTable({ rows }: { rows: BucketRow[] }) {
   const [sort, setSort] = useState<DayOfWeekSort>("day");
   const sorted = useMemo(() => sortedDayOfWeekRows(rows, sort), [rows, sort]);
@@ -265,7 +265,7 @@ function DayOfWeekBucketTable({ rows }: { rows: BucketRow[] }) {
 
   return (
     <View style={styles.card}>
-      <SectionTitle>By entry day of week (ET)</SectionTitle>
+      <SectionTitle>By entry day of week</SectionTitle>
       <View style={styles.rankByRow}>
         <Text style={styles.rankByLabel}>Rank by</Text>
         <View style={styles.rankChips}>
@@ -522,7 +522,7 @@ export default function AnalyticsModelView({
         rows={model.buckets.byTimeToCloseAtEntry}
       />
       <RankableBucketTable
-        title="By entry hour bucket (ET)"
+        title="By entry hour bucket"
         rows={model.buckets.byEntryHourEt}
       />
       <HourOfDayBucketTable rows={model.buckets.byEntryHourOfDayEt} />
