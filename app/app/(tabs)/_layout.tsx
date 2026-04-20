@@ -14,6 +14,7 @@ export default function TabLayout() {
 
   return (
     <Tabs
+      detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: ACCENT,
@@ -74,8 +75,11 @@ export default function TabLayout() {
         sceneStyle: {
           backgroundColor: "#030712",
         },
-        /** Tab switch: slight slide + fade (React Navigation bottom tabs). */
-        animation: "shift",
+        /**
+         * Avoid `shift` / `fade` tab transitions: they drive scene opacity via
+         * `SceneStyleInterpolators` and can rarely stick at 0 → black screen after switching tabs.
+         */
+        animation: "none",
       }}
     >
       <Tabs.Screen

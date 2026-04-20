@@ -264,7 +264,7 @@ function RankableBucketTable({
           </Text>
           <Text style={styles.td}>{r.count}</Text>
           <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
-          <Text style={[styles.td, pnlColorStyle(r.totalPnl)]}>
+          <Text style={[styles.td, styles.tableCellPnl, pnlColorStyle(r.totalPnl)]}>
             {fmtMoney(r.totalPnl)}
           </Text>
           {showAvgEdge ? (
@@ -380,7 +380,7 @@ function EntryDateBucketTable({ rows }: { rows: BucketRow[] }) {
           </Text>
           <Text style={styles.td}>{r.count}</Text>
           <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
-          <Text style={[styles.td, pnlColorStyle(r.totalPnl)]}>
+          <Text style={[styles.td, styles.tableCellPnl, pnlColorStyle(r.totalPnl)]}>
             {fmtMoney(r.totalPnl)}
           </Text>
         </View>
@@ -473,7 +473,7 @@ function DayOfWeekBucketTable({ rows }: { rows: BucketRow[] }) {
           </Text>
           <Text style={styles.td}>{r.count}</Text>
           <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
-          <Text style={[styles.td, pnlColorStyle(r.totalPnl)]}>
+          <Text style={[styles.td, styles.tableCellPnl, pnlColorStyle(r.totalPnl)]}>
             {fmtMoney(r.totalPnl)}
           </Text>
         </View>
@@ -587,7 +587,7 @@ function AssetPrefixSection({ model }: { model: CliPrintModel }) {
               </Text>
               <Text style={styles.td}>{r.count}</Text>
               <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
-              <Text style={[styles.td, pnlColorStyle(r.totalPnl)]}>
+              <Text style={[styles.td, styles.tableCellPnl, pnlColorStyle(r.totalPnl)]}>
                 {fmtMoney(r.totalPnl)}
               </Text>
             </View>
@@ -662,7 +662,7 @@ function BestWorstHighlightsSection({
               </Text>
               <Text style={styles.td}>1</Text>
               <Text style={styles.td}>—</Text>
-              <Text style={[styles.td, pnlColorStyle(h.pnl)]}>
+              <Text style={[styles.td, styles.tableCellPnl, pnlColorStyle(h.pnl)]}>
                 {fmtMoney(h.pnl)}
               </Text>
               <Text style={styles.td}>{h.edgePct.toFixed(1)}%</Text>
@@ -772,23 +772,26 @@ const styles = StyleSheet.create({
   },
   tableHeader: {
     flexDirection: "row",
+    alignItems: "center",
+    width: "100%",
     borderBottomWidth: 1,
     borderBottomColor: "#374151",
-    paddingBottom: 4,
-    marginBottom: 4,
-    gap: 4,
+    paddingVertical: 6,
+    gap: 6,
   },
   tableRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 4,
-    gap: 4,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "#374151",
+    width: "100%",
+    paddingVertical: 5,
+    gap: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: "#1f2937",
   },
   th: {
     color: "#6b7280",
     fontSize: 9,
+    fontWeight: "600",
     fontFamily: "monospace",
     width: 56,
     textAlign: "right",
@@ -799,8 +802,8 @@ const styles = StyleSheet.create({
     textAlign: "left",
   },
   td: {
-    color: "#e5e7eb",
-    fontSize: 10,
+    color: "#9ca3af",
+    fontSize: 9,
     fontFamily: "monospace",
     width: 56,
     textAlign: "right",
@@ -809,12 +812,16 @@ const styles = StyleSheet.create({
     flex: 1,
     width: undefined,
     textAlign: "left",
+    color: "#d1d5db",
+  },
+  tableCellPnl: {
+    fontWeight: "600",
   },
   negative: {
-    color: "#f87171",
+    color: "#ef4444",
   },
   positive: {
-    color: "#34d399",
+    color: "#10b981",
   },
   rankByRow: {
     flexDirection: "row",

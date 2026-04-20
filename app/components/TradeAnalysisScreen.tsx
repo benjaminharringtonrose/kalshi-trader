@@ -77,12 +77,14 @@ export default function TradeAnalysisScreen() {
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
+    backgroundColor: "#030712",
   },
   content: {
     padding: 16,
     maxWidth: 1200,
     alignSelf: "center",
     width: "100%",
+    flexGrow: 1,
   },
   header: {
     color: "#e5e7eb",
