@@ -310,6 +310,10 @@ type Config = {
     epochs: number;
     batchSize: number;
     learningRate: number;
+    lstmUnits: number;
+    denseUnits: number;
+    dropoutRate: number;
+    autoClassWeight: boolean;
     minSettledTrades: number;
     /** Run cloud training schedule when enabled. */
     scheduledTrainingEnabled: boolean;
@@ -466,6 +470,13 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     epochs: Math.max(1, optionalNum("AI_MODEL_EPOCHS", 12)),
     batchSize: Math.max(4, optionalNum("AI_MODEL_BATCH_SIZE", 32)),
     learningRate: Math.max(1e-5, optionalNum("AI_MODEL_LEARNING_RATE", 0.001)),
+    lstmUnits: Math.max(8, optionalNum("AI_MODEL_LSTM_UNITS", 24)),
+    denseUnits: Math.max(4, optionalNum("AI_MODEL_DENSE_UNITS", 12)),
+    dropoutRate: Math.min(
+      0.8,
+      Math.max(0, optionalNum("AI_MODEL_DROPOUT_RATE", 0.2)),
+    ),
+    autoClassWeight: optionalBool("AI_MODEL_AUTO_CLASS_WEIGHT", false),
     minSettledTrades: Math.max(
       100,
       optionalNum("AI_MODEL_MIN_SETTLED_TRADES", 400),

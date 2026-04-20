@@ -206,17 +206,32 @@ export async function trainAndPersistLstmModel(
       trainSamples: dataset.trainXs.length,
       valSamples: dataset.valXs.length,
       sequenceLength: dataset.sequenceLength,
+      lstmUnits: aiCfg.lstmUnits,
+      denseUnits: aiCfg.denseUnits,
+      dropoutRate: aiCfg.dropoutRate,
+    });
+    const trainPos = dataset.trainYs.reduce((sum, y) => sum + (y > 0 ? 1 : 0), 0);
+    const trainNeg = dataset.trainYs.length - trainPos;
+    const classWeight =
+      aiCfg.autoClassWeight && trainPos > 0 && trainNeg > 0
+        ? { 0: Math.max(1, trainPos / trainNeg), 1: 1 }
+        : undefined;
+    log.info("LSTM class-balance summary", {
+      trainPos,
+      trainNeg,
+      autoClassWeight: aiCfg.autoClassWeight,
+      classWeightNeg: classWeight?.[0] ?? 1,
     });
     const featureCount = dataset.featureNames.length;
     const model = tf.sequential({
       layers: [
         tf.layers.lstm({
-          units: 24,
+          units: aiCfg.lstmUnits,
           inputShape: [dataset.sequenceLength, featureCount],
           returnSequences: false,
         }),
-        tf.layers.dropout({ rate: 0.2 }),
-        tf.layers.dense({ units: 12, activation: "relu" }),
+        tf.layers.dropout({ rate: aiCfg.dropoutRate }),
+        tf.layers.dense({ units: aiCfg.denseUnits, activation: "relu" }),
         tf.layers.dense({ units: 1, activation: "sigmoid" }),
       ],
     });
@@ -233,13 +248,8 @@ export async function trainAndPersistLstmModel(
 
     const fmtMetric = (n: number | undefined): string =>
       typeof n === "number" && Number.isFinite(n) ? n.toFixed(4) : "n/a";
-
-    const history = await model.fit(trainXs, trainYs, {
-      epochs: aiCfg.epochs,
-      batchSize: aiCfg.batchSize,
-      validationData: [valXs, valYs],
-      verbose: 0,
-      callbacks: {
+    const callbacks: tfTypes.CustomCallbackArgs[] = [
+      {
         onEpochEnd: async (epoch, logs) => {
           log.info("LSTM epoch complete", {
             epoch: epoch + 1,
@@ -251,6 +261,17 @@ export async function trainAndPersistLstmModel(
           });
         },
       },
+    ];
+    // NOTE: tfjs (JS backend) callback binding for earlyStopping is unstable here,
+    // so we log every epoch and rely on configured epoch count for now.
+
+    const history = await model.fit(trainXs, trainYs, {
+      epochs: aiCfg.epochs,
+      batchSize: aiCfg.batchSize,
+      validationData: [valXs, valYs],
+      verbose: 0,
+      callbacks,
+      classWeight,
     });
 
     const valPred = model.predict(valXs) as import("@tensorflow/tfjs").Tensor;
