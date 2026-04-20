@@ -330,14 +330,6 @@ export default function PnlChart() {
               }}
               rulesColor="#1f2937"
               rulesType="solid"
-              showReferenceLine1
-              referenceLine1Position={0}
-              referenceLine1Config={{
-                color: "#4b5563",
-                dashWidth: 4,
-                dashGap: 4,
-                thickness: 1,
-              }}
               backgroundColor="transparent"
               xAxisLabelTextStyle={{
                 color: LABEL_COLOR,
@@ -346,11 +338,7 @@ export default function PnlChart() {
               }}
               getPointerProps={(p: any) => setPointerIdx(p?.pointerIndex ?? -1)}
               pointerConfig={{
-                pointerStripHeight:
-                  chartConfig.stepHeight *
-                  (chartConfig.sections + chartConfig.sectionsBelow),
-                pointerStripColor: "#9ca3af",
-                pointerStripWidth: Platform.OS === "web" ? 0 : 1,
+                pointerStripWidth: 0,
                 pointerColor: chartLineColor,
                 radius: 6,
                 activatePointersOnLongPress: false,

@@ -1084,8 +1084,6 @@ async function writeStatusDocs(
     scanIntervalMs: config.scanIntervalMs,
     minEdgePct: config.momentum.minEdgePct,
     minVolume: config.signal.minVolume,
-    minCloseHours: config.signal.minCloseHours,
-    shortTermOnly: config.signal.shortTermOnly,
     shortTermMaxCloseHours: config.signal.shortTermMaxCloseHours,
     shortTermMinCloseMinutes: config.signal.shortTermMinCloseMinutes,
     minMinutesAfterOpen: config.signal.minMinutesAfterOpen,

@@ -46,9 +46,6 @@ interface ControlDef {
     | "maxOpenPositions"
     | "dailyLossLimit"
     | "totalCapitalLimit"
-    | "minCloseHours"
-    | "shortTermMaxCloseHours"
-    | "shortTermMinCloseMinutes"
     | "minMinutesAfterOpen"
     | "minMinutesBeforeClose"
     | "maxMinutesToClose"
@@ -171,55 +168,31 @@ const RISK_CONTROLS: ControlDef[] = [
     suffix: " h",
   },
   {
-    key: "minCloseHours",
-    label: "Min Close Hours",
-    min: 1,
-    max: 48,
-    step: 1,
-    prefix: "",
-    suffix: " h",
-  },
-  {
-    key: "shortTermMaxCloseHours",
-    label: "Short-Term Max Close",
-    min: 1,
-    max: 24,
-    step: 1,
-    prefix: "",
-    suffix: " h",
-  },
-  {
-    key: "shortTermMinCloseMinutes",
-    label: "Short-Term Min Close",
-    min: 1,
-    max: 60,
-    step: 1,
-    prefix: "",
-    suffix: " min",
-  },
-  {
     key: "minMinutesAfterOpen",
-    label: "Min Minutes After Open",
+    label: "Min minutes after open",
+    sublabel: "Wait after the 15m period opens before allowing entry.",
     min: 0,
-    max: 30,
+    max: 14,
     step: 1,
     prefix: "",
     suffix: " min",
   },
   {
     key: "minMinutesBeforeClose",
-    label: "Min Minutes Before Close",
+    label: "Min minutes before close",
+    sublabel: "Skip entry when fewer than this many minutes remain.",
     min: 0,
-    max: 30,
+    max: 14,
     step: 1,
     prefix: "",
     suffix: " min",
   },
   {
     key: "maxMinutesToClose",
-    label: "Max Minutes To Close",
+    label: "Max minutes to close",
+    sublabel: "Only enter when at most this many minutes remain (15m window).",
     min: 1,
-    max: 120,
+    max: 15,
     step: 1,
     prefix: "",
     suffix: " min",
@@ -1124,6 +1097,12 @@ export default function ControlsDashboard() {
                   <View style={styles.dirtyDot} />
                 )}
               </View>
+              {sectionsOpen.timeWindows && (
+                <Text style={styles.scanMarketsHint}>
+                  15m markets: entry timing only. Scanner horizon is fixed (short-term
+                  close window).
+                </Text>
+              )}
               {sectionsOpen.timeWindows &&
                 TIME_WINDOW_KEYS.map((key) => {
                   const def = RISK_CONTROL_MAP.get(key);

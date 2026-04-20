@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RuntimeConfig } from "../lib/types";
+import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "../lib/fifteenMinuteDefaults";
 import { cryptoPrefixesEqual } from "../lib/scanMarkets";
 import { useSendCommandMutation } from "../store/commandsApi";
 import {
@@ -99,11 +100,7 @@ function computeDirtyAndHasChanges(
     (isGlobalScope &&
       local.totalCapitalLimit !== savedValues.totalCapitalLimit) ||
     (isGlobalScope &&
-      (local.minCloseHours !== savedValues.minCloseHours ||
-        local.shortTermMaxCloseHours !== savedValues.shortTermMaxCloseHours ||
-        local.shortTermMinCloseMinutes !==
-          savedValues.shortTermMinCloseMinutes ||
-        local.minMinutesAfterOpen !== savedValues.minMinutesAfterOpen ||
+      (local.minMinutesAfterOpen !== savedValues.minMinutesAfterOpen ||
         local.minMinutesBeforeClose !== savedValues.minMinutesBeforeClose ||
         local.maxMinutesToClose !== savedValues.maxMinutesToClose ||
         local.entryHoursStrictModeEnabled !==
@@ -249,13 +246,12 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
   const handleSave = useCallback(async () => {
     const payloadBase =
       editingScope === "global"
-        ? { ...local }
+        ? { ...local, ...FIFTEEN_MINUTE_SCANNER_DEFAULTS }
         : (() => {
             const {
               maxPositionSize: _globalOnlyMaxPositionSize,
               dailyLossLimit: _globalOnlyDailyLossLimit,
               maxOpenPositions: _globalOnlyPosition,
-              minCloseHours: _globalOnlyMinCloseHours,
               shortTermMaxCloseHours: _globalOnlyShortTermMaxCloseHours,
               shortTermMinCloseMinutes: _globalOnlyShortTermMinCloseMinutes,
               minMinutesAfterOpen: _globalOnlyMinMinutesAfterOpen,

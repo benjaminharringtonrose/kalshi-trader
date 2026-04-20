@@ -215,7 +215,6 @@ export const commandHandler = onCall(
             maxPositionSize: _ignoredMaxPositionSize,
             dailyLossLimit: _ignoredDailyLossLimit,
             maxOpenPositions: _ignoredMaxOpenPositions,
-            minCloseHours: _ignoredMinCloseHours,
             shortTermMaxCloseHours: _ignoredShortTermMaxCloseHours,
             shortTermMinCloseMinutes: _ignoredShortTermMinCloseMinutes,
             minMinutesAfterOpen: _ignoredMinMinutesAfterOpen,

@@ -8,10 +8,8 @@ export const CASH_LIMIT_KEYS = [
 
 export const POSITION_LIMIT_KEYS = ["maxOpenPositions"] as const;
 
+/** Entry timing only; scanner horizon is fixed via `FIFTEEN_MINUTE_SCANNER_DEFAULTS`. */
 export const TIME_WINDOW_KEYS = [
-  "minCloseHours",
-  "shortTermMaxCloseHours",
-  "shortTermMinCloseMinutes",
   "minMinutesAfterOpen",
   "minMinutesBeforeClose",
   "maxMinutesToClose",

@@ -11,8 +11,6 @@ export interface RuntimeConfig {
   scanIntervalMs: number;
   minEdgePct: number;
   minVolume: number;
-  minCloseHours: number;
-  shortTermOnly: boolean;
   shortTermMaxCloseHours: number;
   shortTermMinCloseMinutes: number;
   minMinutesAfterOpen: number;

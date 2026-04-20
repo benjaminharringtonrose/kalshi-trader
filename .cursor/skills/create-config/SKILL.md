@@ -29,7 +29,7 @@ If the feature needs **timestamps, timers, or “remember until next cycle”** 
 | **Exit monitor** | `config.exit.*` | Mixed; check existing patterns. |
 | **Markets list** | `config.markets.*` (e.g. crypto prefixes) | Usually global. |
 
-**Naming:** Use **camelCase** identical everywhere: `lossStreakResumeAfterHours`, `minCloseHours`, etc.
+**Naming:** Use **camelCase** identical everywhere: `lossStreakResumeAfterHours`, `shortTermMaxCloseHours`, etc.
 
 ---
 

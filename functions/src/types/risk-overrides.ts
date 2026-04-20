@@ -18,7 +18,7 @@ export interface GlobalRiskOverrides {
   lossStreakMaxLossAmount?: number;
   /** Hours until auto-resume after loss-streak pause (0 = off). Global only. */
   lossStreakAutoResumeAfterHours?: number;
-  minCloseHours?: number;
+  /** Scanner horizon; dashboard pins defaults on global save (override via env). */
   shortTermMaxCloseHours?: number;
   shortTermMinCloseMinutes?: number;
   minMinutesAfterOpen?: number;

@@ -181,13 +181,10 @@ function expandCryptoSeriesTickers(): string[] {
 }
 
 function applyCloseTimeWindowFilter(allMarkets: Market[], nowSec: number): Market[] {
-  const st = config.signal.shortTermOnly;
-  const minCloseSec = st
-    ? nowSec + config.signal.shortTermMinCloseMinutes * 60
-    : nowSec + config.signal.minCloseHours * 3600;
-  const maxCloseSec = st
-    ? nowSec + config.signal.shortTermMaxCloseHours * 3600
-    : undefined;
+  const minCloseSec =
+    nowSec + config.signal.shortTermMinCloseMinutes * 60;
+  const maxCloseSec =
+    nowSec + config.signal.shortTermMaxCloseHours * 3600;
 
   return allMarkets.filter((m) => {
     const t = marketCloseUnixSec(m);

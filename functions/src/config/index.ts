@@ -1,4 +1,5 @@
 import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../bot/crypto-scan-prefixes";
+import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "../constants/fifteenMinuteScanner";
 
 function requireEnv(key: string): string {
   const val = process.env[key];
@@ -85,8 +86,6 @@ type Config = {
   signal: {
     minVolume: number;
     minVolume15m: number | undefined;
-    minCloseHours: number;
-    shortTermOnly: boolean;
     shortTermMaxCloseHours: number;
     shortTermMinCloseMinutes: number;
     minMinutesAfterOpen: number;
@@ -489,10 +488,14 @@ function buildConfig(): Config {
       minVolume15m: envDefined("MIN_VOLUME_15M")
         ? optionalNum("MIN_VOLUME_15M", 0)
         : undefined,
-      minCloseHours: optionalNum("MIN_CLOSE_HOURS", 24),
-      shortTermOnly: optionalBool("SHORT_TERM_ONLY", true),
-      shortTermMaxCloseHours: optionalNum("SHORT_TERM_MAX_CLOSE_HOURS", 12),
-      shortTermMinCloseMinutes: optionalNum("SHORT_TERM_MIN_CLOSE_MINUTES", 1),
+      shortTermMaxCloseHours: optionalNum(
+        "SHORT_TERM_MAX_CLOSE_HOURS",
+        FIFTEEN_MINUTE_SCANNER_DEFAULTS.shortTermMaxCloseHours,
+      ),
+      shortTermMinCloseMinutes: optionalNum(
+        "SHORT_TERM_MIN_CLOSE_MINUTES",
+        FIFTEEN_MINUTE_SCANNER_DEFAULTS.shortTermMinCloseMinutes,
+      ),
       minMinutesAfterOpen: optionalNum("MIN_MINUTES_AFTER_OPEN", 0),
       coinFlipMaxMidDeviation: optionalNum("COIN_FLIP_MAX_MID_DEVIATION", 0),
       minMinutesBeforeClose: optionalNum("MIN_MINUTES_BEFORE_CLOSE", 1),
@@ -668,7 +671,6 @@ export function applyRiskOverrides(overrides: {
   lossStreakWindowMinutes?: number;
   lossStreakMaxLossAmount?: number;
   lossStreakAutoResumeAfterHours?: number;
-  minCloseHours?: number;
   shortTermMaxCloseHours?: number;
   shortTermMinCloseMinutes?: number;
   minMinutesAfterOpen?: number;
@@ -750,8 +752,6 @@ export function applyRiskOverrides(overrides: {
       12,
       Math.max(0, overrides.lossStreakAutoResumeAfterHours),
     );
-  if (overrides.minCloseHours !== undefined)
-    _config.signal.minCloseHours = overrides.minCloseHours;
   if (overrides.shortTermMaxCloseHours !== undefined)
     _config.signal.shortTermMaxCloseHours = overrides.shortTermMaxCloseHours;
   if (overrides.shortTermMinCloseMinutes !== undefined)

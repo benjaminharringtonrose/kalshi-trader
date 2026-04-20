@@ -1,4 +1,5 @@
 import type { RuntimeConfig } from "../../lib/types";
+import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "../../lib/fifteenMinuteDefaults";
 import {
   DEFAULT_CRYPTO_EVENT_PREFIXES,
   normalizeCryptoPrefixes,
@@ -14,9 +15,7 @@ export function createDefaultLocal() {
     maxOpenPositions: 5,
     dailyLossLimit: 500,
     totalCapitalLimit: 250,
-    minCloseHours: 24,
-    shortTermMaxCloseHours: 12,
-    shortTermMinCloseMinutes: 5,
+    ...FIFTEEN_MINUTE_SCANNER_DEFAULTS,
     minMinutesAfterOpen: 0,
     minMinutesBeforeClose: 2,
     maxMinutesToClose: 15,
@@ -80,9 +79,7 @@ export function localFromRuntimeConfig(scopedCfg: RuntimeConfig): ControlsFormSt
     maxOpenPositions: scopedCfg.maxOpenPositions,
     dailyLossLimit: scopedCfg.dailyLossLimit,
     totalCapitalLimit: scopedCfg.totalCapitalLimit,
-    minCloseHours: scopedCfg.minCloseHours ?? 24,
-    shortTermMaxCloseHours: scopedCfg.shortTermMaxCloseHours ?? 12,
-    shortTermMinCloseMinutes: scopedCfg.shortTermMinCloseMinutes ?? 5,
+    ...FIFTEEN_MINUTE_SCANNER_DEFAULTS,
     minMinutesAfterOpen: scopedCfg.minMinutesAfterOpen ?? 0,
     minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
     maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
