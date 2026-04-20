@@ -151,6 +151,32 @@ async function executeDirectional(
     createdAtIso: nowIso,
   });
 
+  // Decision gating is optional and controlled by dashboard flag.
+  if (config.aiModel.enabled) {
+    if (aiPrediction && aiPrediction.aiPredLabel === "loss") {
+      const probPct = (aiPrediction.aiPredWinProb * 100).toFixed(1);
+      log.info("AI decision gate rejected entry", {
+        ticker: signal.ticker,
+        side,
+        aiPredWinProb: aiPrediction.aiPredWinProb,
+        aiPredConfidence: aiPrediction.aiPredConfidence,
+        modelVersion: aiPrediction.aiModelVersion,
+      });
+      alerts.push({
+        id: uuidv4(),
+        severity: "info",
+        message: `AI gate skipped ${formatTickerShort(signal.ticker)} (${side.toUpperCase()}) — predicted LOSS (${probPct}% win prob)`,
+        timestamp: nowIso,
+      });
+      return { trade: null, position: null, alerts, shouldPause: false };
+    }
+    if (!aiPrediction) {
+      log.warn("AI decision gate enabled but prediction unavailable", {
+        ticker: signal.ticker,
+      });
+    }
+  }
+
   const clientId = uuidv4();
 
   if (config.paperTrade) {

@@ -155,7 +155,6 @@ export async function predictTradeOutcome(args: {
   contracts: number;
   createdAtIso: string;
 }): Promise<TradeAiPrediction | null> {
-  if (!config.aiModel.enabled) return null;
   const loaded = await loadModelFromStatus();
   if (!loaded) return null;
   const seq = buildInferenceSequence({

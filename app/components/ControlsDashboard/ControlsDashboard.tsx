@@ -1533,15 +1533,14 @@ export default function ControlsDashboard() {
                     {sectionsOpen.aiModel && (
                       <>
                         <Text style={styles.scanMarketsHint}>
-                          Global switch for AI inference/prediction capture on
-                          new trades. Turning this off keeps trading behavior
-                          unchanged and stops writing AI prediction fields.
+                          Global switch for AI decision gating. Predictions are
+                          still captured for analytics when this is off.
                         </Text>
                         <View style={styles.sectionToggleRow}>
                           <View style={styles.sectionTitleWithBadge}>
                             <View style={styles.toggleTitleCol}>
                               <Text style={styles.sectionHeaderInline}>
-                                Enable AI model predictions
+                                Enable AI decision gate
                               </Text>
                               <Text style={styles.toggleRowSublabel}>
                                 Global-only. Applies to all markets.
