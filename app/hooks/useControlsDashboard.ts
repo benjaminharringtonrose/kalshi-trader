@@ -92,6 +92,22 @@ function computeDirtyAndHasChanges(
       local.stopLossPct !== savedValues.stopLossPct ||
       local.stopLossSpotProximityPct !== savedValues.stopLossSpotProximityPct);
 
+  const earlyExitRulesDirty =
+    isGlobalScope &&
+    (local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
+      local.earlyTakeProfitPrice !== savedValues.earlyTakeProfitPrice ||
+      local.earlyTakeProfitMinMinutesLeft !==
+        savedValues.earlyTakeProfitMinMinutesLeft ||
+      local.earlyTakeProfitMaxSpotDistancePct !==
+        savedValues.earlyTakeProfitMaxSpotDistancePct ||
+      local.earlyCutLossEnabled !== savedValues.earlyCutLossEnabled ||
+      local.earlyCutLossPrice !== savedValues.earlyCutLossPrice ||
+      local.earlyCutLossMinMinutesLeft !==
+        savedValues.earlyCutLossMinMinutesLeft);
+
+  const positionRulesSectionDirty =
+    topUpSectionDirty || stopLossSectionDirty || earlyExitRulesDirty;
+
   const hasChanges =
     (isGlobalScope && local.maxPositionSize !== savedValues.maxPositionSize) ||
     (isGlobalScope &&
@@ -158,6 +174,7 @@ function computeDirtyAndHasChanges(
     scanMarketsDirty,
     lossStreakDirty,
     stopLossSectionDirty,
+    positionRulesSectionDirty,
     hasChanges,
   };
 }
@@ -225,6 +242,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
     scanMarketsDirty,
     lossStreakDirty,
     stopLossSectionDirty,
+    positionRulesSectionDirty,
     hasChanges,
   } = useMemo(
     () => computeDirtyAndHasChanges(local, savedValues, isGlobalScope),
@@ -378,6 +396,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
     scanMarketsDirty,
     lossStreakDirty,
     stopLossSectionDirty,
+    positionRulesSectionDirty,
     hasChanges,
     handleSave,
     handleRevert,

@@ -1,0 +1,24 @@
+---
+description: Require TypeScript compile check before finishing work in this repo
+alwaysApply: true
+---
+
+# TypeScript: verify before done
+
+Do **not** treat a change as complete until TypeScript compiles for every package you touched.
+
+## Commands (from repo root)
+
+Run **`tsc --noEmit`** using each package’s own `tsconfig.json`:
+
+```bash
+cd app && ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+cd functions && ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+cd packages/cli-trade-analysis && ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+```
+
+- If you only changed **`app/`**, you may run **only** the `app` command.
+- If you only changed **`functions/`**, run **only** the `functions` command.
+- If shared types or multiple packages could be affected, run **all** that apply.
+
+Fix all reported errors, then re-run until exit code **0**. Prefer fixing root causes over `@ts-ignore`, except where the codebase already uses that pattern.

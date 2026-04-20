@@ -9,6 +9,7 @@ export type SectionKey =
   | "positionSizing"
   | "highEdgeDefer"
   | "scanMarkets"
+  | "positionRules"
   | "topUp"
   | "stopLoss"
   | "earlyTp"
@@ -49,6 +50,7 @@ export const INITIAL_SECTIONS_OPEN: Record<SectionKey, boolean> = {
   positionSizing: false,
   highEdgeDefer: false,
   scanMarkets: false,
+  positionRules: false,
   topUp: false,
   stopLoss: false,
   earlyTp: false,
