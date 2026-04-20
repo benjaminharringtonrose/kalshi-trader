@@ -1,6 +1,6 @@
 ---
 name: train
-description: Run iterative LSTM tuning for this repo by executing npm run train:lstm, testing up to 10 tuning iterations, and stopping early only when validation metrics improve over baseline. Use when the user invokes /train or asks to improve model training metrics automatically with rollback on no improvement.
+description: Run iterative LSTM tuning for this repo by executing npm run train:lstm across 10 tuning iterations, then revert/apply to the single best-performing configuration. Use when the user invokes /train or asks to improve model training metrics automatically.
 ---
 
 # Train
@@ -9,7 +9,7 @@ Use this skill to run repeatable LSTM metric tuning in `functions/`.
 
 ## Goal
 
-Improve validation quality (primary: `valAuc`, secondary: `valLoss`) using up to 10 tuning iterations. Stop early only once at least one iteration beats baseline on `valAuc`. If none beat baseline after 10 attempts, revert code changes made during tuning.
+Improve validation quality (primary: `valAuc`, secondary: `valLoss`) by running all 10 tuning iterations. After all runs complete, set the repo/config back to the best performer among baseline + iterations.
 
 ## Execution Rules
 
@@ -20,8 +20,8 @@ Improve validation quality (primary: `valAuc`, secondary: `valLoss`) using up to
    - Run baseline once with current code:
      - `cd functions && npm run train:lstm`
    - Record baseline metrics from the final JSON block.
-3. **Up to 10 Iterations (Stop on Improvement)**
-   - Perform sequential tuning attempts until one iteration beats baseline on `valAuc` or 10 attempts have been run.
+3. **Exactly 10 Iterations**
+   - Perform 10 sequential tuning attempts every time (no early stop).
    - Each iteration must run:
      - `cd functions && npm run train:lstm`
    - Use env-var overrides for quick experiments when possible.
@@ -30,15 +30,16 @@ Improve validation quality (primary: `valAuc`, secondary: `valLoss`) using up to
    - Primary winner: highest `valAuc`.
    - Tie-breaker: lower `valLoss`.
    - Ignore `valAccuracy` as a primary selector when class imbalance is present.
-5. **Rollback Requirement**
-   - If best iteration does not beat baseline on primary metric (`valAuc`), revert all tuning edits made in this run.
-   - Revert only files changed by this tuning session.
+5. **Revert/Apply Best Requirement**
+   - After baseline + 10 iterations, select the best result by metric rules.
+   - Revert/apply code/config so the repo reflects that best result (baseline or a specific iteration).
+   - Revert/apply only files changed by this tuning session.
 6. **Reporting**
    - Provide:
      - Baseline metrics
-     - Metrics for every attempted iteration (`Iter1..IterN`, where `N <= 10`)
-     - Best iteration
-     - Final decision: `kept` or `reverted`
+     - Metrics for all attempted iterations (`Iter1..Iter10`)
+     - Best source (`Baseline` or `IterX`)
+     - Final decision: `reverted_to_best` or `kept_as_best`
      - Exact files kept (if any)
 
 ## Recommended Knob Order
@@ -62,9 +63,9 @@ Change one cluster per iteration so results are attributable:
 1. Capture baseline run metrics.
 2. Track touched files from this session.
 3. Run iteration 1; log metrics.
-4. Continue iterations (2..10), stopping early only when an iteration beats baseline `valAuc`.
-5. Compare best attempted iteration vs baseline.
-6. Keep best-performing changes only if improved; otherwise revert touched files.
+4. Run iterations 2..10; log metrics for each.
+5. Compare all candidates (baseline + iterations) and select best by `valAuc`, tie-break `valLoss`.
+6. Revert/apply touched files to match the selected best candidate.
 7. Re-run `tsc --noEmit -p tsconfig.json` in `functions/`.
 8. Return concise summary with numeric evidence.
 
@@ -76,10 +77,10 @@ Use this compact structure:
 Baseline: AUC=..., Loss=...
 Iter1: AUC=..., Loss=...
 ...
-IterN: AUC=..., Loss=... (N <= 10)
-Best: IterX (AUC=..., Loss=...)
-Attempts: N
-Decision: kept|reverted
+Iter10: AUC=..., Loss=...
+Best: Baseline|IterX (AUC=..., Loss=...)
+Attempts: 10
+Decision: kept_as_best|reverted_to_best
 Files: ...
 ```
 

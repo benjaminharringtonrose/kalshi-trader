@@ -476,7 +476,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
       0.8,
       Math.max(0, optionalNum("AI_MODEL_DROPOUT_RATE", 0.25)),
     ),
-    autoClassWeight: optionalBool("AI_MODEL_AUTO_CLASS_WEIGHT", true),
+    autoClassWeight: optionalBool("AI_MODEL_AUTO_CLASS_WEIGHT", false),
     minSettledTrades: Math.max(
       100,
       optionalNum("AI_MODEL_MIN_SETTLED_TRADES", 400),
