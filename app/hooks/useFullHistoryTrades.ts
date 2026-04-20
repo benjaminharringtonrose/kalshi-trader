@@ -5,8 +5,9 @@ import { fetchAllTradesOnce } from "../lib/fetchAllTrades";
 import { setFullHistoryTrades } from "../store/tradesSlice";
 
 /**
- * Shared dataset for P&L chart and Analytics: full Firestore fetch when loaded,
- * else last N trades from the realtime listener.
+ * Shared dataset for P&L chart and Analytics: full Firestore fetch only when the user
+ * calls `loadFullHistory`, else last N trades from the realtime listener (no automatic
+ * full collection read on navigation).
  */
 export function useFullHistoryTrades() {
   const dispatch = useDispatch();

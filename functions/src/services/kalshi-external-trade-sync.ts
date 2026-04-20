@@ -3,7 +3,11 @@ import type { Fill } from "kalshi-typescript";
 import { getPortfolioApi } from "./kalshi-client";
 import { getMarketLiveOrHistorical } from "./kalshi-market-lookup";
 import type { TradeRecord } from "../types";
-import { loadTrades, saveTradeIfOrderIdUnused } from "../persistence/firestore-persistence";
+import {
+  loadKnownKalshiOrderIdsForSync,
+  loadTradesForTicker,
+  saveTradeIfOrderIdUnused,
+} from "../persistence/firestore-persistence";
 import { createLogger } from "../utils/logger";
 import { config } from "../config";
 
@@ -271,8 +275,17 @@ export async function syncKalshiAppTradesFromApi(
     return out;
   }
 
-  const trades = await loadTrades();
-  const known = collectKnownOrderIds(trades);
+  const known = await loadKnownKalshiOrderIdsForSync();
+  const tickerTradesCache = new Map<string, TradeRecord[]>();
+
+  async function tradesForTicker(ticker: string): Promise<TradeRecord[]> {
+    let rows = tickerTradesCache.get(ticker);
+    if (!rows) {
+      rows = await loadTradesForTicker(ticker);
+      tickerTradesCache.set(ticker, rows);
+    }
+    return rows;
+  }
 
   const lookbackHours = Math.max(
     1,
@@ -314,7 +327,7 @@ export async function syncKalshiAppTradesFromApi(
     const provisionalCost = Math.round((agg.gross + agg.fees) * 100) / 100;
     if (
       isFingerprintDuplicate(
-        trades,
+        await tradesForTicker(agg.ticker),
         agg.ticker,
         agg.side,
         agg.contracts,

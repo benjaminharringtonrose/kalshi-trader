@@ -24,12 +24,16 @@ const db = admin.firestore();
 
 export { db };
 
+const FieldValue = admin.firestore.FieldValue;
+
 const botStateRef = () => db.collection("bot").doc("state");
 const botRiskRef = () => db.collection("bot").doc("risk");
 const botConfigRef = () => db.collection("bot").doc("config");
 const botConfigOverridesRef = () => db.collection("bot").doc("configOverrides");
 const botConfigOverridesByMarketRef = () =>
   db.collection("bot").doc("configOverridesByMarket");
+const botKnownKalshiOrderIdsRef = () =>
+  db.collection("bot").doc("knownKalshiOrderIds");
 const botSignalsRef = () => db.collection("bot").doc("signals");
 const tradesCol = () => db.collection("trades");
 const positionsCol = () => db.collection("positions");
@@ -170,8 +174,81 @@ export async function loadTrades(): Promise<TradeRecord[]> {
   return snap.docs.map((d) => d.data() as TradeRecord);
 }
 
+/**
+ * Kalshi app import dedup: `syncKalshiAppTradesFromApi` only needs trades on one ticker
+ * for fingerprint checks (same logic as scanning all trades — other tickers never match).
+ */
+export async function loadTradesForTicker(ticker: string): Promise<TradeRecord[]> {
+  const snap = await tradesCol().where("ticker", "==", ticker).get();
+  return snap.docs.map((d) => tradeFromDoc(d));
+}
+
+function trimOrderIdsFromTrade(trade: TradeRecord): string[] {
+  const y = (trade.yesOrderId ?? "").trim();
+  const n = (trade.noOrderId ?? "").trim();
+  const out: string[] = [];
+  if (y) out.push(y);
+  if (n) out.push(n);
+  return out;
+}
+
+async function mergeKalshiOrderIdsIntoIndex(orderIds: string[]): Promise<void> {
+  const uniq = [...new Set(orderIds.map((x) => x.trim()).filter(Boolean))];
+  if (uniq.length === 0) return;
+  const chunkSize = 100;
+  for (let i = 0; i < uniq.length; i += chunkSize) {
+    const chunk = uniq.slice(i, i + chunkSize);
+    await botKnownKalshiOrderIdsRef().set(
+      { orderIds: FieldValue.arrayUnion(...chunk) },
+      { merge: true },
+    );
+  }
+}
+
+/**
+ * Order ids already linked in Firestore `trades` — maintained incrementally on trade writes
+ * so Kalshi app sync avoids a full collection read. First run (or missing doc) backfills
+ * from `loadTrades()` once, then stays cheap.
+ */
+export async function loadKnownKalshiOrderIdsForSync(): Promise<Set<string>> {
+  const snap = await botKnownKalshiOrderIdsRef().get();
+  if (snap.exists) {
+    const data = snap.data();
+    const raw = data?.orderIds;
+    if (Array.isArray(raw) && raw.length > 0) {
+      return new Set(
+        raw.filter(
+          (x): x is string => typeof x === "string" && x.trim().length > 0,
+        ),
+      );
+    }
+    if (data?.backfilledAt != null) {
+      return new Set();
+    }
+  }
+
+  const trades = await loadTrades();
+  const collected = new Set<string>();
+  for (const t of trades) {
+    const y = (t.yesOrderId ?? "").trim();
+    const n = (t.noOrderId ?? "").trim();
+    if (y) collected.add(y);
+    if (n) collected.add(n);
+  }
+  const arr = [...collected];
+  await botKnownKalshiOrderIdsRef().set(
+    {
+      orderIds: arr,
+      backfilledAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
+  return collected;
+}
+
 export async function saveTrade(trade: TradeRecord): Promise<void> {
   await tradesCol().doc(trade.id).set(trade);
+  await mergeKalshiOrderIdsIntoIndex(trimOrderIdsFromTrade(trade));
 }
 
 /**
@@ -189,7 +266,7 @@ export async function saveTradeIfOrderIdUnused(
     await saveTrade(trade);
     return "saved";
   }
-  return db.runTransaction(async (tx) => {
+  const result = await db.runTransaction(async (tx) => {
     for (const oid of oids) {
       const [yesSnap, noSnap] = await Promise.all([
         tx.get(tradesCol().where("yesOrderId", "==", oid).limit(1)),
@@ -200,6 +277,10 @@ export async function saveTradeIfOrderIdUnused(
     tx.set(tradesCol().doc(trade.id), trade);
     return "saved";
   });
+  if (result === "saved") {
+    await mergeKalshiOrderIdsIntoIndex(trimOrderIdsFromTrade(trade));
+  }
+  return result;
 }
 
 export async function updateTrade(
@@ -219,6 +300,11 @@ export async function deleteAllTrades(): Promise<void> {
       batch.delete(d.ref);
     }
     await batch.commit();
+  }
+  try {
+    await botKnownKalshiOrderIdsRef().delete();
+  } catch {
+    /* ignore */
   }
 }
 
