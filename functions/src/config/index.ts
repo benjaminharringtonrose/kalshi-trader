@@ -303,7 +303,24 @@ type Config = {
    * Persists `lastKalshiAppSyncAtMs` on `bot/state`.
    */
   syncKalshiAppTradesMinIntervalMs: number;
+  aiModel: {
+    enabled: boolean;
+    sequenceLength: number;
+    validationSplit: number;
+    epochs: number;
+    batchSize: number;
+    learningRate: number;
+    minSettledTrades: number;
+    /** Run cloud training schedule when enabled. */
+    scheduledTrainingEnabled: boolean;
+    /** Cron schedule for cloud training function (ET timezone). */
+    scheduleCron: string;
+    /** Trade confidence threshold for predicted label. */
+    confidenceThreshold: number;
+  };
 };
+
+export type AiModelConfig = Config["aiModel"];
 
 let _config: Config | null = null;
 
@@ -433,6 +450,34 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
     highEdgeDeferEnabled: optionalBool(
       "MOMENTUM_HIGH_EDGE_DEFER_ENABLED",
       true,
+    ),
+  };
+}
+
+/** AI model config from env only; does not require Kalshi credentials. */
+export function buildAiModelConfigFromEnv(): AiModelConfig {
+  return {
+    enabled: optionalBool("AI_MODEL_ENABLED", true),
+    sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 12)),
+    validationSplit: Math.min(
+      0.5,
+      Math.max(0.1, optionalNum("AI_MODEL_VALIDATION_SPLIT", 0.2)),
+    ),
+    epochs: Math.max(1, optionalNum("AI_MODEL_EPOCHS", 25)),
+    batchSize: Math.max(4, optionalNum("AI_MODEL_BATCH_SIZE", 32)),
+    learningRate: Math.max(1e-5, optionalNum("AI_MODEL_LEARNING_RATE", 0.001)),
+    minSettledTrades: Math.max(
+      100,
+      optionalNum("AI_MODEL_MIN_SETTLED_TRADES", 400),
+    ),
+    scheduledTrainingEnabled: optionalBool(
+      "AI_MODEL_SCHEDULED_TRAINING_ENABLED",
+      true,
+    ),
+    scheduleCron: optionalEnv("AI_MODEL_SCHEDULE_CRON", "0 9,21 * * *"),
+    confidenceThreshold: Math.min(
+      0.99,
+      Math.max(0.5, optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.6)),
     ),
   };
 }
@@ -639,6 +684,7 @@ function buildConfig(): Config {
       0,
       optionalNum("SYNC_KALSHI_APP_TRADES_MIN_INTERVAL_MS", 0),
     ),
+    aiModel: buildAiModelConfigFromEnv(),
   };
 }
 

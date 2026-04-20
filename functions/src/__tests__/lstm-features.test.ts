@@ -1,0 +1,99 @@
+import { describe, expect, test } from "vitest";
+import type { TradeRecord } from "../types";
+import {
+  buildSequenceDataset,
+  normalizeFeatureVector,
+  buildSignalFeatureVector,
+  evaluateBinaryMetrics,
+} from "../ml/lstm-features";
+
+function makeTrade(i: number, pnl: number): TradeRecord {
+  const createdAt = new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString();
+  return {
+    id: `t-${i}`,
+    ticker: `KXBTC-${i}`,
+    title: "test",
+    yesOrderId: `y-${i}`,
+    noOrderId: "",
+    yesPrice: 0.62,
+    noPrice: 0,
+    yesContracts: 10,
+    noContracts: 0,
+    totalCost: 6.2,
+    totalFees: 0.1,
+    edgePct: i % 7,
+    status: "settled",
+    pnl,
+    settledAt: createdAt,
+    marketCloseAt: new Date(Date.UTC(2026, 0, 1, 2, i)).toISOString(),
+    createdAt,
+  };
+}
+
+describe("lstm-features", () => {
+  test("buildSequenceDataset returns normalized train/val tensors", () => {
+    const trades = Array.from({ length: 80 }, (_, i) =>
+      makeTrade(i, i % 3 === 0 ? 1.5 : -0.9),
+    );
+    const ds = buildSequenceDataset({
+      settledTrades: trades,
+      sequenceLength: 8,
+      validationSplit: 0.2,
+    });
+    expect(ds).not.toBeNull();
+    expect(ds!.trainXs.length).toBeGreaterThan(0);
+    expect(ds!.valXs.length).toBeGreaterThan(0);
+    expect(ds!.trainXs[0]![0]!.length).toBe(ds!.featureNames.length);
+    expect(ds!.normalization.stds.every((n) => Number.isFinite(n) && n > 0)).toBe(
+      true,
+    );
+  });
+
+  test("buildSequenceDataset returns null when sample set is too small", () => {
+    const trades = Array.from({ length: 10 }, (_, i) => makeTrade(i, i % 2 ? 1 : -1));
+    const ds = buildSequenceDataset({
+      settledTrades: trades,
+      sequenceLength: 8,
+      validationSplit: 0.2,
+    });
+    expect(ds).toBeNull();
+  });
+
+  test("normalizeFeatureVector handles constant columns safely", () => {
+    const row = buildSignalFeatureVector({
+      signal: {
+        ticker: "KXBTC-1",
+        title: "test",
+        bestYesBidPrice: 0.55,
+        bestNoBidPrice: 0.45,
+        impliedYesAsk: 0.58,
+        impliedNoAsk: 0.42,
+        takerFeeYes: 0.01,
+        takerFeeNo: 0.01,
+        totalCostPerContract: 0.59,
+        edgePct: 3,
+        yesDepth: 10,
+        noDepth: 10,
+        volume: 10000,
+        detectedAt: new Date().toISOString(),
+        side: "yes",
+      },
+      contracts: 10,
+      totalCost: 5.9,
+      createdAtIso: new Date().toISOString(),
+    });
+    const normalized = normalizeFeatureVector(row, {
+      means: row.map(() => 1),
+      stds: row.map(() => 0),
+    });
+    expect(normalized.every((n) => Number.isFinite(n))).toBe(true);
+  });
+
+  test("evaluateBinaryMetrics computes expected values", () => {
+    const metrics = evaluateBinaryMetrics([0.9, 0.7, 0.4, 0.1], [1, 1, 0, 0], 0.5);
+    expect(metrics.accuracy).toBe(1);
+    expect(metrics.precision).toBe(1);
+    expect(metrics.recall).toBe(1);
+    expect(metrics.auc).toBeGreaterThan(0.9);
+  });
+});

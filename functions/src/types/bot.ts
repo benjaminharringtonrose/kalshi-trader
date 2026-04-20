@@ -100,3 +100,28 @@ export interface BotStatus {
   strategies: StrategyInfo[];
   runtimeConfig: RuntimeConfig;
 }
+
+export interface AiModelRunSummary {
+  runId: string;
+  modelVersion: string;
+  modelStoragePrefix: string;
+  source: "manual" | "scheduled";
+  trainedAt: string;
+  sequenceLength: number;
+  features: string[];
+  trainSamples: number;
+  valSamples: number;
+  settledTradesUsed: number;
+  classBalanceWinRate: number;
+  valLoss: number;
+  valAccuracy: number;
+  valAuc: number;
+  valPrecision: number;
+  valRecall: number;
+}
+
+export interface AiModelStatus {
+  enabled: boolean;
+  latest: AiModelRunSummary | null;
+  lastError?: string | null;
+}

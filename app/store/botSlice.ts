@@ -1,10 +1,16 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { BotStatus, RiskStatus, RuntimeConfig } from "../lib/types";
+import type {
+  BotStatus,
+  RiskStatus,
+  RuntimeConfig,
+  AiModelStatus,
+} from "../lib/types";
 
 interface BotSliceState {
   status: BotStatus | null;
   risk: RiskStatus | null;
   config: RuntimeConfig | null;
+  aiModel: AiModelStatus | null;
   connected: boolean;
   /** Last non-null Kalshi balance from `bot/risk`; redux-persist restores for cold start / offline. */
   persistedKalshiBalance: number | null;
@@ -14,6 +20,7 @@ const initialState: BotSliceState = {
   status: null,
   risk: null,
   config: null,
+  aiModel: null,
   connected: false,
   persistedKalshiBalance: null,
 };
@@ -34,11 +41,15 @@ const botSlice = createSlice({
     setConfig(state, action: PayloadAction<RuntimeConfig>) {
       state.config = action.payload;
     },
+    setAiModel(state, action: PayloadAction<AiModelStatus>) {
+      state.aiModel = action.payload;
+    },
     setConnected(state, action: PayloadAction<boolean>) {
       state.connected = action.payload;
     },
   },
 });
 
-export const { setStatus, setRisk, setConfig, setConnected } = botSlice.actions;
+export const { setStatus, setRisk, setConfig, setAiModel, setConnected } =
+  botSlice.actions;
 export default botSlice.reducer;

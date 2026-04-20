@@ -1,0 +1,308 @@
+import type { Signal, TradeRecord } from "../types";
+
+export const AI_FEATURE_NAMES = [
+  "edgePct",
+  "totalCost",
+  "totalFees",
+  "yesContracts",
+  "noContracts",
+  "isYesSide",
+  "isNoSide",
+  "minutesToClose",
+  "hourSin",
+  "hourCos",
+  "dowSin",
+  "dowCos",
+  "isTopUp",
+] as const;
+
+export type AiFeatureName = (typeof AI_FEATURE_NAMES)[number];
+
+export interface AiFeatureNormalization {
+  means: number[];
+  stds: number[];
+}
+
+export interface AiSequenceDataset {
+  featureNames: readonly AiFeatureName[];
+  sequenceLength: number;
+  trainXs: number[][][];
+  trainYs: number[];
+  valXs: number[][][];
+  valYs: number[];
+  settledTradesUsed: number;
+  classBalanceWinRate: number;
+  normalization: AiFeatureNormalization;
+}
+
+function toMs(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const ms = new Date(iso).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function clampFinite(n: number, fallback = 0): number {
+  if (!Number.isFinite(n)) return fallback;
+  return n;
+}
+
+function sideFlags(yesContracts: number, noContracts: number): {
+  isYes: number;
+  isNo: number;
+} {
+  if (yesContracts > 0 && noContracts <= 0) return { isYes: 1, isNo: 0 };
+  if (noContracts > 0 && yesContracts <= 0) return { isYes: 0, isNo: 1 };
+  return { isYes: 0, isNo: 0 };
+}
+
+function timeFeatures(createdAt: string): {
+  hourSin: number;
+  hourCos: number;
+  dowSin: number;
+  dowCos: number;
+} {
+  const ms = toMs(createdAt);
+  if (ms === null) {
+    return { hourSin: 0, hourCos: 1, dowSin: 0, dowCos: 1 };
+  }
+  const d = new Date(ms);
+  const hour = d.getUTCHours();
+  const dow = d.getUTCDay();
+  const hourTheta = (2 * Math.PI * hour) / 24;
+  const dowTheta = (2 * Math.PI * dow) / 7;
+  return {
+    hourSin: Math.sin(hourTheta),
+    hourCos: Math.cos(hourTheta),
+    dowSin: Math.sin(dowTheta),
+    dowCos: Math.cos(dowTheta),
+  };
+}
+
+function minutesToClose(createdAt: string, marketCloseAt: string | null): number {
+  const createdMs = toMs(createdAt);
+  const closeMs = toMs(marketCloseAt);
+  if (createdMs === null || closeMs === null) return 0;
+  const m = (closeMs - createdMs) / 60_000;
+  return Math.max(-120, Math.min(720, clampFinite(m, 0)));
+}
+
+function isTopUp(entryReason: string | undefined): number {
+  return entryReason?.toLowerCase().includes("top-up") ? 1 : 0;
+}
+
+export function buildTradeFeatureVector(trade: TradeRecord): number[] {
+  const side = sideFlags(trade.yesContracts, trade.noContracts);
+  const t = timeFeatures(trade.createdAt);
+  return [
+    clampFinite(trade.edgePct, 0),
+    clampFinite(trade.totalCost, 0),
+    clampFinite(trade.totalFees, 0),
+    clampFinite(trade.yesContracts, 0),
+    clampFinite(trade.noContracts, 0),
+    side.isYes,
+    side.isNo,
+    minutesToClose(trade.createdAt, trade.marketCloseAt),
+    t.hourSin,
+    t.hourCos,
+    t.dowSin,
+    t.dowCos,
+    isTopUp(trade.entryReason),
+  ];
+}
+
+export function buildSignalFeatureVector(args: {
+  signal: Signal;
+  totalCost: number;
+  contracts: number;
+  createdAtIso: string;
+}): number[] {
+  const { signal, totalCost, contracts, createdAtIso } = args;
+  const side = signal.side === "yes" ? { isYes: 1, isNo: 0 } : { isYes: 0, isNo: 1 };
+  const t = timeFeatures(createdAtIso);
+  const feeEstimate = contracts * (side.isYes ? signal.takerFeeYes : signal.takerFeeNo);
+  return [
+    clampFinite(signal.edgePct, 0),
+    clampFinite(totalCost, 0),
+    clampFinite(feeEstimate, 0),
+    side.isYes ? clampFinite(contracts, 0) : 0,
+    side.isNo ? clampFinite(contracts, 0) : 0,
+    side.isYes,
+    side.isNo,
+    minutesToClose(createdAtIso, signal.marketCloseAt ?? null),
+    t.hourSin,
+    t.hourCos,
+    t.dowSin,
+    t.dowCos,
+    isTopUp(signal.entryReason),
+  ];
+}
+
+function deriveNormalization(sequences: number[][][]): AiFeatureNormalization {
+  const featureCount = AI_FEATURE_NAMES.length;
+  const sums = new Array<number>(featureCount).fill(0);
+  const sqSums = new Array<number>(featureCount).fill(0);
+  let count = 0;
+  for (const seq of sequences) {
+    for (const row of seq) {
+      for (let i = 0; i < featureCount; i++) {
+        const v = row[i] ?? 0;
+        sums[i] += v;
+        sqSums[i] += v * v;
+      }
+      count++;
+    }
+  }
+  const means = sums.map((s) => (count > 0 ? s / count : 0));
+  const stds = sqSums.map((ss, i) => {
+    if (count <= 1) return 1;
+    const variance = Math.max(0, ss / count - means[i]! * means[i]!);
+    return variance > 1e-10 ? Math.sqrt(variance) : 1;
+  });
+  return { means, stds };
+}
+
+export function applyNormalization(
+  sequences: number[][][],
+  normalization: AiFeatureNormalization,
+): number[][][] {
+  return sequences.map((seq) =>
+    seq.map((row) =>
+      row.map((v, i) => {
+        const mean = normalization.means[i] ?? 0;
+        const std = normalization.stds[i] ?? 1;
+        return (v - mean) / (std || 1);
+      }),
+    ),
+  );
+}
+
+export function normalizeFeatureVector(
+  row: number[],
+  normalization: AiFeatureNormalization,
+): number[] {
+  return row.map((v, i) => {
+    const mean = normalization.means[i] ?? 0;
+    const std = normalization.stds[i] ?? 1;
+    return (v - mean) / (std || 1);
+  });
+}
+
+export function buildSequenceDataset(args: {
+  settledTrades: TradeRecord[];
+  sequenceLength: number;
+  validationSplit: number;
+}): AiSequenceDataset | null {
+  const { sequenceLength } = args;
+  const settled = args.settledTrades
+    .filter((t) => t.status === "settled" && t.pnl !== null)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  if (settled.length < sequenceLength + 10) return null;
+
+  const rows = settled.map((trade) => ({
+    x: buildTradeFeatureVector(trade),
+    y: (trade.pnl ?? 0) > 0 ? 1 : 0,
+  }));
+
+  const xs: number[][][] = [];
+  const ys: number[] = [];
+  for (let i = sequenceLength - 1; i < rows.length; i++) {
+    const seq: number[][] = [];
+    for (let j = i - sequenceLength + 1; j <= i; j++) {
+      seq.push(rows[j]!.x);
+    }
+    xs.push(seq);
+    ys.push(rows[i]!.y);
+  }
+  if (xs.length < 20) return null;
+
+  const splitIdx = Math.max(
+    1,
+    Math.min(xs.length - 1, Math.floor(xs.length * (1 - args.validationSplit))),
+  );
+  const trainXsRaw = xs.slice(0, splitIdx);
+  const trainYs = ys.slice(0, splitIdx);
+  const valXsRaw = xs.slice(splitIdx);
+  const valYs = ys.slice(splitIdx);
+  if (trainXsRaw.length === 0 || valXsRaw.length === 0) return null;
+
+  const normalization = deriveNormalization(trainXsRaw);
+  const trainXs = applyNormalization(trainXsRaw, normalization);
+  const valXs = applyNormalization(valXsRaw, normalization);
+  const classBalanceWinRate = ys.reduce((s, y) => s + y, 0) / ys.length;
+
+  return {
+    featureNames: AI_FEATURE_NAMES,
+    sequenceLength,
+    trainXs,
+    trainYs,
+    valXs,
+    valYs,
+    settledTradesUsed: settled.length,
+    classBalanceWinRate,
+    normalization,
+  };
+}
+
+export interface BinaryEvalMetrics {
+  accuracy: number;
+  precision: number;
+  recall: number;
+  auc: number;
+}
+
+export function evaluateBinaryMetrics(
+  probs: number[],
+  labels: number[],
+  threshold = 0.5,
+): BinaryEvalMetrics {
+  let tp = 0;
+  let fp = 0;
+  let tn = 0;
+  let fn = 0;
+  for (let i = 0; i < probs.length; i++) {
+    const pred = probs[i]! >= threshold ? 1 : 0;
+    const label = labels[i]!;
+    if (pred === 1 && label === 1) tp++;
+    else if (pred === 1 && label === 0) fp++;
+    else if (pred === 0 && label === 0) tn++;
+    else fn++;
+  }
+  const precision = tp + fp > 0 ? tp / (tp + fp) : 0;
+  const recall = tp + fn > 0 ? tp / (tp + fn) : 0;
+  const accuracy = probs.length > 0 ? (tp + tn) / probs.length : 0;
+  const auc = binaryAuc(probs, labels);
+  return { accuracy, precision, recall, auc };
+}
+
+function binaryAuc(probs: number[], labels: number[]): number {
+  if (probs.length !== labels.length || probs.length === 0) return 0.5;
+  const pairs = probs
+    .map((p, i) => ({ p, y: labels[i]! }))
+    .sort((a, b) => b.p - a.p);
+  const pos = labels.filter((y) => y === 1).length;
+  const neg = labels.length - pos;
+  if (pos === 0 || neg === 0) return 0.5;
+
+  let tp = 0;
+  let fp = 0;
+  let prevTp = 0;
+  let prevFp = 0;
+  let prevProb = Number.POSITIVE_INFINITY;
+  let auc = 0;
+  for (const pair of pairs) {
+    if (pair.p !== prevProb) {
+      auc += trapezoidArea(fp / neg, tp / pos, prevFp / neg, prevTp / pos);
+      prevProb = pair.p;
+      prevTp = tp;
+      prevFp = fp;
+    }
+    if (pair.y === 1) tp++;
+    else fp++;
+  }
+  auc += trapezoidArea(1, 1, prevFp / neg, prevTp / pos);
+  return auc;
+}
+
+function trapezoidArea(x1: number, y1: number, x0: number, y0: number): number {
+  return (x1 - x0) * (y1 + y0) * 0.5;
+}

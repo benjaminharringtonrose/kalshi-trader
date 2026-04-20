@@ -19,18 +19,23 @@
     "backfill:paper:flag": "npm run build && node lib/scripts/backfill-paper-flag.js",
     "dump:trades": "npm run build && node lib/scripts/dump-trades.js",
     "fetch:kalshi:pnl": "npm run build && node lib/scripts/fetch-kalshi-pnl.js",
-    "reconcile:trade:pnl": "npm run build && node lib/scripts/reconcile-trade-pnl.js"
+    "reconcile:trade:pnl": "npm run build && node lib/scripts/reconcile-trade-pnl.js",
+    "train:lstm": "npm run build && node lib/scripts/train-lstm.js"
   },
   "engines": {
     "node": "22"
   },
   "dependencies": {
     "@kalshi/cli-trade-analysis": "file:../packages/cli-trade-analysis",
+    "@tensorflow/tfjs": "^4.22.0",
     "coinbase-api": "^1.1.11",
     "firebase-admin": "^13.8.0",
     "firebase-functions": "^7.2.5",
     "kalshi-typescript": "^3.0.0",
     "uuid": "^11.1.0"
+  },
+  "optionalDependencies": {
+    "@tensorflow/tfjs-node": "^4.22.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

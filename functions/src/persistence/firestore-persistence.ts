@@ -1,4 +1,5 @@
 import * as admin from "firebase-admin";
+import { ensureAdminApp } from "../utils/firebase-admin-init";
 import type {
   PersistedState,
   RiskStatus,
@@ -9,6 +10,8 @@ import type {
   ScannedMarket,
   PriceSnapshot,
   RuntimeConfig,
+  AiModelStatus,
+  AiModelRunSummary,
   RiskOverrides,
   MarketScope,
   RiskOverridesByMarket,
@@ -17,9 +20,7 @@ import { ENTRY_GUARD_OVERRIDE_FIELD_NAMES } from "../types/risk-overrides";
 
 export type { RiskOverrides, MarketScope, RiskOverridesByMarket };
 
-if (!admin.apps.length) {
-  admin.initializeApp();
-}
+ensureAdminApp();
 
 const db = admin.firestore();
 
@@ -36,6 +37,8 @@ const botConfigOverridesByMarketRef = () =>
 const botKnownKalshiOrderIdsRef = () =>
   db.collection("bot").doc("knownKalshiOrderIds");
 const botSignalsRef = () => db.collection("bot").doc("signals");
+const botAiModelRef = () => db.collection("bot").doc("aiModel");
+const aiModelRunsCol = () => db.collection("modelTrainingRuns");
 const tradesCol = () => db.collection("trades");
 const positionsCol = () => db.collection("positions");
 const alertsCol = () => db.collection("alerts");
@@ -129,6 +132,22 @@ export async function saveSignalsAndScanned(
   scannedMarkets: ScannedMarket[],
 ): Promise<void> {
   await botSignalsRef().set({ signals, scannedMarkets });
+}
+
+// ── AI Model ──
+
+export async function saveAiModelStatus(status: AiModelStatus): Promise<void> {
+  await botAiModelRef().set(status, { merge: true });
+}
+
+export async function loadAiModelStatus(): Promise<AiModelStatus | null> {
+  const snap = await botAiModelRef().get();
+  if (!snap.exists) return null;
+  return snap.data() as AiModelStatus;
+}
+
+export async function addAiModelRun(run: AiModelRunSummary): Promise<void> {
+  await aiModelRunsCol().doc(run.runId).set(run);
 }
 
 // ── Trades ──

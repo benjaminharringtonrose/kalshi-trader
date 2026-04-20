@@ -19,6 +19,11 @@ export interface TradeRecord {
   settledAt: string | null;
   marketCloseAt: string | null;
   createdAt: string;
+  aiPredWinProb?: number;
+  aiPredConfidence?: number;
+  aiPredLabel?: "win" | "loss";
+  aiModelVersion?: string;
+  aiPredAt?: string;
 }
 
 export type Settled = TradeRecord & { pnl: number };

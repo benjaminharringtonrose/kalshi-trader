@@ -25,6 +25,16 @@ export interface Signal {
   sizingStrength?: number;
   /** Combined YES+NO implied spread at signal time (`impliedYesAsk + impliedNoAsk - 1`). */
   combinedSpreadAtEntry?: number;
+  /** AI model-predicted win probability for the contemplated trade. */
+  aiPredWinProb?: number;
+  /** AI model confidence for predicted class (`max(p, 1-p)`). */
+  aiPredConfidence?: number;
+  /** AI model class label (using configured threshold). */
+  aiPredLabel?: "win" | "loss";
+  /** Model version/hash that produced this prediction. */
+  aiModelVersion?: string;
+  /** Prediction timestamp (ISO). */
+  aiPredAt?: string;
 }
 
 export interface TradeRecord {
@@ -51,6 +61,16 @@ export interface TradeRecord {
   paperTrade?: boolean;
   /** True when created from Kalshi portfolio fill import (not the bot executor). */
   external?: boolean;
+  /** AI model-predicted win probability at entry time. */
+  aiPredWinProb?: number;
+  /** AI model confidence at entry time (`max(p, 1-p)`). */
+  aiPredConfidence?: number;
+  /** AI model class label at entry time. */
+  aiPredLabel?: "win" | "loss";
+  /** Model version/hash that produced this prediction. */
+  aiModelVersion?: string;
+  /** Prediction timestamp (ISO). */
+  aiPredAt?: string;
 }
 
 export interface OpenPosition {

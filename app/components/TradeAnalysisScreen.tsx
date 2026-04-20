@@ -9,6 +9,8 @@ import { firebaseConfig } from "../lib/firebase";
 import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
 import AnalyticsModelView from "./analytics/AnalyticsModelView";
 import ActionButton from "./ActionButton";
+import { useSelector } from "react-redux";
+import type { RootState } from "../store/store";
 
 export default function TradeAnalysisScreen() {
   const {
@@ -28,6 +30,7 @@ export default function TradeAnalysisScreen() {
       }),
     [datasetTrades],
   );
+  const aiModelStatus = useSelector((s: RootState) => s.bot.aiModel);
 
   const tabBarHeight = useBottomTabBarHeight();
 
@@ -69,7 +72,11 @@ export default function TradeAnalysisScreen() {
 
       <View style={styles.gap} />
 
-      <AnalyticsModelView model={model} />
+      <AnalyticsModelView
+        model={model}
+        trades={datasetTrades}
+        aiModelStatus={aiModelStatus}
+      />
     </ScrollView>
   );
 }

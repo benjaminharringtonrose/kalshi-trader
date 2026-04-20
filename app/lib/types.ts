@@ -107,6 +107,31 @@ export interface RiskStatus {
   kalshiBalance: number | null;
 }
 
+export interface AiModelRunSummary {
+  runId: string;
+  modelVersion: string;
+  modelStoragePrefix: string;
+  source: "manual" | "scheduled";
+  trainedAt: string;
+  sequenceLength: number;
+  features: string[];
+  trainSamples: number;
+  valSamples: number;
+  settledTradesUsed: number;
+  classBalanceWinRate: number;
+  valLoss: number;
+  valAccuracy: number;
+  valAuc: number;
+  valPrecision: number;
+  valRecall: number;
+}
+
+export interface AiModelStatus {
+  enabled: boolean;
+  latest: AiModelRunSummary | null;
+  lastError?: string | null;
+}
+
 export interface ScannedMarket {
   ticker: string;
   title: string;
@@ -143,6 +168,11 @@ export interface Signal {
   side?: TradeSide;
   entryReason?: string;
   suggestedPositionSize?: number;
+  aiPredWinProb?: number;
+  aiPredConfidence?: number;
+  aiPredLabel?: "win" | "loss";
+  aiModelVersion?: string;
+  aiPredAt?: string;
 }
 
 export interface TradeRecord {
@@ -169,6 +199,11 @@ export interface TradeRecord {
   paperTrade?: boolean;
   /** True when synced from Kalshi account fills import. */
   external?: boolean;
+  aiPredWinProb?: number;
+  aiPredConfidence?: number;
+  aiPredLabel?: "win" | "loss";
+  aiModelVersion?: string;
+  aiPredAt?: string;
 }
 
 export interface OpenPosition {

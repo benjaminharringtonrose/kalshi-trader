@@ -13,6 +13,7 @@ import type {
   BotStatus,
   RiskStatus,
   RuntimeConfig,
+  AiModelStatus,
   TradeRecord,
   OpenPosition,
   Signal,
@@ -20,7 +21,13 @@ import type {
   Alert,
 } from "../lib/types";
 import { coerceRiskStatus } from "../lib/coerceRiskStatus";
-import { setStatus, setRisk, setConfig, setConnected } from "../store/botSlice";
+import {
+  setStatus,
+  setRisk,
+  setConfig,
+  setAiModel,
+  setConnected,
+} from "../store/botSlice";
 import {
   RECENT_TRADES_LISTENER_LIMIT,
   setRecentTrades,
@@ -71,6 +78,15 @@ export function useFirestoreSync() {
       onSnapshot(configRef, (snap) => {
         if (snap.exists()) {
           dispatch(setConfig(snap.data() as RuntimeConfig));
+        }
+      }),
+    );
+
+    const aiModelRef = doc(firestore, "bot", "aiModel");
+    unsubscribers.push(
+      onSnapshot(aiModelRef, (snap) => {
+        if (snap.exists()) {
+          dispatch(setAiModel(snap.data() as AiModelStatus));
         }
       }),
     );

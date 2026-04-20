@@ -33,6 +33,7 @@ import {
 } from "./config";
 import { stripEntryGuardKeysFromGlobalOverrides } from "./types/risk-overrides";
 import { isEntryHourBlockedNow } from "./bot/entry-hours";
+import { trainAndPersistLstmModel } from "./ml/lstm-trainer";
 
 const log = createLogger("index");
 
@@ -95,6 +96,34 @@ export const prunePriceHistoryDaily = onSchedule(
       });
       throw err;
     }
+  },
+);
+
+/** Twice-daily AI model retraining (ET) for offline prediction analysis. */
+export const trainLstmModel = onSchedule(
+  {
+    schedule: config.aiModel.scheduleCron,
+    timeZone: "America/New_York",
+    timeoutSeconds: 900,
+    memory: "1GiB",
+    maxInstances: 1,
+  },
+  async () => {
+    if (!config.aiModel.scheduledTrainingEnabled) {
+      log.info("AI model training schedule disabled; skipping");
+      return;
+    }
+    const result = await trainAndPersistLstmModel({ source: "scheduled" });
+    if (result.status === "failed") {
+      throw new Error(result.reason ?? "Unknown LSTM training failure");
+    }
+    log.info("AI model training finished", {
+      status: result.status,
+      reason: result.reason,
+      modelVersion: result.run?.modelVersion,
+      valAccuracy: result.run?.valAccuracy,
+      valAuc: result.run?.valAuc,
+    });
   },
 );
 

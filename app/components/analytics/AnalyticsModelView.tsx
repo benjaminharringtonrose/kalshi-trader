@@ -6,6 +6,7 @@ import type {
   TradeHighlight,
 } from "@kalshi/cli-trade-analysis";
 import HapticPressable from "../HapticPressable";
+import type { AiModelStatus, TradeRecord } from "../../lib/types";
 
 function fmtMoney(n: number) {
   const sign = n >= 0 ? "+" : "";
@@ -674,15 +675,122 @@ function BestWorstHighlightsSection({
   );
 }
 
+function AiModelSection({
+  trades,
+  aiModelStatus,
+}: {
+  trades: TradeRecord[];
+  aiModelStatus: AiModelStatus | null;
+}) {
+  const settledWithPred = useMemo(
+    () =>
+      trades.filter(
+        (t) => t.status === "settled" && t.pnl !== null && t.aiPredWinProb != null,
+      ),
+    [trades],
+  );
+
+  const bucketRows = useMemo(() => {
+    const buckets = [
+      { min: 0.5, max: 0.6, label: "0.50-0.59" },
+      { min: 0.6, max: 0.7, label: "0.60-0.69" },
+      { min: 0.7, max: 0.8, label: "0.70-0.79" },
+      { min: 0.8, max: 0.9, label: "0.80-0.89" },
+      { min: 0.9, max: 1.01, label: "0.90-1.00" },
+    ];
+    return buckets
+      .map((b) => {
+        const rows = settledWithPred.filter((t) => {
+          const p = t.aiPredWinProb ?? 0;
+          return p >= b.min && p < b.max;
+        });
+        const wins = rows.filter((t) => (t.pnl ?? 0) > 0).length;
+        const avgPred =
+          rows.length > 0
+            ? rows.reduce((s, t) => s + (t.aiPredWinProb ?? 0), 0) / rows.length
+            : 0;
+        return {
+          bucket: b.label,
+          count: rows.length,
+          winRate: rows.length > 0 ? wins / rows.length : 0,
+          avgPred,
+        };
+      })
+      .filter((r) => r.count > 0);
+  }, [settledWithPred]);
+
+  return (
+    <View style={styles.card}>
+      <SectionTitle>AI model metrics</SectionTitle>
+      {aiModelStatus?.latest ? (
+        <>
+          <Text style={styles.meta}>
+            Model {aiModelStatus.latest.modelVersion} trained{" "}
+            {aiModelStatus.latest.trainedAt}
+          </Text>
+          <MetricRow
+            label="Validation accuracy"
+            value={fmtPct(aiModelStatus.latest.valAccuracy)}
+          />
+          <MetricRow
+            label="Validation AUC"
+            value={aiModelStatus.latest.valAuc.toFixed(3)}
+          />
+          <MetricRow
+            label="Validation loss"
+            value={aiModelStatus.latest.valLoss.toFixed(4)}
+          />
+          <MetricRow
+            label="Train / val samples"
+            value={`${aiModelStatus.latest.trainSamples} / ${aiModelStatus.latest.valSamples}`}
+          />
+        </>
+      ) : (
+        <Text style={styles.muted}>No completed AI training run yet.</Text>
+      )}
+
+      <View style={styles.settledDivider} />
+      <Text style={styles.settledGroupLabel}>Observed win rate by confidence</Text>
+      {bucketRows.length === 0 ? (
+        <Text style={styles.muted}>
+          No settled trades with recorded AI predictions yet.
+        </Text>
+      ) : (
+        <>
+          <View style={styles.tableHeader}>
+            <Text style={[styles.th, styles.thBucket]}>Bucket</Text>
+            <Text style={styles.th}>N</Text>
+            <Text style={styles.th}>Pred %</Text>
+            <Text style={styles.th}>Win %</Text>
+          </View>
+          {bucketRows.map((r) => (
+            <View key={r.bucket} style={styles.tableRow}>
+              <Text style={[styles.td, styles.tdBucket]}>{r.bucket}</Text>
+              <Text style={styles.td}>{r.count}</Text>
+              <Text style={styles.td}>{fmtPct(r.avgPred)}</Text>
+              <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
+            </View>
+          ))}
+        </>
+      )}
+    </View>
+  );
+}
+
 export default function AnalyticsModelView({
   model,
+  trades,
+  aiModelStatus,
 }: {
   model: CliPrintModel;
+  trades: TradeRecord[];
+  aiModelStatus: AiModelStatus | null;
 }) {
   const s = model.settled;
 
   return (
     <View>
+      <AiModelSection trades={trades} aiModelStatus={aiModelStatus} />
       {s ? (
         <SettledSection s={s} />
       ) : (

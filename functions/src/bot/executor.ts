@@ -8,6 +8,7 @@ import { createLogger } from "../utils/logger";
 import { retry, RetryPredicateRejectedError } from "../utils/retry";
 import { apiErrorLogFields, formatApiError } from "../services/kalshi-api-error";
 import { formatTickerShort, formatTickerShortPadded } from "../utils/ticker-display";
+import { predictTradeOutcome, type TradeAiPrediction } from "../ml/lstm-inference";
 import {
   kalshiSidePriceCentsError,
   parseKalshiOrderDollars,
@@ -59,6 +60,7 @@ export interface ExecutionResult {
 export async function executeTrade(
   signal: Signal,
   riskManager: RiskManager,
+  recentTrades: TradeRecord[],
   /** Persisted `scanCount` at cycle start; stored on new positions for top-up timing. */
   scanCountAtCycleStart?: number,
   riskCfgOverride?: {
@@ -83,6 +85,7 @@ export async function executeTrade(
   return executeDirectional(
     signal,
     riskManager,
+    recentTrades,
     side,
     scanCountAtCycleStart,
     riskCfgOverride,
@@ -92,6 +95,7 @@ export async function executeTrade(
 async function executeDirectional(
   signal: Signal,
   riskManager: RiskManager,
+  recentTrades: TradeRecord[],
   side: "yes" | "no",
   scanCountAtCycleStart?: number,
   riskCfgOverride?: {
@@ -138,6 +142,15 @@ async function executeDirectional(
     return { trade: null, position: null, alerts, shouldPause: false };
   }
 
+  const nowIso = new Date().toISOString();
+  const aiPrediction = await predictTradeOutcome({
+    signal,
+    recentTrades,
+    totalCost,
+    contracts,
+    createdAtIso: nowIso,
+  });
+
   const clientId = uuidv4();
 
   if (config.paperTrade) {
@@ -150,6 +163,8 @@ async function executeDirectional(
       fee,
       totalCost,
       clientId,
+      aiPrediction,
+      nowIso,
       alerts,
       existingPos,
       scanCountAtCycleStart,
@@ -164,6 +179,8 @@ async function executeDirectional(
     fee,
     totalCost,
     clientId,
+    aiPrediction,
+    nowIso,
     alerts,
     existingPos,
     scanCountAtCycleStart,
@@ -179,13 +196,15 @@ async function executeDirectionalPaper(
   fee: number,
   totalCost: number,
   clientId: string,
+  aiPrediction: TradeAiPrediction | null,
+  nowIso: string,
   alerts: Alert[],
   existingPos?: OpenPosition,
   scanCountAtCycleStart?: number,
 ): Promise<ExecutionResult> {
   const orderId = `paper-${uuidv4()}`;
   const totalFees = contracts * fee;
-  const now = new Date().toISOString();
+  const now = nowIso;
   const isTopUp = !!existingPos;
 
   const trade: TradeRecord = {
@@ -209,6 +228,7 @@ async function executeDirectionalPaper(
     marketCloseAt: signal.marketCloseAt ?? null,
     createdAt: now,
     paperTrade: true,
+    ...(aiPrediction ?? {}),
   };
 
   let position: OpenPosition;
@@ -279,6 +299,8 @@ async function executeDirectionalLive(
   _fee: number,
   totalCost: number,
   clientId: string,
+  aiPrediction: TradeAiPrediction | null,
+  nowIso: string,
   alerts: Alert[],
   existingPos?: OpenPosition,
   scanCountAtCycleStart?: number,
@@ -405,7 +427,7 @@ async function executeDirectionalLive(
       cost: actualCost.toFixed(2), fees: totalFees.toFixed(2),
     });
 
-    const now = new Date().toISOString();
+    const now = nowIso;
 
     const trade: TradeRecord = {
       id: uuidv4(),
@@ -428,6 +450,7 @@ async function executeDirectionalLive(
       marketCloseAt: signal.marketCloseAt ?? null,
       createdAt: now,
       paperTrade: false,
+      ...(aiPrediction ?? {}),
     };
 
     let position: OpenPosition;
