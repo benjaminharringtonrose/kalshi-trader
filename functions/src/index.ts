@@ -29,6 +29,7 @@ import {
   config,
   applyPaperTradeOverride,
   applyRiskOverrides,
+  buildAiModelConfigFromEnv,
   resetMomentumEntryGuardsToEnvDefaults,
 } from "./config";
 import { stripEntryGuardKeysFromGlobalOverrides } from "./types/risk-overrides";
@@ -38,6 +39,7 @@ import { trainAndPersistLstmModel } from "./ml/lstm-trainer";
 const log = createLogger("index");
 
 const iterationsPerRun = 5;
+const aiModelConfig = buildAiModelConfigFromEnv();
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -102,14 +104,14 @@ export const prunePriceHistoryDaily = onSchedule(
 /** Twice-daily AI model retraining (ET) for offline prediction analysis. */
 export const trainLstmModel = onSchedule(
   {
-    schedule: config.aiModel.scheduleCron,
+    schedule: aiModelConfig.scheduleCron,
     timeZone: "America/New_York",
     timeoutSeconds: 900,
     memory: "1GiB",
     maxInstances: 1,
   },
   async () => {
-    if (!config.aiModel.scheduledTrainingEnabled) {
+    if (!aiModelConfig.scheduledTrainingEnabled) {
       log.info("AI model training schedule disabled; skipping");
       return;
     }
