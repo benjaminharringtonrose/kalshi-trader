@@ -47,6 +47,7 @@ export const tradingEngine = onSchedule(
     schedule: "every 1 minutes",
     timeoutSeconds: 120,
     memory: "512MiB",
+    maxInstances: 2,
   },
   async () => {
     log.info("Trading engine scheduled function started");
