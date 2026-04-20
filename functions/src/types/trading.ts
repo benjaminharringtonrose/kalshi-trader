@@ -25,6 +25,14 @@ export interface Signal {
   sizingStrength?: number;
   /** Combined YES+NO implied spread at signal time (`impliedYesAsk + impliedNoAsk - 1`). */
   combinedSpreadAtEntry?: number;
+  /** Chosen-side spread at entry (`impliedAsk - bestBid` on trade leg). */
+  directionalSpreadAtEntry?: number;
+  /** Net implied-YES displacement over recent snapshots near entry. */
+  entryTrendDisplacement?: number;
+  /** Short-window implied-YES volatility near entry (stddev). */
+  entryTrendVolatility?: number;
+  /** Raw spot-vs-strike pct: ((spot-strike)/strike)*100 at entry when available. */
+  entrySpotVsStrikePct?: number;
   /** AI model-predicted win probability for the contemplated trade. */
   aiPredWinProb?: number;
   /** AI model confidence for predicted class (`max(p, 1-p)`). */
@@ -71,6 +79,16 @@ export interface TradeRecord {
   aiModelVersion?: string;
   /** Prediction timestamp (ISO). */
   aiPredAt?: string;
+  /** Combined YES+NO implied spread at entry. */
+  combinedSpreadAtEntry?: number;
+  /** Chosen-side spread at entry (`impliedAsk - bestBid` on trade leg). */
+  directionalSpreadAtEntry?: number;
+  /** Net implied-YES displacement over recent snapshots near entry. */
+  entryTrendDisplacement?: number;
+  /** Short-window implied-YES volatility near entry (stddev). */
+  entryTrendVolatility?: number;
+  /** Raw spot-vs-strike pct: ((spot-strike)/strike)*100 at entry when available. */
+  entrySpotVsStrikePct?: number;
 }
 
 export interface OpenPosition {

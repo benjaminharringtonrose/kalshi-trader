@@ -9,6 +9,14 @@ export const AI_FEATURE_NAMES = [
   "isYesSide",
   "isNoSide",
   "minutesToClose",
+  "minutesToCloseLe3",
+  "minutesToCloseLe5",
+  "minutesToCloseLe8",
+  "combinedSpreadAtEntry",
+  "directionalSpreadAtEntry",
+  "entryTrendDisplacement",
+  "entryTrendVolatility",
+  "directionalSpotVsStrikePct",
   "hourSin",
   "hourCos",
   "dowSin",
@@ -90,9 +98,27 @@ function isTopUp(entryReason: string | undefined): number {
   return entryReason?.toLowerCase().includes("top-up") ? 1 : 0;
 }
 
+function directionalSpotVsStrikePct(raw: number | undefined, isYesSide: number): number {
+  if (!Number.isFinite(raw)) return 0;
+  return isYesSide ? (raw as number) : -(raw as number);
+}
+
+function directionalSpreadFromSignal(
+  signal: Signal,
+  side: { isYes: number; isNo: number },
+): number {
+  if (Number.isFinite(signal.directionalSpreadAtEntry)) {
+    return signal.directionalSpreadAtEntry as number;
+  }
+  if (side.isYes) return signal.impliedYesAsk - signal.bestYesBidPrice;
+  if (side.isNo) return signal.impliedNoAsk - signal.bestNoBidPrice;
+  return 0;
+}
+
 export function buildTradeFeatureVector(trade: TradeRecord): number[] {
   const side = sideFlags(trade.yesContracts, trade.noContracts);
   const t = timeFeatures(trade.createdAt);
+  const m = minutesToClose(trade.createdAt, trade.marketCloseAt);
   return [
     clampFinite(trade.edgePct, 0),
     clampFinite(trade.totalCost, 0),
@@ -101,7 +127,15 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     clampFinite(trade.noContracts, 0),
     side.isYes,
     side.isNo,
-    minutesToClose(trade.createdAt, trade.marketCloseAt),
+    m,
+    m <= 3 ? 1 : 0,
+    m <= 5 ? 1 : 0,
+    m <= 8 ? 1 : 0,
+    clampFinite(trade.combinedSpreadAtEntry ?? 0, 0),
+    clampFinite(trade.directionalSpreadAtEntry ?? 0, 0),
+    clampFinite(trade.entryTrendDisplacement ?? 0, 0),
+    clampFinite(trade.entryTrendVolatility ?? 0, 0),
+    directionalSpotVsStrikePct(trade.entrySpotVsStrikePct, side.isYes),
     t.hourSin,
     t.hourCos,
     t.dowSin,
@@ -120,6 +154,7 @@ export function buildSignalFeatureVector(args: {
   const side = signal.side === "yes" ? { isYes: 1, isNo: 0 } : { isYes: 0, isNo: 1 };
   const t = timeFeatures(createdAtIso);
   const feeEstimate = contracts * (side.isYes ? signal.takerFeeYes : signal.takerFeeNo);
+  const m = minutesToClose(createdAtIso, signal.marketCloseAt ?? null);
   return [
     clampFinite(signal.edgePct, 0),
     clampFinite(totalCost, 0),
@@ -128,7 +163,19 @@ export function buildSignalFeatureVector(args: {
     side.isNo ? clampFinite(contracts, 0) : 0,
     side.isYes,
     side.isNo,
-    minutesToClose(createdAtIso, signal.marketCloseAt ?? null),
+    m,
+    m <= 3 ? 1 : 0,
+    m <= 5 ? 1 : 0,
+    m <= 8 ? 1 : 0,
+    clampFinite(
+      signal.combinedSpreadAtEntry ??
+        (signal.impliedYesAsk + signal.impliedNoAsk - 1),
+      0,
+    ),
+    clampFinite(directionalSpreadFromSignal(signal, side), 0),
+    clampFinite(signal.entryTrendDisplacement ?? 0, 0),
+    clampFinite(signal.entryTrendVolatility ?? 0, 0),
+    directionalSpotVsStrikePct(signal.entrySpotVsStrikePct, side.isYes),
     t.hourSin,
     t.hourCos,
     t.dowSin,

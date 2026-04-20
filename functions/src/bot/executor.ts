@@ -228,6 +228,11 @@ async function executeDirectionalPaper(
     marketCloseAt: signal.marketCloseAt ?? null,
     createdAt: now,
     paperTrade: true,
+    combinedSpreadAtEntry: signal.combinedSpreadAtEntry,
+    directionalSpreadAtEntry: signal.directionalSpreadAtEntry,
+    entryTrendDisplacement: signal.entryTrendDisplacement,
+    entryTrendVolatility: signal.entryTrendVolatility,
+    entrySpotVsStrikePct: signal.entrySpotVsStrikePct,
     ...(aiPrediction ?? {}),
   };
 
@@ -450,6 +455,11 @@ async function executeDirectionalLive(
       marketCloseAt: signal.marketCloseAt ?? null,
       createdAt: now,
       paperTrade: false,
+      combinedSpreadAtEntry: signal.combinedSpreadAtEntry,
+      directionalSpreadAtEntry: signal.directionalSpreadAtEntry,
+      entryTrendDisplacement: signal.entryTrendDisplacement,
+      entryTrendVolatility: signal.entryTrendVolatility,
+      entrySpotVsStrikePct: signal.entrySpotVsStrikePct,
       ...(aiPrediction ?? {}),
     };
 

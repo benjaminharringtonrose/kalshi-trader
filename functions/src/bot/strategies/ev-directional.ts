@@ -69,6 +69,20 @@ export function directionalLegSpread(
   return impliedNoAsk - bestNoBid.price;
 }
 
+function shortWindowTrendStats(history: PriceSnapshot[]): {
+  displacement: number;
+  volatility: number;
+} {
+  const recent = history.slice(-8);
+  if (recent.length < 2) return { displacement: 0, volatility: 0 };
+  const series = recent.map((s) => s.impliedYesAsk);
+  const displacement = series[series.length - 1]! - series[0]!;
+  const mean = series.reduce((sum, v) => sum + v, 0) / series.length;
+  const variance =
+    series.reduce((sum, v) => sum + (v - mean) ** 2, 0) / series.length;
+  return { displacement, volatility: Math.sqrt(Math.max(0, variance)) };
+}
+
 const lastFavoriteSignalAt = new Map<string, number>();
 
 export function minutesSinceMarketOpen(market: Market, nowMs: number): number | null {
@@ -554,6 +568,11 @@ function buildDirectionalSignal(
   sizingStrength: number,
   suggestedPositionSize?: number,
   topUp?: boolean,
+  entryFeatures?: {
+    trendDisplacement?: number;
+    trendVolatility?: number;
+    spotVsStrikePct?: number;
+  },
 ): StrategySignal | null {
   const { bestYesBid, bestNoBid } = orderbook;
   if (!bestYesBid || !bestNoBid) return null;
@@ -631,6 +650,10 @@ function buildDirectionalSignal(
     isTopUp: topUp ?? false,
     sizingStrength,
     combinedSpreadAtEntry: spreadCombined,
+    directionalSpreadAtEntry: legSpread,
+    entryTrendDisplacement: entryFeatures?.trendDisplacement,
+    entryTrendVolatility: entryFeatures?.trendVolatility,
+    entrySpotVsStrikePct: entryFeatures?.spotVsStrikePct,
   };
 }
 
@@ -883,6 +906,7 @@ export const custom: Strategy = {
       }
 
       const history = priceHistoryMap.get(ticker) ?? [];
+      const trendStats = shortWindowTrendStats(history);
       const dominance = Math.abs(impliedYesAsk - impliedNoAsk);
       const yesDepth = bestNoBid.count;
       const noDepth = bestYesBid.count;
@@ -892,6 +916,10 @@ export const custom: Strategy = {
       const strikePrice = getStrikePrice(market);
       const spotInputs: SpotEdgeInputs | undefined =
         spot && strikePrice ? { spot, strikePrice } : undefined;
+      const spotVsStrikePct =
+        spot && strikePrice && strikePrice > 0
+          ? ((spot.spotPrice - strikePrice) / strikePrice) * 100
+          : undefined;
 
       if (spot && mc.atrMaxSkipMultiple > 0 && spot.atr > 0) {
         const buyEst = Math.min(impliedYesAsk, impliedNoAsk);
@@ -1104,6 +1132,11 @@ export const custom: Strategy = {
           strength,
           posSize,
           isTopUp,
+          {
+            trendDisplacement: trendStats.displacement,
+            trendVolatility: trendStats.volatility,
+            spotVsStrikePct,
+          },
         );
         if (sig) {
           signals.push(sig);
@@ -1468,6 +1501,11 @@ export const custom: Strategy = {
         strength,
         posSize,
         isTopUp,
+        {
+          trendDisplacement: trend.displacement,
+          trendVolatility: trendStats.volatility,
+          spotVsStrikePct,
+        },
       );
       if (sig) {
         signals.push(sig);

@@ -24,6 +24,11 @@ export interface TradeRecord {
   aiPredLabel?: "win" | "loss";
   aiModelVersion?: string;
   aiPredAt?: string;
+  combinedSpreadAtEntry?: number;
+  directionalSpreadAtEntry?: number;
+  entryTrendDisplacement?: number;
+  entryTrendVolatility?: number;
+  entrySpotVsStrikePct?: number;
 }
 
 export type Settled = TradeRecord & { pnl: number };

@@ -168,6 +168,11 @@ export interface Signal {
   side?: TradeSide;
   entryReason?: string;
   suggestedPositionSize?: number;
+  combinedSpreadAtEntry?: number;
+  directionalSpreadAtEntry?: number;
+  entryTrendDisplacement?: number;
+  entryTrendVolatility?: number;
+  entrySpotVsStrikePct?: number;
   aiPredWinProb?: number;
   aiPredConfidence?: number;
   aiPredLabel?: "win" | "loss";
@@ -204,6 +209,11 @@ export interface TradeRecord {
   aiPredLabel?: "win" | "loss";
   aiModelVersion?: string;
   aiPredAt?: string;
+  combinedSpreadAtEntry?: number;
+  directionalSpreadAtEntry?: number;
+  entryTrendDisplacement?: number;
+  entryTrendVolatility?: number;
+  entrySpotVsStrikePct?: number;
 }
 
 export interface OpenPosition {
