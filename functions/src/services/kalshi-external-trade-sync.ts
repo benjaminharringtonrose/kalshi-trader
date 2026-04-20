@@ -7,6 +7,7 @@ import {
   loadKnownKalshiOrderIdsForSync,
   loadTradesForTicker,
   saveTradeIfOrderIdUnused,
+  updateTrade,
 } from "../persistence/firestore-persistence";
 import { createLogger } from "../utils/logger";
 import { config } from "../config";
@@ -239,6 +240,8 @@ async function buildTradeRecordFromOrder(
 
 export interface SyncKalshiAppTradesResult {
   imported: number;
+  settledFromSells: number;
+  partialFromSells: number;
   skippedAlreadyTracked: number;
   skippedNoBuyFills: number;
   skippedLikelyDuplicate: number;
@@ -261,6 +264,8 @@ export async function syncKalshiAppTradesFromApi(
 ): Promise<SyncKalshiAppTradesResult> {
   const out: SyncKalshiAppTradesResult = {
     imported: 0,
+    settledFromSells: 0,
+    partialFromSells: 0,
     skippedAlreadyTracked: 0,
     skippedNoBuyFills: 0,
     skippedLikelyDuplicate: 0,
@@ -309,6 +314,99 @@ export async function syncKalshiAppTradesFromApi(
     const arr = byOrder.get(oid) ?? [];
     arr.push(f);
     byOrder.set(oid, arr);
+  }
+
+  const sellFills = fills
+    .filter((f) => f.action === "sell")
+    .sort((a, b) => {
+      const at = a.created_time ?? "";
+      const bt = b.created_time ?? "";
+      return at.localeCompare(bt);
+    });
+  const touchedTickerSide = new Set<string>();
+  for (const fill of sellFills) {
+    const ticker = (fill.ticker || fill.market_ticker || "").trim();
+    const side = fill.side === "yes" || fill.side === "no" ? fill.side : null;
+    if (!ticker || side === null) continue;
+    const soldContracts = toNum(fill.count_fp);
+    if (soldContracts <= 0) continue;
+    const sellPrice =
+      side === "yes"
+        ? toNum(fill.yes_price_dollars)
+        : toNum(fill.no_price_dollars);
+    const sellFee = toNum(fill.fee_cost);
+    if (sellPrice <= 0) continue;
+    const key = `${ticker}|${side}`;
+    if (!touchedTickerSide.has(key)) {
+      await tradesForTicker(ticker);
+      touchedTickerSide.add(key);
+    }
+    const tickerTrades = await tradesForTicker(ticker);
+    const open = tickerTrades
+      .filter((t) => t.status === "open" || t.status === "partial")
+      .filter((t) => (side === "yes" ? t.yesContracts : t.noContracts) > 0)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    if (open.length === 0) continue;
+
+    let remainingSell = soldContracts;
+    for (const trade of open) {
+      if (remainingSell <= 0) break;
+      const sideContracts = side === "yes" ? trade.yesContracts : trade.noContracts;
+      if (sideContracts <= 0) continue;
+      const alloc = Math.min(sideContracts, remainingSell);
+      if (alloc <= 0) continue;
+      remainingSell -= alloc;
+
+      const beforeTotalContracts = trade.yesContracts + trade.noContracts;
+      if (beforeTotalContracts <= 0) continue;
+      const entryCostAlloc = (trade.totalCost * alloc) / beforeTotalContracts;
+      const entryFeesAlloc = (trade.totalFees * alloc) / beforeTotalContracts;
+      const exitProceeds = alloc * sellPrice - sellFee * (alloc / soldContracts);
+      const realizedPnl =
+        Math.round((exitProceeds - entryCostAlloc) * 100) / 100;
+      const nextYes =
+        side === "yes"
+          ? Math.max(0, trade.yesContracts - alloc)
+          : trade.yesContracts;
+      const nextNo =
+        side === "no"
+          ? Math.max(0, trade.noContracts - alloc)
+          : trade.noContracts;
+      const fullyClosed = nextYes + nextNo <= 0.0001;
+      const settledAt = fill.created_time ?? new Date().toISOString();
+      if (fullyClosed) {
+        const priorPnl = trade.pnl ?? 0;
+        const nextPnl = Math.round((priorPnl + realizedPnl) * 100) / 100;
+        await updateTrade(trade.id, {
+          status: "settled",
+          settledAt,
+          pnl: nextPnl,
+          entryReason: `${trade.entryReason ?? ""}${trade.entryReason ? " | " : ""}closed via Kalshi app sync`,
+        });
+        trade.status = "settled";
+        trade.settledAt = settledAt;
+        trade.pnl = nextPnl;
+        out.settledFromSells++;
+      } else {
+        const ratio = alloc / sideContracts;
+        const nextTotalCost = Math.max(0, trade.totalCost - trade.totalCost * ratio);
+        const nextTotalFees = Math.max(0, trade.totalFees - entryFeesAlloc);
+        await updateTrade(trade.id, {
+          status: "partial",
+          yesContracts: Math.round(nextYes * 10000) / 10000,
+          noContracts: Math.round(nextNo * 10000) / 10000,
+          totalCost: Math.round(nextTotalCost * 100) / 100,
+          totalFees: Math.round(nextTotalFees * 100) / 100,
+          entryReason: `${trade.entryReason ?? ""}${trade.entryReason ? " | " : ""}partially closed via Kalshi app sync`,
+        });
+        trade.status = "partial";
+        trade.yesContracts = Math.round(nextYes * 10000) / 10000;
+        trade.noContracts = Math.round(nextNo * 10000) / 10000;
+        trade.totalCost = Math.round(nextTotalCost * 100) / 100;
+        trade.totalFees = Math.round(nextTotalFees * 100) / 100;
+        out.partialFromSells++;
+      }
+    }
   }
 
   for (const [orderId, orderFills] of byOrder) {

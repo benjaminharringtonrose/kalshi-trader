@@ -299,7 +299,7 @@ export const commandHandler = onCall(
         });
         return {
           success: true,
-          message: `Kalshi app sync: imported ${result.imported}, skipped tracked ${result.skippedAlreadyTracked}, skipped duplicate ${result.skippedLikelyDuplicate}, skipped non-buy ${result.skippedNoBuyFills}, errors ${result.errors}`,
+          message: `Kalshi app sync: imported ${result.imported}, settled ${result.settledFromSells}, partial ${result.partialFromSells}, skipped tracked ${result.skippedAlreadyTracked}, skipped duplicate ${result.skippedLikelyDuplicate}, skipped non-buy ${result.skippedNoBuyFills}, errors ${result.errors}`,
           ...result,
         };
       }
