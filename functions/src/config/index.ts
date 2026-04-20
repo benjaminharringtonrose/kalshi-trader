@@ -462,7 +462,7 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
 export function buildAiModelConfigFromEnv(): AiModelConfig {
   return {
     enabled: optionalBool("AI_MODEL_ENABLED", true),
-    sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 16)),
+    sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 20)),
     validationSplit: Math.min(
       0.5,
       Math.max(0.1, optionalNum("AI_MODEL_VALIDATION_SPLIT", 0.25)),
@@ -470,13 +470,13 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     epochs: Math.max(1, optionalNum("AI_MODEL_EPOCHS", 12)),
     batchSize: Math.max(4, optionalNum("AI_MODEL_BATCH_SIZE", 32)),
     learningRate: Math.max(1e-5, optionalNum("AI_MODEL_LEARNING_RATE", 0.001)),
-    lstmUnits: Math.max(8, optionalNum("AI_MODEL_LSTM_UNITS", 24)),
-    denseUnits: Math.max(4, optionalNum("AI_MODEL_DENSE_UNITS", 12)),
+    lstmUnits: Math.max(8, optionalNum("AI_MODEL_LSTM_UNITS", 32)),
+    denseUnits: Math.max(4, optionalNum("AI_MODEL_DENSE_UNITS", 16)),
     dropoutRate: Math.min(
       0.8,
-      Math.max(0, optionalNum("AI_MODEL_DROPOUT_RATE", 0.2)),
+      Math.max(0, optionalNum("AI_MODEL_DROPOUT_RATE", 0.25)),
     ),
-    autoClassWeight: optionalBool("AI_MODEL_AUTO_CLASS_WEIGHT", false),
+    autoClassWeight: optionalBool("AI_MODEL_AUTO_CLASS_WEIGHT", true),
     minSettledTrades: Math.max(
       100,
       optionalNum("AI_MODEL_MIN_SETTLED_TRADES", 400),

@@ -1,6 +1,6 @@
 ---
 name: train
-description: Run iterative LSTM tuning for this repo by executing npm run train:lstm, testing 3 consecutive tuning iterations, and reporting whether validation metrics improved. Use when the user invokes /train or asks to improve model training metrics automatically with rollback on no improvement.
+description: Run iterative LSTM tuning for this repo by executing npm run train:lstm, testing up to 10 tuning iterations, and stopping early only when validation metrics improve over baseline. Use when the user invokes /train or asks to improve model training metrics automatically with rollback on no improvement.
 ---
 
 # Train
@@ -9,7 +9,7 @@ Use this skill to run repeatable LSTM metric tuning in `functions/`.
 
 ## Goal
 
-Improve validation quality (primary: `valAuc`, secondary: `valLoss`) using exactly 3 tuning iterations. If no iteration beats baseline, revert code changes made during tuning.
+Improve validation quality (primary: `valAuc`, secondary: `valLoss`) using up to 10 tuning iterations. Stop early only once at least one iteration beats baseline on `valAuc`. If none beat baseline after 10 attempts, revert code changes made during tuning.
 
 ## Execution Rules
 
@@ -20,8 +20,8 @@ Improve validation quality (primary: `valAuc`, secondary: `valLoss`) using exact
    - Run baseline once with current code:
      - `cd functions && npm run train:lstm`
    - Record baseline metrics from the final JSON block.
-3. **Exactly 3 Iterations**
-   - Perform 3 sequential tuning attempts.
+3. **Up to 10 Iterations (Stop on Improvement)**
+   - Perform sequential tuning attempts until one iteration beats baseline on `valAuc` or 10 attempts have been run.
    - Each iteration must run:
      - `cd functions && npm run train:lstm`
    - Use env-var overrides for quick experiments when possible.
@@ -36,7 +36,7 @@ Improve validation quality (primary: `valAuc`, secondary: `valLoss`) using exact
 6. **Reporting**
    - Provide:
      - Baseline metrics
-     - Metrics for iteration 1/2/3
+     - Metrics for every attempted iteration (`Iter1..IterN`, where `N <= 10`)
      - Best iteration
      - Final decision: `kept` or `reverted`
      - Exact files kept (if any)
@@ -62,12 +62,11 @@ Change one cluster per iteration so results are attributable:
 1. Capture baseline run metrics.
 2. Track touched files from this session.
 3. Run iteration 1; log metrics.
-4. Run iteration 2; log metrics.
-5. Run iteration 3; log metrics.
-6. Compare best vs baseline.
-7. Keep best-performing changes only if improved; otherwise revert touched files.
-8. Re-run `tsc --noEmit -p tsconfig.json` in `functions/`.
-9. Return concise summary with numeric evidence.
+4. Continue iterations (2..10), stopping early only when an iteration beats baseline `valAuc`.
+5. Compare best attempted iteration vs baseline.
+6. Keep best-performing changes only if improved; otherwise revert touched files.
+7. Re-run `tsc --noEmit -p tsconfig.json` in `functions/`.
+8. Return concise summary with numeric evidence.
 
 ## Output Format
 
@@ -76,9 +75,10 @@ Use this compact structure:
 ```markdown
 Baseline: AUC=..., Loss=...
 Iter1: AUC=..., Loss=...
-Iter2: AUC=..., Loss=...
-Iter3: AUC=..., Loss=...
+...
+IterN: AUC=..., Loss=... (N <= 10)
 Best: IterX (AUC=..., Loss=...)
+Attempts: N
 Decision: kept|reverted
 Files: ...
 ```

@@ -85,7 +85,10 @@ function shortWindowTrendStats(history: PriceSnapshot[]): {
 
 const lastFavoriteSignalAt = new Map<string, number>();
 
-export function minutesSinceMarketOpen(market: Market, nowMs: number): number | null {
+export function minutesSinceMarketOpen(
+  market: Market,
+  nowMs: number,
+): number | null {
   const raw = market.open_time;
   if (!raw?.trim()) return null;
   const t = new Date(raw).getTime();
@@ -110,10 +113,7 @@ export function shouldDeferHighEdgeEarlyCycle(
   if (minPct <= 0) return false;
   if (args.edgePct < minPct) return false;
   const ageMin = minutesSinceMarketOpen(args.market, args.nowMs);
-  if (
-    ageMin === null ||
-    ageMin >= mc.highEdgeDeferMaxMarketAgeMinutes
-  ) {
+  if (ageMin === null || ageMin >= mc.highEdgeDeferMaxMarketAgeMinutes) {
     return false;
   }
   const spreadWide = args.spreadVal >= mc.highEdgeDeferMinSpread;
@@ -290,12 +290,8 @@ function withMarketOverrides(
       ...(ov.positionSizingSpreadRef !== undefined
         ? { positionSizingSpreadRef: ov.positionSizingSpreadRef }
         : {}),
-      ...(minEntryAsk !== undefined
-        ? { minEntryImpliedAsk: minEntryAsk }
-        : {}),
-      ...(maxEntryAsk !== undefined
-        ? { maxEntryImpliedAsk: maxEntryAsk }
-        : {}),
+      ...(minEntryAsk !== undefined ? { minEntryImpliedAsk: minEntryAsk } : {}),
+      ...(maxEntryAsk !== undefined ? { maxEntryImpliedAsk: maxEntryAsk } : {}),
       ...(ov.cheapEntryMaxImpliedAsk !== undefined
         ? {
             cheapEntryMaxImpliedAsk: clampCheapEntryMaxAsk(
@@ -410,7 +406,10 @@ export function computeEvEdge(
     const { spot, strikePrice } = spotInputs;
     const rawDist = (spot.spotPrice - strikePrice) / strikePrice;
     const atrScale = spot.atr > 0 ? spot.atr * 3 : 1;
-    const normalizedDist = Math.max(-1, Math.min(1, (spot.spotPrice - strikePrice) / atrScale));
+    const normalizedDist = Math.max(
+      -1,
+      Math.min(1, (spot.spotPrice - strikePrice) / atrScale),
+    );
 
     const distAdj = normalizedDist * mc.spotDistanceWeight;
     spotAdj += side === "yes" ? distAdj : -distAdj;
@@ -467,10 +466,7 @@ export function computeConvictionSize(
   return Math.round(size);
 }
 
-function applyAtrShrink(
-  size: number,
-  atrFactor: number | undefined,
-): number {
+function applyAtrShrink(size: number, atrFactor: number | undefined): number {
   if (atrFactor !== undefined && atrFactor > 0) {
     return size * Math.max(0.3, 1.0 / (1.0 + atrFactor));
   }
@@ -664,8 +660,14 @@ export const custom: Strategy = {
     "EV-based directional signals with spread, depth, displacement, Coinbase spot, and Polymarket cross-check when configured. Conviction-scaled sizing.",
 
   evaluate(ctx: StrategyContext): StrategySignal[] {
-    const { candidates, openPositions, priceHistoryMap, recentTrades, spotDataMap, polymarketMap } =
-      ctx;
+    const {
+      candidates,
+      openPositions,
+      priceHistoryMap,
+      recentTrades,
+      spotDataMap,
+      polymarketMap,
+    } = ctx;
     const signals: StrategySignal[] = [];
 
     const skipped = {
@@ -709,7 +711,10 @@ export const custom: Strategy = {
 
     for (const { market, orderbook } of candidates) {
       const ticker = market.ticker;
-      const { signalCfg, momentumCfg, riskCfg } = withMarketOverrides(market, ctx);
+      const { signalCfg, momentumCfg, riskCfg } = withMarketOverrides(
+        market,
+        ctx,
+      );
       const mc = momentumCfg;
       const nowMs = Date.now();
       const { bestYesBid, bestNoBid } = orderbook;
@@ -718,18 +723,7 @@ export const custom: Strategy = {
         logBuyDeferral(ticker, "missing best bid(s)");
         continue;
       }
-      if (marketHasTbdTargetTitle(market)) {
-        skipped.tbdTitle++;
-        logBuyDeferral(
-          ticker,
-          "market title unresolved (TBD target) — skipping entries",
-          {
-            yesSubTitle: market.yes_sub_title,
-            noSubTitle: market.no_sub_title,
-          },
-        );
-        continue;
-      }
+
       const closeMs = new Date(market.close_time).getTime();
       const minsUntil = (closeMs - nowMs) / 60_000;
 
@@ -753,11 +747,9 @@ export const custom: Strategy = {
         const msSinceFirstOpen =
           Date.now() - new Date(existingPos.openedAt).getTime();
         const atScan = existingPos.openedAtScanCount;
-        const cyclesSinceOpen =
-          atScan != null ? ctx.scanCount - atScan : 0;
+        const cyclesSinceOpen = atScan != null ? ctx.scanCount - atScan : 0;
         const cyclesOk =
-          atScan != null &&
-          cyclesSinceOpen >= mc.topUpMinCyclesSinceOpen;
+          atScan != null && cyclesSinceOpen >= mc.topUpMinCyclesSinceOpen;
         const timeSinceFirstOk =
           msSinceFirstOpen >= mc.topUpMinMsSinceFirstOpen;
         if (!cyclesOk && !timeSinceFirstOk) {
@@ -790,8 +782,10 @@ export const custom: Strategy = {
           });
           continue;
         }
-        const holdingSide: "yes" | "no" = existingPos.yesContracts > 0 ? "yes" : "no";
-        const candidateSide: "yes" | "no" = (1.0 - bestNoBid.price) >= (1.0 - bestYesBid.price) ? "yes" : "no";
+        const holdingSide: "yes" | "no" =
+          existingPos.yesContracts > 0 ? "yes" : "no";
+        const candidateSide: "yes" | "no" =
+          1.0 - bestNoBid.price >= 1.0 - bestYesBid.price ? "yes" : "no";
         if (holdingSide !== candidateSide) {
           skipped.open++;
           logBuyDeferral(ticker, "top-up side mismatch", {
@@ -877,7 +871,10 @@ export const custom: Strategy = {
           );
           continue;
         }
-      } else if (mc.maxSpread > 0 && spreadVal - mc.maxSpread > SPREAD_MAX_EPS) {
+      } else if (
+        mc.maxSpread > 0 &&
+        spreadVal - mc.maxSpread > SPREAD_MAX_EPS
+      ) {
         skipped.spread++;
         logBuyDeferral(
           ticker,
@@ -894,7 +891,10 @@ export const custom: Strategy = {
       const yesBidKalshi = 1.0 - impliedNoAsk;
       const kalshiYesMid = (impliedYesAsk + yesBidKalshi) / 2;
       if (poly && mc.polymarketMaxDisagreement > 0) {
-        if (Math.abs(poly.impliedYesMid - kalshiYesMid) > mc.polymarketMaxDisagreement) {
+        if (
+          Math.abs(poly.impliedYesMid - kalshiYesMid) >
+          mc.polymarketMaxDisagreement
+        ) {
           skipped.polyDisagree++;
           logBuyDeferral(ticker, "polymarket disagreement too high", {
             polyYesMid: poly.impliedYesMid.toFixed(4),
@@ -923,7 +923,10 @@ export const custom: Strategy = {
 
       if (spot && mc.atrMaxSkipMultiple > 0 && spot.atr > 0) {
         const buyEst = Math.min(impliedYesAsk, impliedNoAsk);
-        if (buyEst > 0 && spot.atr / spot.spotPrice > mc.atrMaxSkipMultiple * buyEst) {
+        if (
+          buyEst > 0 &&
+          spot.atr / spot.spotPrice > mc.atrMaxSkipMultiple * buyEst
+        ) {
           skipped.atrSkip++;
           logBuyDeferral(ticker, "atr skip gate", {
             atrOverSpot: (spot.atr / spot.spotPrice).toFixed(4),
@@ -945,8 +948,7 @@ export const custom: Strategy = {
           });
           return false;
         }
-        const side: "yes" | "no" =
-          impliedYesAsk >= impliedNoAsk ? "yes" : "no";
+        const side: "yes" | "no" = impliedYesAsk >= impliedNoAsk ? "yes" : "no";
         const strikeDist = resolveMinStrikeDistancePct(mc, spot);
         const strikeThresholdEff = strictHoursActive
           ? Math.max(
@@ -1005,7 +1007,9 @@ export const custom: Strategy = {
           });
           return false;
         }
-        if (lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)) {
+        if (
+          lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)
+        ) {
           skipped.cooldown++;
           logBuyDeferral(ticker, `${reason}: loss cooldown after prior loss`, {
             side,
@@ -1033,7 +1037,11 @@ export const custom: Strategy = {
             return false;
           }
         }
-        if (spot && mc.volumeMinTrendForEntry > 0 && spot.volumeTrend < mc.volumeMinTrendForEntry) {
+        if (
+          spot &&
+          mc.volumeMinTrendForEntry > 0 &&
+          spot.volumeTrend < mc.volumeMinTrendForEntry
+        ) {
           skipped.volumeDecline++;
           logBuyDeferral(ticker, `${reason}: volume trend below minimum`, {
             volumeTrend: spot.volumeTrend.toFixed(4),
@@ -1045,20 +1053,28 @@ export const custom: Strategy = {
         if (mc.polymarketConfirmationRequired && poly) {
           if (side === "yes" && poly.impliedYesMid < kalshiYesMid) {
             skipped.polyConfirm++;
-            logBuyDeferral(ticker, `${reason}: polymarket confirmation failed (YES)`, {
-              polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
-              kalshiYesMid: kalshiYesMid.toFixed(4),
-              side,
-            });
+            logBuyDeferral(
+              ticker,
+              `${reason}: polymarket confirmation failed (YES)`,
+              {
+                polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
+                kalshiYesMid: kalshiYesMid.toFixed(4),
+                side,
+              },
+            );
             return false;
           }
           if (side === "no" && poly.impliedYesMid > kalshiYesMid) {
             skipped.polyConfirm++;
-            logBuyDeferral(ticker, `${reason}: polymarket confirmation failed (NO)`, {
-              polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
-              kalshiYesMid: kalshiYesMid.toFixed(4),
-              side,
-            });
+            logBuyDeferral(
+              ticker,
+              `${reason}: polymarket confirmation failed (NO)`,
+              {
+                polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
+                kalshiYesMid: kalshiYesMid.toFixed(4),
+                side,
+              },
+            );
             return false;
           }
         }
@@ -1190,7 +1206,9 @@ export const custom: Strategy = {
         continue;
       }
 
-      const minTrend = isTopUp ? mc.minTrendStrength * mc.topUpTrendMultiplier : mc.minTrendStrength;
+      const minTrend = isTopUp
+        ? mc.minTrendStrength * mc.topUpTrendMultiplier
+        : mc.minTrendStrength;
       let side: "yes" | "no" | null = null;
       const upOk = trend.upStrength >= minTrend;
       const dnOk = trend.downStrength >= minTrend;
@@ -1223,8 +1241,7 @@ export const custom: Strategy = {
           upStrength: trend.upStrength.toFixed(4),
           downStrength: trend.downStrength.toFixed(4),
           minTrend,
-          note:
-            "Step-count trend picked this side, but net implied-YES move over the window disagrees (displacement = last − first impliedYesAsk).",
+          note: "Step-count trend picked this side, but net implied-YES move over the window disagrees (displacement = last − first impliedYesAsk).",
         });
         continue;
       }
@@ -1288,7 +1305,9 @@ export const custom: Strategy = {
         continue;
       }
 
-      if (lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)) {
+      if (
+        lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)
+      ) {
         skipped.cooldown++;
         logBuyDeferral(ticker, "loss cooldown after prior loss", {
           side,
@@ -1298,7 +1317,12 @@ export const custom: Strategy = {
       }
 
       if (mc.spotConfirmationRequired && spot) {
-        const spotDir = spot.spotMomentumPct > 0 ? "yes" : spot.spotMomentumPct < 0 ? "no" : null;
+        const spotDir =
+          spot.spotMomentumPct > 0
+            ? "yes"
+            : spot.spotMomentumPct < 0
+              ? "no"
+              : null;
         if (spotDir !== null && spotDir !== side) {
           skipped.spotConfirm++;
           logBuyDeferral(ticker, "spot momentum confirmation failed", {
@@ -1331,7 +1355,11 @@ export const custom: Strategy = {
         }
       }
 
-      if (spot && mc.volumeMinTrendForEntry > 0 && spot.volumeTrend < mc.volumeMinTrendForEntry) {
+      if (
+        spot &&
+        mc.volumeMinTrendForEntry > 0 &&
+        spot.volumeTrend < mc.volumeMinTrendForEntry
+      ) {
         skipped.volumeDecline++;
         logBuyDeferral(ticker, "volume trend below minimum", {
           volumeTrend: spot.volumeTrend.toFixed(4),
@@ -1342,7 +1370,10 @@ export const custom: Strategy = {
       }
 
       if (spot && mc.emaCrossConfirmEnabled) {
-        if ((side === "yes" && !spot.emaCrossUp) || (side === "no" && spot.emaCrossUp)) {
+        if (
+          (side === "yes" && !spot.emaCrossUp) ||
+          (side === "no" && spot.emaCrossUp)
+        ) {
           skipped.emaCrossFail++;
           logBuyDeferral(ticker, "EMA cross confirmation failed", {
             side,
@@ -1392,23 +1423,24 @@ export const custom: Strategy = {
         const minTrend = isTopUp
           ? mc.minTrendStrength * mc.topUpTrendMultiplier
           : mc.minTrendStrength;
-        if (
-          strength <
-          minTrend * mc.cheapEntryMinTrendStrengthMultiplier
-        ) {
+        if (strength < minTrend * mc.cheapEntryMinTrendStrengthMultiplier) {
           skipped.cheapEntryWeakTrend++;
-          logBuyDeferral(ticker, "cheap entry: trend strength too weak vs multiplier", {
-            side,
-            strength: strength.toFixed(4),
-            minTrendRequired: (
-              minTrend * mc.cheapEntryMinTrendStrengthMultiplier
-            ).toFixed(4),
-            minTrend,
-            cheapEntryMinTrendStrengthMultiplier:
-              mc.cheapEntryMinTrendStrengthMultiplier,
-            buyPrice: buyPrice.toFixed(4),
-            cheapEntryMaxImpliedAsk: mc.cheapEntryMaxImpliedAsk,
-          });
+          logBuyDeferral(
+            ticker,
+            "cheap entry: trend strength too weak vs multiplier",
+            {
+              side,
+              strength: strength.toFixed(4),
+              minTrendRequired: (
+                minTrend * mc.cheapEntryMinTrendStrengthMultiplier
+              ).toFixed(4),
+              minTrend,
+              cheapEntryMinTrendStrengthMultiplier:
+                mc.cheapEntryMinTrendStrengthMultiplier,
+              buyPrice: buyPrice.toFixed(4),
+              cheapEntryMaxImpliedAsk: mc.cheapEntryMaxImpliedAsk,
+            },
+          );
           continue;
         }
       }
@@ -1520,7 +1552,10 @@ export const custom: Strategy = {
     }
 
     if (candidates.length > 0) {
-      log.info(`Evaluated ${evaluated}/${candidates.length} candidates → ${signals.length} signals`, skipped);
+      log.info(
+        `Evaluated ${evaluated}/${candidates.length} candidates → ${signals.length} signals`,
+        skipped,
+      );
     }
 
     return signals;
