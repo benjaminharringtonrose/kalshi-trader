@@ -16,6 +16,67 @@ function fmtPct(n: number) {
   return `${(n * 100).toFixed(1)}%`;
 }
 
+const ENTRY_DATE_SHORT_WEEKDAYS = [
+  "Sun",
+  "Mon",
+  "Tue",
+  "Wed",
+  "Thu",
+  "Fri",
+  "Sat",
+];
+const ENTRY_DATE_SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/**
+ * Buckets are `YYYY-MM-DD` civil entry dates (ET). Show as e.g. `Wed, Apr 9, 2026`.
+ */
+function formatEntryDateEtDisplay(bucket: string): string {
+  if (bucket === "unknown") return "Unknown";
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(bucket.trim());
+  if (!m) return bucket;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (
+    !Number.isInteger(y) ||
+    !Number.isInteger(mo) ||
+    mo < 1 ||
+    mo > 12 ||
+    !Number.isInteger(d) ||
+    d < 1 ||
+    d > 31
+  ) {
+    return bucket;
+  }
+  const utc = Date.UTC(y, mo - 1, d);
+  const date = new Date(utc);
+  if (!Number.isFinite(date.getTime())) return bucket;
+  const wd = ENTRY_DATE_SHORT_WEEKDAYS[date.getUTCDay()];
+  const mon = ENTRY_DATE_SHORT_MONTHS[mo - 1];
+  if (!wd || !mon) return bucket;
+  return `${wd}, ${mon} ${d}, ${y}`;
+}
+
+/** Green if positive, red if negative; default text color at zero. */
+function pnlColorStyle(n: number) {
+  if (n > 0) return styles.positive;
+  if (n < 0) return styles.negative;
+  return undefined;
+}
+
 function SectionTitle({ children }: { children: string }) {
   return <Text style={styles.sectionTitle}>{children}</Text>;
 }
@@ -23,14 +84,98 @@ function SectionTitle({ children }: { children: string }) {
 function MetricRow({
   label,
   value,
+  compact,
 }: {
   label: string;
   value: string | number;
+  compact?: boolean;
 }) {
   return (
-    <View style={styles.metricRow}>
+    <View style={[styles.metricRow, compact && styles.metricRowCompact]}>
       <Text style={styles.metricLabel}>{label}</Text>
       <Text style={styles.metricValue}>{value}</Text>
+    </View>
+  );
+}
+
+function MetricPnlRow({
+  label,
+  amount,
+  compact,
+}: {
+  label: string;
+  amount: number;
+  compact?: boolean;
+}) {
+  return (
+    <View style={[styles.metricRow, compact && styles.metricRowCompact]}>
+      <Text style={styles.metricLabel}>{label}</Text>
+      <Text style={[styles.metricValue, pnlColorStyle(amount)]}>
+        {fmtMoney(amount)}
+      </Text>
+    </View>
+  );
+}
+
+type SettledSummary = NonNullable<CliPrintModel["settled"]>;
+
+function SettledSection({ s }: { s: SettledSummary }) {
+  return (
+    <View style={styles.card}>
+      <SectionTitle>SETTLED</SectionTitle>
+      <View style={styles.settledHero}>
+        <Text style={styles.settledHeroLabel}>Total P&amp;L</Text>
+        <Text style={[styles.settledHeroAmount, pnlColorStyle(s.totalPnl)]}>
+          {fmtMoney(s.totalPnl)}
+        </Text>
+      </View>
+      <View style={styles.settledKpiRow}>
+        <View style={styles.settledKpi}>
+          <Text style={styles.settledKpiLabel}>Win rate</Text>
+          <Text style={styles.settledKpiValue}>{fmtPct(s.winRate)}</Text>
+        </View>
+        <View style={styles.settledKpi}>
+          <Text style={styles.settledKpiLabel}>Settled</Text>
+          <Text style={styles.settledKpiValue}>{s.count}</Text>
+        </View>
+        <View style={styles.settledKpi}>
+          <Text style={styles.settledKpiLabel}>W / L / flat</Text>
+          <Text style={styles.settledKpiValue} numberOfLines={1}>
+            {s.wins} · {s.losses} · {s.flat}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.settledDivider} />
+      <Text style={styles.settledGroupLabel}>Averages</Text>
+      <MetricPnlRow label="Avg P&amp;L" amount={s.avgPnl} compact />
+      <MetricPnlRow label="Avg win" amount={s.avgWin} compact />
+      <MetricPnlRow label="Avg loss" amount={s.avgLoss} compact />
+      <View style={styles.settledDivider} />
+      <Text style={styles.settledGroupLabel}>Costs &amp; edge</Text>
+      <MetricRow label="Total fees" value={`$${s.totalFees.toFixed(2)}`} compact />
+      <MetricRow label="Total cost" value={`$${s.totalCost.toFixed(2)}`} compact />
+      <MetricRow label="Fee / cost" value={fmtPct(s.feeToCostRatio)} compact />
+      <MetricRow label="Avg edge %" value={`${s.avgEdgePct.toFixed(1)}%`} compact />
+      {s.avgEdgeWinners != null || s.avgEdgeLosers != null ? (
+        <>
+          <View style={styles.settledDivider} />
+          <Text style={styles.settledGroupLabel}>Edge by outcome</Text>
+          {s.avgEdgeWinners != null ? (
+            <MetricRow
+              label="Avg edge (winners)"
+              value={`${s.avgEdgeWinners.toFixed(1)}%`}
+              compact
+            />
+          ) : null}
+          {s.avgEdgeLosers != null ? (
+            <MetricRow
+              label="Avg edge (losers)"
+              value={`${s.avgEdgeLosers.toFixed(1)}%`}
+              compact
+            />
+          ) : null}
+        </>
+      ) : null}
     </View>
   );
 }
@@ -119,7 +264,7 @@ function RankableBucketTable({
           </Text>
           <Text style={styles.td}>{r.count}</Text>
           <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
-          <Text style={[styles.td, r.totalPnl < 0 && styles.negative]}>
+          <Text style={[styles.td, pnlColorStyle(r.totalPnl)]}>
             {fmtMoney(r.totalPnl)}
           </Text>
           {showAvgEdge ? (
@@ -132,10 +277,14 @@ function RankableBucketTable({
 }
 
 function HourOfDayBucketTable({ rows }: { rows: BucketRow[] }) {
+  const withoutUnknown = useMemo(
+    () => rows.filter((r) => r.bucket !== "unknown"),
+    [rows],
+  );
   return (
     <RankableBucketTable
       title="By entry hour of day"
-      rows={rows}
+      rows={withoutUnknown}
       orderChipLabel="Hour"
     />
   );
@@ -152,6 +301,30 @@ const ENTRY_DATE_SORT_OPTIONS: {
   { key: "pnl", label: "P&L" },
   { key: "winRate", label: "Win %" },
 ];
+
+const ASSET_PREFIX_SORT_OPTIONS: {
+  key: EntryDateSort;
+  label: string;
+}[] = [
+  { key: "date", label: "Prefix" },
+  { key: "trades", label: "Trades" },
+  { key: "pnl", label: "P&L" },
+  { key: "winRate", label: "Win %" },
+];
+
+function assetPrefixStatsToBucketRows(
+  rows: CliPrintModel["byAssetPrefix"],
+): BucketRow[] {
+  return rows.map((a) => ({
+    bucket: a.prefix,
+    count: a.count,
+    wins: Math.round(a.winRate * a.count),
+    winRate: a.winRate,
+    totalPnl: a.totalPnl,
+    avgPnl: a.count > 0 ? a.totalPnl / a.count : 0,
+    avgEdgePct: 0,
+  }));
+}
 
 function sortedEntryDateRows(
   rows: BucketRow[],
@@ -202,12 +375,12 @@ function EntryDateBucketTable({ rows }: { rows: BucketRow[] }) {
       </View>
       {sorted.map((r) => (
         <View key={r.bucket} style={styles.tableRow}>
-          <Text style={[styles.td, styles.tdBucket]} numberOfLines={1}>
-            {r.bucket}
+          <Text style={[styles.td, styles.tdBucket]} numberOfLines={2}>
+            {formatEntryDateEtDisplay(r.bucket)}
           </Text>
           <Text style={styles.td}>{r.count}</Text>
           <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
-          <Text style={[styles.td, r.totalPnl < 0 && styles.negative]}>
+          <Text style={[styles.td, pnlColorStyle(r.totalPnl)]}>
             {fmtMoney(r.totalPnl)}
           </Text>
         </View>
@@ -300,7 +473,7 @@ function DayOfWeekBucketTable({ rows }: { rows: BucketRow[] }) {
           </Text>
           <Text style={styles.td}>{r.count}</Text>
           <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
-          <Text style={[styles.td, r.totalPnl < 0 && styles.negative]}>
+          <Text style={[styles.td, pnlColorStyle(r.totalPnl)]}>
             {fmtMoney(r.totalPnl)}
           </Text>
         </View>
@@ -313,9 +486,19 @@ type AssetPrefixWindow = "allTime" | "last14";
 
 function AssetPrefixSection({ model }: { model: CliPrintModel }) {
   const [window, setWindow] = useState<AssetPrefixWindow>("allTime");
-  const rows =
+  const [sort, setSort] = useState<EntryDateSort>("pnl");
+  const raw =
     window === "allTime" ? model.byAssetPrefix : model.byAssetPrefixLast14Days;
   const meta = model.assetPrefixLast14DaysMeta;
+
+  const bucketRows = useMemo(
+    () => assetPrefixStatsToBucketRows(raw),
+    [raw],
+  );
+  const sorted = useMemo(
+    () => sortedEntryDateRows(bucketRows, sort),
+    [bucketRows, sort],
+  );
 
   return (
     <View style={styles.card}>
@@ -363,14 +546,53 @@ function AssetPrefixSection({ model }: { model: CliPrintModel }) {
           {meta.settledTradesInWindow} settled in window
         </Text>
       ) : null}
-      {rows.length === 0 ? (
+      {!raw.length ? (
         <Text style={styles.muted}>No settled trades in this window.</Text>
       ) : (
-        rows.map((a) => (
-          <Text key={a.prefix} style={styles.assetLine}>
-            {a.prefix}: {a.count} · {fmtPct(a.winRate)} · {fmtMoney(a.totalPnl)}
-          </Text>
-        ))
+        <>
+          <View style={styles.rankByRow}>
+            <Text style={styles.rankByLabel}>Rank by</Text>
+            <View style={styles.rankChips}>
+              {ASSET_PREFIX_SORT_OPTIONS.map(({ key, label }) => (
+                <HapticPressable
+                  key={key}
+                  onPress={() => setSort(key)}
+                  style={[
+                    styles.rankChip,
+                    sort === key && styles.rankChipActive,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.rankChipText,
+                      sort === key && styles.rankChipTextActive,
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </HapticPressable>
+              ))}
+            </View>
+          </View>
+          <View style={styles.tableHeader}>
+            <Text style={[styles.th, styles.thBucket]}>Bucket</Text>
+            <Text style={styles.th}>N</Text>
+            <Text style={styles.th}>Win%</Text>
+            <Text style={styles.th}>P&amp;L</Text>
+          </View>
+          {sorted.map((r) => (
+            <View key={r.bucket} style={styles.tableRow}>
+              <Text style={[styles.td, styles.tdBucket]} numberOfLines={1}>
+                {r.bucket}
+              </Text>
+              <Text style={styles.td}>{r.count}</Text>
+              <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
+              <Text style={[styles.td, pnlColorStyle(r.totalPnl)]}>
+                {fmtMoney(r.totalPnl)}
+              </Text>
+            </View>
+          ))}
+        </>
       )}
     </View>
   );
@@ -425,24 +647,28 @@ function BestWorstHighlightsSection({
       {items.length === 0 ? (
         <Text style={styles.muted}>No trades in this list.</Text>
       ) : (
-        items.map((h) => (
-          <View key={h.id} style={styles.highlightRow}>
-            <Text style={styles.highlightTicker} numberOfLines={1}>
-              {h.ticker}
-            </Text>
-            <Text
-              style={[
-                styles.highlightPnl,
-                h.pnl >= 0 ? styles.positive : styles.negative,
-              ]}
-            >
-              {fmtMoney(h.pnl)}
-            </Text>
-            <Text style={styles.highlightMeta}>
-              edge {h.edgePct.toFixed(1)}%
-            </Text>
+        <>
+          <View style={styles.tableHeader}>
+            <Text style={[styles.th, styles.thBucket]}>Bucket</Text>
+            <Text style={styles.th}>N</Text>
+            <Text style={styles.th}>Win%</Text>
+            <Text style={styles.th}>P&amp;L</Text>
+            <Text style={styles.th}>Avg edge</Text>
           </View>
-        ))
+          {items.map((h) => (
+            <View key={h.id} style={styles.tableRow}>
+              <Text style={[styles.td, styles.tdBucket]} numberOfLines={1}>
+                {h.ticker}
+              </Text>
+              <Text style={styles.td}>1</Text>
+              <Text style={styles.td}>—</Text>
+              <Text style={[styles.td, pnlColorStyle(h.pnl)]}>
+                {fmtMoney(h.pnl)}
+              </Text>
+              <Text style={styles.td}>{h.edgePct.toFixed(1)}%</Text>
+            </View>
+          ))}
+        </>
       )}
     </View>
   );
@@ -457,47 +683,8 @@ export default function AnalyticsModelView({
 
   return (
     <View>
-      <View style={styles.card}>
-        <SectionTitle>SUMMARY</SectionTitle>
-        <Text style={styles.meta}>
-          Generated {model.generatedAt} · {model.projectId} · {model.outputPath}
-        </Text>
-        <MetricRow label="Documents" value={model.summary.totalDocuments} />
-        {Object.entries(model.summary.byStatus).map(([k, v]) => (
-          <MetricRow key={k} label={`Status: ${k}`} value={v} />
-        ))}
-      </View>
-
       {s ? (
-        <View style={styles.card}>
-          <SectionTitle>SETTLED</SectionTitle>
-          <MetricRow label="Count" value={s.count} />
-          <MetricRow
-            label="W / L / flat"
-            value={`${s.wins} / ${s.losses} / ${s.flat}`}
-          />
-          <MetricRow label="Win rate" value={fmtPct(s.winRate)} />
-          <MetricRow label="Total P&amp;L" value={fmtMoney(s.totalPnl)} />
-          <MetricRow label="Avg P&amp;L" value={fmtMoney(s.avgPnl)} />
-          <MetricRow label="Total fees" value={`$${s.totalFees.toFixed(2)}`} />
-          <MetricRow label="Total cost" value={`$${s.totalCost.toFixed(2)}`} />
-          <MetricRow label="Fee / cost" value={fmtPct(s.feeToCostRatio)} />
-          <MetricRow label="Avg edge %" value={`${s.avgEdgePct.toFixed(1)}%`} />
-          <MetricRow label="Avg win" value={fmtMoney(s.avgWin)} />
-          <MetricRow label="Avg loss" value={fmtMoney(s.avgLoss)} />
-          {s.avgEdgeWinners != null ? (
-            <MetricRow
-              label="Avg edge (winners)"
-              value={`${s.avgEdgeWinners.toFixed(1)}%`}
-            />
-          ) : null}
-          {s.avgEdgeLosers != null ? (
-            <MetricRow
-              label="Avg edge (losers)"
-              value={`${s.avgEdgeLosers.toFixed(1)}%`}
-            />
-          ) : null}
-        </View>
+        <SettledSection s={s} />
       ) : (
         <View style={styles.card}>
           <Text style={styles.muted}>No settled trades in dataset.</Text>
@@ -568,6 +755,9 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 4,
   },
+  metricRowCompact: {
+    marginBottom: 2,
+  },
   metricLabel: {
     color: "#9ca3af",
     fontSize: 11,
@@ -591,8 +781,10 @@ const styles = StyleSheet.create({
   tableRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 3,
+    paddingVertical: 4,
     gap: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#374151",
   },
   th: {
     color: "#6b7280",
@@ -623,36 +815,6 @@ const styles = StyleSheet.create({
   },
   positive: {
     color: "#34d399",
-  },
-  highlightRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 6,
-    flexWrap: "wrap",
-  },
-  highlightTicker: {
-    color: "#e5e7eb",
-    fontSize: 11,
-    fontFamily: "monospace",
-    flex: 1,
-    minWidth: 120,
-  },
-  highlightPnl: {
-    fontSize: 11,
-    fontFamily: "monospace",
-    fontWeight: "700",
-  },
-  highlightMeta: {
-    color: "#6b7280",
-    fontSize: 10,
-    fontFamily: "monospace",
-  },
-  assetLine: {
-    color: "#d1d5db",
-    fontSize: 10,
-    fontFamily: "monospace",
-    marginBottom: 4,
   },
   rankByRow: {
     flexDirection: "row",
@@ -692,5 +854,64 @@ const styles = StyleSheet.create({
   },
   rankChipTextActive: {
     color: "#c7d2fe",
+  },
+  settledHero: {
+    marginBottom: 6,
+  },
+  settledHeroLabel: {
+    color: "#9ca3af",
+    fontSize: 10,
+    fontFamily: "monospace",
+    fontWeight: "600",
+    marginBottom: 2,
+    letterSpacing: 0.6,
+  },
+  settledHeroAmount: {
+    fontSize: 18,
+    fontWeight: "700",
+    fontFamily: "monospace",
+    letterSpacing: -0.3,
+  },
+  settledKpiRow: {
+    flexDirection: "row",
+    gap: 6,
+    marginBottom: 0,
+  },
+  settledKpi: {
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: "#1f2937",
+    paddingVertical: 6,
+    paddingHorizontal: 6,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#374151",
+  },
+  settledKpiLabel: {
+    color: "#6b7280",
+    fontSize: 8,
+    fontFamily: "monospace",
+    marginBottom: 2,
+    fontWeight: "600",
+  },
+  settledKpiValue: {
+    color: "#e5e7eb",
+    fontSize: 11,
+    fontFamily: "monospace",
+    fontWeight: "700",
+  },
+  settledDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "#374151",
+    marginVertical: 8,
+  },
+  settledGroupLabel: {
+    color: "#6b7280",
+    fontSize: 9,
+    fontFamily: "monospace",
+    fontWeight: "700",
+    letterSpacing: 0.8,
+    marginBottom: 4,
+    marginTop: 0,
   },
 });

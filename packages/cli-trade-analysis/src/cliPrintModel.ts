@@ -81,7 +81,6 @@ const HOUR_OF_DAY_ORDER = [
   "ET 9 PM",
   "ET 10 PM",
   "ET 11 PM",
-  "unknown",
 ];
 const DAY_OF_WEEK_ORDER_ET = [
   "Monday",
