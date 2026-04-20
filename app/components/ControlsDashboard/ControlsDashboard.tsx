@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   TextInput,
   PanResponder,
   LayoutChangeEvent,
@@ -11,6 +10,7 @@ import {
   Platform,
   useWindowDimensions,
 } from "react-native";
+import HapticPressable from "../HapticPressable";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSelector } from "react-redux";
 import type { RootState } from "../../store/store";
@@ -722,7 +722,7 @@ function ControlRow({
               autoFocus
             />
           ) : (
-            <Pressable
+            <HapticPressable
               onPress={() => !disabled && setEditing(true)}
               disabled={disabled}
             >
@@ -736,7 +736,7 @@ function ControlRow({
                 {def.decimals != null ? value.toFixed(def.decimals) : value}
                 {def.suffix ?? ""}
               </Text>
-            </Pressable>
+            </HapticPressable>
           )}
         </View>
       </View>
@@ -780,7 +780,7 @@ function SectionFoldHeader({
   nested?: boolean;
 }) {
   return (
-    <Pressable
+    <HapticPressable
       style={[
         styles.sectionFoldHeader,
         expanded && styles.sectionFoldHeaderExpanded,
@@ -798,7 +798,7 @@ function SectionFoldHeader({
       >
         {title}
       </Text>
-    </Pressable>
+    </HapticPressable>
   );
 }
 
@@ -843,7 +843,7 @@ export default function ControlsDashboard() {
   const scopeChips = DASHBOARD_SCOPE_OPTIONS.map((opt) => {
     const selected = editingScope === opt.scope;
     return (
-      <Pressable
+      <HapticPressable
         key={opt.scope}
         style={[styles.scopeChip, selected && styles.scopeChipSelected]}
         onPress={() => selectMarketScope(opt.scope)}
@@ -856,7 +856,7 @@ export default function ControlsDashboard() {
         >
           {opt.label}
         </Text>
-      </Pressable>
+      </HapticPressable>
     );
   });
 
@@ -868,7 +868,7 @@ export default function ControlsDashboard() {
           useMobileHeaderLayout && styles.titleRowMobile,
         ]}
       >
-        <Pressable
+        <HapticPressable
           style={[
             styles.sectionFoldHeader,
             styles.dashboardTitleFold,
@@ -882,9 +882,9 @@ export default function ControlsDashboard() {
             color="#9ca3af"
           />
           <Text style={styles.sectionFoldTitle}>CONTROLS</Text>
-        </Pressable>
+        </HapticPressable>
         {useMobileHeaderLayout ? (
-          <Pressable
+          <HapticPressable
             style={[
               styles.lockBtn,
               !locked && styles.lockBtnUnlocked,
@@ -902,11 +902,11 @@ export default function ControlsDashboard() {
             >
               {locked ? "Locked" : "Unlocked"}
             </Text>
-          </Pressable>
+          </HapticPressable>
         ) : (
           <View style={styles.titleActions}>
             {!locked && <View style={styles.scopeRow}>{scopeChips}</View>}
-            <Pressable
+            <HapticPressable
               style={[styles.lockBtn, !locked && styles.lockBtnUnlocked]}
               onPress={handleLockPress}
             >
@@ -920,7 +920,7 @@ export default function ControlsDashboard() {
               >
                 {locked ? "Locked" : "Unlocked"}
               </Text>
-            </Pressable>
+            </HapticPressable>
           </View>
         )}
       </View>
@@ -1041,7 +1041,7 @@ export default function ControlsDashboard() {
                         savedValues.entryHoursStrictModeEnabled && (
                         <View style={styles.dirtyDot} />
                       )}
-                      <Pressable
+                      <HapticPressable
                         style={[
                           styles.toggleTrack,
                           styles.toggleTrackSmall,
@@ -1068,7 +1068,7 @@ export default function ControlsDashboard() {
                               styles.toggleThumbSmallOn,
                           ]}
                         />
-                      </Pressable>
+                      </HapticPressable>
                     </View>
                   </View>
                   {(() => {
@@ -1094,7 +1094,7 @@ export default function ControlsDashboard() {
                       const saved =
                         savedValues.disabledEntryHoursEt.includes(h);
                       return (
-                        <Pressable
+                        <HapticPressable
                           key={`et-hour-${h}`}
                           style={[
                             styles.scopeChip,
@@ -1131,7 +1131,7 @@ export default function ControlsDashboard() {
                           {selected !== saved ? (
                             <View style={styles.dirtyDot} />
                           ) : null}
-                        </Pressable>
+                        </HapticPressable>
                       );
                     })}
                   </View>
@@ -1178,7 +1178,7 @@ export default function ControlsDashboard() {
                         savedValues.autoStrikeDistance && (
                         <View style={styles.dirtyDot} />
                       )}
-                      <Pressable
+                      <HapticPressable
                         style={[
                           styles.toggleTrack,
                           styles.toggleTrackSmall,
@@ -1202,7 +1202,7 @@ export default function ControlsDashboard() {
                             local.autoStrikeDistance && styles.toggleThumbSmallOn,
                           ]}
                         />
-                      </Pressable>
+                      </HapticPressable>
                     </View>
                   </View>
                   {ENTRY_GUARD_KEYS.map((key) => {
@@ -1298,7 +1298,7 @@ export default function ControlsDashboard() {
                   ).map(({ mode, label }) => {
                     const selected = local.positionSizingMode === mode;
                     return (
-                      <Pressable
+                      <HapticPressable
                         key={mode}
                         style={[
                           styles.scopeChip,
@@ -1323,7 +1323,7 @@ export default function ControlsDashboard() {
                         >
                           {label}
                         </Text>
-                      </Pressable>
+                      </HapticPressable>
                     );
                   })}
                 </View>
@@ -1384,7 +1384,7 @@ export default function ControlsDashboard() {
                         savedValues.highEdgeDeferEnabled && (
                         <View style={styles.dirtyDot} />
                       )}
-                      <Pressable
+                      <HapticPressable
                         style={[
                           styles.toggleTrack,
                           styles.toggleTrackSmall,
@@ -1409,7 +1409,7 @@ export default function ControlsDashboard() {
                               styles.toggleThumbSmallOn,
                           ]}
                         />
-                      </Pressable>
+                      </HapticPressable>
                     </View>
                   </View>
                   {HIGH_EDGE_DEFER_CONTROLS.map((def) => (
@@ -1468,7 +1468,7 @@ export default function ControlsDashboard() {
                       </View>
                       <View style={styles.sectionToggleRight}>
                         {on !== savedOn && <View style={styles.dirtyDot} />}
-                        <Pressable
+                        <HapticPressable
                           style={[
                             styles.toggleTrack,
                             styles.toggleTrackSmall,
@@ -1498,7 +1498,7 @@ export default function ControlsDashboard() {
                               on && styles.toggleThumbSmallOn,
                             ]}
                           />
-                        </Pressable>
+                        </HapticPressable>
                       </View>
                     </View>
                   );
@@ -1586,7 +1586,7 @@ export default function ControlsDashboard() {
                               savedValues.lossStreakPauseEnabled && (
                               <View style={styles.dirtyDot} />
                             )}
-                            <Pressable
+                            <HapticPressable
                               style={[
                                 styles.toggleTrack,
                                 styles.toggleTrackSmall,
@@ -1613,7 +1613,7 @@ export default function ControlsDashboard() {
                                     styles.toggleThumbSmallOn,
                                 ]}
                               />
-                            </Pressable>
+                            </HapticPressable>
                           </View>
                         </View>
                         {(
@@ -1677,7 +1677,7 @@ export default function ControlsDashboard() {
                         </View>
                         <View style={styles.sectionToggleRight}>
                           {topUpSectionDirty && <View style={styles.dirtyDot} />}
-                          <Pressable
+                          <HapticPressable
                             style={[
                               styles.toggleTrack,
                               styles.toggleTrackSmall,
@@ -1701,7 +1701,7 @@ export default function ControlsDashboard() {
                                 local.topUpEnabled && styles.toggleThumbSmallOn,
                               ]}
                             />
-                          </Pressable>
+                          </HapticPressable>
                         </View>
                       </View>
                       {TOP_UP_CONTROLS.map((def) => (
@@ -1754,7 +1754,7 @@ export default function ControlsDashboard() {
                             {stopLossSectionDirty && (
                               <View style={styles.dirtyDot} />
                             )}
-                            <Pressable
+                            <HapticPressable
                               style={[
                                 styles.toggleTrack,
                                 styles.toggleTrackSmall,
@@ -1780,7 +1780,7 @@ export default function ControlsDashboard() {
                                     styles.toggleThumbSmallOn,
                                 ]}
                               />
-                            </Pressable>
+                            </HapticPressable>
                           </View>
                         </View>
                         {STOP_LOSS_CONTROLS.map((def) => (
@@ -1837,7 +1837,7 @@ export default function ControlsDashboard() {
                               savedValues.earlyTakeProfitEnabled && (
                               <View style={styles.dirtyDot} />
                             )}
-                            <Pressable
+                            <HapticPressable
                               style={[
                                 styles.toggleTrack,
                                 styles.toggleTrackSmall,
@@ -1864,7 +1864,7 @@ export default function ControlsDashboard() {
                                     styles.toggleThumbSmallOn,
                                 ]}
                               />
-                            </Pressable>
+                            </HapticPressable>
                           </View>
                         </View>
                         {EARLY_TP_CONTROLS.map((def) => (
@@ -1923,7 +1923,7 @@ export default function ControlsDashboard() {
                               savedValues.earlyCutLossEnabled && (
                               <View style={styles.dirtyDot} />
                             )}
-                            <Pressable
+                            <HapticPressable
                               style={[
                                 styles.toggleTrack,
                                 styles.toggleTrackSmall,
@@ -1950,7 +1950,7 @@ export default function ControlsDashboard() {
                                     styles.toggleThumbSmallOn,
                                 ]}
                               />
-                            </Pressable>
+                            </HapticPressable>
                           </View>
                         </View>
                         {EARLY_CL_CONTROLS.map((def) => (
@@ -1973,7 +1973,7 @@ export default function ControlsDashboard() {
 
           {!locked && (
             <View style={styles.buttonRow}>
-              <Pressable
+              <HapticPressable
                 style={[
                   styles.button,
                   styles.revertButton,
@@ -1990,8 +1990,8 @@ export default function ControlsDashboard() {
                 >
                   Revert
                 </Text>
-              </Pressable>
-              <Pressable
+              </HapticPressable>
+              <HapticPressable
                 style={[
                   styles.button,
                   styles.saveButton,
@@ -2013,7 +2013,7 @@ export default function ControlsDashboard() {
                     Save
                   </Text>
                 )}
-              </Pressable>
+              </HapticPressable>
             </View>
           )}
         </>

@@ -7,6 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { hapticLight } from "../lib/haptics";
 
 export default function ActionButton({
   label,
@@ -25,7 +26,10 @@ export default function ActionButton({
   return (
     <Pressable
       style={[styles.btn, inactive && styles.btnInactive, style]}
-      onPress={onPress}
+      onPress={() => {
+        hapticLight();
+        onPress();
+      }}
       disabled={inactive}
     >
       {loading ? (

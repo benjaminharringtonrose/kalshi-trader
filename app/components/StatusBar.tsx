@@ -2,11 +2,11 @@ import React from "react";
 import {
   View,
   Text,
-  Pressable,
   StyleSheet,
   Alert as RNAlert,
   Platform,
 } from "react-native";
+import HapticPressable from "./HapticPressable";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import { useSendCommandMutation } from "../store/commandsApi";
@@ -101,7 +101,7 @@ export default function StatusBar() {
           <Text style={[styles.stateText, { color: stateColor }]}>
             {botState}
           </Text>
-          <Pressable onPress={handleTogglePaper} disabled={toggling}>
+          <HapticPressable onPress={handleTogglePaper} disabled={toggling}>
             {isPaper ? (
               <View style={styles.paperBadge}>
                 <Text style={styles.paperText}>
@@ -116,10 +116,10 @@ export default function StatusBar() {
                 <Text style={styles.liveText}>LIVE</Text>
               </View>
             )}
-          </Pressable>
+          </HapticPressable>
         </View>
         <View style={styles.actions}>
-          <Pressable
+          <HapticPressable
             style={styles.btn}
             onPress={handlePauseResume}
             disabled={toggling}
@@ -131,22 +131,22 @@ export default function StatusBar() {
                   : "RESUME"
                 : "PAUSE"}
             </Text>
-          </Pressable>
-          <Pressable
+          </HapticPressable>
+          <HapticPressable
             style={[styles.btn, styles.dryRunBtn]}
             onPress={handleDryRun}
             disabled={toggling}
           >
             <Text style={styles.btnText}>DRY RUN</Text>
-          </Pressable>
+          </HapticPressable>
           {isPaper && (
-            <Pressable
+            <HapticPressable
               style={[styles.btn, styles.resetBtn]}
               onPress={handleReset}
               disabled={toggling}
             >
               <Text style={styles.btnText}>RESET</Text>
-            </Pressable>
+            </HapticPressable>
           )}
         </View>
       </View>

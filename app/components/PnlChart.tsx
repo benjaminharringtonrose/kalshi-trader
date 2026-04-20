@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Pressable,
   type LayoutChangeEvent,
 } from "react-native";
 import { useSelector } from "react-redux";
@@ -20,6 +19,7 @@ import {
   formatEpochPointerLabel,
 } from "./utils/pnlChart";
 import ActionButton from "./ActionButton";
+import HapticPressable from "./HapticPressable";
 
 type TimeRange = "1h" | "3h" | "6h" | "12h" | "all";
 
@@ -244,7 +244,7 @@ export default function PnlChart() {
 
       <View style={styles.rangeRow}>
         {TIME_RANGES.map((r) => (
-          <Pressable
+          <HapticPressable
             key={r.key}
             onPress={() => setSelectedRange(r.key)}
             style={[
@@ -260,7 +260,7 @@ export default function PnlChart() {
             >
               {r.label}
             </Text>
-          </Pressable>
+          </HapticPressable>
         ))}
       </View>
 
