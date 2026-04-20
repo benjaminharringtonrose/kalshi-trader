@@ -304,6 +304,19 @@ async function fetchMarketCandidatesForTickers(
   return rows.filter((c): c is MarketCandidate => c !== null);
 }
 
+/** Live mode: Kalshi cash balance for `riskManager.getStatus()`. Does not throw. */
+async function refreshKalshiBalanceIfLive(riskManager: RiskManager): Promise<void> {
+  if (config.paperTrade) return;
+  try {
+    const bal = await getPortfolioApi().getBalance();
+    riskManager.setKalshiBalance(bal.data.balance);
+  } catch (err) {
+    log.warn("Failed to fetch Kalshi balance", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
 /**
  * Query Kalshi's settlements API for the real revenue/cost on a settled position.
  * Returns { pnl, revenue, cost } or null if the data isn't available yet.
@@ -944,18 +957,10 @@ export async function runTradingCycle(
 
     syncDailyNetRealizedPnlFromTrades(state, trades);
     state.entryHoursHeavyIdleLastEtHour = entryBlock.hourEt;
-    await saveState(state);
-
-    if (!config.paperTrade) {
-      try {
-        const bal = await getPortfolioApi().getBalance();
-        riskManager.setKalshiBalance(bal.data.balance);
-      } catch (err) {
-        log.warn("Failed to fetch Kalshi balance", {
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
+    await Promise.all([
+      saveState(state),
+      refreshKalshiBalanceIfLive(riskManager),
+    ]);
 
     await writeStatusDocs(state, riskManager, [], [], riskOverridesByMarket);
 
@@ -1102,18 +1107,10 @@ export async function runTradingCycle(
   state.enabledStrategies = strategyRegistry.getEnabledIds();
 
   syncDailyNetRealizedPnlFromTrades(state, trades);
-  await saveState(state);
-
-  if (!config.paperTrade) {
-    try {
-      const bal = await getPortfolioApi().getBalance();
-      riskManager.setKalshiBalance(bal.data.balance);
-    } catch (err) {
-      log.warn("Failed to fetch Kalshi balance", {
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
+  await Promise.all([
+    saveState(state),
+    refreshKalshiBalanceIfLive(riskManager),
+  ]);
 
   await writeStatusDocs(
     state,
