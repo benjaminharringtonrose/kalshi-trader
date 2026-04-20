@@ -458,12 +458,12 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
 export function buildAiModelConfigFromEnv(): AiModelConfig {
   return {
     enabled: optionalBool("AI_MODEL_ENABLED", true),
-    sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 12)),
+    sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 16)),
     validationSplit: Math.min(
       0.5,
-      Math.max(0.1, optionalNum("AI_MODEL_VALIDATION_SPLIT", 0.2)),
+      Math.max(0.1, optionalNum("AI_MODEL_VALIDATION_SPLIT", 0.25)),
     ),
-    epochs: Math.max(1, optionalNum("AI_MODEL_EPOCHS", 25)),
+    epochs: Math.max(1, optionalNum("AI_MODEL_EPOCHS", 12)),
     batchSize: Math.max(4, optionalNum("AI_MODEL_BATCH_SIZE", 32)),
     learningRate: Math.max(1e-5, optionalNum("AI_MODEL_LEARNING_RATE", 0.001)),
     minSettledTrades: Math.max(
