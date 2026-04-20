@@ -19,6 +19,9 @@ const log = createLogger("executor");
 /** IOC directional buys: accept only if at least this many contracts fill (else retry). Capped by requested size. */
 const IOC_MIN_FILLED_CONTRACTS = 5;
 
+/** IOC `createOrder` retries (throws or low fill). 2 attempts ⇒ one backoff (500ms) vs 3 ⇒ 500+1000ms. */
+const IOC_ORDER_MAX_ATTEMPTS = 2;
+
 function iocMinFilledRequired(requestedContracts: number): number {
   return Math.max(1, Math.min(IOC_MIN_FILLED_CONTRACTS, Math.floor(requestedContracts)));
 }
@@ -337,7 +340,7 @@ async function executeDirectionalLive(
     let order: Awaited<ReturnType<typeof placeOrder>>;
     try {
       order = await retry(placeOrder, {
-        maxAttempts: 3,
+        maxAttempts: IOC_ORDER_MAX_ATTEMPTS,
         baseDelayMs: 500,
         label: `IOC ${signal.ticker}`,
         shouldAccept: (result) => {
@@ -381,7 +384,7 @@ async function executeDirectionalLive(
       alerts.push({
         id: uuidv4(),
         severity: "warning",
-        message: `Order failed for ${formatTickerShortPadded(signal.ticker)} after 3 attempts (${side} ${contracts}x @ ${priceCents}¢): ${detail}`,
+        message: `Order failed for ${formatTickerShortPadded(signal.ticker)} after ${IOC_ORDER_MAX_ATTEMPTS} attempts (${side} ${contracts}x @ ${priceCents}¢): ${detail}`,
         timestamp: new Date().toISOString(),
       });
       return { trade: null, position: null, alerts, shouldPause: false };
