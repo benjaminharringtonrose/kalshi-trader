@@ -474,7 +474,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
       "AI_MODEL_SCHEDULED_TRAINING_ENABLED",
       true,
     ),
-    scheduleCron: optionalEnv("AI_MODEL_SCHEDULE_CRON", "0 10,22 * * *"),
+    scheduleCron: optionalEnv("AI_MODEL_SCHEDULE_CRON", "0 */6 * * *"),
     confidenceThreshold: Math.min(
       0.99,
       Math.max(0.5, optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.6)),
