@@ -85,7 +85,8 @@ interface ControlDef {
     | "lossStreakMinLosses"
     | "lossStreakWindowMinutes"
     | "lossStreakMaxLossAmount"
-    | "lossStreakAutoResumeAfterHours";
+    | "lossStreakAutoResumeAfterHours"
+    | "aiModelConfidenceThreshold";
   label: string;
   sublabel?: string;
   min: number;
@@ -166,6 +167,17 @@ const RISK_CONTROLS: ControlDef[] = [
     step: 1,
     prefix: "",
     suffix: " h",
+  },
+  {
+    key: "aiModelConfidenceThreshold",
+    label: "Decision confidence threshold",
+    sublabel:
+      "Minimum model win probability to label as win and allow AI-gated entries.",
+    min: 0.5,
+    max: 0.99,
+    step: 0.01,
+    prefix: "",
+    decimals: 2,
   },
   {
     key: "minMinutesAfterOpen",
@@ -1577,6 +1589,23 @@ export default function ControlsDashboard() {
                             </HapticPressable>
                           </View>
                         </View>
+                        {(() => {
+                          const def = RISK_CONTROL_MAP.get(
+                            "aiModelConfidenceThreshold",
+                          );
+                          if (!def) return null;
+                          return (
+                            <ControlRow
+                              def={def}
+                              value={local.aiModelConfidenceThreshold}
+                              savedValue={
+                                savedValues.aiModelConfidenceThreshold
+                              }
+                              onChange={update(def.key)}
+                              disabled={locked}
+                            />
+                          );
+                        })()}
                       </>
                     )}
                   </View>

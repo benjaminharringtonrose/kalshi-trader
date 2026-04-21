@@ -778,6 +778,7 @@ export function applyRiskOverrides(overrides: {
   cheapEntryMinEdgeMultiplier?: number;
   cheapEntryMinTrendStrengthMultiplier?: number;
   aiModelEnabled?: boolean;
+  aiModelConfidenceThreshold?: number;
 }): void {
   if (!_config) _config = buildConfig();
   if (overrides.maxPositionSize !== undefined)
@@ -952,6 +953,12 @@ export function applyRiskOverrides(overrides: {
   }
   if (overrides.aiModelEnabled !== undefined) {
     _config.aiModel.enabled = overrides.aiModelEnabled;
+  }
+  if (overrides.aiModelConfidenceThreshold !== undefined) {
+    _config.aiModel.confidenceThreshold = Math.min(
+      0.99,
+      Math.max(0.5, overrides.aiModelConfidenceThreshold),
+    );
   }
 }
 

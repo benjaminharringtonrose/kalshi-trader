@@ -1383,6 +1383,7 @@ async function writeStatusDocs(
     highEdgeDeferThinHistoryExtraSnapshots:
       config.momentum.highEdgeDeferThinHistoryExtraSnapshots,
     aiModelEnabled: config.aiModel.enabled,
+    aiModelConfidenceThreshold: config.aiModel.confidenceThreshold,
     perMarketOverrides: riskOverridesByMarket,
   };
   const configJson = stableJson(runtimeConfig);

@@ -48,6 +48,8 @@ export interface GlobalRiskOverrides {
   earlyCutLossMinMinutesLeft?: number;
   /** Global-only master switch for AI prediction capture. */
   aiModelEnabled?: boolean;
+  /** Global-only confidence threshold for AI trade decision gate. */
+  aiModelConfidenceThreshold?: number;
 }
 
 /**

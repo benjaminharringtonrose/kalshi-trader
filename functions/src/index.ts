@@ -296,6 +296,7 @@ export const commandHandler = onCall(
             earlyCutLossPrice: _ignoredEarlyCutLossPrice,
             earlyCutLossMinMinutesLeft: _ignoredEarlyCutLossMinMinutesLeft,
             aiModelEnabled: _ignoredAiModelEnabled,
+            aiModelConfidenceThreshold: _ignoredAiModelConfidenceThreshold,
             ...marketOverrides
           } = overrides;
           await saveConfigOverridesForMarket(scope, marketOverrides);

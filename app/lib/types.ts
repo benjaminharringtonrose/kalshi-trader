@@ -78,6 +78,7 @@ export interface RuntimeConfig {
   highEdgeDeferMinSpread?: number;
   highEdgeDeferThinHistoryExtraSnapshots?: number;
   aiModelEnabled?: boolean;
+  aiModelConfidenceThreshold?: number;
   perMarketOverrides?: Record<string, Partial<RuntimeConfig>>;
 }
 

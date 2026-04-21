@@ -93,7 +93,10 @@ function computeDirtyAndHasChanges(
       local.lossStreakAutoResumeAfterHours !==
         savedValues.lossStreakAutoResumeAfterHours);
   const aiModelDirty =
-    isGlobalScope && local.aiModelEnabled !== savedValues.aiModelEnabled;
+    isGlobalScope &&
+    (local.aiModelEnabled !== savedValues.aiModelEnabled ||
+      local.aiModelConfidenceThreshold !==
+        savedValues.aiModelConfidenceThreshold);
 
   const stopLossSectionDirty =
     isGlobalScope &&
@@ -312,6 +315,8 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
               lossStreakAutoResumeAfterHours:
                 _globalOnlyLossStreakAutoResumeAfterHours,
               aiModelEnabled: _globalOnlyAiModelEnabled,
+              aiModelConfidenceThreshold:
+                _globalOnlyAiModelConfidenceThreshold,
               cryptoEventPrefixes: _globalOnlyScanMarkets,
               highEdgeDeferEnabled: _globalOnlyHighEdgeDeferEnabled,
               highEdgeDeferMinEdgePct: _globalOnlyHighEdgeDeferMinEdgePct,
