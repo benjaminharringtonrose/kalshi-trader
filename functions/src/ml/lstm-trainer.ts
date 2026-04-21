@@ -27,6 +27,7 @@ const MODEL_ROOT_PREFIX = "ai-models/lstm";
 
 export interface TrainLstmOptions {
   source: "manual" | "scheduled";
+  persistModelToStorage?: boolean;
 }
 
 export interface TrainLstmResult {
@@ -177,6 +178,7 @@ export async function trainAndPersistLstmModel(
   options: TrainLstmOptions,
 ): Promise<TrainLstmResult> {
   const aiCfg = buildAiModelConfigFromEnv();
+  const persistModelToStorage = options.persistModelToStorage ?? true;
   if (!aiCfg.enabled) {
     return { status: "skipped", reason: "AI model disabled by config" };
   }
@@ -280,30 +282,33 @@ export async function trainAndPersistLstmModel(
     const runId = uuidv4();
     const modelVersion = `${new Date().toISOString().slice(0, 10)}-${runId.slice(0, 8)}`;
     const trainedAt = new Date().toISOString();
-
-    const tmpDir = path.join(os.tmpdir(), `lstm-model-${runId}`);
-    await ensureTmpDir(tmpDir);
-    await saveModelArtifactsPortable({
-      tf,
-      model,
-      localDir: tmpDir,
-      backend,
-    });
-    const metadata: PersistedModelMetadata = {
-      modelVersion,
-      sequenceLength: dataset.sequenceLength,
-      features: [...dataset.featureNames],
-      normalization: dataset.normalization,
-    };
-    await fs.writeFile(
-      path.join(tmpDir, "metadata.json"),
-      JSON.stringify(metadata, null, 2),
-      "utf8",
-    );
-    const modelStoragePrefix = await uploadModelDirectory({
-      localDir: tmpDir,
-      modelVersion,
-    });
+    let modelStoragePrefix = "not-persisted";
+    let tmpDir: string | null = null;
+    if (persistModelToStorage) {
+      tmpDir = path.join(os.tmpdir(), `lstm-model-${runId}`);
+      await ensureTmpDir(tmpDir);
+      await saveModelArtifactsPortable({
+        tf,
+        model,
+        localDir: tmpDir,
+        backend,
+      });
+      const metadata: PersistedModelMetadata = {
+        modelVersion,
+        sequenceLength: dataset.sequenceLength,
+        features: [...dataset.featureNames],
+        normalization: dataset.normalization,
+      };
+      await fs.writeFile(
+        path.join(tmpDir, "metadata.json"),
+        JSON.stringify(metadata, null, 2),
+        "utf8",
+      );
+      modelStoragePrefix = await uploadModelDirectory({
+        localDir: tmpDir,
+        modelVersion,
+      });
+    }
 
     const run: AiModelRunSummary = {
       runId,
@@ -324,16 +329,20 @@ export async function trainAndPersistLstmModel(
       valRecall: metrics.recall,
     };
 
-    await addAiModelRun(run);
-    await saveAiModelStatus({
-      enabled: true,
-      latest: run,
-      lastError: null,
-    });
+    if (persistModelToStorage) {
+      await addAiModelRun(run);
+      await saveAiModelStatus({
+        enabled: true,
+        latest: run,
+        lastError: null,
+      });
+    }
 
     tf.dispose([trainXs, trainYs, valXs, valYs, valPred]);
     model.dispose();
-    await fs.rm(tmpDir, { recursive: true, force: true });
+    if (tmpDir) {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
     return { status: "trained", run };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);

@@ -1,6 +1,7 @@
 import { trainAndPersistLstmModel } from "../ml/lstm-trainer";
 
 const RUN_COUNT = 5;
+const SAVE_MODEL_FLAG = "--save";
 
 function avg(values: number[]): number {
   if (values.length === 0) return 0;
@@ -8,13 +9,24 @@ function avg(values: number[]): number {
 }
 
 async function main(): Promise<void> {
+  const args = new Set(process.argv.slice(2));
+  const saveFromNpmConfig =
+    process.env["npm_config_save"] === "true" || process.env["npm_config_save"] === "1";
+  const persistModelToStorage = args.has(SAVE_MODEL_FLAG) || saveFromNpmConfig;
   const trainedRuns: NonNullable<
     Awaited<ReturnType<typeof trainAndPersistLstmModel>>["run"]
   >[] = [];
 
+  console.log(
+    `LSTM training mode: ${persistModelToStorage ? "persisting model artifacts to storage (--save)" : "no model persistence (metrics-only default)"}`,
+  );
+
   for (let i = 0; i < RUN_COUNT; i++) {
     console.log(`Starting LSTM run ${i + 1}/${RUN_COUNT}...`);
-    const result = await trainAndPersistLstmModel({ source: "manual" });
+    const result = await trainAndPersistLstmModel({
+      source: "manual",
+      persistModelToStorage,
+    });
 
     if (result.status === "trained" && result.run) {
       trainedRuns.push(result.run);

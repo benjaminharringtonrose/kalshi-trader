@@ -1,6 +1,6 @@
 ---
 name: train
-description: Run iterative LSTM tuning for this repo by executing npm run train:lstm across 10 tuning iterations, then revert/apply to the single best-performing configuration. This skill can tune multiple config knobs at once when it improves search efficiency, and it should proactively suggest new training logic or ideas when results plateau. Use when the user invokes /train or asks to improve model training metrics automatically.
+description: Run iterative LSTM tuning for this repo by executing npm run train:lstm across 10 tuning iterations in metrics-only mode (default), then revert/apply to the single best-performing configuration and persist only if that best candidate is new via --save. This skill can tune multiple config knobs at once when it improves search efficiency, and it should proactively suggest new training logic or ideas when results plateau. Use when the user invokes /train or asks to improve model training metrics automatically.
 ---
 
 # Train
@@ -19,7 +19,7 @@ This skill may adjust a small bundle of related configs in the same iteration (f
    - Work only in `functions/` unless a shared type/config file requires edits.
    - Do not change inference/trading decision logic in this workflow.
 2. **Baseline First**
-   - Run baseline once with current code:
+   - Run baseline once with current code in metrics-only mode (no model upload):
      - `cd functions && npm run train:lstm`
    - Record baseline metrics from the final JSON block.
 3. **Exactly 10 Iterations**
@@ -44,9 +44,15 @@ This skill may adjust a small bundle of related configs in the same iteration (f
      - Knob changes per iteration (including multi-knob bundles)
      - Best source (`Baseline` or `IterX`)
      - Final decision: `reverted_to_best` or `kept_as_best`
+      - Whether a persisted save was performed: `saved_new_best` or `no_save_needed`
      - Exact files kept (if any)
-
-7. **Proactive Ideas and Logic**
+7. **Persist Only on New Best**
+   - After selecting best by metrics and reverting/applying files:
+     - If best is `Baseline`, **do not** run a persistence training pass.
+     - If best is `IterX` (a new configuration/architecture/strategy), run one final persisted pass:
+       - `cd functions && npm run train:lstm --save`
+   - This final persisted pass is the only step that should upload model artifacts.
+8. **Proactive Ideas and Logic**
    - If metrics stagnate, propose at least 1-3 concrete ideas before later iterations.
    - Do not hesitate to introduce new training-side logic when justified (for example: regularization adjustments, callback strategy changes, or dataset split strategy tweaks).
    - Keep proposals scoped to model training/evaluation; do not change trading execution behavior in this workflow.
@@ -73,14 +79,15 @@ Prefer changing one cluster per iteration so results are attributable, but use b
 
 ## Safe Workflow Template
 
-1. Capture baseline run metrics.
+1. Capture baseline run metrics with default `npm run train:lstm` (metrics-only).
 2. Track touched files from this session.
-3. Run iteration 1; log metrics.
-4. Run iterations 2..10; log metrics for each.
+3. Run iteration 1 in metrics-only mode; log metrics.
+4. Run iterations 2..10 in metrics-only mode; log metrics for each.
 5. Compare all candidates (baseline + iterations) and select best by `valAuc`, tie-break `valLoss`.
 6. Revert/apply touched files to match the selected best candidate.
-7. Re-run `tsc --noEmit -p tsconfig.json` in `functions/`.
-8. Return concise summary with numeric evidence.
+7. Persist once with `npm run train:lstm --save` only if selected best is new (`IterX`), otherwise skip save.
+8. Re-run `tsc --noEmit -p tsconfig.json` in `functions/`.
+9. Return concise summary with numeric evidence.
 
 ## Output Format
 
@@ -94,6 +101,7 @@ Iter10: AUC=..., Loss=...
 Best: Baseline|IterX (AUC=..., Loss=...)
 Attempts: 10
 Decision: kept_as_best|reverted_to_best
+PersistedSave: saved_new_best|no_save_needed
 Files: ...
 ```
 
