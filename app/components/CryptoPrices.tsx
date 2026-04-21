@@ -68,6 +68,7 @@ function PriceCard({
   ticker,
   tradeStrike,
   distanceStrike,
+  showDistanceFromStrike,
   isActive,
 }: {
   symbol: string;
@@ -76,9 +77,12 @@ function PriceCard({
   tradeStrike: number | null;
   /** Trade strike, else reference from scan/signals — used for % from strike. */
   distanceStrike: number | null;
+  /** Show strike-distance label only when this symbol is currently scanned. */
+  showDistanceFromStrike: boolean;
   isActive: boolean;
 }) {
-  const hasDistanceStrike = ticker && distanceStrike !== null;
+  const hasDistanceStrike =
+    ticker && showDistanceFromStrike && distanceStrike !== null;
   const distPct = hasDistanceStrike
     ? ((ticker.price - distanceStrike) / distanceStrike) * 100
     : null;
@@ -142,11 +146,17 @@ export default function CryptoPrices() {
   const { width } = useWindowDimensions();
   const columns = width >= 900 ? 3 : 2;
 
-  const { tradeStrikeBySymbol, distanceStrikeBySymbol, activeBySymbol } =
+  const {
+    tradeStrikeBySymbol,
+    distanceStrikeBySymbol,
+    activeBySymbol,
+    scannedBySymbol,
+  } =
     useMemo(() => {
       const tradeStrikes: Record<string, number> = {};
       const distanceStrikes: Record<string, number> = {};
       const active: Record<string, boolean> = {};
+      const scanned: Record<string, boolean> = {};
       const openTrades = trades
         .filter((t) => t.status === "open" || t.status === "partial")
         .sort(
@@ -155,6 +165,9 @@ export default function CryptoPrices() {
         );
       for (const p of PRODUCTS) {
         const prefix = `KX${p.symbol}`;
+        scanned[p.symbol] = scannedMarkets.some((m) =>
+          m.ticker.startsWith(prefix),
+        );
         const hasOpenTrade = openTrades.some((t) => t.ticker.startsWith(prefix));
         const hasPosition = positions.some((pos) =>
           pos.ticker.startsWith(prefix),
@@ -185,6 +198,7 @@ export default function CryptoPrices() {
         tradeStrikeBySymbol: tradeStrikes,
         distanceStrikeBySymbol: distanceStrikes,
         activeBySymbol: active,
+        scannedBySymbol: scanned,
       };
     }, [trades, positions, scannedMarkets, signals]);
 
@@ -221,6 +235,7 @@ export default function CryptoPrices() {
                 distanceStrike={
                   distanceStrikeBySymbol[p.symbol] ?? null
                 }
+                showDistanceFromStrike={scannedBySymbol[p.symbol] ?? false}
                 isActive={activeBySymbol[p.symbol] ?? false}
               />
             </View>
