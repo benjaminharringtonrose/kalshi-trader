@@ -44,7 +44,10 @@ interface PersistedModelMetadata {
 }
 
 function lastValue(v: unknown): number {
-  if (Array.isArray(v)) return typeof v[v.length - 1] === "number" ? (v[v.length - 1] as number) : 0;
+  if (Array.isArray(v))
+    return typeof v[v.length - 1] === "number"
+      ? (v[v.length - 1] as number)
+      : 0;
   return typeof v === "number" ? v : 0;
 }
 
@@ -80,7 +83,8 @@ async function saveModelArtifactsPortable(args: {
         modelArtifactsInfo: {
           dateSaved: new Date(),
           modelTopologyType: "JSON",
-          modelTopologyBytes: JSON.stringify(artifacts.modelTopology ?? {}).length,
+          modelTopologyBytes: JSON.stringify(artifacts.modelTopology ?? {})
+            .length,
           weightDataBytes: weightDataBytes(artifacts.weightData),
         },
       };
@@ -113,7 +117,9 @@ async function saveModelArtifactsPortable(args: {
     "utf8",
   );
   const weightBuffer = Array.isArray(artifacts.weightData)
-    ? Buffer.concat(artifacts.weightData.map((a) => Buffer.from(new Uint8Array(a))))
+    ? Buffer.concat(
+        artifacts.weightData.map((a) => Buffer.from(new Uint8Array(a))),
+      )
     : Buffer.from(new Uint8Array(artifacts.weightData));
   await fs.writeFile(path.join(localDir, "weights.bin"), weightBuffer);
 }
@@ -133,7 +139,9 @@ async function uploadModelDirectory(args: {
     `${projectId}.firebasestorage.app`,
   ].filter((x): x is string => !!x && x.trim().length > 0);
 
-  let bucket = admin.storage().bucket(candidates[0] ?? `${projectId}.appspot.com`);
+  let bucket = admin
+    .storage()
+    .bucket(candidates[0] ?? `${projectId}.appspot.com`);
   let resolvedBucketName: string | null = null;
   for (const name of [...new Set(candidates)]) {
     const probe = admin.storage().bucket(name);
@@ -184,7 +192,9 @@ export async function trainAndPersistLstmModel(
   }
   try {
     const trades = await loadTrades();
-    const settledTrades = trades.filter((t) => t.status === "settled" && t.pnl !== null);
+    const settledTrades = trades.filter(
+      (t) => t.status === "settled" && t.pnl !== null,
+    );
     if (settledTrades.length < aiCfg.minSettledTrades) {
       const reason = `Need at least ${aiCfg.minSettledTrades} settled trades (have ${settledTrades.length})`;
       await updateStatusOnSkip(reason);
@@ -212,7 +222,10 @@ export async function trainAndPersistLstmModel(
       denseUnits: aiCfg.denseUnits,
       dropoutRate: aiCfg.dropoutRate,
     });
-    const trainPos = dataset.trainYs.reduce((sum, y) => sum + (y > 0 ? 1 : 0), 0);
+    const trainPos = dataset.trainYs.reduce(
+      (sum, y) => sum + (y > 0 ? 1 : 0),
+      0,
+    );
     const trainNeg = dataset.trainYs.length - trainPos;
     const classWeight =
       aiCfg.autoClassWeight && trainPos > 0 && trainNeg > 0

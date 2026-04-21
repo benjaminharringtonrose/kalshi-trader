@@ -10,8 +10,13 @@ function avg(values: number[]): number {
 
 async function main(): Promise<void> {
   const args = new Set(process.argv.slice(2));
+  const hasNpmSaveFlag = Object.prototype.hasOwnProperty.call(
+    process.env,
+    "npm_config_save",
+  );
+  const npmSaveValue = process.env["npm_config_save"];
   const saveFromNpmConfig =
-    process.env["npm_config_save"] === "true" || process.env["npm_config_save"] === "1";
+    hasNpmSaveFlag && npmSaveValue !== "false" && npmSaveValue !== "0";
   const persistModelToStorage = args.has(SAVE_MODEL_FLAG) || saveFromNpmConfig;
   const trainedRuns: NonNullable<
     Awaited<ReturnType<typeof trainAndPersistLstmModel>>["run"]

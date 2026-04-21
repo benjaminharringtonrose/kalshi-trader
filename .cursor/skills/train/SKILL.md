@@ -1,6 +1,6 @@
 ---
 name: train
-description: Run iterative LSTM tuning for this repo by executing npm run train:lstm across 10 tuning iterations in metrics-only mode (default), then revert/apply to the single best-performing configuration and persist only if that best candidate is new via --save. This skill can tune multiple config knobs at once when it improves search efficiency, and it should proactively suggest new training logic or ideas when results plateau. Use when the user invokes /train or asks to improve model training metrics automatically.
+description: Run iterative LSTM tuning for this repo by executing npm run train:lstm across 10 tuning iterations in metrics-only mode (default), then revert/apply to the single best-performing configuration and persist only if that best candidate is new via -- --save. This skill can tune multiple config knobs at once when it improves search efficiency, and it should proactively suggest new training logic or ideas when results plateau. Use when the user invokes /train or asks to improve model training metrics automatically.
 ---
 
 # Train
@@ -50,7 +50,7 @@ This skill may adjust a small bundle of related configs in the same iteration (f
    - After selecting best by metrics and reverting/applying files:
      - If best is `Baseline`, **do not** run a persistence training pass.
      - If best is `IterX` (a new configuration/architecture/strategy), run one final persisted pass:
-       - `cd functions && npm run train:lstm --save`
+       - `cd functions && npm run train:lstm -- --save`
    - This final persisted pass is the only step that should upload model artifacts.
 8. **Proactive Ideas and Logic**
    - If metrics stagnate, propose at least 1-3 concrete ideas before later iterations.
@@ -85,7 +85,7 @@ Prefer changing one cluster per iteration so results are attributable, but use b
 4. Run iterations 2..10 in metrics-only mode; log metrics for each.
 5. Compare all candidates (baseline + iterations) and select best by `valAuc`, tie-break `valLoss`.
 6. Revert/apply touched files to match the selected best candidate.
-7. Persist once with `npm run train:lstm --save` only if selected best is new (`IterX`), otherwise skip save.
+7. Persist once with `npm run train:lstm -- --save` only if selected best is new (`IterX`), otherwise skip save.
 8. Re-run `tsc --noEmit -p tsconfig.json` in `functions/`.
 9. Return concise summary with numeric evidence.
 
