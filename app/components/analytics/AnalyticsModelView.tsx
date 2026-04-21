@@ -17,6 +17,18 @@ function fmtPct(n: number) {
   return `${(n * 100).toFixed(1)}%`;
 }
 
+function fmtDateTime(dateText: string) {
+  const date = new Date(dateText);
+  if (!Number.isFinite(date.getTime())) return dateText;
+  return date.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 /** Matches backend `AI_MODEL_CONFIDENCE_THRESHOLD` default when `aiPredLabel` is missing. */
 const DEFAULT_AI_WIN_THRESHOLD = 0.6;
 
@@ -171,10 +183,22 @@ function SettledSection({ s }: { s: SettledSummary }) {
       <MetricPnlRow label="Avg loss" amount={s.avgLoss} compact />
       <View style={styles.settledDivider} />
       <Text style={styles.settledGroupLabel}>Costs &amp; edge</Text>
-      <MetricRow label="Total fees" value={`$${s.totalFees.toFixed(2)}`} compact />
-      <MetricRow label="Total cost" value={`$${s.totalCost.toFixed(2)}`} compact />
+      <MetricRow
+        label="Total fees"
+        value={`$${s.totalFees.toFixed(2)}`}
+        compact
+      />
+      <MetricRow
+        label="Total cost"
+        value={`$${s.totalCost.toFixed(2)}`}
+        compact
+      />
       <MetricRow label="Fee / cost" value={fmtPct(s.feeToCostRatio)} compact />
-      <MetricRow label="Avg edge %" value={`${s.avgEdgePct.toFixed(1)}%`} compact />
+      <MetricRow
+        label="Avg edge %"
+        value={`${s.avgEdgePct.toFixed(1)}%`}
+        compact
+      />
       {s.avgEdgeWinners != null || s.avgEdgeLosers != null ? (
         <>
           <View style={styles.settledDivider} />
@@ -283,7 +307,9 @@ function RankableBucketTable({
           </Text>
           <Text style={styles.td}>{r.count}</Text>
           <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
-          <Text style={[styles.td, styles.tableCellPnl, pnlColorStyle(r.totalPnl)]}>
+          <Text
+            style={[styles.td, styles.tableCellPnl, pnlColorStyle(r.totalPnl)]}
+          >
             {fmtMoney(r.totalPnl)}
           </Text>
           {showAvgEdge ? (
@@ -399,7 +425,9 @@ function EntryDateBucketTable({ rows }: { rows: BucketRow[] }) {
           </Text>
           <Text style={styles.td}>{r.count}</Text>
           <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
-          <Text style={[styles.td, styles.tableCellPnl, pnlColorStyle(r.totalPnl)]}>
+          <Text
+            style={[styles.td, styles.tableCellPnl, pnlColorStyle(r.totalPnl)]}
+          >
             {fmtMoney(r.totalPnl)}
           </Text>
         </View>
@@ -492,7 +520,9 @@ function DayOfWeekBucketTable({ rows }: { rows: BucketRow[] }) {
           </Text>
           <Text style={styles.td}>{r.count}</Text>
           <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
-          <Text style={[styles.td, styles.tableCellPnl, pnlColorStyle(r.totalPnl)]}>
+          <Text
+            style={[styles.td, styles.tableCellPnl, pnlColorStyle(r.totalPnl)]}
+          >
             {fmtMoney(r.totalPnl)}
           </Text>
         </View>
@@ -510,10 +540,7 @@ function AssetPrefixSection({ model }: { model: CliPrintModel }) {
     window === "allTime" ? model.byAssetPrefix : model.byAssetPrefixLast14Days;
   const meta = model.assetPrefixLast14DaysMeta;
 
-  const bucketRows = useMemo(
-    () => assetPrefixStatsToBucketRows(raw),
-    [raw],
-  );
+  const bucketRows = useMemo(() => assetPrefixStatsToBucketRows(raw), [raw]);
   const sorted = useMemo(
     () => sortedEntryDateRows(bucketRows, sort),
     [bucketRows, sort],
@@ -594,7 +621,7 @@ function AssetPrefixSection({ model }: { model: CliPrintModel }) {
             </View>
           </View>
           <View style={styles.tableHeader}>
-            <Text style={[styles.th, styles.thBucket]}>Bucket</Text>
+            <Text style={[styles.th, styles.thBucket]}>Probability</Text>
             <Text style={styles.th}>N</Text>
             <Text style={styles.th}>Win%</Text>
             <Text style={styles.th}>P&amp;L</Text>
@@ -606,7 +633,13 @@ function AssetPrefixSection({ model }: { model: CliPrintModel }) {
               </Text>
               <Text style={styles.td}>{r.count}</Text>
               <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
-              <Text style={[styles.td, styles.tableCellPnl, pnlColorStyle(r.totalPnl)]}>
+              <Text
+                style={[
+                  styles.td,
+                  styles.tableCellPnl,
+                  pnlColorStyle(r.totalPnl),
+                ]}
+              >
                 {fmtMoney(r.totalPnl)}
               </Text>
             </View>
@@ -681,7 +714,9 @@ function BestWorstHighlightsSection({
               </Text>
               <Text style={styles.td}>1</Text>
               <Text style={styles.td}>—</Text>
-              <Text style={[styles.td, styles.tableCellPnl, pnlColorStyle(h.pnl)]}>
+              <Text
+                style={[styles.td, styles.tableCellPnl, pnlColorStyle(h.pnl)]}
+              >
                 {fmtMoney(h.pnl)}
               </Text>
               <Text style={styles.td}>{h.edgePct.toFixed(1)}%</Text>
@@ -703,7 +738,8 @@ function AiModelSection({
   const settledWithPred = useMemo(
     () =>
       trades.filter(
-        (t) => t.status === "settled" && t.pnl !== null && t.aiPredWinProb != null,
+        (t) =>
+          t.status === "settled" && t.pnl !== null && t.aiPredWinProb != null,
       ),
     [trades],
   );
@@ -744,8 +780,7 @@ function AiModelSection({
       {aiModelStatus?.latest ? (
         <>
           <Text style={styles.meta}>
-            Model {aiModelStatus.latest.modelVersion} trained{" "}
-            {aiModelStatus.latest.trainedAt}
+            {`Model trained on ${fmtDateTime(aiModelStatus.latest.trainedAt)}`}
           </Text>
           <MetricRow
             label="Validation accuracy"
@@ -769,10 +804,12 @@ function AiModelSection({
       )}
 
       <View style={styles.settledDivider} />
-      <Text style={styles.settledGroupLabel}>Observed win rate by confidence</Text>
+      <Text style={styles.settledGroupLabel}>
+        Observed win rate by confidence
+      </Text>
       <Text style={styles.aiTrustHint}>
-        Trust P&amp;L: sum of realized P&amp;L if you only kept trades the model called a win
-        (predicted loss → skipped, $0).
+        Trust P&amp;L: sum of realized P&amp;L if you only kept trades the model
+        called a win (predicted loss → skipped, $0).
       </Text>
       {bucketRows.length === 0 ? (
         <Text style={styles.muted}>
