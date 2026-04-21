@@ -37,6 +37,7 @@ Subscriptions:
 - `bot/state` -> `botSlice.setStatus` + connection flag
 - `bot/risk` -> `botSlice.setRisk` (with fallback retention during brief listener gaps)
 - `bot/config` -> `botSlice.setConfig`
+- `bot/aiModel` -> `botSlice.setAiModel` (latest model version/metrics + last error)
 - `trades` (ordered by `createdAt desc`) -> `tradesSlice.setTrades`
 - `positions` -> `positionsSlice.setPositions`
 - `bot/signals` -> `signalsSlice.setSignalsAndScanned`
@@ -60,6 +61,7 @@ Subscriptions:
 - `signals`
 - `alerts`
 - `cryptoPrices`
+- `priceContext`
 - `commandsApi` (RTK Query)
 
 ---
@@ -81,6 +83,7 @@ Supported commands:
 - global scope
 - per-market scope (`KXBTC`, `KXETH`, `KXSOL`, `KXXRP`, `KXDOGE`, `KXBNB`, `KXHYPE`)
 - override payload including risk, momentum, entry-hour, top-up, early-exit, loss-streak, spread, and sizing controls.
+- includes AI gate toggle (`aiModelEnabled`) at global scope.
 
 ---
 
@@ -117,6 +120,7 @@ Rendered on dashboard (in order):
   - entry-hour controls (`disabledEntryHoursEt`, strict-mode options)
   - spread/displacement/trend/sizing controls
   - high-edge defer (entry deferral when edge is high on young markets)
+  - AI model gate toggle (`aiModelEnabled`) that controls whether backend entry gating uses AI labels
 - Mobile behavior:
   - lock button stays right-aligned in header row
   - scope chips render on a separate wrapped line
@@ -141,6 +145,13 @@ Rendered on dashboard (in order):
 
 - Shows open/partial and settled trades.
 - Includes `Reconcile P&L` action (`reconcile_pnl` command).
+- Displays AI prediction fields on trades when present (`aiPredWinProb`, `aiPredLabel`, `aiModelVersion`).
+
+### Analysis tab (`TradeAnalysisScreen` + `AnalyticsModelView`)
+
+- Shows latest AI training status from `bot/aiModel` (model version, train time, validation metrics).
+- Buckets settled trades by prediction confidence and compares predicted vs observed win rate.
+- Includes a "Trust P&L" counterfactual column: realized P&L if you only kept trades the model labeled `win` (predicted `loss` treated as skipped / `$0`).
 
 ### `AlertFeed`
 

@@ -150,6 +150,7 @@ async function executeDirectional(
     contracts,
     createdAtIso: nowIso,
   });
+  const aiDecisionUsed = config.aiModel.enabled && aiPrediction !== null;
 
   // Decision gating is optional and controlled by dashboard flag.
   if (config.aiModel.enabled) {
@@ -190,6 +191,7 @@ async function executeDirectional(
       totalCost,
       clientId,
       aiPrediction,
+      aiDecisionUsed,
       nowIso,
       alerts,
       existingPos,
@@ -206,6 +208,7 @@ async function executeDirectional(
     totalCost,
     clientId,
     aiPrediction,
+    aiDecisionUsed,
     nowIso,
     alerts,
     existingPos,
@@ -223,6 +226,7 @@ async function executeDirectionalPaper(
   totalCost: number,
   clientId: string,
   aiPrediction: TradeAiPrediction | null,
+  aiDecisionUsed: boolean,
   nowIso: string,
   alerts: Alert[],
   existingPos?: OpenPosition,
@@ -259,6 +263,7 @@ async function executeDirectionalPaper(
     entryTrendDisplacement: signal.entryTrendDisplacement,
     entryTrendVolatility: signal.entryTrendVolatility,
     entrySpotVsStrikePct: signal.entrySpotVsStrikePct,
+    aiDecisionUsed,
     ...(aiPrediction ?? {}),
   };
 
@@ -331,6 +336,7 @@ async function executeDirectionalLive(
   totalCost: number,
   clientId: string,
   aiPrediction: TradeAiPrediction | null,
+  aiDecisionUsed: boolean,
   nowIso: string,
   alerts: Alert[],
   existingPos?: OpenPosition,
@@ -486,6 +492,7 @@ async function executeDirectionalLive(
       entryTrendDisplacement: signal.entryTrendDisplacement,
       entryTrendVolatility: signal.entryTrendVolatility,
       entrySpotVsStrikePct: signal.entrySpotVsStrikePct,
+      aiDecisionUsed,
       ...(aiPrediction ?? {}),
     };
 

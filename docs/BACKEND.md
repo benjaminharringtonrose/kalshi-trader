@@ -82,10 +82,52 @@ Implemented in [`functions/src/bot/trading-engine.ts`](functions/src/bot/trading
 | `bot`          | `configOverrides`         | Global dashboard overrides                                                                    |
 | `bot`          | `configOverridesByMarket` | Per-market override map (`KXBTC`, `KXETH`, `KXSOL`, `KXXRP`, `KXDOGE`, `KXBNB`, `KXHYPE`, …)   |
 | `bot`          | `signals`                 | Latest `signals` + `scannedMarkets`                                                           |
+| `bot`          | `aiModel`                 | AI model status (`enabled`, `latest`, `lastError`)                                            |
 | `trades`       | `{id}`                    | `TradeRecord` rows (including top-up/hedge rows)                                              |
 | `positions`    | `{ticker}`                | Open aggregated position by ticker                                                            |
 | `alerts`       | `{id}`                    | Alert feed rows                                                                               |
 | `priceHistory` | `{ticker}`                | Recent snapshots plus `peakRoiPct`                                                            |
+| `modelTrainingRuns` | `{runId}`            | Historical AI training run summaries (`valAuc`, `valLoss`, sample counts, model version)      |
+
+---
+
+## AI model: how it works and affects decisions
+
+Implemented across:
+
+- Training schedule + trigger: [`functions/src/index.ts`](functions/src/index.ts)
+- Trainer + persistence: [`functions/src/ml/lstm-trainer.ts`](functions/src/ml/lstm-trainer.ts)
+- Inference + model loading: [`functions/src/ml/lstm-inference.ts`](functions/src/ml/lstm-inference.ts)
+- Trade gating behavior: [`functions/src/bot/executor.ts`](functions/src/bot/executor.ts)
+
+### Training lifecycle
+
+1. `trainLstmModel` runs on schedule (`AI_MODEL_SCHEDULE_CRON`) when `AI_MODEL_SCHEDULED_TRAINING_ENABLED` is true.
+2. Trainer loads settled trades with non-null P&L, requires at least `AI_MODEL_MIN_SETTLED_TRADES`, builds sequence dataset, trains LSTM, and computes validation metrics.
+3. Artifacts (`model.json`, `weights.bin`, `metadata.json`) are uploaded to Cloud Storage under:
+   - versioned prefix: `ai-models/lstm/runs/{modelVersion}`
+   - rolling latest prefix: `ai-models/lstm/latest`
+4. Trainer writes:
+   - latest status to `bot/aiModel`
+   - per-run history row to `modelTrainingRuns/{runId}`
+
+### Inference lifecycle
+
+- During entry execution, `predictTradeOutcome(...)` is called before order placement.
+- Inference reads `bot/aiModel.latest`, downloads latest model artifacts, builds the current sequence, and returns:
+  - `aiPredWinProb`
+  - `aiPredConfidence`
+  - `aiPredLabel` (`win`/`loss`, thresholded by `AI_MODEL_CONFIDENCE_THRESHOLD`)
+  - `aiModelVersion`, `aiPredAt`
+- If model files are unavailable or inference fails, the code logs a warning and returns `null` (fail-open behavior).
+
+### How it affects the bot
+
+- AI gating is controlled by runtime config `aiModelEnabled` (`config.aiModel.enabled`).
+- When enabled:
+  - prediction label `loss` => the entry is skipped (no trade opened), and an info alert is emitted.
+  - prediction missing (`null`) => trade flow continues (warn log only).
+- On executed trades, AI prediction fields are persisted on `TradeRecord` for analysis.
 
 ---
 
@@ -269,6 +311,25 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `SYNC_KALSHI_APP_TRADES_LOOKBACK_HOURS` | `24`                                                              |
 | `SYNC_KALSHI_APP_TRADES_MIN_INTERVAL_MS` | `0`                                                            |
 
+### AI model
+
+| Variable                             | Default      |
+| ------------------------------------ | ------------ |
+| `AI_MODEL_ENABLED`                   | `true`       |
+| `AI_MODEL_SEQUENCE_LENGTH`           | `16`         |
+| `AI_MODEL_VALIDATION_SPLIT`          | `0.25`       |
+| `AI_MODEL_EPOCHS`                    | `12`         |
+| `AI_MODEL_BATCH_SIZE`                | `32`         |
+| `AI_MODEL_LEARNING_RATE`             | `0.001`      |
+| `AI_MODEL_LSTM_UNITS`                | `24`         |
+| `AI_MODEL_DENSE_UNITS`               | `12`         |
+| `AI_MODEL_DROPOUT_RATE`              | `0.2`        |
+| `AI_MODEL_AUTO_CLASS_WEIGHT`         | `false`      |
+| `AI_MODEL_MIN_SETTLED_TRADES`        | `400`        |
+| `AI_MODEL_SCHEDULED_TRAINING_ENABLED`| `true`       |
+| `AI_MODEL_SCHEDULE_CRON`             | `0 */6 * * *`|
+| `AI_MODEL_CONFIDENCE_THRESHOLD`      | `0.6`        |
+
 ---
 
 ## Scripts (`functions/package.json`)
@@ -286,6 +347,7 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `npm run dump:trades`         | Dump trades JSON                                |
 | `npm run fetch:kalshi:pnl`    | Pull account-side Kalshi P&L data               |
 | `npm run reconcile:trade:pnl` | Reconcile settled trade P&L rows                |
+| `npm run train:lstm`          | Run manual LSTM training script                 |
 
 ---
 

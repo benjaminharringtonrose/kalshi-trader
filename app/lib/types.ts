@@ -210,6 +210,8 @@ export interface TradeRecord {
   aiPredLabel?: "win" | "loss";
   aiModelVersion?: string;
   aiPredAt?: string;
+  /** True when AI gate was enabled and a prediction was used to make the entry decision. */
+  aiDecisionUsed?: boolean;
   combinedSpreadAtEntry?: number;
   directionalSpreadAtEntry?: number;
   entryTrendDisplacement?: number;
