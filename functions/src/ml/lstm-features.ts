@@ -17,6 +17,19 @@ export const AI_FEATURE_NAMES = [
   "entryTrendDisplacement",
   "entryTrendVolatility",
   "directionalSpotVsStrikePct",
+  "isMarketBtc",
+  "isMarketEth",
+  "isMarketSol",
+  "isMarketXrp",
+  "isMarketDoge",
+  "isMarketBnb",
+  "isMarketHype",
+  "isMarketOther",
+  "isStrategyDirectional",
+  "isStrategyMomentum",
+  "entryDepthImbalance",
+  "entryLogDirectionalDepth",
+  "entryLogVolume",
   "hourSin",
   "hourCos",
   "dowSin",
@@ -43,6 +56,23 @@ export interface AiSequenceDataset {
   normalization: AiFeatureNormalization;
 }
 
+type AblationGroup = "market" | "strategy" | "microstructure" | "time" | "topup";
+
+const DEFAULT_DISABLED_GROUPS = "strategy,time,topup";
+
+const DISABLED_GROUPS = new Set<AblationGroup>(
+  (process.env.AI_MODEL_DISABLE_FEATURE_GROUPS ?? DEFAULT_DISABLED_GROUPS)
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter((s): s is AblationGroup =>
+      ["market", "strategy", "microstructure", "time", "topup"].includes(s),
+    ),
+);
+
+function groupEnabled(group: AblationGroup): boolean {
+  return !DISABLED_GROUPS.has(group);
+}
+
 function toMs(iso: string | null | undefined): number | null {
   if (!iso) return null;
   const ms = new Date(iso).getTime();
@@ -54,7 +84,10 @@ function clampFinite(n: number, fallback = 0): number {
   return n;
 }
 
-function sideFlags(yesContracts: number, noContracts: number): {
+function sideFlags(
+  yesContracts: number,
+  noContracts: number,
+): {
   isYes: number;
   isNo: number;
 } {
@@ -86,7 +119,10 @@ function timeFeatures(createdAt: string): {
   };
 }
 
-function minutesToClose(createdAt: string, marketCloseAt: string | null): number {
+function minutesToClose(
+  createdAt: string,
+  marketCloseAt: string | null,
+): number {
   const createdMs = toMs(createdAt);
   const closeMs = toMs(marketCloseAt);
   if (createdMs === null || closeMs === null) return 0;
@@ -98,9 +134,66 @@ function isTopUp(entryReason: string | undefined): number {
   return entryReason?.toLowerCase().includes("top-up") ? 1 : 0;
 }
 
-function directionalSpotVsStrikePct(raw: number | undefined, isYesSide: number): number {
+function directionalSpotVsStrikePct(
+  raw: number | undefined,
+  isYesSide: number,
+): number {
   if (!Number.isFinite(raw)) return 0;
   return isYesSide ? (raw as number) : -(raw as number);
+}
+
+function marketFlags(ticker: string): {
+  isBtc: number;
+  isEth: number;
+  isSol: number;
+  isXrp: number;
+  isDoge: number;
+  isBnb: number;
+  isHype: number;
+  isOther: number;
+} {
+  const isBtc = ticker.startsWith("KXBTC") ? 1 : 0;
+  const isEth = ticker.startsWith("KXETH") ? 1 : 0;
+  const isSol = ticker.startsWith("KXSOL") ? 1 : 0;
+  const isXrp = ticker.startsWith("KXXRP") ? 1 : 0;
+  const isDoge = ticker.startsWith("KXDOGE") ? 1 : 0;
+  const isBnb = ticker.startsWith("KXBNB") ? 1 : 0;
+  const isHype = ticker.startsWith("KXHYPE") ? 1 : 0;
+  const isOther =
+    isBtc || isEth || isSol || isXrp || isDoge || isBnb || isHype ? 0 : 1;
+  return { isBtc, isEth, isSol, isXrp, isDoge, isBnb, isHype, isOther };
+}
+
+function strategyFlags(
+  strategy: string | undefined,
+  entryReason: string | undefined,
+): { isDirectional: number; isMomentum: number } {
+  const text = `${strategy ?? ""} ${entryReason ?? ""}`.toLowerCase();
+  return {
+    isDirectional: text.includes("directional") ? 1 : 0,
+    isMomentum: text.includes("momentum") ? 1 : 0,
+  };
+}
+
+function depthImbalance(yesDepth: number, noDepth: number): number {
+  const y = Math.max(0, clampFinite(yesDepth, 0));
+  const n = Math.max(0, clampFinite(noDepth, 0));
+  const denom = y + n;
+  if (denom <= 0) return 0;
+  return (y - n) / denom;
+}
+
+function directionalDepth(
+  yesDepth: number,
+  noDepth: number,
+  isYesSide: number,
+): number {
+  if (isYesSide) return Math.max(0, clampFinite(yesDepth, 0));
+  return Math.max(0, clampFinite(noDepth, 0));
+}
+
+function log1pNonNegative(n: number | undefined): number {
+  return Math.log1p(Math.max(0, clampFinite(n ?? 0, 0)));
 }
 
 function directionalSpreadFromSignal(
@@ -119,6 +212,25 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
   const side = sideFlags(trade.yesContracts, trade.noContracts);
   const t = timeFeatures(trade.createdAt);
   const m = minutesToClose(trade.createdAt, trade.marketCloseAt);
+  const market = marketFlags(trade.ticker);
+  const strategy = strategyFlags(trade.strategy, trade.entryReason);
+  const entryDepthImbalance = depthImbalance(
+    trade.yesDepthAtEntry ?? 0,
+    trade.noDepthAtEntry ?? 0,
+  );
+  const entryLogDirectionalDepth = log1pNonNegative(
+    directionalDepth(
+      trade.yesDepthAtEntry ?? 0,
+      trade.noDepthAtEntry ?? 0,
+      side.isYes,
+    ),
+  );
+  const entryLogVolume = log1pNonNegative(trade.volumeAtEntry ?? 0);
+  const marketEnabled = groupEnabled("market");
+  const strategyEnabled = groupEnabled("strategy");
+  const microEnabled = groupEnabled("microstructure");
+  const timeEnabled = groupEnabled("time");
+  const topupEnabled = groupEnabled("topup");
   return [
     clampFinite(trade.edgePct, 0),
     clampFinite(trade.totalCost, 0),
@@ -136,11 +248,24 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     clampFinite(trade.entryTrendDisplacement ?? 0, 0),
     clampFinite(trade.entryTrendVolatility ?? 0, 0),
     directionalSpotVsStrikePct(trade.entrySpotVsStrikePct, side.isYes),
-    t.hourSin,
-    t.hourCos,
-    t.dowSin,
-    t.dowCos,
-    isTopUp(trade.entryReason),
+    marketEnabled ? market.isBtc : 0,
+    marketEnabled ? market.isEth : 0,
+    marketEnabled ? market.isSol : 0,
+    marketEnabled ? market.isXrp : 0,
+    marketEnabled ? market.isDoge : 0,
+    marketEnabled ? market.isBnb : 0,
+    marketEnabled ? market.isHype : 0,
+    marketEnabled ? market.isOther : 0,
+    strategyEnabled ? strategy.isDirectional : 0,
+    strategyEnabled ? strategy.isMomentum : 0,
+    microEnabled ? entryDepthImbalance : 0,
+    microEnabled ? entryLogDirectionalDepth : 0,
+    microEnabled ? entryLogVolume : 0,
+    timeEnabled ? t.hourSin : 0,
+    timeEnabled ? t.hourCos : 0,
+    timeEnabled ? t.dowSin : 0,
+    timeEnabled ? t.dowCos : 0,
+    topupEnabled ? isTopUp(trade.entryReason) : 0,
   ];
 }
 
@@ -151,10 +276,24 @@ export function buildSignalFeatureVector(args: {
   createdAtIso: string;
 }): number[] {
   const { signal, totalCost, contracts, createdAtIso } = args;
-  const side = signal.side === "yes" ? { isYes: 1, isNo: 0 } : { isYes: 0, isNo: 1 };
+  const side =
+    signal.side === "yes" ? { isYes: 1, isNo: 0 } : { isYes: 0, isNo: 1 };
   const t = timeFeatures(createdAtIso);
-  const feeEstimate = contracts * (side.isYes ? signal.takerFeeYes : signal.takerFeeNo);
+  const market = marketFlags(signal.ticker);
+  const strategy = strategyFlags(signal.strategy, signal.entryReason);
+  const feeEstimate =
+    contracts * (side.isYes ? signal.takerFeeYes : signal.takerFeeNo);
   const m = minutesToClose(createdAtIso, signal.marketCloseAt ?? null);
+  const entryDepthImbalance = depthImbalance(signal.yesDepth, signal.noDepth);
+  const entryLogDirectionalDepth = log1pNonNegative(
+    directionalDepth(signal.yesDepth, signal.noDepth, side.isYes),
+  );
+  const entryLogVolume = log1pNonNegative(signal.volume);
+  const marketEnabled = groupEnabled("market");
+  const strategyEnabled = groupEnabled("strategy");
+  const microEnabled = groupEnabled("microstructure");
+  const timeEnabled = groupEnabled("time");
+  const topupEnabled = groupEnabled("topup");
   return [
     clampFinite(signal.edgePct, 0),
     clampFinite(totalCost, 0),
@@ -169,18 +308,31 @@ export function buildSignalFeatureVector(args: {
     m <= 8 ? 1 : 0,
     clampFinite(
       signal.combinedSpreadAtEntry ??
-        (signal.impliedYesAsk + signal.impliedNoAsk - 1),
+        signal.impliedYesAsk + signal.impliedNoAsk - 1,
       0,
     ),
     clampFinite(directionalSpreadFromSignal(signal, side), 0),
     clampFinite(signal.entryTrendDisplacement ?? 0, 0),
     clampFinite(signal.entryTrendVolatility ?? 0, 0),
     directionalSpotVsStrikePct(signal.entrySpotVsStrikePct, side.isYes),
-    t.hourSin,
-    t.hourCos,
-    t.dowSin,
-    t.dowCos,
-    isTopUp(signal.entryReason),
+    marketEnabled ? market.isBtc : 0,
+    marketEnabled ? market.isEth : 0,
+    marketEnabled ? market.isSol : 0,
+    marketEnabled ? market.isXrp : 0,
+    marketEnabled ? market.isDoge : 0,
+    marketEnabled ? market.isBnb : 0,
+    marketEnabled ? market.isHype : 0,
+    marketEnabled ? market.isOther : 0,
+    strategyEnabled ? strategy.isDirectional : 0,
+    strategyEnabled ? strategy.isMomentum : 0,
+    microEnabled ? entryDepthImbalance : 0,
+    microEnabled ? entryLogDirectionalDepth : 0,
+    microEnabled ? entryLogVolume : 0,
+    timeEnabled ? t.hourSin : 0,
+    timeEnabled ? t.hourCos : 0,
+    timeEnabled ? t.dowSin : 0,
+    timeEnabled ? t.dowCos : 0,
+    topupEnabled ? isTopUp(signal.entryReason) : 0,
   ];
 }
 

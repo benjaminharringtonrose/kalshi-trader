@@ -218,6 +218,9 @@ export interface TradeRecord {
   entryTrendDisplacement?: number;
   entryTrendVolatility?: number;
   entrySpotVsStrikePct?: number;
+  yesDepthAtEntry?: number;
+  noDepthAtEntry?: number;
+  volumeAtEntry?: number;
 }
 
 export interface OpenPosition {

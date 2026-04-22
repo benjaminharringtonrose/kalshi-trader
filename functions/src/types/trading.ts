@@ -91,6 +91,12 @@ export interface TradeRecord {
   entryTrendVolatility?: number;
   /** Raw spot-vs-strike pct: ((spot-strike)/strike)*100 at entry when available. */
   entrySpotVsStrikePct?: number;
+  /** YES resting depth observed at entry signal time. */
+  yesDepthAtEntry?: number;
+  /** NO resting depth observed at entry signal time. */
+  noDepthAtEntry?: number;
+  /** Market volume observed at entry signal time. */
+  volumeAtEntry?: number;
 }
 
 export interface OpenPosition {

@@ -263,6 +263,9 @@ async function executeDirectionalPaper(
     entryTrendDisplacement: signal.entryTrendDisplacement,
     entryTrendVolatility: signal.entryTrendVolatility,
     entrySpotVsStrikePct: signal.entrySpotVsStrikePct,
+    yesDepthAtEntry: signal.yesDepth,
+    noDepthAtEntry: signal.noDepth,
+    volumeAtEntry: signal.volume,
     aiDecisionUsed,
     ...(aiPrediction ?? {}),
   };
@@ -492,6 +495,9 @@ async function executeDirectionalLive(
       entryTrendDisplacement: signal.entryTrendDisplacement,
       entryTrendVolatility: signal.entryTrendVolatility,
       entrySpotVsStrikePct: signal.entrySpotVsStrikePct,
+      yesDepthAtEntry: signal.yesDepth,
+      noDepthAtEntry: signal.noDepth,
+      volumeAtEntry: signal.volume,
       aiDecisionUsed,
       ...(aiPrediction ?? {}),
     };
