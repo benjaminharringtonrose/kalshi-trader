@@ -31,6 +31,9 @@ export default function TradeAnalysisScreen() {
     [datasetTrades],
   );
   const aiModelStatus = useSelector((s: RootState) => s.bot.aiModel);
+  const aiModelConfidenceThreshold = useSelector(
+    (s: RootState) => s.bot.config?.aiModelConfidenceThreshold,
+  );
 
   const tabBarHeight = useBottomTabBarHeight();
 
@@ -76,6 +79,7 @@ export default function TradeAnalysisScreen() {
         model={model}
         trades={datasetTrades}
         aiModelStatus={aiModelStatus}
+        aiModelConfidenceThreshold={aiModelConfidenceThreshold}
       />
     </ScrollView>
   );

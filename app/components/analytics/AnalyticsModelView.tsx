@@ -731,10 +731,14 @@ function BestWorstHighlightsSection({
 function AiModelSection({
   trades,
   aiModelStatus,
+  aiModelConfidenceThreshold,
 }: {
   trades: TradeRecord[];
   aiModelStatus: AiModelStatus | null;
+  aiModelConfidenceThreshold?: number;
 }) {
+  const activeThreshold =
+    aiModelConfidenceThreshold ?? DEFAULT_AI_WIN_THRESHOLD;
   const settledWithPred = useMemo(
     () =>
       trades.filter(
@@ -743,6 +747,37 @@ function AiModelSection({
       ),
     [trades],
   );
+
+  const confusion = useMemo(() => {
+    let tp = 0;
+    let fp = 0;
+    let tn = 0;
+    let fn = 0;
+    for (const t of settledWithPred) {
+      const actualWin = (t.pnl ?? 0) > 0;
+      const predWin = (t.aiPredWinProb ?? 0) >= activeThreshold;
+      if (predWin && actualWin) tp++;
+      else if (predWin && !actualWin) fp++;
+      else if (!predWin && actualWin) fn++;
+      else tn++;
+    }
+    const total = tp + fp + tn + fn;
+    const precision = tp + fp > 0 ? tp / (tp + fp) : 0;
+    const recall = tp + fn > 0 ? tp / (tp + fn) : 0;
+    const specificity = tn + fp > 0 ? tn / (tn + fp) : 0;
+    const balancedAccuracy = (recall + specificity) / 2;
+    return {
+      tp,
+      fp,
+      tn,
+      fn,
+      total,
+      precision,
+      recall,
+      specificity,
+      balancedAccuracy,
+    };
+  }, [settledWithPred, activeThreshold]);
 
   const bucketRows = useMemo(() => {
     const buckets = [
@@ -802,6 +837,35 @@ function AiModelSection({
       ) : (
         <Text style={styles.muted}>No completed AI training run yet.</Text>
       )}
+
+      <View style={styles.settledDivider} />
+      <Text style={styles.settledGroupLabel}>Confusion matrix</Text>
+      <MetricRow
+        label="Current threshold"
+        value={fmtPct(activeThreshold)}
+        compact
+      />
+      <MetricRow
+        label="TP / FP / TN / FN"
+        value={`${confusion.tp} / ${confusion.fp} / ${confusion.tn} / ${confusion.fn}`}
+        compact
+      />
+      <MetricRow label="Samples" value={confusion.total} compact />
+      <MetricRow
+        label="Precision / Recall"
+        value={`${fmtPct(confusion.precision)} / ${fmtPct(confusion.recall)}`}
+        compact
+      />
+      <MetricRow
+        label="Specificity"
+        value={fmtPct(confusion.specificity)}
+        compact
+      />
+      <MetricRow
+        label="Balanced accuracy"
+        value={fmtPct(confusion.balancedAccuracy)}
+        compact
+      />
 
       <View style={styles.settledDivider} />
       <Text style={styles.settledGroupLabel}>
@@ -912,16 +976,22 @@ export default function AnalyticsModelView({
   model,
   trades,
   aiModelStatus,
+  aiModelConfidenceThreshold,
 }: {
   model: CliPrintModel;
   trades: TradeRecord[];
   aiModelStatus: AiModelStatus | null;
+  aiModelConfidenceThreshold?: number;
 }) {
   const s = model.settled;
 
   return (
     <View>
-      <AiModelSection trades={trades} aiModelStatus={aiModelStatus} />
+      <AiModelSection
+        trades={trades}
+        aiModelStatus={aiModelStatus}
+        aiModelConfidenceThreshold={aiModelConfidenceThreshold}
+      />
       <AiDrivenTradesSection trades={trades} />
       {s ? (
         <SettledSection s={s} />
