@@ -263,9 +263,25 @@ export async function trainAndPersistLstmModel(
 
     const fmtMetric = (n: number | undefined): string =>
       typeof n === "number" && Number.isFinite(n) ? n.toFixed(4) : "n/a";
+    let bestValLoss = Number.POSITIVE_INFINITY;
+    let bestEpoch = 0;
+    let bestWeights: tfTypes.Tensor[] | null = null;
     const callbacks: tfTypes.CustomCallbackArgs[] = [
       {
         onEpochEnd: async (epoch, logs) => {
+          const valLoss = logs?.val_loss;
+          if (typeof valLoss === "number" && Number.isFinite(valLoss)) {
+            if (valLoss < bestValLoss) {
+              if (bestWeights) tf.dispose(bestWeights);
+              bestWeights = model.getWeights().map((w) => w.clone());
+              bestValLoss = valLoss;
+              bestEpoch = epoch + 1;
+              log.info("LSTM best checkpoint updated", {
+                epoch: bestEpoch,
+                valLoss: fmtMetric(valLoss),
+              });
+            }
+          }
           log.info("LSTM epoch complete", {
             epoch: epoch + 1,
             epochs: aiCfg.epochs,
@@ -288,6 +304,16 @@ export async function trainAndPersistLstmModel(
       callbacks,
       classWeight,
     });
+
+    if (bestWeights && bestEpoch > 0) {
+      model.setWeights(bestWeights);
+      tf.dispose(bestWeights);
+      bestWeights = null;
+      log.info("Restored best model weights", {
+        bestEpoch,
+        bestValLoss: fmtMetric(bestValLoss),
+      });
+    }
 
     const valPred = model.predict(valXs) as import("@tensorflow/tfjs").Tensor;
     const probs = Array.from(await valPred.data());
