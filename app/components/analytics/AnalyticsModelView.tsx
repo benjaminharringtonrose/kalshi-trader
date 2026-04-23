@@ -770,13 +770,21 @@ function AiModelSection({
       ),
     [trades],
   );
+  const settledWithinDecisionBounds = useMemo(
+    () =>
+      settledWithPred.filter((t) => {
+        const p = t.aiPredWinProb ?? 0;
+        return p >= activeLowerBound && p <= activeUpperBound;
+      }),
+    [settledWithPred, activeLowerBound, activeUpperBound],
+  );
 
   const confusion = useMemo(() => {
     let tp = 0;
     let fp = 0;
     let tn = 0;
     let fn = 0;
-    for (const t of settledWithPred) {
+    for (const t of settledWithinDecisionBounds) {
       const actualWin = (t.pnl ?? 0) > 0;
       const predWin = (t.aiPredWinProb ?? 0) >= activeThreshold;
       if (predWin && actualWin) tp++;
@@ -800,7 +808,7 @@ function AiModelSection({
       specificity,
       balancedAccuracy,
     };
-  }, [settledWithPred, activeThreshold]);
+  }, [settledWithinDecisionBounds, activeThreshold]);
 
   const bucketRows = useMemo(() => {
     const buckets = [
@@ -876,6 +884,11 @@ function AiModelSection({
       <MetricRow
         label="Decision threshold"
         value={fmtPct(activeThreshold)}
+        compact
+      />
+      <MetricRow
+        label="In-bounds samples"
+        value={`${confusion.total} / ${settledWithPred.length}`}
         compact
       />
       <MetricRow
