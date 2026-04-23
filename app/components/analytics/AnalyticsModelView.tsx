@@ -891,11 +891,31 @@ function AiModelSection({
         value={`${confusion.total} / ${settledWithPred.length}`}
         compact
       />
-      <MetricRow
-        label="TP / FP / TN / FN"
-        value={`${confusion.tp} / ${confusion.fp} / ${confusion.tn} / ${confusion.fn}`}
-        compact
-      />
+      <View style={styles.confusionTable}>
+        <View style={styles.confusionHeaderRow}>
+          <Text style={[styles.confusionCell, styles.confusionCornerCell]}> </Text>
+          <Text style={[styles.confusionCell, styles.confusionHeaderCell]}>
+            Actual Win
+          </Text>
+          <Text style={[styles.confusionCell, styles.confusionHeaderCell]}>
+            Actual Loss
+          </Text>
+        </View>
+        <View style={styles.confusionRow}>
+          <Text style={[styles.confusionCell, styles.confusionHeaderCell]}>
+            Pred Win
+          </Text>
+          <Text style={styles.confusionCell}>{confusion.tp}</Text>
+          <Text style={styles.confusionCell}>{confusion.fp}</Text>
+        </View>
+        <View style={styles.confusionRow}>
+          <Text style={[styles.confusionCell, styles.confusionHeaderCell]}>
+            Pred Loss
+          </Text>
+          <Text style={styles.confusionCell}>{confusion.fn}</Text>
+          <Text style={styles.confusionCell}>{confusion.tn}</Text>
+        </View>
+      </View>
       <MetricRow label="Samples" value={confusion.total} compact />
       <MetricRow
         label="Precision / Recall"
@@ -1295,5 +1315,39 @@ const styles = StyleSheet.create({
   },
   tdTrustPnl: {
     width: 72,
+  },
+  confusionTable: {
+    borderWidth: 1,
+    borderColor: "#374151",
+    borderRadius: 6,
+    overflow: "hidden",
+    marginBottom: 8,
+  },
+  confusionHeaderRow: {
+    flexDirection: "row",
+    backgroundColor: "#1f2937",
+  },
+  confusionRow: {
+    flexDirection: "row",
+    borderTopWidth: 1,
+    borderTopColor: "#374151",
+  },
+  confusionCell: {
+    flex: 1,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    color: "#e5e7eb",
+    fontSize: 10,
+    fontFamily: "monospace",
+    textAlign: "center",
+    borderLeftWidth: 1,
+    borderLeftColor: "#374151",
+  },
+  confusionCornerCell: {
+    borderLeftWidth: 0,
+  },
+  confusionHeaderCell: {
+    color: "#9ca3af",
+    fontWeight: "700",
   },
 });
