@@ -510,7 +510,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     denseUnits: Math.max(4, optionalNum("AI_MODEL_DENSE_UNITS", 12)),
     dropoutRate: Math.min(
       0.8,
-      Math.max(0, optionalNum("AI_MODEL_DROPOUT_RATE", 0.15)),
+      Math.max(0, optionalNum("AI_MODEL_DROPOUT_RATE", 0.2)),
     ),
     autoClassWeight: optionalBool("AI_MODEL_AUTO_CLASS_WEIGHT", false),
     lossClassWeightMultiplier: Math.max(
@@ -523,7 +523,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
       Math.max(0.01, optionalNum("AI_MODEL_FOCAL_ALPHA", 0.25)),
     ),
     recurrentType:
-      optionalEnv("AI_MODEL_RECURRENT_TYPE", "lstm").toLowerCase() === "gru"
+      optionalEnv("AI_MODEL_RECURRENT_TYPE", "gru").toLowerCase() === "gru"
         ? "gru"
         : "lstm",
     useLayerNorm: optionalBool("AI_MODEL_USE_LAYER_NORM", true),
