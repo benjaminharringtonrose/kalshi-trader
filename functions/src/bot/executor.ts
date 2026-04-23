@@ -16,6 +16,7 @@ import {
 } from "../services/kalshi-order-params";
 
 const log = createLogger("executor");
+const MIN_ESTIMATED_PNL_DOLLARS = 0.5;
 
 /** IOC directional buys: accept only if at least this many contracts fill (else retry). Capped by requested size. */
 const IOC_MIN_FILLED_CONTRACTS = 5;
@@ -127,6 +128,26 @@ async function executeDirectional(
     return { trade: null, position: null, alerts, shouldPause: false };
   }
   const totalCost = contracts * buyPrice + contracts * fee;
+  const estimatedPnl = totalCost * (signal.edgePct / 100);
+  if (estimatedPnl < MIN_ESTIMATED_PNL_DOLLARS) {
+    const now = new Date().toISOString();
+    log.info("Skipping trade due to low estimated P&L", {
+      ticker: signal.ticker,
+      side,
+      contracts,
+      totalCost,
+      edgePct: signal.edgePct,
+      estimatedPnl,
+      minEstimatedPnl: MIN_ESTIMATED_PNL_DOLLARS,
+    });
+    alerts.push({
+      id: uuidv4(),
+      severity: "info",
+      message: `Skipped ${formatTickerShort(signal.ticker)} (${side.toUpperCase()}) — estimated P&L ${estimatedPnl.toFixed(2)} is below $${MIN_ESTIMATED_PNL_DOLLARS.toFixed(2)}`,
+      timestamp: now,
+    });
+    return { trade: null, position: null, alerts, shouldPause: false };
+  }
 
   const riskCheck = riskManager.canTrade(totalCost, {
     ticker: signal.ticker,
