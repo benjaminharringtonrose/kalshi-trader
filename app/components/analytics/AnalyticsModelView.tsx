@@ -29,21 +29,36 @@ function fmtDateTime(dateText: string) {
   });
 }
 
-/** Matches backend `AI_MODEL_CONFIDENCE_THRESHOLD` default when `aiPredLabel` is missing. */
-const DEFAULT_AI_WIN_THRESHOLD = 0.6;
+/** Matches backend defaults when runtime config is unavailable. */
+const DEFAULT_AI_LOWER_BOUND = 0.45;
+const DEFAULT_AI_UPPER_BOUND = 0.6;
+const DEFAULT_AI_DECISION_THRESHOLD = 0.6;
 
 /** True if the model would have suggested taking this trade (same idea as the live gate). */
-function aiWouldTakeTrade(t: TradeRecord): boolean {
+function aiWouldTakeTrade(
+  t: TradeRecord,
+  lowerBound: number,
+  upperBound: number,
+  threshold: number,
+): boolean {
   if (t.aiPredLabel === "win") return true;
   if (t.aiPredLabel === "loss") return false;
-  return (t.aiPredWinProb ?? 0) >= DEFAULT_AI_WIN_THRESHOLD;
+  const p = t.aiPredWinProb ?? 0;
+  const inRange = p >= lowerBound && p <= upperBound;
+  if (!inRange) return true;
+  return p >= threshold;
 }
 
 /** Counterfactual P&L: include realized P&L only when the model would have taken the trade; otherwise 0 (skipped). */
-function trustSuggestionPnl(rows: TradeRecord[]): number {
+function trustSuggestionPnl(
+  rows: TradeRecord[],
+  lowerBound: number,
+  upperBound: number,
+  threshold: number,
+): number {
   return rows.reduce((sum, t) => {
     const pnl = t.pnl ?? 0;
-    return sum + (aiWouldTakeTrade(t) ? pnl : 0);
+    return sum + (aiWouldTakeTrade(t, lowerBound, upperBound, threshold) ? pnl : 0);
   }, 0);
 }
 
@@ -732,13 +747,21 @@ function AiModelSection({
   trades,
   aiModelStatus,
   aiModelConfidenceThreshold,
+  aiModelConfidenceLowerBound,
+  aiModelConfidenceUpperBound,
 }: {
   trades: TradeRecord[];
   aiModelStatus: AiModelStatus | null;
   aiModelConfidenceThreshold?: number;
+  aiModelConfidenceLowerBound?: number;
+  aiModelConfidenceUpperBound?: number;
 }) {
   const activeThreshold =
-    aiModelConfidenceThreshold ?? DEFAULT_AI_WIN_THRESHOLD;
+    aiModelConfidenceThreshold ?? DEFAULT_AI_DECISION_THRESHOLD;
+  const activeLowerBound =
+    aiModelConfidenceLowerBound ?? DEFAULT_AI_LOWER_BOUND;
+  const activeUpperBound =
+    aiModelConfidenceUpperBound ?? DEFAULT_AI_UPPER_BOUND;
   const settledWithPred = useMemo(
     () =>
       trades.filter(
@@ -803,11 +826,16 @@ function AiModelSection({
           count: rows.length,
           winRate: rows.length > 0 ? wins / rows.length : 0,
           avgPred,
-          trustPnl: trustSuggestionPnl(rows),
+          trustPnl: trustSuggestionPnl(
+            rows,
+            activeLowerBound,
+            activeUpperBound,
+            activeThreshold,
+          ),
         };
       })
       .filter((r) => r.count > 0);
-  }, [settledWithPred]);
+  }, [settledWithPred, activeLowerBound, activeUpperBound, activeThreshold]);
 
   return (
     <View style={styles.card}>
@@ -841,7 +869,12 @@ function AiModelSection({
       <View style={styles.settledDivider} />
       <Text style={styles.settledGroupLabel}>Confusion matrix</Text>
       <MetricRow
-        label="Current threshold"
+        label="Lower / upper bounds"
+        value={`${fmtPct(activeLowerBound)} / ${fmtPct(activeUpperBound)}`}
+        compact
+      />
+      <MetricRow
+        label="Decision threshold"
         value={fmtPct(activeThreshold)}
         compact
       />
@@ -977,11 +1010,15 @@ export default function AnalyticsModelView({
   trades,
   aiModelStatus,
   aiModelConfidenceThreshold,
+  aiModelConfidenceLowerBound,
+  aiModelConfidenceUpperBound,
 }: {
   model: CliPrintModel;
   trades: TradeRecord[];
   aiModelStatus: AiModelStatus | null;
   aiModelConfidenceThreshold?: number;
+  aiModelConfidenceLowerBound?: number;
+  aiModelConfidenceUpperBound?: number;
 }) {
   const s = model.settled;
 
@@ -991,6 +1028,8 @@ export default function AnalyticsModelView({
         trades={trades}
         aiModelStatus={aiModelStatus}
         aiModelConfidenceThreshold={aiModelConfidenceThreshold}
+        aiModelConfidenceLowerBound={aiModelConfidenceLowerBound}
+        aiModelConfidenceUpperBound={aiModelConfidenceUpperBound}
       />
       <AiDrivenTradesSection trades={trades} />
       {s ? (

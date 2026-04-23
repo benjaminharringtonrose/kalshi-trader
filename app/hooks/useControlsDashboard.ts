@@ -96,7 +96,11 @@ function computeDirtyAndHasChanges(
     isGlobalScope &&
     (local.aiModelEnabled !== savedValues.aiModelEnabled ||
       local.aiModelConfidenceThreshold !==
-        savedValues.aiModelConfidenceThreshold);
+        savedValues.aiModelConfidenceThreshold ||
+      local.aiModelConfidenceLowerBound !==
+        savedValues.aiModelConfidenceLowerBound ||
+      local.aiModelConfidenceUpperBound !==
+        savedValues.aiModelConfidenceUpperBound);
 
   const stopLossSectionDirty =
     isGlobalScope &&
@@ -317,6 +321,10 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
               aiModelEnabled: _globalOnlyAiModelEnabled,
               aiModelConfidenceThreshold:
                 _globalOnlyAiModelConfidenceThreshold,
+              aiModelConfidenceLowerBound:
+                _globalOnlyAiModelConfidenceLowerBound,
+              aiModelConfidenceUpperBound:
+                _globalOnlyAiModelConfidenceUpperBound,
               cryptoEventPrefixes: _globalOnlyScanMarkets,
               highEdgeDeferEnabled: _globalOnlyHighEdgeDeferEnabled,
               highEdgeDeferMinEdgePct: _globalOnlyHighEdgeDeferMinEdgePct,

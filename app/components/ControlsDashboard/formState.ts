@@ -64,6 +64,8 @@ export function createDefaultLocal() {
     lossStreakAutoResumeAfterHours: 0,
     aiModelEnabled: true,
     aiModelConfidenceThreshold: 0.6,
+    aiModelConfidenceLowerBound: 0.45,
+    aiModelConfidenceUpperBound: 0.6,
     minEntryImpliedAsk: 0.55,
     maxEntryImpliedAsk: 0.88,
     cheapEntryMaxImpliedAsk: 0.65,
@@ -144,6 +146,8 @@ export function localFromRuntimeConfig(scopedCfg: RuntimeConfig): ControlsFormSt
     ),
     aiModelEnabled: scopedCfg.aiModelEnabled ?? true,
     aiModelConfidenceThreshold: scopedCfg.aiModelConfidenceThreshold ?? 0.6,
+    aiModelConfidenceLowerBound: scopedCfg.aiModelConfidenceLowerBound ?? 0.45,
+    aiModelConfidenceUpperBound: scopedCfg.aiModelConfidenceUpperBound ?? 0.6,
     minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
     maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
     cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
@@ -172,5 +176,7 @@ export function applyGlobalOnlyEarlyExitFromRoot(
     earlyCutLossMinMinutesLeft: rootCfg.earlyCutLossMinMinutesLeft ?? 8,
     aiModelEnabled: rootCfg.aiModelEnabled ?? true,
     aiModelConfidenceThreshold: rootCfg.aiModelConfidenceThreshold ?? 0.6,
+    aiModelConfidenceLowerBound: rootCfg.aiModelConfidenceLowerBound ?? 0.45,
+    aiModelConfidenceUpperBound: rootCfg.aiModelConfidenceUpperBound ?? 0.6,
   };
 }

@@ -86,7 +86,9 @@ interface ControlDef {
     | "lossStreakWindowMinutes"
     | "lossStreakMaxLossAmount"
     | "lossStreakAutoResumeAfterHours"
-    | "aiModelConfidenceThreshold";
+    | "aiModelConfidenceThreshold"
+    | "aiModelConfidenceLowerBound"
+    | "aiModelConfidenceUpperBound";
   label: string;
   sublabel?: string;
   min: number;
@@ -170,10 +172,32 @@ const RISK_CONTROLS: ControlDef[] = [
   },
   {
     key: "aiModelConfidenceThreshold",
-    label: "Decision confidence threshold",
+    label: "Decision threshold",
     sublabel:
-      "Minimum model win probability to label as win and allow AI-gated entries.",
-    min: 0.5,
+      "Inside decision bounds, predictions at or above this win-probability are treated as WIN.",
+    min: 0.01,
+    max: 0.99,
+    step: 0.01,
+    prefix: "",
+    decimals: 2,
+  },
+  {
+    key: "aiModelConfidenceLowerBound",
+    label: "Decision lower bound",
+    sublabel:
+      "Predictions at or below this win-probability are labeled LOSS. Global only.",
+    min: 0.01,
+    max: 0.98,
+    step: 0.01,
+    prefix: "",
+    decimals: 2,
+  },
+  {
+    key: "aiModelConfidenceUpperBound",
+    label: "Decision upper bound",
+    sublabel:
+      "Predictions at or above this win-probability are labeled WIN and can pass AI gating. Global only.",
+    min: 0.02,
     max: 0.99,
     step: 0.01,
     prefix: "",
@@ -1590,20 +1614,47 @@ export default function ControlsDashboard() {
                           </View>
                         </View>
                         {(() => {
-                          const def = RISK_CONTROL_MAP.get(
+                          const lowerDef = RISK_CONTROL_MAP.get(
+                            "aiModelConfidenceLowerBound",
+                          );
+                          const upperDef = RISK_CONTROL_MAP.get(
+                            "aiModelConfidenceUpperBound",
+                          );
+                          if (!lowerDef || !upperDef) return null;
+                          const thresholdDef = RISK_CONTROL_MAP.get(
                             "aiModelConfidenceThreshold",
                           );
-                          if (!def) return null;
+                          if (!thresholdDef) return null;
                           return (
-                            <ControlRow
-                              def={def}
-                              value={local.aiModelConfidenceThreshold}
-                              savedValue={
-                                savedValues.aiModelConfidenceThreshold
-                              }
-                              onChange={update(def.key)}
-                              disabled={locked}
-                            />
+                            <>
+                              <ControlRow
+                                def={thresholdDef}
+                                value={local.aiModelConfidenceThreshold}
+                                savedValue={
+                                  savedValues.aiModelConfidenceThreshold
+                                }
+                                onChange={update(thresholdDef.key)}
+                                disabled={locked}
+                              />
+                              <ControlRow
+                                def={lowerDef}
+                                value={local.aiModelConfidenceLowerBound}
+                                savedValue={
+                                  savedValues.aiModelConfidenceLowerBound
+                                }
+                                onChange={update(lowerDef.key)}
+                                disabled={locked}
+                              />
+                              <ControlRow
+                                def={upperDef}
+                                value={local.aiModelConfidenceUpperBound}
+                                savedValue={
+                                  savedValues.aiModelConfidenceUpperBound
+                                }
+                                onChange={update(upperDef.key)}
+                                disabled={locked}
+                              />
+                            </>
                           );
                         })()}
                       </>

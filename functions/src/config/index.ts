@@ -319,8 +319,12 @@ type Config = {
     scheduledTrainingEnabled: boolean;
     /** Cron schedule for cloud training function (ET timezone). */
     scheduleCron: string;
-    /** Trade confidence threshold for predicted label. */
+    /** Threshold used to label predictions as win/loss. */
     confidenceThreshold: number;
+    /** Loss label when predicted win prob is <= this bound. */
+    confidenceLowerBound: number;
+    /** Win label when predicted win prob is >= this bound. */
+    confidenceUpperBound: number;
   };
 };
 
@@ -460,6 +464,18 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
 
 /** AI model config from env only; does not require Kalshi credentials. */
 export function buildAiModelConfigFromEnv(): AiModelConfig {
+  const lowerBound = Math.min(
+    0.98,
+    Math.max(0.01, optionalNum("AI_MODEL_CONFIDENCE_LOWER_BOUND", 0.45)),
+  );
+  const upperBound = Math.min(
+    0.99,
+    Math.max(lowerBound + 0.01, optionalNum("AI_MODEL_CONFIDENCE_UPPER_BOUND", 0.6)),
+  );
+  const threshold = Math.min(
+    upperBound,
+    Math.max(lowerBound, optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.6)),
+  );
   return {
     enabled: optionalBool("AI_MODEL_ENABLED", true),
     sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 16)),
@@ -486,10 +502,9 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
       true,
     ),
     scheduleCron: optionalEnv("AI_MODEL_SCHEDULE_CRON", "0 */6 * * *"),
-    confidenceThreshold: Math.min(
-      0.99,
-      Math.max(0.5, optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.6)),
-    ),
+    confidenceThreshold: threshold,
+    confidenceLowerBound: lowerBound,
+    confidenceUpperBound: upperBound,
   };
 }
 
@@ -718,6 +733,32 @@ export function clampCheapEntryMaxAsk(n: number): number {
   return Math.min(0.99, Math.max(0.01, n));
 }
 
+function clampAiBound(n: number, fallback: number): number {
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(0.99, Math.max(0.01, n));
+}
+
+function normalizeAiConfidenceBounds(
+  lower: number,
+  upper: number,
+): { lower: number; upper: number } {
+  const low = clampAiBound(lower, 0.45);
+  const high = clampAiBound(upper, 0.6);
+  if (high <= low) {
+    return { lower: Math.max(0.01, high - 0.01), upper: high };
+  }
+  return { lower: low, upper: high };
+}
+
+function normalizeAiThreshold(
+  threshold: number,
+  lower: number,
+  upper: number,
+): number {
+  const t = clampAiBound(threshold, 0.6);
+  return Math.min(upper, Math.max(lower, t));
+}
+
 export function applyRiskOverrides(overrides: {
   maxPositionSize?: number;
   maxOpenPositions?: number;
@@ -779,6 +820,8 @@ export function applyRiskOverrides(overrides: {
   cheapEntryMinTrendStrengthMultiplier?: number;
   aiModelEnabled?: boolean;
   aiModelConfidenceThreshold?: number;
+  aiModelConfidenceLowerBound?: number;
+  aiModelConfidenceUpperBound?: number;
 }): void {
   if (!_config) _config = buildConfig();
   if (overrides.maxPositionSize !== undefined)
@@ -954,10 +997,29 @@ export function applyRiskOverrides(overrides: {
   if (overrides.aiModelEnabled !== undefined) {
     _config.aiModel.enabled = overrides.aiModelEnabled;
   }
+  if (
+    overrides.aiModelConfidenceLowerBound !== undefined ||
+    overrides.aiModelConfidenceUpperBound !== undefined
+  ) {
+    const normalized = normalizeAiConfidenceBounds(
+      overrides.aiModelConfidenceLowerBound ??
+        _config.aiModel.confidenceLowerBound,
+      overrides.aiModelConfidenceUpperBound ??
+        _config.aiModel.confidenceUpperBound,
+    );
+    _config.aiModel.confidenceLowerBound = normalized.lower;
+    _config.aiModel.confidenceUpperBound = normalized.upper;
+    _config.aiModel.confidenceThreshold = normalizeAiThreshold(
+      _config.aiModel.confidenceThreshold,
+      _config.aiModel.confidenceLowerBound,
+      _config.aiModel.confidenceUpperBound,
+    );
+  }
   if (overrides.aiModelConfidenceThreshold !== undefined) {
-    _config.aiModel.confidenceThreshold = Math.min(
-      0.99,
-      Math.max(0.5, overrides.aiModelConfidenceThreshold),
+    _config.aiModel.confidenceThreshold = normalizeAiThreshold(
+      overrides.aiModelConfidenceThreshold,
+      _config.aiModel.confidenceLowerBound,
+      _config.aiModel.confidenceUpperBound,
     );
   }
 }

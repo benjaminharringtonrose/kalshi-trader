@@ -37,7 +37,7 @@ export interface Signal {
   aiPredWinProb?: number;
   /** AI model confidence for predicted class (`max(p, 1-p)`). */
   aiPredConfidence?: number;
-  /** AI model class label (using configured threshold). */
+  /** AI model class label from configured confidence band. */
   aiPredLabel?: "win" | "loss";
   /** Model version/hash that produced this prediction. */
   aiModelVersion?: string;

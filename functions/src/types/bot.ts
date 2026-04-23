@@ -87,8 +87,12 @@ export interface RuntimeConfig {
   highEdgeDeferThinHistoryExtraSnapshots?: number;
   /** Global-only master switch for AI prediction capture and inference. */
   aiModelEnabled?: boolean;
-  /** Global-only confidence threshold for AI "win" trade gate decision. */
+  /** Global-only decision threshold for labeling win/loss. */
   aiModelConfidenceThreshold?: number;
+  /** Global-only lower confidence bound (<= lower => predicted loss). */
+  aiModelConfidenceLowerBound?: number;
+  /** Global-only upper confidence bound (>= upper => predicted win). */
+  aiModelConfidenceUpperBound?: number;
   /** Market-specific dashboard overrides keyed by market prefix. */
   perMarketOverrides?: Record<string, Partial<RuntimeConfig>>;
 }

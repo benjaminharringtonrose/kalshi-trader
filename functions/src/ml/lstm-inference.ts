@@ -212,11 +212,12 @@ export async function predictTradeOutcome(args: {
   const pred = loaded.model.predict(xs) as import("@tensorflow/tfjs").Tensor;
   const predArray = await pred.data();
   const p = Math.max(0, Math.min(1, predArray[0] ?? 0.5));
+  const aiPredLabel = p >= config.aiModel.confidenceThreshold ? "win" : "loss";
   loaded.tf.dispose([xs, pred]);
   return {
     aiPredWinProb: p,
     aiPredConfidence: Math.max(p, 1 - p),
-    aiPredLabel: p >= config.aiModel.confidenceThreshold ? "win" : "loss",
+    aiPredLabel,
     aiModelVersion: loaded.modelVersion,
     aiPredAt: args.createdAtIso,
   };

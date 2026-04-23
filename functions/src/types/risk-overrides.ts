@@ -48,8 +48,12 @@ export interface GlobalRiskOverrides {
   earlyCutLossMinMinutesLeft?: number;
   /** Global-only master switch for AI prediction capture. */
   aiModelEnabled?: boolean;
-  /** Global-only confidence threshold for AI trade decision gate. */
+  /** Global-only decision threshold for labeling win/loss. */
   aiModelConfidenceThreshold?: number;
+  /** Global-only lower confidence bound (<= lower => predicted loss). */
+  aiModelConfidenceLowerBound?: number;
+  /** Global-only upper confidence bound (>= upper => predicted win). */
+  aiModelConfidenceUpperBound?: number;
 }
 
 /**

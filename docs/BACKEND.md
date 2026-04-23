@@ -328,6 +328,8 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `AI_MODEL_MIN_SETTLED_TRADES`        | `400`        |
 | `AI_MODEL_SCHEDULED_TRAINING_ENABLED`| `true`       |
 | `AI_MODEL_SCHEDULE_CRON`             | `0 */6 * * *`|
+| `AI_MODEL_CONFIDENCE_LOWER_BOUND`    | `0.45`       |
+| `AI_MODEL_CONFIDENCE_UPPER_BOUND`    | `0.6`        |
 | `AI_MODEL_CONFIDENCE_THRESHOLD`      | `0.6`        |
 
 ---
