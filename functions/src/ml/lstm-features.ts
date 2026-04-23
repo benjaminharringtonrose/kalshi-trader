@@ -1,4 +1,5 @@
 import type { Signal, TradeRecord } from "../types";
+import { brierScore as calcBrierScore, prAucLoss as calcPrAucLoss, specificity as calcSpecificity, confusionAtThreshold, balancedAccuracy as calcBalancedAccuracy } from "./loss-metrics";
 
 export const AI_FEATURE_NAMES = [
   "edgePct",
@@ -30,6 +31,11 @@ export const AI_FEATURE_NAMES = [
   "entryDepthImbalance",
   "entryLogDirectionalDepth",
   "entryLogVolume",
+  "spreadDeteriorationDelta",
+  "depthInstabilityProxy",
+  "adverseDriftProxy",
+  "eventProximityScore",
+  "regimeVolatilityProxy",
   "hourSin",
   "hourCos",
   "dowSin",
@@ -49,9 +55,12 @@ export interface AiSequenceDataset {
   sequenceLength: number;
   trainXs: number[][][];
   trainYs: number[];
+  trainPnls: number[];
   valXs: number[][][];
   valYs: number[];
+  valPnls: number[];
   settledTradesUsed: number;
+  deadzoneExcludedCount: number;
   classBalanceWinRate: number;
   normalization: AiFeatureNormalization;
 }
@@ -196,6 +205,40 @@ function log1pNonNegative(n: number | undefined): number {
   return Math.log1p(Math.max(0, clampFinite(n ?? 0, 0)));
 }
 
+function spreadDeterioration(
+  directionalSpread: number,
+  combinedSpread: number,
+): number {
+  return clampFinite(directionalSpread - combinedSpread, 0);
+}
+
+function depthInstabilityProxy(
+  imbalance: number,
+  directionalSpread: number,
+  trendVolatility: number,
+): number {
+  return (
+    Math.abs(imbalance) *
+    (1 + Math.abs(clampFinite(directionalSpread, 0))) *
+    (1 + Math.abs(clampFinite(trendVolatility, 0)))
+  );
+}
+
+function adverseDriftProxy(displacement: number, isYesSide: number): number {
+  return isYesSide ? -clampFinite(displacement, 0) : clampFinite(displacement, 0);
+}
+
+function eventProximityScore(minutesUntilClose: number): number {
+  const m = Math.max(0, minutesUntilClose);
+  return 1 / (1 + m / 30);
+}
+
+function regimeVolatilityProxy(trendVolatility: number, spread: number): number {
+  return Math.log1p(
+    Math.max(0, Math.abs(clampFinite(trendVolatility, 0)) + Math.abs(clampFinite(spread, 0))),
+  );
+}
+
 function directionalSpreadFromSignal(
   signal: Signal,
   side: { isYes: number; isNo: number },
@@ -226,6 +269,22 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     ),
   );
   const entryLogVolume = log1pNonNegative(trade.volumeAtEntry ?? 0);
+  const directionalSpread = clampFinite(trade.directionalSpreadAtEntry ?? 0, 0);
+  const combinedSpread = clampFinite(trade.combinedSpreadAtEntry ?? 0, 0);
+  const trendDisplacement = clampFinite(trade.entryTrendDisplacement ?? 0, 0);
+  const trendVolatility = clampFinite(trade.entryTrendVolatility ?? 0, 0);
+  const spreadDeteriorationDelta = spreadDeterioration(
+    directionalSpread,
+    combinedSpread,
+  );
+  const depthInstability = depthInstabilityProxy(
+    entryDepthImbalance,
+    directionalSpread,
+    trendVolatility,
+  );
+  const adverseDrift = adverseDriftProxy(trendDisplacement, side.isYes);
+  const eventProximity = eventProximityScore(m);
+  const regimeVolatility = regimeVolatilityProxy(trendVolatility, directionalSpread);
   const marketEnabled = groupEnabled("market");
   const strategyEnabled = groupEnabled("strategy");
   const microEnabled = groupEnabled("microstructure");
@@ -243,10 +302,10 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     m <= 3 ? 1 : 0,
     m <= 5 ? 1 : 0,
     m <= 8 ? 1 : 0,
-    clampFinite(trade.combinedSpreadAtEntry ?? 0, 0),
-    clampFinite(trade.directionalSpreadAtEntry ?? 0, 0),
-    clampFinite(trade.entryTrendDisplacement ?? 0, 0),
-    clampFinite(trade.entryTrendVolatility ?? 0, 0),
+    combinedSpread,
+    directionalSpread,
+    trendDisplacement,
+    trendVolatility,
     directionalSpotVsStrikePct(trade.entrySpotVsStrikePct, side.isYes),
     marketEnabled ? market.isBtc : 0,
     marketEnabled ? market.isEth : 0,
@@ -261,6 +320,11 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     microEnabled ? entryDepthImbalance : 0,
     microEnabled ? entryLogDirectionalDepth : 0,
     microEnabled ? entryLogVolume : 0,
+    microEnabled ? spreadDeteriorationDelta : 0,
+    microEnabled ? depthInstability : 0,
+    microEnabled ? adverseDrift : 0,
+    microEnabled ? eventProximity : 0,
+    microEnabled ? regimeVolatility : 0,
     timeEnabled ? t.hourSin : 0,
     timeEnabled ? t.hourCos : 0,
     timeEnabled ? t.dowSin : 0,
@@ -289,6 +353,25 @@ export function buildSignalFeatureVector(args: {
     directionalDepth(signal.yesDepth, signal.noDepth, side.isYes),
   );
   const entryLogVolume = log1pNonNegative(signal.volume);
+  const directionalSpread = clampFinite(directionalSpreadFromSignal(signal, side), 0);
+  const combinedSpread = clampFinite(
+    signal.combinedSpreadAtEntry ?? signal.impliedYesAsk + signal.impliedNoAsk - 1,
+    0,
+  );
+  const trendDisplacement = clampFinite(signal.entryTrendDisplacement ?? 0, 0);
+  const trendVolatility = clampFinite(signal.entryTrendVolatility ?? 0, 0);
+  const spreadDeteriorationDelta = spreadDeterioration(
+    directionalSpread,
+    combinedSpread,
+  );
+  const depthInstability = depthInstabilityProxy(
+    entryDepthImbalance,
+    directionalSpread,
+    trendVolatility,
+  );
+  const adverseDrift = adverseDriftProxy(trendDisplacement, side.isYes);
+  const eventProximity = eventProximityScore(m);
+  const regimeVolatility = regimeVolatilityProxy(trendVolatility, directionalSpread);
   const marketEnabled = groupEnabled("market");
   const strategyEnabled = groupEnabled("strategy");
   const microEnabled = groupEnabled("microstructure");
@@ -306,14 +389,10 @@ export function buildSignalFeatureVector(args: {
     m <= 3 ? 1 : 0,
     m <= 5 ? 1 : 0,
     m <= 8 ? 1 : 0,
-    clampFinite(
-      signal.combinedSpreadAtEntry ??
-        signal.impliedYesAsk + signal.impliedNoAsk - 1,
-      0,
-    ),
-    clampFinite(directionalSpreadFromSignal(signal, side), 0),
-    clampFinite(signal.entryTrendDisplacement ?? 0, 0),
-    clampFinite(signal.entryTrendVolatility ?? 0, 0),
+    combinedSpread,
+    directionalSpread,
+    trendDisplacement,
+    trendVolatility,
     directionalSpotVsStrikePct(signal.entrySpotVsStrikePct, side.isYes),
     marketEnabled ? market.isBtc : 0,
     marketEnabled ? market.isEth : 0,
@@ -328,6 +407,11 @@ export function buildSignalFeatureVector(args: {
     microEnabled ? entryDepthImbalance : 0,
     microEnabled ? entryLogDirectionalDepth : 0,
     microEnabled ? entryLogVolume : 0,
+    microEnabled ? spreadDeteriorationDelta : 0,
+    microEnabled ? depthInstability : 0,
+    microEnabled ? adverseDrift : 0,
+    microEnabled ? eventProximity : 0,
+    microEnabled ? regimeVolatility : 0,
     timeEnabled ? t.hourSin : 0,
     timeEnabled ? t.hourCos : 0,
     timeEnabled ? t.dowSin : 0,
@@ -390,20 +474,27 @@ export function buildSequenceDataset(args: {
   settledTrades: TradeRecord[];
   sequenceLength: number;
   validationSplit: number;
+  labelDeadzonePnl?: number;
 }): AiSequenceDataset | null {
   const { sequenceLength } = args;
+  const deadzone = Math.max(0, args.labelDeadzonePnl ?? 0);
   const settled = args.settledTrades
     .filter((t) => t.status === "settled" && t.pnl !== null)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   if (settled.length < sequenceLength + 10) return null;
 
-  const rows = settled.map((trade) => ({
-    x: buildTradeFeatureVector(trade),
-    y: (trade.pnl ?? 0) > 0 ? 1 : 0,
-  }));
+  const rows = settled
+    .filter((trade) => Math.abs(trade.pnl ?? 0) >= deadzone)
+    .map((trade) => ({
+      x: buildTradeFeatureVector(trade),
+      y: (trade.pnl ?? 0) > 0 ? 1 : 0,
+      pnl: trade.pnl ?? 0,
+    }));
+  const deadzoneExcludedCount = settled.length - rows.length;
 
   const xs: number[][][] = [];
   const ys: number[] = [];
+  const pnls: number[] = [];
   for (let i = sequenceLength - 1; i < rows.length; i++) {
     const seq: number[][] = [];
     for (let j = i - sequenceLength + 1; j <= i; j++) {
@@ -411,6 +502,7 @@ export function buildSequenceDataset(args: {
     }
     xs.push(seq);
     ys.push(rows[i]!.y);
+    pnls.push(rows[i]!.pnl);
   }
   if (xs.length < 20) return null;
 
@@ -420,8 +512,10 @@ export function buildSequenceDataset(args: {
   );
   const trainXsRaw = xs.slice(0, splitIdx);
   const trainYs = ys.slice(0, splitIdx);
+  const trainPnls = pnls.slice(0, splitIdx);
   const valXsRaw = xs.slice(splitIdx);
   const valYs = ys.slice(splitIdx);
+  const valPnls = pnls.slice(splitIdx);
   if (trainXsRaw.length === 0 || valXsRaw.length === 0) return null;
 
   const normalization = deriveNormalization(trainXsRaw);
@@ -434,9 +528,12 @@ export function buildSequenceDataset(args: {
     sequenceLength,
     trainXs,
     trainYs,
+    trainPnls,
     valXs,
     valYs,
+    valPnls,
     settledTradesUsed: settled.length,
+    deadzoneExcludedCount,
     classBalanceWinRate,
     normalization,
   };
@@ -446,6 +543,10 @@ export interface BinaryEvalMetrics {
   accuracy: number;
   precision: number;
   recall: number;
+  specificity: number;
+  balancedAccuracy: number;
+  brier: number;
+  prAucLoss: number;
   auc: number;
 }
 
@@ -469,8 +570,22 @@ export function evaluateBinaryMetrics(
   const precision = tp + fp > 0 ? tp / (tp + fp) : 0;
   const recall = tp + fn > 0 ? tp / (tp + fn) : 0;
   const accuracy = probs.length > 0 ? (tp + tn) / probs.length : 0;
+  const confusion = confusionAtThreshold(probs, labels, threshold);
+  const specificity = calcSpecificity(confusion);
+  const balancedAccuracy = calcBalancedAccuracy(confusion);
+  const brier = calcBrierScore(probs, labels);
+  const prAucLoss = calcPrAucLoss(probs, labels);
   const auc = binaryAuc(probs, labels);
-  return { accuracy, precision, recall, auc };
+  return {
+    accuracy,
+    precision,
+    recall,
+    specificity,
+    balancedAccuracy,
+    brier,
+    prAucLoss,
+    auc,
+  };
 }
 
 function binaryAuc(probs: number[], labels: number[]): number {

@@ -16,20 +16,24 @@ import {
   type AiFeatureNormalization,
 } from "./lstm-features";
 import { loadTensorflow } from "./tf-runtime";
+import { applyTemperatureToProb } from "./loss-metrics";
 
 interface PersistedModelMetadata {
   modelVersion: string;
   sequenceLength: number;
   features: string[];
   normalization: AiFeatureNormalization;
+  calibrationTemperature?: number;
 }
 
 interface LoadedInferenceModel {
   modelVersion: string;
   sequenceLength: number;
+  featureCount: number;
   normalization: AiFeatureNormalization;
   tf: Awaited<ReturnType<typeof loadTensorflow>>["tf"];
   model: import("@tensorflow/tfjs").LayersModel;
+  calibrationTemperature: number;
 }
 
 let cachedModel: LoadedInferenceModel | null = null;
@@ -105,9 +109,15 @@ async function loadModelFromStatus(): Promise<LoadedInferenceModel | null> {
   cachedModel = {
     modelVersion: metadata.modelVersion,
     sequenceLength: metadata.sequenceLength,
+    featureCount: metadata.features.length,
     normalization: metadata.normalization,
     tf,
     model,
+    calibrationTemperature:
+      Number.isFinite(metadata.calibrationTemperature) &&
+      (metadata.calibrationTemperature ?? 0) > 0
+        ? (metadata.calibrationTemperature as number)
+        : 1,
   };
   return cachedModel;
 }
@@ -153,22 +163,40 @@ function buildInferenceSequence(args: {
   contracts: number;
   createdAtIso: string;
   sequenceLength: number;
+  featureCount: number;
   normalization: AiFeatureNormalization;
 }): number[][] | null {
-  const { recentTrades, signal, totalCost, contracts, createdAtIso, sequenceLength, normalization } =
-    args;
+  const {
+    recentTrades,
+    signal,
+    totalCost,
+    contracts,
+    createdAtIso,
+    sequenceLength,
+    featureCount,
+    normalization,
+  } = args;
+  const alignFeatures = (row: number[]): number[] => {
+    if (row.length === featureCount) return row;
+    if (row.length > featureCount) return row.slice(0, featureCount);
+    return [...row, ...new Array(featureCount - row.length).fill(0)];
+  };
   const prior = [...recentTrades]
     .filter((t) => !!t.createdAt)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .slice(-(sequenceLength - 1))
-    .map((t) => normalizeFeatureVector(buildTradeFeatureVector(t), normalization));
+    .map((t) =>
+      normalizeFeatureVector(alignFeatures(buildTradeFeatureVector(t)), normalization),
+    );
   const current = normalizeFeatureVector(
-    buildSignalFeatureVector({
-      signal,
-      totalCost,
-      contracts,
-      createdAtIso,
-    }),
+    alignFeatures(
+      buildSignalFeatureVector({
+        signal,
+        totalCost,
+        contracts,
+        createdAtIso,
+      }),
+    ),
     normalization,
   );
   const seq = [...prior, current];
@@ -204,16 +232,25 @@ export async function predictTradeOutcome(args: {
   const seq = buildInferenceSequence({
     ...args,
     sequenceLength: loaded.sequenceLength,
+    featureCount: loaded.featureCount,
     normalization: loaded.normalization,
   });
   if (!seq) return null;
 
   const xs = loaded.tf.tensor3d([seq], [1, loaded.sequenceLength, seq[0]!.length]);
-  const pred = loaded.model.predict(xs) as import("@tensorflow/tfjs").Tensor;
+  const predRaw = loaded.model.predict(xs);
+  const pred = Array.isArray(predRaw)
+    ? (predRaw[0] as import("@tensorflow/tfjs").Tensor)
+    : (predRaw as import("@tensorflow/tfjs").Tensor);
   const predArray = await pred.data();
-  const p = Math.max(0, Math.min(1, predArray[0] ?? 0.5));
+  const pRaw = Math.max(0, Math.min(1, predArray[0] ?? 0.5));
+  const p = applyTemperatureToProb(pRaw, loaded.calibrationTemperature);
   const aiPredLabel = p >= config.aiModel.confidenceThreshold ? "win" : "loss";
-  loaded.tf.dispose([xs, pred]);
+  if (Array.isArray(predRaw)) {
+    loaded.tf.dispose([xs, ...predRaw]);
+  } else {
+    loaded.tf.dispose([xs, pred]);
+  }
   return {
     aiPredWinProb: p,
     aiPredConfidence: Math.max(p, 1 - p),

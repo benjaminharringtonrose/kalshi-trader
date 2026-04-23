@@ -128,6 +128,13 @@ export interface AiModelRunSummary {
   valAuc: number;
   valPrecision: number;
   valRecall: number;
+  valSpecificity?: number;
+  valBalancedAccuracy?: number;
+  valPrAucLoss?: number;
+  valBrier?: number;
+  valFnPnlWeightedCost?: number;
+  calibrationTemperature?: number;
+  deadzoneExcludedCount?: number;
 }
 
 export interface AiModelStatus {

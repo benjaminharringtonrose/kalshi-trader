@@ -7,6 +7,15 @@ import type {
 } from "@kalshi/cli-trade-analysis";
 import HapticPressable from "../HapticPressable";
 import type { AiModelStatus, TradeRecord } from "../../lib/types";
+import {
+  brierScore,
+  computeConfusion,
+  computeConfusionPnl,
+  prAucLoss,
+  thresholdSweep,
+  toAiScoredTrades,
+  type ThresholdSweepRow,
+} from "../../lib/aiMetrics";
 
 function fmtMoney(n: number) {
   const sign = n >= 0 ? "+" : "";
@@ -762,7 +771,39 @@ function AiModelSection({
     aiModelConfidenceLowerBound ?? DEFAULT_AI_LOWER_BOUND;
   const activeUpperBound =
     aiModelConfidenceUpperBound ?? DEFAULT_AI_UPPER_BOUND;
-  const settledWithPred = useMemo(
+  const settledWithPred = useMemo(() => toAiScoredTrades(trades), [trades]);
+  const settledWithinDecisionBounds = useMemo(
+    () =>
+      settledWithPred.filter(
+        (t) => t.prob >= activeLowerBound && t.prob <= activeUpperBound,
+      ),
+    [settledWithPred, activeLowerBound, activeUpperBound],
+  );
+
+  const confusion = useMemo(
+    () => computeConfusion(settledWithinDecisionBounds, activeThreshold),
+    [settledWithinDecisionBounds, activeThreshold],
+  );
+  const confusionPnl = useMemo(
+    () => computeConfusionPnl(settledWithinDecisionBounds, activeThreshold),
+    [settledWithinDecisionBounds, activeThreshold],
+  );
+  const brier = useMemo(
+    () => brierScore(settledWithinDecisionBounds),
+    [settledWithinDecisionBounds],
+  );
+  const prLoss = useMemo(
+    () => prAucLoss(settledWithinDecisionBounds),
+    [settledWithinDecisionBounds],
+  );
+  const thresholdRows: ThresholdSweepRow[] = useMemo(() => {
+    const thresholds: number[] = [];
+    for (let t = 0.5; t <= 0.95 + 1e-9; t += 0.05) {
+      thresholds.push(Number(t.toFixed(2)));
+    }
+    return thresholdSweep(settledWithinDecisionBounds, thresholds);
+  }, [settledWithinDecisionBounds]);
+  const settledWithPredTrades = useMemo(
     () =>
       trades.filter(
         (t) =>
@@ -770,45 +811,6 @@ function AiModelSection({
       ),
     [trades],
   );
-  const settledWithinDecisionBounds = useMemo(
-    () =>
-      settledWithPred.filter((t) => {
-        const p = t.aiPredWinProb ?? 0;
-        return p >= activeLowerBound && p <= activeUpperBound;
-      }),
-    [settledWithPred, activeLowerBound, activeUpperBound],
-  );
-
-  const confusion = useMemo(() => {
-    let tp = 0;
-    let fp = 0;
-    let tn = 0;
-    let fn = 0;
-    for (const t of settledWithinDecisionBounds) {
-      const actualWin = (t.pnl ?? 0) > 0;
-      const predWin = (t.aiPredWinProb ?? 0) >= activeThreshold;
-      if (predWin && actualWin) tp++;
-      else if (predWin && !actualWin) fp++;
-      else if (!predWin && actualWin) fn++;
-      else tn++;
-    }
-    const total = tp + fp + tn + fn;
-    const precision = tp + fp > 0 ? tp / (tp + fp) : 0;
-    const recall = tp + fn > 0 ? tp / (tp + fn) : 0;
-    const specificity = tn + fp > 0 ? tn / (tn + fp) : 0;
-    const balancedAccuracy = (recall + specificity) / 2;
-    return {
-      tp,
-      fp,
-      tn,
-      fn,
-      total,
-      precision,
-      recall,
-      specificity,
-      balancedAccuracy,
-    };
-  }, [settledWithinDecisionBounds, activeThreshold]);
 
   const bucketRows = useMemo(() => {
     const buckets = [
@@ -820,7 +822,7 @@ function AiModelSection({
     ];
     return buckets
       .map((b) => {
-        const rows = settledWithPred.filter((t) => {
+        const rows = settledWithPredTrades.filter((t) => {
           const p = t.aiPredWinProb ?? 0;
           return p >= b.min && p < b.max;
         });
@@ -843,7 +845,12 @@ function AiModelSection({
         };
       })
       .filter((r) => r.count > 0);
-  }, [settledWithPred, activeLowerBound, activeUpperBound, activeThreshold]);
+  }, [
+    settledWithPredTrades,
+    activeLowerBound,
+    activeUpperBound,
+    activeThreshold,
+  ]);
 
   return (
     <View style={styles.card}>
@@ -865,6 +872,24 @@ function AiModelSection({
             label="Validation loss"
             value={aiModelStatus.latest.valLoss.toFixed(4)}
           />
+          {typeof aiModelStatus.latest.valPrAucLoss === "number" ? (
+            <MetricRow
+              label="Validation PR-AUC (loss)"
+              value={aiModelStatus.latest.valPrAucLoss.toFixed(3)}
+            />
+          ) : null}
+          {typeof aiModelStatus.latest.valSpecificity === "number" ? (
+            <MetricRow
+              label="Validation specificity"
+              value={fmtPct(aiModelStatus.latest.valSpecificity)}
+            />
+          ) : null}
+          {typeof aiModelStatus.latest.valFnPnlWeightedCost === "number" ? (
+            <MetricPnlRow
+              label="Validation FN weighted cost"
+              amount={aiModelStatus.latest.valFnPnlWeightedCost}
+            />
+          ) : null}
           <MetricRow
             label="Train / val samples"
             value={`${aiModelStatus.latest.trainSamples} / ${aiModelStatus.latest.valSamples}`}
@@ -932,6 +957,88 @@ function AiModelSection({
         value={fmtPct(confusion.balancedAccuracy)}
         compact
       />
+
+      <View style={styles.settledDivider} />
+      <Text style={styles.settledGroupLabel}>Calibration</Text>
+      <MetricRow label="PR-AUC (loss)" value={prLoss.toFixed(3)} compact />
+      <MetricRow label="Brier score" value={brier.toFixed(4)} compact />
+
+      <View style={styles.settledDivider} />
+      <Text style={styles.settledGroupLabel}>Confusion P&amp;L (in-bounds)</Text>
+      <MetricPnlRow
+        label="TP total / avg"
+        amount={confusionPnl.tpPnl}
+        compact
+      />
+      <MetricPnlRow
+        label="FP total / avg"
+        amount={confusionPnl.fpPnl}
+        compact
+      />
+      <MetricPnlRow
+        label="FN total / avg"
+        amount={confusionPnl.fnPnl}
+        compact
+      />
+      <MetricPnlRow
+        label="TN total / avg"
+        amount={confusionPnl.tnPnl}
+        compact
+      />
+      <MetricRow
+        label="TP avg / FP avg"
+        value={`${fmtMoney(confusionPnl.tpAvgPnl)} / ${fmtMoney(confusionPnl.fpAvgPnl)}`}
+        compact
+      />
+      <MetricRow
+        label="FN avg / TN avg"
+        value={`${fmtMoney(confusionPnl.fnAvgPnl)} / ${fmtMoney(confusionPnl.tnAvgPnl)}`}
+        compact
+      />
+
+      <View style={styles.settledDivider} />
+      <Text style={styles.settledGroupLabel}>Threshold sweep (in-bounds)</Text>
+      {thresholdRows.length === 0 ? (
+        <Text style={styles.muted}>
+          No in-bounds settled trades with AI predictions available.
+        </Text>
+      ) : (
+        <>
+          <View style={styles.tableHeader}>
+            <Text style={[styles.th, styles.thBucket]}>Thresh</Text>
+            <Text style={styles.th}>N</Text>
+            <Text style={styles.th}>Take</Text>
+            <Text style={styles.th}>Prec</Text>
+            <Text style={styles.th}>Rec</Text>
+            <Text style={styles.th}>Spec</Text>
+            <Text style={styles.th}>Bal</Text>
+            <Text style={[styles.th, styles.thTrustPnl]}>Trust P&amp;L</Text>
+          </View>
+          {thresholdRows.map((row) => (
+            <View key={row.threshold} style={styles.tableRow}>
+              <Text style={[styles.td, styles.tdBucket]}>
+                {row.threshold.toFixed(2)}
+              </Text>
+              <Text style={styles.td}>{row.samples}</Text>
+              <Text style={styles.td}>{row.accepted}</Text>
+              <Text style={styles.td}>{fmtPct(row.precision)}</Text>
+              <Text style={styles.td}>{fmtPct(row.recall)}</Text>
+              <Text style={styles.td}>{fmtPct(row.specificity)}</Text>
+              <Text style={styles.td}>{fmtPct(row.balancedAccuracy)}</Text>
+              <Text
+                style={[
+                  styles.td,
+                  styles.tdTrustPnl,
+                  styles.tableCellPnl,
+                  pnlColorStyle(row.trustPnl),
+                ]}
+              >
+                {fmtMoney(row.trustPnl)}
+              </Text>
+            </View>
+          ))}
+        </>
+      )}
 
       <View style={styles.settledDivider} />
       <Text style={styles.settledGroupLabel}>

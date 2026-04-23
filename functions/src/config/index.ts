@@ -314,6 +314,26 @@ type Config = {
     denseUnits: number;
     dropoutRate: number;
     autoClassWeight: boolean;
+    /** Additional multiplier on the loss class (0) weight after auto/manual balancing. */
+    lossClassWeightMultiplier: number;
+    /** Optional focal loss gamma (0 disables focal loss and uses BCE). */
+    focalLossGamma: number;
+    /** Focal loss alpha for positive class weighting. */
+    focalLossAlpha: number;
+    /** Recurrent core choice for experiments. */
+    recurrentType: "lstm" | "gru";
+    /** Enable layer norm after recurrent output. */
+    useLayerNorm: boolean;
+    /** Optional second hidden layer width for MLP head (0 disables). */
+    denseUnits2: number;
+    /** Experimental shared trunk with win + downside heads. */
+    twoHeadEnabled: boolean;
+    /** Oversample minority class in training set before fitting. */
+    balancedMinibatches: boolean;
+    /** Exclude |pnl| below this value from labeling/training. */
+    labelDeadzonePnl: number;
+    /** Temperature scaling on validation probabilities. */
+    calibrationEnabled: boolean;
     minSettledTrades: number;
     /** Run cloud training schedule when enabled. */
     scheduledTrainingEnabled: boolean;
@@ -493,6 +513,25 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
       Math.max(0, optionalNum("AI_MODEL_DROPOUT_RATE", 0.15)),
     ),
     autoClassWeight: optionalBool("AI_MODEL_AUTO_CLASS_WEIGHT", false),
+    lossClassWeightMultiplier: Math.max(
+      0.1,
+      optionalNum("AI_MODEL_LOSS_CLASS_WEIGHT_MULTIPLIER", 1),
+    ),
+    focalLossGamma: Math.max(0, optionalNum("AI_MODEL_FOCAL_GAMMA", 0)),
+    focalLossAlpha: Math.min(
+      0.99,
+      Math.max(0.01, optionalNum("AI_MODEL_FOCAL_ALPHA", 0.25)),
+    ),
+    recurrentType:
+      optionalEnv("AI_MODEL_RECURRENT_TYPE", "lstm").toLowerCase() === "gru"
+        ? "gru"
+        : "lstm",
+    useLayerNorm: optionalBool("AI_MODEL_USE_LAYER_NORM", true),
+    denseUnits2: Math.max(0, optionalNum("AI_MODEL_DENSE_UNITS_2", 0)),
+    twoHeadEnabled: optionalBool("AI_MODEL_TWO_HEAD_ENABLED", false),
+    balancedMinibatches: optionalBool("AI_MODEL_BALANCED_MINIBATCHES", false),
+    labelDeadzonePnl: Math.max(0, optionalNum("AI_MODEL_LABEL_DEADZONE_PNL", 0)),
+    calibrationEnabled: optionalBool("AI_MODEL_CALIBRATION_ENABLED", true),
     minSettledTrades: Math.max(
       100,
       optionalNum("AI_MODEL_MIN_SETTLED_TRADES", 400),

@@ -20,6 +20,14 @@ import {
   type AiFeatureNormalization,
 } from "./lstm-features";
 import { loadTensorflow } from "./tf-runtime";
+import {
+  applyTemperatureToProb,
+  calibrateTemperatureScaling,
+  confusionAtThreshold,
+  fnPnlWeightedCost,
+  prAucLoss,
+  specificity,
+} from "./loss-metrics";
 
 const log = createLogger("lstm-trainer");
 
@@ -41,6 +49,7 @@ interface PersistedModelMetadata {
   sequenceLength: number;
   features: string[];
   normalization: AiFeatureNormalization;
+  calibrationTemperature?: number;
 }
 
 function lastValue(v: unknown): number {
@@ -49,6 +58,49 @@ function lastValue(v: unknown): number {
       ? (v[v.length - 1] as number)
       : 0;
   return typeof v === "number" ? v : 0;
+}
+
+function focalBinaryCrossEntropy(args: {
+  tf: typeof tfTypes;
+  gamma: number;
+  alpha: number;
+}): (yTrue: tfTypes.Tensor, yPred: tfTypes.Tensor) => tfTypes.Tensor {
+  const { tf, gamma, alpha } = args;
+  return (yTrue, yPred) =>
+    tf.tidy(() => {
+      const one = tf.scalar(1);
+      const clipped = tf.clipByValue(yPred, 1e-7, 1 - 1e-7);
+      const y = yTrue;
+      const pT = tf.add(tf.mul(y, clipped), tf.mul(tf.sub(one, y), tf.sub(one, clipped)));
+      const alphaT = tf.add(tf.mul(y, alpha), tf.mul(tf.sub(one, y), 1 - alpha));
+      const modulating = tf.pow(tf.sub(one, pT), gamma);
+      const ce = tf.neg(tf.log(pT));
+      return tf.mean(tf.mul(alphaT, tf.mul(modulating, ce)));
+    });
+}
+
+function oversampleMinorityClass(args: {
+  xs: number[][][];
+  ys: number[];
+  pnls: number[];
+}): { xs: number[][][]; ys: number[]; pnls: number[] } {
+  const { xs, ys, pnls } = args;
+  const posIdx: number[] = [];
+  const negIdx: number[] = [];
+  ys.forEach((y, i) => (y > 0 ? posIdx.push(i) : negIdx.push(i)));
+  if (posIdx.length === 0 || negIdx.length === 0) return { xs, ys, pnls };
+  const major = posIdx.length >= negIdx.length ? posIdx : negIdx;
+  const minor = posIdx.length >= negIdx.length ? negIdx : posIdx;
+  const outXs = [...xs];
+  const outYs = [...ys];
+  const outPnls = [...pnls];
+  for (let i = minor.length; i < major.length; i++) {
+    const srcIdx = minor[i % minor.length]!;
+    outXs.push(xs[srcIdx]!);
+    outYs.push(ys[srcIdx]!);
+    outPnls.push(pnls[srcIdx]!);
+  }
+  return { xs: outXs, ys: outYs, pnls: outPnls };
 }
 
 async function ensureTmpDir(dir: string): Promise<void> {
@@ -205,6 +257,7 @@ export async function trainAndPersistLstmModel(
       settledTrades: settledTrades as TradeRecord[],
       sequenceLength: aiCfg.sequenceLength,
       validationSplit: aiCfg.validationSplit,
+      labelDeadzonePnl: aiCfg.labelDeadzonePnl,
     });
     if (!dataset) {
       const reason = "Insufficient data after sequence construction";
@@ -220,44 +273,155 @@ export async function trainAndPersistLstmModel(
       sequenceLength: dataset.sequenceLength,
       lstmUnits: aiCfg.lstmUnits,
       denseUnits: aiCfg.denseUnits,
+      denseUnits2: aiCfg.denseUnits2,
       dropoutRate: aiCfg.dropoutRate,
+      recurrentType: aiCfg.recurrentType,
+      useLayerNorm: aiCfg.useLayerNorm,
+      twoHeadEnabled: aiCfg.twoHeadEnabled,
+      labelDeadzonePnl: aiCfg.labelDeadzonePnl,
+      deadzoneExcludedCount: dataset.deadzoneExcludedCount,
     });
     const trainPos = dataset.trainYs.reduce(
       (sum, y) => sum + (y > 0 ? 1 : 0),
       0,
     );
     const trainNeg = dataset.trainYs.length - trainPos;
-    const classWeight =
+    const autoLossClassWeight =
       aiCfg.autoClassWeight && trainPos > 0 && trainNeg > 0
         ? { 0: Math.max(1, trainPos / trainNeg), 1: 1 }
         : undefined;
+    const classWeight = aiCfg.balancedMinibatches
+      ? undefined
+      : autoLossClassWeight
+        ? { 0: autoLossClassWeight[0] * aiCfg.lossClassWeightMultiplier, 1: 1 }
+        : aiCfg.lossClassWeightMultiplier !== 1
+          ? { 0: aiCfg.lossClassWeightMultiplier, 1: 1 }
+          : undefined;
     log.info("LSTM class-balance summary", {
       trainPos,
       trainNeg,
       autoClassWeight: aiCfg.autoClassWeight,
+      balancedMinibatches: aiCfg.balancedMinibatches,
       classWeightNeg: classWeight?.[0] ?? 1,
+      focalLossGamma: aiCfg.focalLossGamma,
+      focalLossAlpha: aiCfg.focalLossAlpha,
     });
     const featureCount = dataset.featureNames.length;
-    const model = tf.sequential({
-      layers: [
-        tf.layers.lstm({
-          units: aiCfg.lstmUnits,
-          inputShape: [dataset.sequenceLength, featureCount],
-          returnSequences: false,
-        }),
-        tf.layers.dropout({ rate: aiCfg.dropoutRate }),
-        tf.layers.dense({ units: aiCfg.denseUnits, activation: "relu" }),
-        tf.layers.dense({ units: 1, activation: "sigmoid" }),
-      ],
-    });
-    model.compile({
-      optimizer: tf.train.adam(aiCfg.learningRate),
-      loss: "binaryCrossentropy",
-      metrics: ["accuracy"],
-    });
+    const lossFn =
+      aiCfg.focalLossGamma > 0
+        ? focalBinaryCrossEntropy({
+            tf,
+            gamma: aiCfg.focalLossGamma,
+            alpha: aiCfg.focalLossAlpha,
+          })
+        : "binaryCrossentropy";
+    let model: tfTypes.LayersModel;
+    if (aiCfg.twoHeadEnabled) {
+      const input = tf.input({
+        shape: [dataset.sequenceLength, featureCount],
+      });
+      const recurrent =
+        aiCfg.recurrentType === "gru"
+          ? tf.layers.gru({ units: aiCfg.lstmUnits, returnSequences: false })
+          : tf.layers.lstm({ units: aiCfg.lstmUnits, returnSequences: false });
+      let trunk = recurrent.apply(input) as tfTypes.SymbolicTensor;
+      if (aiCfg.useLayerNorm) {
+        trunk = tf.layers
+          .layerNormalization({ epsilon: 1e-6 })
+          .apply(trunk) as tfTypes.SymbolicTensor;
+      }
+      trunk = tf.layers
+        .dropout({ rate: aiCfg.dropoutRate })
+        .apply(trunk) as tfTypes.SymbolicTensor;
+      let shared = tf.layers
+        .dense({ units: aiCfg.denseUnits, activation: "relu" })
+        .apply(trunk) as tfTypes.SymbolicTensor;
+      if (aiCfg.denseUnits2 > 0) {
+        shared = tf.layers
+          .dense({ units: aiCfg.denseUnits2, activation: "relu" })
+          .apply(shared) as tfTypes.SymbolicTensor;
+      }
+      const winHead = tf.layers
+        .dense({ units: 1, activation: "sigmoid", name: "winHead" })
+        .apply(shared) as tfTypes.SymbolicTensor;
+      const riskHead = tf.layers
+        .dense({ units: 1, activation: "sigmoid", name: "riskHead" })
+        .apply(shared) as tfTypes.SymbolicTensor;
+      model = tf.model({ inputs: input, outputs: [winHead, riskHead] });
+      const twoHeadLoss =
+        aiCfg.focalLossGamma > 0
+          ? [
+              focalBinaryCrossEntropy({
+                tf,
+                gamma: aiCfg.focalLossGamma,
+                alpha: aiCfg.focalLossAlpha,
+              }),
+              focalBinaryCrossEntropy({
+                tf,
+                gamma: aiCfg.focalLossGamma,
+                alpha: aiCfg.focalLossAlpha,
+              }),
+            ]
+          : ["binaryCrossentropy", "binaryCrossentropy"];
+      model.compile({
+        optimizer: tf.train.adam(aiCfg.learningRate),
+        loss: twoHeadLoss,
+        metrics: ["accuracy"],
+      });
+    } else {
+      const seq = tf.sequential();
+      if (aiCfg.recurrentType === "gru") {
+        seq.add(
+          tf.layers.gru({
+            units: aiCfg.lstmUnits,
+            inputShape: [dataset.sequenceLength, featureCount],
+            returnSequences: false,
+          }),
+        );
+      } else {
+        seq.add(
+          tf.layers.lstm({
+            units: aiCfg.lstmUnits,
+            inputShape: [dataset.sequenceLength, featureCount],
+            returnSequences: false,
+          }),
+        );
+      }
+      if (aiCfg.useLayerNorm) {
+        seq.add(tf.layers.layerNormalization({ epsilon: 1e-6 }));
+      }
+      seq.add(tf.layers.dropout({ rate: aiCfg.dropoutRate }));
+      seq.add(tf.layers.dense({ units: aiCfg.denseUnits, activation: "relu" }));
+      if (aiCfg.denseUnits2 > 0) {
+        seq.add(tf.layers.dense({ units: aiCfg.denseUnits2, activation: "relu" }));
+      }
+      seq.add(tf.layers.dense({ units: 1, activation: "sigmoid" }));
+      seq.compile({
+        optimizer: tf.train.adam(aiCfg.learningRate),
+        loss: lossFn,
+        metrics: ["accuracy"],
+      });
+      model = seq;
+    }
 
-    const trainXs = tf.tensor3d(dataset.trainXs);
-    const trainYs = tf.tensor2d(dataset.trainYs, [dataset.trainYs.length, 1]);
+    const balancedTrain = aiCfg.balancedMinibatches
+      ? oversampleMinorityClass({
+          xs: dataset.trainXs,
+          ys: dataset.trainYs,
+          pnls: dataset.trainPnls,
+        })
+      : {
+          xs: dataset.trainXs,
+          ys: dataset.trainYs,
+          pnls: dataset.trainPnls,
+        };
+    log.info("LSTM balanced-minibatch preprocessing", {
+      enabled: aiCfg.balancedMinibatches,
+      inputSamples: dataset.trainXs.length,
+      outputSamples: balancedTrain.xs.length,
+    });
+    const trainXs = tf.tensor3d(balancedTrain.xs);
+    const trainYs = tf.tensor2d(balancedTrain.ys, [balancedTrain.ys.length, 1]);
     const valXs = tf.tensor3d(dataset.valXs);
     const valYs = tf.tensor2d(dataset.valYs, [dataset.valYs.length, 1]);
 
@@ -296,13 +460,22 @@ export async function trainAndPersistLstmModel(
     // NOTE: tfjs (JS backend) callback binding for earlyStopping is unstable here,
     // so we log every epoch and rely on configured epoch count for now.
 
-    const history = await model.fit(trainXs, trainYs, {
+    const trainRiskYs = aiCfg.twoHeadEnabled
+      ? (tf.sub(tf.scalar(1), trainYs) as tfTypes.Tensor)
+      : null;
+    const valRiskYs = aiCfg.twoHeadEnabled
+      ? (tf.sub(tf.scalar(1), valYs) as tfTypes.Tensor)
+      : null;
+    const trainTargets = aiCfg.twoHeadEnabled ? [trainYs, trainRiskYs!] : trainYs;
+    const valTargets = aiCfg.twoHeadEnabled ? [valYs, valRiskYs!] : valYs;
+    const fitClassWeight = aiCfg.twoHeadEnabled ? undefined : classWeight;
+    const history = await model.fit(trainXs, trainTargets as never, {
       epochs: aiCfg.epochs,
       batchSize: aiCfg.batchSize,
-      validationData: [valXs, valYs],
+      validationData: [valXs, valTargets as never],
       verbose: 0,
       callbacks,
-      classWeight,
+      classWeight: fitClassWeight,
     });
 
     if (bestWeights && bestEpoch > 0) {
@@ -315,9 +488,45 @@ export async function trainAndPersistLstmModel(
       });
     }
 
-    const valPred = model.predict(valXs) as import("@tensorflow/tfjs").Tensor;
-    const probs = Array.from(await valPred.data());
-    const metrics = evaluateBinaryMetrics(probs, dataset.valYs, 0.5);
+    const predRaw = model.predict(valXs);
+    const valPred = Array.isArray(predRaw)
+      ? (predRaw[0] as import("@tensorflow/tfjs").Tensor)
+      : (predRaw as import("@tensorflow/tfjs").Tensor);
+    const rawProbs = Array.from(await valPred.data());
+    const calibrationTemperature = aiCfg.calibrationEnabled
+      ? calibrateTemperatureScaling({
+          probs: rawProbs,
+          labels: dataset.valYs,
+        })
+      : 1;
+    const probs = rawProbs.map((p) =>
+      applyTemperatureToProb(p, calibrationTemperature),
+    );
+    const metrics = evaluateBinaryMetrics(
+      probs,
+      dataset.valYs,
+      aiCfg.confidenceThreshold,
+    );
+    const liveConfusion = confusionAtThreshold(
+      probs,
+      dataset.valYs,
+      aiCfg.confidenceThreshold,
+    );
+    const valSpecificity = specificity(liveConfusion);
+    const valPrAucLoss = prAucLoss(probs, dataset.valYs);
+    const valFnPnlWeightedCost = fnPnlWeightedCost({
+      probs,
+      labels: dataset.valYs,
+      pnls: dataset.valPnls,
+      threshold: aiCfg.confidenceThreshold,
+    });
+    log.info("LSTM loss-focused objective metrics", {
+      threshold: aiCfg.confidenceThreshold,
+      valPrAucLoss: fmtMetric(valPrAucLoss),
+      valSpecificity: fmtMetric(valSpecificity),
+      valFnPnlWeightedCost: fmtMetric(valFnPnlWeightedCost),
+      calibrationTemperature: fmtMetric(calibrationTemperature),
+    });
     const runId = uuidv4();
     const modelVersion = `${new Date().toISOString().slice(0, 10)}-${runId.slice(0, 8)}`;
     const trainedAt = new Date().toISOString();
@@ -337,6 +546,10 @@ export async function trainAndPersistLstmModel(
         sequenceLength: dataset.sequenceLength,
         features: [...dataset.featureNames],
         normalization: dataset.normalization,
+        calibrationTemperature:
+          aiCfg.calibrationEnabled && Number.isFinite(calibrationTemperature)
+            ? calibrationTemperature
+            : undefined,
       };
       await fs.writeFile(
         path.join(tmpDir, "metadata.json"),
@@ -360,12 +573,19 @@ export async function trainAndPersistLstmModel(
       trainSamples: dataset.trainXs.length,
       valSamples: dataset.valXs.length,
       settledTradesUsed: dataset.settledTradesUsed,
+      deadzoneExcludedCount: dataset.deadzoneExcludedCount,
       classBalanceWinRate: dataset.classBalanceWinRate,
       valLoss: lastValue(history.history["val_loss"]),
       valAccuracy: metrics.accuracy,
       valAuc: metrics.auc,
       valPrecision: metrics.precision,
       valRecall: metrics.recall,
+      valSpecificity,
+      valBalancedAccuracy: metrics.balancedAccuracy,
+      valPrAucLoss,
+      valBrier: metrics.brier,
+      valFnPnlWeightedCost,
+      calibrationTemperature,
     };
 
     if (persistModelToStorage) {
@@ -377,7 +597,12 @@ export async function trainAndPersistLstmModel(
       });
     }
 
-    tf.dispose([trainXs, trainYs, valXs, valYs, valPred]);
+    const disposal: tfTypes.Tensor[] = [trainXs, trainYs, valXs, valYs, valPred];
+    if (aiCfg.twoHeadEnabled) {
+      if (trainRiskYs) disposal.push(trainRiskYs);
+      if (valRiskYs) disposal.push(valRiskYs);
+    }
+    tf.dispose(disposal);
     model.dispose();
     if (tmpDir) {
       await fs.rm(tmpDir, { recursive: true, force: true });

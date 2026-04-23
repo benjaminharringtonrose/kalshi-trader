@@ -8,6 +8,42 @@ function avg(values: number[]): number {
   return values.reduce((sum, v) => sum + v, 0) / values.length;
 }
 
+function pickBestRun(
+  runs: NonNullable<
+    Awaited<ReturnType<typeof trainAndPersistLstmModel>>["run"]
+  >[],
+): { run: (typeof runs)[number]; index: number } {
+  if (runs.length === 0) {
+    throw new Error("Cannot pick best run from an empty set.");
+  }
+  let bestIdx = 0;
+  for (let i = 1; i < runs.length; i++) {
+    const best = runs[bestIdx]!;
+    const candidate = runs[i]!;
+    const bestPrLoss = best.valPrAucLoss ?? 0;
+    const candidatePrLoss = candidate.valPrAucLoss ?? 0;
+    if (candidatePrLoss > bestPrLoss) {
+      bestIdx = i;
+      continue;
+    }
+    if (candidatePrLoss < bestPrLoss) continue;
+
+    const bestFnCost = best.valFnPnlWeightedCost ?? Number.POSITIVE_INFINITY;
+    const candidateFnCost =
+      candidate.valFnPnlWeightedCost ?? Number.POSITIVE_INFINITY;
+    if (candidateFnCost < bestFnCost) {
+      bestIdx = i;
+      continue;
+    }
+    if (candidateFnCost > bestFnCost) continue;
+
+    if (candidate.valLoss < best.valLoss) {
+      bestIdx = i;
+    }
+  }
+  return { run: runs[bestIdx]!, index: bestIdx };
+}
+
 async function main(): Promise<void> {
   const args = new Set(process.argv.slice(2));
   const hasNpmSaveFlag = Object.prototype.hasOwnProperty.call(
@@ -65,6 +101,10 @@ async function main(): Promise<void> {
     valAuc: Number(run.valAuc.toFixed(4)),
     valPrecision: Number(run.valPrecision.toFixed(4)),
     valRecall: Number(run.valRecall.toFixed(4)),
+    valSpecificity: Number((run.valSpecificity ?? 0).toFixed(4)),
+    valPrAucLoss: Number((run.valPrAucLoss ?? 0).toFixed(4)),
+    valFnPnlWeightedCost: Number((run.valFnPnlWeightedCost ?? 0).toFixed(2)),
+    valBrier: Number((run.valBrier ?? 0).toFixed(4)),
     modelStoragePrefix: run.modelStoragePrefix,
   }));
 
@@ -73,8 +113,15 @@ async function main(): Promise<void> {
   const avgValAuc = avg(trainedRuns.map((r) => r.valAuc));
   const avgValPrecision = avg(trainedRuns.map((r) => r.valPrecision));
   const avgValRecall = avg(trainedRuns.map((r) => r.valRecall));
+  const avgValSpecificity = avg(trainedRuns.map((r) => r.valSpecificity ?? 0));
+  const avgValPrAucLoss = avg(trainedRuns.map((r) => r.valPrAucLoss ?? 0));
+  const avgValFnPnlWeightedCost = avg(
+    trainedRuns.map((r) => r.valFnPnlWeightedCost ?? 0),
+  );
+  const avgValBrier = avg(trainedRuns.map((r) => r.valBrier ?? 0));
   const avgTrainSamples = avg(trainedRuns.map((r) => r.trainSamples));
   const avgValSamples = avg(trainedRuns.map((r) => r.valSamples));
+  const bestRun = pickBestRun(trainedRuns);
 
   console.log("LSTM training complete (5 runs)");
   console.log(
@@ -82,6 +129,20 @@ async function main(): Promise<void> {
       {
         runs: RUN_COUNT,
         metricsByRun,
+        winnerSelectionOrder: [
+          "Higher valPrAucLoss",
+          "Lower valFnPnlWeightedCost",
+          "Lower valLoss",
+        ],
+        selectedBestRun: {
+          run: bestRun.index + 1,
+          modelVersion: bestRun.run.modelVersion,
+          valPrAucLoss: Number((bestRun.run.valPrAucLoss ?? 0).toFixed(4)),
+          valFnPnlWeightedCost: Number(
+            (bestRun.run.valFnPnlWeightedCost ?? 0).toFixed(2),
+          ),
+          valLoss: Number(bestRun.run.valLoss.toFixed(4)),
+        },
         averages: {
           trainSamples: Number(avgTrainSamples.toFixed(2)),
           valSamples: Number(avgValSamples.toFixed(2)),
@@ -90,6 +151,10 @@ async function main(): Promise<void> {
           valAuc: Number(avgValAuc.toFixed(4)),
           valPrecision: Number(avgValPrecision.toFixed(4)),
           valRecall: Number(avgValRecall.toFixed(4)),
+          valSpecificity: Number(avgValSpecificity.toFixed(4)),
+          valPrAucLoss: Number(avgValPrAucLoss.toFixed(4)),
+          valFnPnlWeightedCost: Number(avgValFnPnlWeightedCost.toFixed(2)),
+          valBrier: Number(avgValBrier.toFixed(4)),
         },
       },
       null,
