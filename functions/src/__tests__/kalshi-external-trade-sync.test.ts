@@ -3,19 +3,19 @@ import type { Fill } from "kalshi-typescript";
 import {
   aggregateBuyFillsForOrder,
   collectKnownOrderIds,
+  hasPlaceholderMarketTitle,
   isFingerprintDuplicate,
 } from "../services/kalshi-external-trade-sync";
 import type { TradeRecord } from "../types";
 
-function fill(partial: Partial<Fill> & Pick<Fill, "order_id" | "side" | "action">): Fill {
+function fill(
+  partial: Partial<Fill> & Pick<Fill, "order_id" | "side" | "action">,
+): Fill {
   return {
     fill_id: "f1",
     trade_id: "f1",
-    order_id: partial.order_id!,
     ticker: partial.ticker ?? "KXTEST-1",
     market_ticker: partial.market_ticker ?? "KXTEST-1",
-    side: partial.side!,
-    action: partial.action!,
     count_fp: partial.count_fp ?? "10.00",
     yes_price_dollars: partial.yes_price_dollars ?? "0.55",
     no_price_dollars: partial.no_price_dollars ?? "0.45",
@@ -59,6 +59,27 @@ describe("aggregateBuyFillsForOrder", () => {
         fill({ order_id: "o1", side: "yes", action: "sell" }),
       ]),
     ).toBeNull();
+  });
+});
+
+describe("hasPlaceholderMarketTitle", () => {
+  it("detects TBD target text", () => {
+    expect(
+      hasPlaceholderMarketTitle("KXBTC-1", "Target Price: TBD — something"),
+    ).toBe(true);
+  });
+
+  it("detects ticker-only title", () => {
+    expect(hasPlaceholderMarketTitle("KXBTC-1", "KXBTC-1")).toBe(true);
+  });
+
+  it("accepts concrete strike title", () => {
+    expect(
+      hasPlaceholderMarketTitle(
+        "KXBTC-1",
+        "Above $98,500 / At or below $98,500",
+      ),
+    ).toBe(false);
   });
 });
 
@@ -159,9 +180,7 @@ describe("isFingerprintDuplicate", () => {
         createdAt: "",
       },
     ];
-    expect(
-      isFingerprintDuplicate(trades, "KX-1", "yes", 10, 5.25),
-    ).toBe(true);
+    expect(isFingerprintDuplicate(trades, "KX-1", "yes", 10, 5.25)).toBe(true);
   });
 
   it("returns true when order id missing on that side (legacy)", () => {
@@ -186,9 +205,7 @@ describe("isFingerprintDuplicate", () => {
         createdAt: "",
       },
     ];
-    expect(
-      isFingerprintDuplicate(trades, "KX-1", "yes", 10, 5.25),
-    ).toBe(true);
+    expect(isFingerprintDuplicate(trades, "KX-1", "yes", 10, 5.25)).toBe(true);
   });
 
   it("returns false when only another open trade with different cost", () => {
@@ -213,8 +230,6 @@ describe("isFingerprintDuplicate", () => {
         createdAt: "",
       },
     ];
-    expect(
-      isFingerprintDuplicate(trades, "KX-1", "yes", 10, 5.25),
-    ).toBe(false);
+    expect(isFingerprintDuplicate(trades, "KX-1", "yes", 10, 5.25)).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import { getMarketLiveOrHistorical } from "./kalshi-market-lookup";
 import type { TradeRecord } from "../types";
 import {
   loadKnownKalshiOrderIdsForSync,
+  loadTrades,
   loadTradesForTicker,
   saveTradeIfOrderIdUnused,
   updateTrade,
@@ -18,7 +19,7 @@ const PAGE_LIMIT = 100;
 const STRATEGY = "kalshi-app";
 
 /** Lookback for one-shot `sync_kalshi_app_trades` (HTTPS / app button). Engine sync uses env default. */
-export const KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS = 2;
+export const KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS = 24;
 
 function toNum(value: string | number | undefined | null): number {
   if (typeof value === "number") return value;
@@ -130,6 +131,222 @@ function settlementPnlForTrade(
 ): number {
   const payout = result === "yes" ? trade.yesContracts : trade.noContracts;
   return Math.round((payout - trade.totalCost) * 100) / 100;
+}
+
+/** Mirrors `trading-engine` placeholder detection so sync can refresh titles once Kalshi fills in strike text. */
+export function hasPlaceholderMarketTitle(
+  ticker: string,
+  title: string | null | undefined,
+): boolean {
+  const text = (title ?? "").trim();
+  if (!text) return true;
+  if (text === ticker) return true;
+  if (/target\s*price\s*:\s*tbd/i.test(text)) return true;
+  if (/\babove\s+tbd\b/i.test(text)) return true;
+  return false;
+}
+
+function titleFromMarket(
+  market: Awaited<ReturnType<typeof getMarketLiveOrHistorical>>,
+  ticker: string,
+): string {
+  const ys = (market.yes_sub_title ?? "").trim();
+  const ns = (market.no_sub_title ?? "").trim();
+  if (ys && ns) return `${market.yes_sub_title} / ${market.no_sub_title}`;
+  const generic = (market.title ?? "").trim();
+  return generic || ticker;
+}
+
+function findTradeByKalshiOrderId(
+  trades: TradeRecord[],
+  orderId: string,
+): TradeRecord | undefined {
+  const oid = normOrderId(orderId);
+  if (!oid) return undefined;
+  return trades.find(
+    (t) => normOrderId(t.yesOrderId) === oid || normOrderId(t.noOrderId) === oid,
+  );
+}
+
+/**
+ * When fills still include a known buy order, merge Kalshi-aggregated costs/prices
+ * and current market metadata into the existing Firestore trade (no duplicate doc).
+ */
+async function reconcileKnownBuyOrderWithFills(
+  existing: TradeRecord,
+  agg: NonNullable<ReturnType<typeof aggregateBuyFillsForOrder>>,
+): Promise<Partial<TradeRecord> | null> {
+  const market = await getMarketLiveOrHistorical(agg.ticker);
+  const nextTitle = titleFromMarket(market, agg.ticker);
+  const price = agg.gross / agg.contracts;
+  const totalCost = Math.round((agg.gross + agg.fees) * 100) / 100;
+  const totalFees = Math.round(agg.fees * 100) / 100;
+
+  const patch: Partial<TradeRecord> = {};
+
+  if (
+    !hasPlaceholderMarketTitle(agg.ticker, nextTitle) &&
+    (hasPlaceholderMarketTitle(existing.ticker, existing.title) ||
+      existing.title !== nextTitle)
+  ) {
+    patch.title = nextTitle;
+  }
+
+  const closeAt = market.close_time ?? null;
+  if (closeAt && existing.marketCloseAt !== closeAt) {
+    patch.marketCloseAt = closeAt;
+  }
+
+  const costDrift = Math.abs(existing.totalCost - totalCost) > 0.02;
+  const feeDrift = Math.abs(existing.totalFees - totalFees) > 0.02;
+  const priceDriftYes =
+    agg.side === "yes" && Math.abs(existing.yesPrice - price) > 0.0005;
+  const priceDriftNo =
+    agg.side === "no" && Math.abs(existing.noPrice - price) > 0.0005;
+  if (costDrift || feeDrift || priceDriftYes || priceDriftNo) {
+    patch.totalCost = totalCost;
+    patch.totalFees = totalFees;
+    if (agg.side === "yes") patch.yesPrice = price;
+    if (agg.side === "no") patch.noPrice = price;
+  }
+
+  const effectiveCost = patch.totalCost ?? existing.totalCost;
+  if (
+    marketHasBinaryResult(market) &&
+    (existing.status === "open" || existing.status === "partial")
+  ) {
+    const result = market.result;
+    const pnl = settlementPnlForTrade(
+      {
+        yesContracts: existing.yesContracts,
+        noContracts: existing.noContracts,
+        totalCost: effectiveCost,
+      },
+      result,
+    );
+    patch.status = "settled";
+    patch.pnl = pnl;
+    patch.settledAt =
+      (typeof market.close_time === "string" && market.close_time.length > 0
+        ? market.close_time
+        : null) ?? new Date().toISOString();
+  }
+
+  return Object.keys(patch).length > 0 ? patch : null;
+}
+
+/**
+ * Refresh title / close time / settlement from Kalshi market alone (no fills required).
+ * Used on manual dashboard sync so TBD titles resolve when Kalshi updates the contract.
+ */
+function reconcileTradeFieldsFromMarket(
+  trade: TradeRecord,
+  market: Awaited<ReturnType<typeof getMarketLiveOrHistorical>>,
+): Partial<TradeRecord> | null {
+  const nextTitle = titleFromMarket(market, trade.ticker);
+  const patch: Partial<TradeRecord> = {};
+
+  if (
+    !hasPlaceholderMarketTitle(trade.ticker, nextTitle) &&
+    (hasPlaceholderMarketTitle(trade.ticker, trade.title) ||
+      trade.title !== nextTitle)
+  ) {
+    patch.title = nextTitle;
+  }
+
+  const closeAt = market.close_time ?? null;
+  if (closeAt && trade.marketCloseAt !== closeAt) {
+    patch.marketCloseAt = closeAt;
+  }
+
+  const effectiveCost = trade.totalCost;
+  if (
+    marketHasBinaryResult(market) &&
+    (trade.status === "open" || trade.status === "partial")
+  ) {
+    const result = market.result;
+    const pnl = settlementPnlForTrade(
+      {
+        yesContracts: trade.yesContracts,
+        noContracts: trade.noContracts,
+        totalCost: effectiveCost,
+      },
+      result,
+    );
+    patch.status = "settled";
+    patch.pnl = pnl;
+    patch.settledAt =
+      (typeof market.close_time === "string" && market.close_time.length > 0
+        ? market.close_time
+        : null) ?? new Date().toISOString();
+  }
+
+  if (trade.status === "settled" && trade.pnl == null && marketHasBinaryResult(market)) {
+    const result = market.result;
+    patch.pnl = settlementPnlForTrade(
+      {
+        yesContracts: trade.yesContracts,
+        noContracts: trade.noContracts,
+        totalCost: effectiveCost,
+      },
+      result,
+    );
+  }
+
+  return Object.keys(patch).length > 0 ? patch : null;
+}
+
+async function reconcileTradesAgainstMarketsForManualSync(
+  out: SyncKalshiAppTradesResult,
+): Promise<void> {
+  const trades = await loadTrades();
+  const candidates = trades.filter(
+    (t) =>
+      hasPlaceholderMarketTitle(t.ticker, t.title) ||
+      t.status === "open" ||
+      t.status === "partial" ||
+      (t.status === "settled" && t.pnl == null),
+  );
+  if (candidates.length === 0) return;
+
+  const byTicker = new Map<string, TradeRecord[]>();
+  for (const t of candidates) {
+    const arr = byTicker.get(t.ticker) ?? [];
+    arr.push(t);
+    byTicker.set(t.ticker, arr);
+  }
+
+  for (const [ticker, list] of byTicker) {
+    try {
+      const market = await getMarketLiveOrHistorical(ticker);
+      for (const trade of list) {
+        const patch = reconcileTradeFieldsFromMarket(trade, market);
+        if (!patch || Object.keys(patch).length === 0) continue;
+        const marketSyncNote = "refreshed via Kalshi market sync";
+        const alreadyNoted =
+          trade.entryReason?.includes(marketSyncNote) === true;
+        const nextReason = alreadyNoted
+          ? trade.entryReason
+          : `${trade.entryReason ?? ""}${trade.entryReason ? " | " : ""}${marketSyncNote}`;
+        await updateTrade(trade.id, {
+          ...patch,
+          entryReason: nextReason,
+        });
+        out.reconciledFromMarkets++;
+        log.info("Reconciled trade from Kalshi market", {
+          tradeId: trade.id,
+          ticker,
+          keys: Object.keys(patch),
+        });
+      }
+    } catch (err) {
+      out.errors++;
+      log.warn("Market reconcile failed for ticker", {
+        ticker,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
 }
 
 /**
@@ -245,6 +462,10 @@ export interface SyncKalshiAppTradesResult {
   skippedAlreadyTracked: number;
   skippedNoBuyFills: number;
   skippedLikelyDuplicate: number;
+  /** Existing trade updated from Kalshi fills + market (known order id). */
+  reconciledBuyFills: number;
+  /** Manual sync: trades updated from Kalshi market API (titles, settlement, etc.). */
+  reconciledFromMarkets: number;
   errors: number;
 }
 
@@ -269,6 +490,8 @@ export async function syncKalshiAppTradesFromApi(
     skippedAlreadyTracked: 0,
     skippedNoBuyFills: 0,
     skippedLikelyDuplicate: 0,
+    reconciledBuyFills: 0,
+    reconciledFromMarkets: 0,
     errors: 0,
   };
 
@@ -415,11 +638,42 @@ export async function syncKalshiAppTradesFromApi(
   for (const [orderId, orderFills] of byOrder) {
     const oid = normOrderId(orderId);
     if (!oid) continue;
+    const aggForOrder = aggregateBuyFillsForOrder(orderFills);
     if (known.has(oid)) {
-      out.skippedAlreadyTracked++;
+      if (!aggForOrder) {
+        out.skippedAlreadyTracked++;
+        continue;
+      }
+      try {
+        const tickerRows = await tradesForTicker(aggForOrder.ticker);
+        const existing = findTradeByKalshiOrderId(tickerRows, oid);
+        if (!existing) {
+          out.skippedAlreadyTracked++;
+          continue;
+        }
+        const patch = await reconcileKnownBuyOrderWithFills(existing, aggForOrder);
+        if (patch && Object.keys(patch).length > 0) {
+          await updateTrade(existing.id, patch);
+          out.reconciledBuyFills++;
+          log.info("Reconciled existing trade from Kalshi buy fills", {
+            tradeId: existing.id,
+            orderId: oid,
+            ticker: aggForOrder.ticker,
+            keys: Object.keys(patch),
+          });
+        } else {
+          out.skippedAlreadyTracked++;
+        }
+      } catch (err) {
+        out.errors++;
+        log.warn("Buy-fill reconcile failed for known order", {
+          orderId: oid,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
       continue;
     }
-    const agg = aggregateBuyFillsForOrder(orderFills);
+    const agg = aggForOrder;
     if (!agg) {
       out.skippedNoBuyFills++;
       continue;
@@ -462,6 +716,10 @@ export async function syncKalshiAppTradesFromApi(
         error: err instanceof Error ? err.message : String(err),
       });
     }
+  }
+
+  if (options?.ignoreConfig) {
+    await reconcileTradesAgainstMarketsForManualSync(out);
   }
 
   return out;
