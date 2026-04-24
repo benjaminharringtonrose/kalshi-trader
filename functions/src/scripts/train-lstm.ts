@@ -1,7 +1,8 @@
 import { trainAndPersistLstmModel } from "../ml/lstm-trainer";
 
-const RUN_COUNT = 5;
+const DEFAULT_RUN_COUNT = 5;
 const SAVE_MODEL_FLAG = "--save";
+const ITERATIONS_FLAG_PREFIX = "--iterations=";
 
 function avg(values: number[]): number {
   if (values.length === 0) return 0;
@@ -45,7 +46,22 @@ function pickBestRun(
 }
 
 async function main(): Promise<void> {
-  const args = new Set(process.argv.slice(2));
+  const rawArgs = process.argv.slice(2);
+  const args = new Set(rawArgs);
+  const iterationsArg = rawArgs.find((arg) =>
+    arg.startsWith(ITERATIONS_FLAG_PREFIX),
+  );
+  const parsedIterations = iterationsArg
+    ? Number.parseInt(iterationsArg.slice(ITERATIONS_FLAG_PREFIX.length), 10)
+    : Number.NaN;
+  const runCount = Number.isFinite(parsedIterations) && parsedIterations > 0
+    ? parsedIterations
+    : DEFAULT_RUN_COUNT;
+  if (iterationsArg && (!Number.isFinite(parsedIterations) || parsedIterations <= 0)) {
+    throw new Error(
+      `Invalid --iterations value: "${iterationsArg}". Expected a positive integer.`,
+    );
+  }
   const hasNpmSaveFlag = Object.prototype.hasOwnProperty.call(
     process.env,
     "npm_config_save",
@@ -61,9 +77,10 @@ async function main(): Promise<void> {
   console.log(
     `LSTM training mode: ${persistModelToStorage ? "persisting model artifacts to storage (--save)" : "no model persistence (metrics-only default)"}`,
   );
+  console.log(`LSTM iterations: ${runCount}`);
 
-  for (let i = 0; i < RUN_COUNT; i++) {
-    console.log(`Starting LSTM run ${i + 1}/${RUN_COUNT}...`);
+  for (let i = 0; i < runCount; i++) {
+    console.log(`Starting LSTM run ${i + 1}/${runCount}...`);
     const result = await trainAndPersistLstmModel({
       source: "manual",
       persistModelToStorage,
@@ -83,9 +100,9 @@ async function main(): Promise<void> {
     );
   }
 
-  if (trainedRuns.length !== RUN_COUNT) {
+  if (trainedRuns.length !== runCount) {
     throw new Error(
-      `Expected ${RUN_COUNT} trained runs, received ${trainedRuns.length}`,
+      `Expected ${runCount} trained runs, received ${trainedRuns.length}`,
     );
   }
 
@@ -123,11 +140,11 @@ async function main(): Promise<void> {
   const avgValSamples = avg(trainedRuns.map((r) => r.valSamples));
   const bestRun = pickBestRun(trainedRuns);
 
-  console.log("LSTM training complete (5 runs)");
+  console.log(`LSTM training complete (${runCount} runs)`);
   console.log(
     JSON.stringify(
       {
-        runs: RUN_COUNT,
+        runs: runCount,
         metricsByRun,
         winnerSelectionOrder: [
           "Higher valPrAucLoss",

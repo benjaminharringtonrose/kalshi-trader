@@ -490,7 +490,10 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
   );
   const upperBound = Math.min(
     0.99,
-    Math.max(lowerBound + 0.01, optionalNum("AI_MODEL_CONFIDENCE_UPPER_BOUND", 0.6)),
+    Math.max(
+      lowerBound + 0.01,
+      optionalNum("AI_MODEL_CONFIDENCE_UPPER_BOUND", 0.6),
+    ),
   );
   const threshold = Math.min(
     upperBound,
@@ -530,7 +533,10 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     denseUnits2: Math.max(0, optionalNum("AI_MODEL_DENSE_UNITS_2", 0)),
     twoHeadEnabled: optionalBool("AI_MODEL_TWO_HEAD_ENABLED", false),
     balancedMinibatches: optionalBool("AI_MODEL_BALANCED_MINIBATCHES", false),
-    labelDeadzonePnl: Math.max(0, optionalNum("AI_MODEL_LABEL_DEADZONE_PNL", 0)),
+    labelDeadzonePnl: Math.max(
+      0,
+      optionalNum("AI_MODEL_LABEL_DEADZONE_PNL", 0),
+    ),
     calibrationEnabled: optionalBool("AI_MODEL_CALIBRATION_ENABLED", true),
     minSettledTrades: Math.max(
       100,
