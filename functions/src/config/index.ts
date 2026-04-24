@@ -506,8 +506,8 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
       0.5,
       Math.max(0.1, optionalNum("AI_MODEL_VALIDATION_SPLIT", 0.25)),
     ),
-    epochs: Math.max(1, optionalNum("AI_MODEL_EPOCHS", 10)),
-    batchSize: Math.max(4, optionalNum("AI_MODEL_BATCH_SIZE", 40)),
+    epochs: Math.max(1, optionalNum("AI_MODEL_EPOCHS", 15)),
+    batchSize: Math.max(4, optionalNum("AI_MODEL_BATCH_SIZE", 8)),
     learningRate: Math.max(1e-5, optionalNum("AI_MODEL_LEARNING_RATE", 0.0012)),
     lstmUnits: Math.max(8, optionalNum("AI_MODEL_LSTM_UNITS", 24)),
     denseUnits: Math.max(4, optionalNum("AI_MODEL_DENSE_UNITS", 12)),
@@ -530,7 +530,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
         ? "gru"
         : "lstm",
     useLayerNorm: optionalBool("AI_MODEL_USE_LAYER_NORM", true),
-    denseUnits2: Math.max(0, optionalNum("AI_MODEL_DENSE_UNITS_2", 0)),
+    denseUnits2: Math.max(0, optionalNum("AI_MODEL_DENSE_UNITS_2", 8)),
     twoHeadEnabled: optionalBool("AI_MODEL_TWO_HEAD_ENABLED", false),
     balancedMinibatches: optionalBool("AI_MODEL_BALANCED_MINIBATCHES", false),
     labelDeadzonePnl: Math.max(
