@@ -12,7 +12,8 @@ import type { TradeRecord } from "../lib/types";
 import { useSendCommandMutation } from "../store/commandsApi";
 import { RECENT_TRADES_LISTENER_LIMIT } from "../store/tradesSlice";
 import {
-  isOpenTrade,
+  isOpenSectionTrade,
+  isPendingTrade,
   formatShortTime,
   formatClose,
   tradeBlotterColLayout,
@@ -28,7 +29,9 @@ function StatusBadge({ status }: { status: string }) {
         ? "#10b981"
         : status === "failed"
           ? "#ef4444"
-          : "#f59e0b";
+          : status === "pending"
+            ? "#8b5cf6"
+            : "#f59e0b";
   return (
     <View style={[styles.statusBadge, { backgroundColor: color + "20" }]}>
       <Text style={[styles.statusText, { color }]}>{status.toUpperCase()}</Text>
@@ -239,8 +242,11 @@ export default function TradeBlotter() {
     }
   };
 
-  const openTrades = trades.filter(isOpenTrade);
-  const closedTrades = trades.filter((t) => !isOpenTrade(t));
+  const openTrades = trades.filter(isOpenSectionTrade);
+  const pendingTrades = trades.filter(isPendingTrade);
+  const closedTrades = trades.filter(
+    (t) => t.status === "settled" || t.status === "failed",
+  );
 
   const totalPossibleOpenPnl = useMemo(() => {
     let s = 0;
@@ -250,6 +256,15 @@ export default function TradeBlotter() {
     }
     return Math.round(s * 100) / 100;
   }, [openTrades]);
+
+  const totalPossiblePendingPnl = useMemo(() => {
+    let s = 0;
+    for (const t of pendingTrades) {
+      const m = predictedMaxWinPnl(t);
+      if (m !== null) s += m;
+    }
+    return Math.round(s * 100) / 100;
+  }, [pendingTrades]);
 
   const { width: windowW } = useWindowDimensions();
   /** Match ControlsDashboard: stack action buttons vertically on phones. */
@@ -302,9 +317,9 @@ export default function TradeBlotter() {
         </View>
       </View>
 
-      {openTrades.length > 0 && (
-        <>
-          <Text style={styles.sectionTitle}>OPEN ({openTrades.length})</Text>
+      <Text style={styles.sectionTitle}>OPEN ({openTrades.length})</Text>
+      <ScrollView style={styles.scrollArea}>
+        {openTrades.length > 0 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator
@@ -317,21 +332,20 @@ export default function TradeBlotter() {
               ))}
             </View>
           </ScrollView>
+        ) : (
+          <Text style={styles.empty}>No open trades</Text>
+        )}
+        {openTrades.length > 0 && (
           <View style={styles.openTotalRow}>
             <Text style={styles.openTotalPossiblePnl} numberOfLines={1}>
               TOTAL: {totalPossibleOpenPnl >= 0 ? "+" : ""}$
               {totalPossibleOpenPnl.toFixed(2)}
             </Text>
           </View>
-        </>
-      )}
+        )}
+      </ScrollView>
 
-      <Text
-        style={[
-          styles.sectionTitle,
-          { marginTop: openTrades.length > 0 ? 10 : 0 },
-        ]}
-      >
+      <Text style={[styles.sectionTitle, { marginTop: 10 }]}>
         CLOSED ({closedTrades.length})
       </Text>
       <ScrollView style={styles.scrollArea}>
@@ -350,6 +364,41 @@ export default function TradeBlotter() {
           </ScrollView>
         ) : (
           <Text style={styles.empty}>No closed trades</Text>
+        )}
+      </ScrollView>
+
+      <Text
+        style={[
+          styles.sectionTitle,
+          { marginTop: 10 },
+        ]}
+      >
+        PENDING ({pendingTrades.length})
+      </Text>
+      <ScrollView style={styles.scrollArea}>
+        {pendingTrades.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator
+            contentContainerStyle={tableScrollContent}
+          >
+            <View style={tableScrollContent}>
+              <ColumnHeaders />
+              {pendingTrades.map((t) => (
+                <TradeRow key={t.id} trade={t} />
+              ))}
+            </View>
+          </ScrollView>
+        ) : (
+          <Text style={styles.empty}>No pending trades</Text>
+        )}
+        {pendingTrades.length > 0 && (
+          <View style={styles.openTotalRow}>
+            <Text style={styles.openTotalPossiblePnl} numberOfLines={1}>
+              TOTAL: {totalPossiblePendingPnl >= 0 ? "+" : ""}$
+              {totalPossiblePendingPnl.toFixed(2)}
+            </Text>
+          </View>
         )}
       </ScrollView>
     </View>

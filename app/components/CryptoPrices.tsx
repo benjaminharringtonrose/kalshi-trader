@@ -5,11 +5,12 @@ import type { RootState } from "../store/store";
 import type { TickerData } from "../store/cryptoPricesSlice";
 import { LIVE_PRICE_PRODUCTS } from "../lib/liveCryptoAssets";
 import { formatPrice, parseStrike } from "./utils/cryptoPrices";
+import { isOpenSectionTrade } from "./utils/tradeBlotter";
 import type { ScannedMarket, Signal, TradeRecord } from "../lib/types";
 
 const PRODUCTS = LIVE_PRICE_PRODUCTS;
 
-/** Best-effort strike from scan/signals when there is no open trade (for inactive cards). */
+/** Best-effort strike from scan/signals when there is no open/partial trade (for inactive cards). */
 function referenceStrikeFromScan(
   kalshiPrefix: string,
   scanned: ScannedMarket[],
@@ -157,8 +158,9 @@ export default function CryptoPrices() {
       const distanceStrikes: Record<string, number> = {};
       const active: Record<string, boolean> = {};
       const scanned: Record<string, boolean> = {};
+      /** Match blotter OPEN: filled live legs only — not `pending` (orders not yet live). */
       const openTrades = trades
-        .filter((t) => t.status === "open" || t.status === "partial")
+        .filter(isOpenSectionTrade)
         .sort(
           (a, b) =>
             new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
@@ -169,8 +171,10 @@ export default function CryptoPrices() {
           m.ticker.startsWith(prefix),
         );
         const hasOpenTrade = openTrades.some((t) => t.ticker.startsWith(prefix));
-        const hasPosition = positions.some((pos) =>
-          pos.ticker.startsWith(prefix),
+        const hasPosition = positions.some(
+          (pos) =>
+            pos.ticker.startsWith(prefix) &&
+            (pos.yesContracts > 0 || pos.noContracts > 0),
         );
         active[p.symbol] = hasOpenTrade || hasPosition;
         const trade = openTrades.find((t) => t.ticker.startsWith(prefix));

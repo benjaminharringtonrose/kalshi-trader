@@ -72,6 +72,11 @@ function normOrderId(id: string | undefined): string {
   return (id ?? "").trim();
 }
 
+/** Trades that may still reflect live Kalshi state (sync can update from fills / market). */
+function isKalshiReconcilableStatus(status: TradeRecord["status"]): boolean {
+  return status === "open" || status === "partial" || status === "pending";
+}
+
 export function collectKnownOrderIds(trades: TradeRecord[]): Set<string> {
   const s = new Set<string>();
   for (const t of trades) {
@@ -211,10 +216,7 @@ async function reconcileKnownBuyOrderWithFills(
   }
 
   const effectiveCost = patch.totalCost ?? existing.totalCost;
-  if (
-    marketHasBinaryResult(market) &&
-    (existing.status === "open" || existing.status === "partial")
-  ) {
+  if (marketHasBinaryResult(market) && isKalshiReconcilableStatus(existing.status)) {
     const result = market.result;
     const pnl = settlementPnlForTrade(
       {
@@ -260,10 +262,7 @@ function reconcileTradeFieldsFromMarket(
   }
 
   const effectiveCost = trade.totalCost;
-  if (
-    marketHasBinaryResult(market) &&
-    (trade.status === "open" || trade.status === "partial")
-  ) {
+  if (marketHasBinaryResult(market) && isKalshiReconcilableStatus(trade.status)) {
     const result = market.result;
     const pnl = settlementPnlForTrade(
       {
@@ -303,8 +302,7 @@ async function reconcileTradesAgainstMarketsForManualSync(
   const candidates = trades.filter(
     (t) =>
       hasPlaceholderMarketTitle(t.ticker, t.title) ||
-      t.status === "open" ||
-      t.status === "partial" ||
+      isKalshiReconcilableStatus(t.status) ||
       (t.status === "settled" && t.pnl == null),
   );
   if (candidates.length === 0) return;
@@ -566,7 +564,7 @@ export async function syncKalshiAppTradesFromApi(
     }
     const tickerTrades = await tradesForTicker(ticker);
     const open = tickerTrades
-      .filter((t) => t.status === "open" || t.status === "partial")
+      .filter((t) => isKalshiReconcilableStatus(t.status))
       .filter((t) => (side === "yes" ? t.yesContracts : t.noContracts) > 0)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     if (open.length === 0) continue;

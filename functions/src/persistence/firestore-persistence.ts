@@ -163,7 +163,7 @@ function tradeFromDoc(
 }
 
 /**
- * Bounded reads for `runTradingCycle`: open/partial, settled with `settledAt` in range,
+ * Bounded reads for `runTradingCycle`: open/partial/pending, settled with `settledAt` in range,
  * plus a limited slice of settled trades missing P&L for backfill. Not a full history
  * scan — use `loadTrades` for reconcile / offline tools.
  */
@@ -171,7 +171,7 @@ export async function loadTradesForTradingCycle(
   sinceIso: string,
 ): Promise<TradeRecord[]> {
   const [openSnap, settledSnap, nullPnlSnap] = await Promise.all([
-    tradesCol().where("status", "in", ["open", "partial"]).get(),
+    tradesCol().where("status", "in", ["open", "partial", "pending"]).get(),
     tradesCol()
       .where("status", "==", "settled")
       .where("settledAt", ">=", sinceIso)

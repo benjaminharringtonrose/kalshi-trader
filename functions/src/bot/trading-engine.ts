@@ -237,7 +237,9 @@ async function backfillOpenTitlesFromMarketData(
 
   const openTrades = trades.filter(
     (t) =>
-      (t.status === "open" || t.status === "partial") &&
+      (t.status === "open" ||
+        t.status === "partial" ||
+        t.status === "pending") &&
       hasPlaceholderMarketTitle(t.ticker, t.title),
   );
   const openPositions = riskManager
@@ -583,7 +585,11 @@ async function checkSettlements(
       });
 
       const openTrades = trades.filter(
-        (t) => t.ticker === pos.ticker && t.status === "open",
+        (t) =>
+          t.ticker === pos.ticker &&
+          (t.status === "open" ||
+            t.status === "partial" ||
+            t.status === "pending"),
       );
       if (openTrades.length === 0) {
         log.error(
@@ -1011,7 +1017,12 @@ export async function runTradingCycle(
       if (!dryRun) {
         const needsSettlementPoll =
           riskManager.getPositions().length > 0 ||
-          trades.some((t) => t.status === "open");
+          trades.some(
+            (t) =>
+              t.status === "open" ||
+              t.status === "partial" ||
+              t.status === "pending",
+          );
         if (needsSettlementPoll) {
           const settlementResult = await checkSettlements(riskManager, trades);
           idleAlerts.push(...settlementResult.alerts);

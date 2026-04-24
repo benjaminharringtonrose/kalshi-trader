@@ -1,7 +1,17 @@
 import type { TradeRecord } from "../../lib/types";
 
-export function isOpenTrade(t: TradeRecord): boolean {
+/** Open / partial only — used for the OPEN section of the blotter. */
+export function isOpenSectionTrade(t: TradeRecord): boolean {
   return t.status === "open" || t.status === "partial";
+}
+
+export function isPendingTrade(t: TradeRecord): boolean {
+  return t.status === "pending";
+}
+
+/** Any trade still treated as live for P&L previews (open, partial, or pending). */
+export function isOpenTrade(t: TradeRecord): boolean {
+  return isOpenSectionTrade(t) || isPendingTrade(t);
 }
 
 /**

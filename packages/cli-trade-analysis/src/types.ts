@@ -14,7 +14,7 @@ export interface TradeRecord {
   totalCost: number;
   totalFees: number;
   edgePct: number;
-  status: "open" | "settled" | "failed" | "partial";
+  status: "open" | "settled" | "failed" | "partial" | "pending";
   pnl: number | null;
   settledAt: string | null;
   marketCloseAt: string | null;

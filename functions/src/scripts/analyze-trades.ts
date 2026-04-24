@@ -595,7 +595,10 @@ function buildReport(
     (t): t is Settled => t.status === "settled" && t.pnl !== null,
   );
   const open = trades.filter(
-    (t) => t.status === "open" || t.status === "partial",
+    (t) =>
+      t.status === "open" ||
+      t.status === "partial" ||
+      t.status === "pending",
   );
   const failed = trades.filter((t) => t.status === "failed");
 
