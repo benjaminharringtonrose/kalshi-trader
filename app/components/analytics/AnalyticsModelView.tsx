@@ -6,6 +6,8 @@ import type {
   TradeHighlight,
 } from "@kalshi/cli-trade-analysis";
 import HapticPressable from "../HapticPressable";
+import CollapsibleSection from "./CollapsibleSection";
+import ActionButton from "../ActionButton";
 import type { AiModelStatus, TradeRecord } from "../../lib/types";
 import {
   brierScore,
@@ -132,10 +134,6 @@ function pnlColorStyle(n: number) {
   return undefined;
 }
 
-function SectionTitle({ children }: { children: string }) {
-  return <Text style={styles.sectionTitle}>{children}</Text>;
-}
-
 function MetricRow({
   label,
   value,
@@ -174,75 +172,119 @@ function MetricPnlRow({
 
 type SettledSummary = NonNullable<CliPrintModel["settled"]>;
 
-function SettledSection({ s }: { s: SettledSummary }) {
+function SettledSection({
+  s,
+  onRefreshDataset,
+  refreshDatasetLoading,
+  isPartialDataset,
+  fullHistoryStale,
+  datasetRefreshError,
+}: {
+  s: SettledSummary | null;
+  onRefreshDataset?: () => void;
+  refreshDatasetLoading?: boolean;
+  isPartialDataset?: boolean;
+  fullHistoryStale?: boolean;
+  datasetRefreshError?: string | null;
+}) {
   return (
-    <View style={styles.card}>
-      <SectionTitle>SETTLED</SectionTitle>
-      <View style={styles.settledHero}>
-        <Text style={styles.settledHeroLabel}>Total P&amp;L</Text>
-        <Text style={[styles.settledHeroAmount, pnlColorStyle(s.totalPnl)]}>
-          {fmtMoney(s.totalPnl)}
+    <View style={styles.settledCard}>
+      <View style={styles.settledHeaderRow}>
+        <Text style={styles.settledSectionTitle}>SETTLED</Text>
+        {onRefreshDataset ? (
+          <ActionButton
+            label={isPartialDataset ? "Load full history" : "Refresh"}
+            onPress={onRefreshDataset}
+            loading={refreshDatasetLoading ?? false}
+            style={styles.settledRefreshBtn}
+          />
+        ) : null}
+      </View>
+      {isPartialDataset || fullHistoryStale ? (
+        <Text style={styles.meta}>
+          {isPartialDataset
+            ? "Stats use last 200 trades until you load full history."
+            : "Full history may be stale — refresh to update."}
         </Text>
-      </View>
-      <View style={styles.settledKpiRow}>
-        <View style={styles.settledKpi}>
-          <Text style={styles.settledKpiLabel}>Win rate</Text>
-          <Text style={styles.settledKpiValue}>{fmtPct(s.winRate)}</Text>
-        </View>
-        <View style={styles.settledKpi}>
-          <Text style={styles.settledKpiLabel}>Settled</Text>
-          <Text style={styles.settledKpiValue}>{s.count}</Text>
-        </View>
-        <View style={styles.settledKpi}>
-          <Text style={styles.settledKpiLabel}>W / L / flat</Text>
-          <Text style={styles.settledKpiValue} numberOfLines={1}>
-            {s.wins} · {s.losses} · {s.flat}
-          </Text>
-        </View>
-      </View>
-      <View style={styles.settledDivider} />
-      <Text style={styles.settledGroupLabel}>Averages</Text>
-      <MetricPnlRow label="Avg P&amp;L" amount={s.avgPnl} compact />
-      <MetricPnlRow label="Avg win" amount={s.avgWin} compact />
-      <MetricPnlRow label="Avg loss" amount={s.avgLoss} compact />
-      <View style={styles.settledDivider} />
-      <Text style={styles.settledGroupLabel}>Costs &amp; edge</Text>
-      <MetricRow
-        label="Total fees"
-        value={`$${s.totalFees.toFixed(2)}`}
-        compact
-      />
-      <MetricRow
-        label="Total cost"
-        value={`$${s.totalCost.toFixed(2)}`}
-        compact
-      />
-      <MetricRow label="Fee / cost" value={fmtPct(s.feeToCostRatio)} compact />
-      <MetricRow
-        label="Avg edge %"
-        value={`${s.avgEdgePct.toFixed(1)}%`}
-        compact
-      />
-      {s.avgEdgeWinners != null || s.avgEdgeLosers != null ? (
+      ) : null}
+      {datasetRefreshError ? (
+        <Text style={styles.settledError}>{datasetRefreshError}</Text>
+      ) : null}
+      {s ? (
         <>
+          <View style={styles.settledHero}>
+            <Text style={styles.settledHeroLabel}>Total P&amp;L</Text>
+            <Text style={[styles.settledHeroAmount, pnlColorStyle(s.totalPnl)]}>
+              {fmtMoney(s.totalPnl)}
+            </Text>
+          </View>
+          <View style={styles.settledKpiRow}>
+            <View style={styles.settledKpi}>
+              <Text style={styles.settledKpiLabel}>Win rate</Text>
+              <Text style={styles.settledKpiValue}>{fmtPct(s.winRate)}</Text>
+            </View>
+            <View style={styles.settledKpi}>
+              <Text style={styles.settledKpiLabel}>Settled</Text>
+              <Text style={styles.settledKpiValue}>{s.count}</Text>
+            </View>
+            <View style={styles.settledKpi}>
+              <Text style={styles.settledKpiLabel}>W / L / flat</Text>
+              <Text style={styles.settledKpiValue} numberOfLines={1}>
+                {s.wins} · {s.losses} · {s.flat}
+              </Text>
+            </View>
+          </View>
           <View style={styles.settledDivider} />
-          <Text style={styles.settledGroupLabel}>Edge by outcome</Text>
-          {s.avgEdgeWinners != null ? (
-            <MetricRow
-              label="Avg edge (winners)"
-              value={`${s.avgEdgeWinners.toFixed(1)}%`}
-              compact
-            />
-          ) : null}
-          {s.avgEdgeLosers != null ? (
-            <MetricRow
-              label="Avg edge (losers)"
-              value={`${s.avgEdgeLosers.toFixed(1)}%`}
-              compact
-            />
+          <Text style={styles.settledGroupLabel}>Averages</Text>
+          <MetricPnlRow label="Avg P&amp;L" amount={s.avgPnl} compact />
+          <MetricPnlRow label="Avg win" amount={s.avgWin} compact />
+          <MetricPnlRow label="Avg loss" amount={s.avgLoss} compact />
+          <View style={styles.settledDivider} />
+          <Text style={styles.settledGroupLabel}>Costs &amp; edge</Text>
+          <MetricRow
+            label="Total fees"
+            value={`$${s.totalFees.toFixed(2)}`}
+            compact
+          />
+          <MetricRow
+            label="Total cost"
+            value={`$${s.totalCost.toFixed(2)}`}
+            compact
+          />
+          <MetricRow
+            label="Fee / cost"
+            value={fmtPct(s.feeToCostRatio)}
+            compact
+          />
+          <MetricRow
+            label="Avg edge %"
+            value={`${s.avgEdgePct.toFixed(1)}%`}
+            compact
+          />
+          {s.avgEdgeWinners != null || s.avgEdgeLosers != null ? (
+            <>
+              <View style={styles.settledDivider} />
+              <Text style={styles.settledGroupLabel}>Edge by outcome</Text>
+              {s.avgEdgeWinners != null ? (
+                <MetricRow
+                  label="Avg edge (winners)"
+                  value={`${s.avgEdgeWinners.toFixed(1)}%`}
+                  compact
+                />
+              ) : null}
+              {s.avgEdgeLosers != null ? (
+                <MetricRow
+                  label="Avg edge (losers)"
+                  value={`${s.avgEdgeLosers.toFixed(1)}%`}
+                  compact
+                />
+              ) : null}
+            </>
           ) : null}
         </>
-      ) : null}
+      ) : (
+        <Text style={styles.muted}>No settled trades in dataset.</Text>
+      )}
     </View>
   );
 }
@@ -294,8 +336,7 @@ function RankableBucketTable({
   if (!rows.length) return null;
 
   return (
-    <View style={styles.card}>
-      <SectionTitle>{title}</SectionTitle>
+    <CollapsibleSection title={title}>
       <View style={styles.rankByRow}>
         <Text style={styles.rankByLabel}>Rank by</Text>
         <View style={styles.rankChips}>
@@ -341,7 +382,7 @@ function RankableBucketTable({
           ) : null}
         </View>
       ))}
-    </View>
+    </CollapsibleSection>
   );
 }
 
@@ -413,8 +454,7 @@ function EntryDateBucketTable({ rows }: { rows: BucketRow[] }) {
   if (!rows.length) return null;
 
   return (
-    <View style={styles.card}>
-      <SectionTitle>By entry date</SectionTitle>
+    <CollapsibleSection title="By entry date">
       <View style={styles.rankByRow}>
         <Text style={styles.rankByLabel}>Rank by</Text>
         <View style={styles.rankChips}>
@@ -456,7 +496,7 @@ function EntryDateBucketTable({ rows }: { rows: BucketRow[] }) {
           </Text>
         </View>
       ))}
-    </View>
+    </CollapsibleSection>
   );
 }
 
@@ -508,8 +548,7 @@ function DayOfWeekBucketTable({ rows }: { rows: BucketRow[] }) {
   if (!rows.length) return null;
 
   return (
-    <View style={styles.card}>
-      <SectionTitle>By entry day of week</SectionTitle>
+    <CollapsibleSection title="By entry day of week">
       <View style={styles.rankByRow}>
         <Text style={styles.rankByLabel}>Rank by</Text>
         <View style={styles.rankChips}>
@@ -551,7 +590,7 @@ function DayOfWeekBucketTable({ rows }: { rows: BucketRow[] }) {
           </Text>
         </View>
       ))}
-    </View>
+    </CollapsibleSection>
   );
 }
 
@@ -571,8 +610,7 @@ function AssetPrefixSection({ model }: { model: CliPrintModel }) {
   );
 
   return (
-    <View style={styles.card}>
-      <SectionTitle>By asset prefix</SectionTitle>
+    <CollapsibleSection title="By asset prefix">
       <View style={styles.rankByRow}>
         <Text style={styles.rankByLabel}>Window</Text>
         <View style={styles.rankChips}>
@@ -670,7 +708,7 @@ function AssetPrefixSection({ model }: { model: CliPrintModel }) {
           ))}
         </>
       )}
-    </View>
+    </CollapsibleSection>
   );
 }
 
@@ -682,13 +720,15 @@ function BestWorstHighlightsSection({
   worst5: TradeHighlight[];
 }) {
   const [mode, setMode] = useState<"best" | "worst">("best");
-  if (!best5.length && !worst5.length) return null;
-
+  const bothEmpty = !best5.length && !worst5.length;
   const items = mode === "best" ? best5 : worst5;
 
   return (
-    <View style={styles.card}>
-      <SectionTitle>Best / worst 5 (by P&amp;L)</SectionTitle>
+    <CollapsibleSection title="Best / worst 5 (by P&amp;L)">
+      {bothEmpty ? (
+        <Text style={styles.muted}>No highlight trades in this dataset.</Text>
+      ) : (
+        <>
       <View style={styles.rankByRow}>
         <Text style={styles.rankByLabel}>Show</Text>
         <View style={styles.rankChips}>
@@ -748,7 +788,9 @@ function BestWorstHighlightsSection({
           ))}
         </>
       )}
-    </View>
+        </>
+      )}
+    </CollapsibleSection>
   );
 }
 
@@ -853,8 +895,7 @@ function AiModelSection({
   ]);
 
   return (
-    <View style={styles.card}>
-      <SectionTitle>AI model metrics</SectionTitle>
+    <CollapsibleSection title="AI model metrics">
       {aiModelStatus?.latest ? (
         <>
           <Text style={styles.meta}>
@@ -1081,7 +1122,7 @@ function AiModelSection({
           ))}
         </>
       )}
-    </View>
+    </CollapsibleSection>
   );
 }
 
@@ -1105,8 +1146,7 @@ function AiDrivenTradesSection({ trades }: { trades: TradeRecord[] }) {
   );
 
   return (
-    <View style={styles.card}>
-      <SectionTitle>AI-driven trades</SectionTitle>
+    <CollapsibleSection title="AI-driven trades">
       {aiDriven.length === 0 ? (
         <Text style={styles.muted}>No AI-driven trades in this dataset.</Text>
       ) : (
@@ -1141,7 +1181,7 @@ function AiDrivenTradesSection({ trades }: { trades: TradeRecord[] }) {
           ))}
         </>
       )}
-    </View>
+    </CollapsibleSection>
   );
 }
 
@@ -1152,6 +1192,11 @@ export default function AnalyticsModelView({
   aiModelConfidenceThreshold,
   aiModelConfidenceLowerBound,
   aiModelConfidenceUpperBound,
+  onRefreshDataset,
+  refreshDatasetLoading,
+  isPartialDataset,
+  fullHistoryStale,
+  datasetRefreshError,
 }: {
   model: CliPrintModel;
   trades: TradeRecord[];
@@ -1159,11 +1204,25 @@ export default function AnalyticsModelView({
   aiModelConfidenceThreshold?: number;
   aiModelConfidenceLowerBound?: number;
   aiModelConfidenceUpperBound?: number;
+  onRefreshDataset?: () => void;
+  refreshDatasetLoading?: boolean;
+  isPartialDataset?: boolean;
+  fullHistoryStale?: boolean;
+  datasetRefreshError?: string | null;
 }) {
   const s = model.settled;
 
   return (
     <View>
+      <SettledSection
+        s={s ?? null}
+        onRefreshDataset={onRefreshDataset}
+        refreshDatasetLoading={refreshDatasetLoading}
+        isPartialDataset={isPartialDataset}
+        fullHistoryStale={fullHistoryStale}
+        datasetRefreshError={datasetRefreshError}
+      />
+
       <AiModelSection
         trades={trades}
         aiModelStatus={aiModelStatus}
@@ -1172,13 +1231,6 @@ export default function AnalyticsModelView({
         aiModelConfidenceUpperBound={aiModelConfidenceUpperBound}
       />
       <AiDrivenTradesSection trades={trades} />
-      {s ? (
-        <SettledSection s={s} />
-      ) : (
-        <View style={styles.card}>
-          <Text style={styles.muted}>No settled trades in dataset.</Text>
-        </View>
-      )}
 
       {s ? (
         <BestWorstHighlightsSection best5={s.best5} worst5={s.worst5} />
@@ -1211,7 +1263,7 @@ export default function AnalyticsModelView({
 }
 
 const styles = StyleSheet.create({
-  card: {
+  settledCard: {
     backgroundColor: "#111827",
     padding: 12,
     borderRadius: 8,
@@ -1219,13 +1271,31 @@ const styles = StyleSheet.create({
     borderColor: "#1f2937",
     marginBottom: 12,
   },
-  sectionTitle: {
+  settledHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginBottom: 8,
+  },
+  settledSectionTitle: {
     color: "#9ca3af",
     fontSize: 11,
     fontWeight: "700",
     fontFamily: "monospace",
-    marginBottom: 8,
     letterSpacing: 1,
+    flex: 1,
+    minWidth: 0,
+  },
+  settledRefreshBtn: {
+    flexShrink: 0,
+    alignSelf: "center",
+  },
+  settledError: {
+    color: "#f87171",
+    fontSize: 10,
+    fontFamily: "monospace",
+    marginBottom: 8,
   },
   meta: {
     color: "#6b7280",
