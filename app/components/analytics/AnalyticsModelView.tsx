@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, ScrollView } from "react-native";
 import type {
   BucketRow,
   CliPrintModel,
@@ -794,6 +794,22 @@ function BestWorstHighlightsSection({
   );
 }
 
+/** Grouped block inside AI model metrics for clearer scan and spacing. */
+function AiSubSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <View style={styles.aiSubSection}>
+      <Text style={styles.aiSubSectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
 function AiModelSection({
   trades,
   aiModelStatus,
@@ -896,232 +912,264 @@ function AiModelSection({
 
   return (
     <CollapsibleSection title="AI model metrics">
-      {aiModelStatus?.latest ? (
-        <>
-          <Text style={styles.meta}>
-            {`Model trained on ${fmtDateTime(aiModelStatus.latest.trainedAt)}`}
-          </Text>
-          <MetricRow
-            label="Validation accuracy"
-            value={fmtPct(aiModelStatus.latest.valAccuracy)}
-          />
-          <MetricRow
-            label="Validation AUC"
-            value={aiModelStatus.latest.valAuc.toFixed(3)}
-          />
-          <MetricRow
-            label="Validation loss"
-            value={aiModelStatus.latest.valLoss.toFixed(4)}
-          />
-          {typeof aiModelStatus.latest.valPrAucLoss === "number" ? (
-            <MetricRow
-              label="Validation PR-AUC (loss)"
-              value={aiModelStatus.latest.valPrAucLoss.toFixed(3)}
-            />
-          ) : null}
-          {typeof aiModelStatus.latest.valSpecificity === "number" ? (
-            <MetricRow
-              label="Validation specificity"
-              value={fmtPct(aiModelStatus.latest.valSpecificity)}
-            />
-          ) : null}
-          {typeof aiModelStatus.latest.valFnPnlWeightedCost === "number" ? (
-            <MetricPnlRow
-              label="Validation FN weighted cost"
-              amount={aiModelStatus.latest.valFnPnlWeightedCost}
-            />
-          ) : null}
-          <MetricRow
-            label="Train / val samples"
-            value={`${aiModelStatus.latest.trainSamples} / ${aiModelStatus.latest.valSamples}`}
-          />
-        </>
-      ) : (
-        <Text style={styles.muted}>No completed AI training run yet.</Text>
-      )}
-
-      <View style={styles.settledDivider} />
-      <Text style={styles.settledGroupLabel}>Confusion matrix</Text>
-      <MetricRow
-        label="Lower / upper bounds"
-        value={`${fmtPct(activeLowerBound)} / ${fmtPct(activeUpperBound)}`}
-        compact
-      />
-      <MetricRow
-        label="Decision threshold"
-        value={fmtPct(activeThreshold)}
-        compact
-      />
-      <MetricRow
-        label="In-bounds samples"
-        value={`${confusion.total} / ${settledWithPred.length}`}
-        compact
-      />
-      <View style={styles.confusionTable}>
-        <View style={styles.confusionHeaderRow}>
-          <Text style={[styles.confusionCell, styles.confusionCornerCell]}> </Text>
-          <Text style={[styles.confusionCell, styles.confusionHeaderCell]}>
-            Actual Win
-          </Text>
-          <Text style={[styles.confusionCell, styles.confusionHeaderCell]}>
-            Actual Loss
-          </Text>
-        </View>
-        <View style={styles.confusionRow}>
-          <Text style={[styles.confusionCell, styles.confusionHeaderCell]}>
-            Pred Win
-          </Text>
-          <Text style={styles.confusionCell}>{confusion.tp}</Text>
-          <Text style={styles.confusionCell}>{confusion.fp}</Text>
-        </View>
-        <View style={styles.confusionRow}>
-          <Text style={[styles.confusionCell, styles.confusionHeaderCell]}>
-            Pred Loss
-          </Text>
-          <Text style={styles.confusionCell}>{confusion.fn}</Text>
-          <Text style={styles.confusionCell}>{confusion.tn}</Text>
-        </View>
-      </View>
-      <MetricRow label="Samples" value={confusion.total} compact />
-      <MetricRow
-        label="Precision / Recall"
-        value={`${fmtPct(confusion.precision)} / ${fmtPct(confusion.recall)}`}
-        compact
-      />
-      <MetricRow
-        label="Specificity"
-        value={fmtPct(confusion.specificity)}
-        compact
-      />
-      <MetricRow
-        label="Balanced accuracy"
-        value={fmtPct(confusion.balancedAccuracy)}
-        compact
-      />
-
-      <View style={styles.settledDivider} />
-      <Text style={styles.settledGroupLabel}>Calibration</Text>
-      <MetricRow label="PR-AUC (loss)" value={prLoss.toFixed(3)} compact />
-      <MetricRow label="Brier score" value={brier.toFixed(4)} compact />
-
-      <View style={styles.settledDivider} />
-      <Text style={styles.settledGroupLabel}>Confusion P&amp;L (in-bounds)</Text>
-      <MetricPnlRow
-        label="TP total / avg"
-        amount={confusionPnl.tpPnl}
-        compact
-      />
-      <MetricPnlRow
-        label="FP total / avg"
-        amount={confusionPnl.fpPnl}
-        compact
-      />
-      <MetricPnlRow
-        label="FN total / avg"
-        amount={confusionPnl.fnPnl}
-        compact
-      />
-      <MetricPnlRow
-        label="TN total / avg"
-        amount={confusionPnl.tnPnl}
-        compact
-      />
-      <MetricRow
-        label="TP avg / FP avg"
-        value={`${fmtMoney(confusionPnl.tpAvgPnl)} / ${fmtMoney(confusionPnl.fpAvgPnl)}`}
-        compact
-      />
-      <MetricRow
-        label="FN avg / TN avg"
-        value={`${fmtMoney(confusionPnl.fnAvgPnl)} / ${fmtMoney(confusionPnl.tnAvgPnl)}`}
-        compact
-      />
-
-      <View style={styles.settledDivider} />
-      <Text style={styles.settledGroupLabel}>Threshold sweep (in-bounds)</Text>
-      {thresholdRows.length === 0 ? (
-        <Text style={styles.muted}>
-          No in-bounds settled trades with AI predictions available.
-        </Text>
-      ) : (
-        <>
-          <View style={styles.tableHeader}>
-            <Text style={[styles.th, styles.thBucket]}>Thresh</Text>
-            <Text style={styles.th}>N</Text>
-            <Text style={styles.th}>Take</Text>
-            <Text style={styles.th}>Prec</Text>
-            <Text style={styles.th}>Rec</Text>
-            <Text style={styles.th}>Spec</Text>
-            <Text style={styles.th}>Bal</Text>
-            <Text style={[styles.th, styles.thTrustPnl]}>Trust P&amp;L</Text>
-          </View>
-          {thresholdRows.map((row) => (
-            <View key={row.threshold} style={styles.tableRow}>
-              <Text style={[styles.td, styles.tdBucket]}>
-                {row.threshold.toFixed(2)}
-              </Text>
-              <Text style={styles.td}>{row.samples}</Text>
-              <Text style={styles.td}>{row.accepted}</Text>
-              <Text style={styles.td}>{fmtPct(row.precision)}</Text>
-              <Text style={styles.td}>{fmtPct(row.recall)}</Text>
-              <Text style={styles.td}>{fmtPct(row.specificity)}</Text>
-              <Text style={styles.td}>{fmtPct(row.balancedAccuracy)}</Text>
-              <Text
-                style={[
-                  styles.td,
-                  styles.tdTrustPnl,
-                  styles.tableCellPnl,
-                  pnlColorStyle(row.trustPnl),
-                ]}
-              >
-                {fmtMoney(row.trustPnl)}
-              </Text>
+      <AiSubSection title="Training (validation)">
+        {aiModelStatus?.latest ? (
+          <>
+            <Text style={styles.aiSubMeta}>
+              Last trained {fmtDateTime(aiModelStatus.latest.trainedAt)}
+            </Text>
+            <View style={styles.aiMetricStack}>
+              <MetricRow
+                label="Validation accuracy"
+                value={fmtPct(aiModelStatus.latest.valAccuracy)}
+              />
+              <MetricRow
+                label="Validation AUC"
+                value={aiModelStatus.latest.valAuc.toFixed(3)}
+              />
+              <MetricRow
+                label="Validation loss"
+                value={aiModelStatus.latest.valLoss.toFixed(4)}
+              />
+              {typeof aiModelStatus.latest.valPrAucLoss === "number" ? (
+                <MetricRow
+                  label="Validation PR-AUC (loss)"
+                  value={aiModelStatus.latest.valPrAucLoss.toFixed(3)}
+                />
+              ) : null}
+              {typeof aiModelStatus.latest.valSpecificity === "number" ? (
+                <MetricRow
+                  label="Validation specificity"
+                  value={fmtPct(aiModelStatus.latest.valSpecificity)}
+                />
+              ) : null}
+              {typeof aiModelStatus.latest.valFnPnlWeightedCost === "number" ? (
+                <MetricPnlRow
+                  label="Validation FN weighted cost"
+                  amount={aiModelStatus.latest.valFnPnlWeightedCost}
+                />
+              ) : null}
+              <MetricRow
+                label="Train / val samples"
+                value={`${aiModelStatus.latest.trainSamples} / ${aiModelStatus.latest.valSamples}`}
+              />
             </View>
-          ))}
-        </>
-      )}
+          </>
+        ) : (
+          <Text style={styles.muted}>No completed AI training run yet.</Text>
+        )}
+      </AiSubSection>
 
-      <View style={styles.settledDivider} />
-      <Text style={styles.settledGroupLabel}>
-        Observed win rate by confidence
-      </Text>
-      <Text style={styles.aiTrustHint}>
-        Trust P&amp;L: sum of realized P&amp;L if you only kept trades the model
-        called a win (predicted loss → skipped, $0).
-      </Text>
-      {bucketRows.length === 0 ? (
-        <Text style={styles.muted}>
-          No settled trades with recorded AI predictions yet.
+      <AiSubSection title="Live gate">
+        <Text style={styles.aiSubHint}>
+          Same probability band and decision threshold as the running bot.
+          Later blocks use settled trades whose prediction falls inside this
+          band (in-bounds).
         </Text>
-      ) : (
-        <>
-          <View style={styles.tableHeader}>
-            <Text style={[styles.th, styles.thBucket]}>Bucket</Text>
-            <Text style={styles.th}>N</Text>
-            <Text style={styles.th}>Pred %</Text>
-            <Text style={styles.th}>Win %</Text>
-            <Text style={[styles.th, styles.thTrustPnl]}>Trust P&amp;L</Text>
+        <View style={styles.aiMetricStack}>
+          <MetricRow
+            label="Lower / upper bounds"
+            value={`${fmtPct(activeLowerBound)} / ${fmtPct(activeUpperBound)}`}
+            compact
+          />
+          <MetricRow
+            label="Decision threshold"
+            value={fmtPct(activeThreshold)}
+            compact
+          />
+          <MetricRow
+            label="In-bounds samples"
+            value={`${confusion.total} / ${settledWithPred.length}`}
+            compact
+          />
+        </View>
+      </AiSubSection>
+
+      <AiSubSection title="Confusion matrix">
+        <View style={[styles.confusionTable, styles.aiConfusionTable]}>
+          <View style={styles.confusionHeaderRow}>
+            <Text style={[styles.confusionCell, styles.confusionCornerCell]}> </Text>
+            <Text style={[styles.confusionCell, styles.confusionHeaderCell]}>
+              Actual win
+            </Text>
+            <Text style={[styles.confusionCell, styles.confusionHeaderCell]}>
+              Actual loss
+            </Text>
           </View>
-          {bucketRows.map((r) => (
-            <View key={r.bucket} style={styles.tableRow}>
-              <Text style={[styles.td, styles.tdBucket]}>{r.bucket}</Text>
-              <Text style={styles.td}>{r.count}</Text>
-              <Text style={styles.td}>{fmtPct(r.avgPred)}</Text>
-              <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
-              <Text
-                style={[
-                  styles.td,
-                  styles.tdTrustPnl,
-                  styles.tableCellPnl,
-                  pnlColorStyle(r.trustPnl),
-                ]}
-              >
-                {fmtMoney(r.trustPnl)}
-              </Text>
+          <View style={styles.confusionRow}>
+            <Text style={[styles.confusionCell, styles.confusionHeaderCell]}>
+              Pred win
+            </Text>
+            <Text style={styles.confusionCell}>{confusion.tp}</Text>
+            <Text style={styles.confusionCell}>{confusion.fp}</Text>
+          </View>
+          <View style={styles.confusionRow}>
+            <Text style={[styles.confusionCell, styles.confusionHeaderCell]}>
+              Pred loss
+            </Text>
+            <Text style={styles.confusionCell}>{confusion.fn}</Text>
+            <Text style={styles.confusionCell}>{confusion.tn}</Text>
+          </View>
+        </View>
+        <View style={[styles.aiMetricStack, styles.aiStackBelowTable]}>
+          <MetricRow label="Samples (matrix)" value={confusion.total} compact />
+          <MetricRow
+            label="Precision / recall"
+            value={`${fmtPct(confusion.precision)} / ${fmtPct(confusion.recall)}`}
+            compact
+          />
+          <MetricRow
+            label="Specificity"
+            value={fmtPct(confusion.specificity)}
+            compact
+          />
+          <MetricRow
+            label="Balanced accuracy"
+            value={fmtPct(confusion.balancedAccuracy)}
+            compact
+          />
+        </View>
+      </AiSubSection>
+
+      <AiSubSection title="Calibration (in-bounds)">
+        <View style={styles.aiMetricStack}>
+          <MetricRow label="PR-AUC (loss)" value={prLoss.toFixed(3)} compact />
+          <MetricRow label="Brier score" value={brier.toFixed(4)} compact />
+        </View>
+      </AiSubSection>
+
+      <AiSubSection title="Confusion P&amp;L (in-bounds)">
+        <View style={styles.aiMetricStack}>
+          <MetricPnlRow
+            label="TP total / avg"
+            amount={confusionPnl.tpPnl}
+            compact
+          />
+          <MetricPnlRow
+            label="FP total / avg"
+            amount={confusionPnl.fpPnl}
+            compact
+          />
+          <MetricPnlRow
+            label="FN total / avg"
+            amount={confusionPnl.fnPnl}
+            compact
+          />
+          <MetricPnlRow
+            label="TN total / avg"
+            amount={confusionPnl.tnPnl}
+            compact
+          />
+          <MetricRow
+            label="TP avg / FP avg"
+            value={`${fmtMoney(confusionPnl.tpAvgPnl)} / ${fmtMoney(confusionPnl.fpAvgPnl)}`}
+            compact
+          />
+          <MetricRow
+            label="FN avg / TN avg"
+            value={`${fmtMoney(confusionPnl.fnAvgPnl)} / ${fmtMoney(confusionPnl.tnAvgPnl)}`}
+            compact
+          />
+        </View>
+      </AiSubSection>
+
+      <AiSubSection title="Threshold sweep (in-bounds)">
+        {thresholdRows.length === 0 ? (
+          <Text style={styles.muted}>
+            No in-bounds settled trades with AI predictions available.
+          </Text>
+        ) : (
+          <ScrollView
+            horizontal
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator
+            style={styles.aiHScroll}
+          >
+            <View style={styles.aiWideTable}>
+              <View style={[styles.tableHeader, styles.aiTableHeader]}>
+                <Text style={[styles.th, styles.thBucket]}>Thresh</Text>
+                <Text style={styles.th}>N</Text>
+                <Text style={styles.th}>Take</Text>
+                <Text style={styles.th}>Prec</Text>
+                <Text style={styles.th}>Rec</Text>
+                <Text style={styles.th}>Spec</Text>
+                <Text style={styles.th}>Bal</Text>
+                <Text style={[styles.th, styles.thTrustPnl]}>Trust P&amp;L</Text>
+              </View>
+              {thresholdRows.map((row) => (
+                <View key={row.threshold} style={styles.tableRow}>
+                  <Text style={[styles.td, styles.tdBucket]}>
+                    {row.threshold.toFixed(2)}
+                  </Text>
+                  <Text style={styles.td}>{row.samples}</Text>
+                  <Text style={styles.td}>{row.accepted}</Text>
+                  <Text style={styles.td}>{fmtPct(row.precision)}</Text>
+                  <Text style={styles.td}>{fmtPct(row.recall)}</Text>
+                  <Text style={styles.td}>{fmtPct(row.specificity)}</Text>
+                  <Text style={styles.td}>{fmtPct(row.balancedAccuracy)}</Text>
+                  <Text
+                    style={[
+                      styles.td,
+                      styles.tdTrustPnl,
+                      styles.tableCellPnl,
+                      pnlColorStyle(row.trustPnl),
+                    ]}
+                  >
+                    {fmtMoney(row.trustPnl)}
+                  </Text>
+                </View>
+              ))}
             </View>
-          ))}
-        </>
-      )}
+          </ScrollView>
+        )}
+      </AiSubSection>
+
+      <AiSubSection title="Win rate by confidence">
+        <Text style={styles.aiTrustHint}>
+          Trust P&amp;L: realized P&amp;L if you only kept trades the model called a
+          win (predicted loss → skipped, $0).
+        </Text>
+        {bucketRows.length === 0 ? (
+          <Text style={styles.muted}>
+            No settled trades with recorded AI predictions yet.
+          </Text>
+        ) : (
+          <ScrollView
+            horizontal
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator
+            style={styles.aiHScroll}
+          >
+            <View style={styles.aiBucketTable}>
+              <View style={[styles.tableHeader, styles.aiTableHeader]}>
+                <Text style={[styles.th, styles.thBucket]}>Bucket</Text>
+                <Text style={styles.th}>N</Text>
+                <Text style={styles.th}>Pred %</Text>
+                <Text style={styles.th}>Win %</Text>
+                <Text style={[styles.th, styles.thTrustPnl]}>Trust P&amp;L</Text>
+              </View>
+              {bucketRows.map((r) => (
+                <View key={r.bucket} style={styles.tableRow}>
+                  <Text style={[styles.td, styles.tdBucket]}>{r.bucket}</Text>
+                  <Text style={styles.td}>{r.count}</Text>
+                  <Text style={styles.td}>{fmtPct(r.avgPred)}</Text>
+                  <Text style={styles.td}>{fmtPct(r.winRate)}</Text>
+                  <Text
+                    style={[
+                      styles.td,
+                      styles.tdTrustPnl,
+                      styles.tableCellPnl,
+                      pnlColorStyle(r.trustPnl),
+                    ]}
+                  >
+                    {fmtMoney(r.trustPnl)}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+        )}
+      </AiSubSection>
     </CollapsibleSection>
   );
 }
@@ -1296,6 +1344,59 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: "monospace",
     marginBottom: 8,
+  },
+  aiSubSection: {
+    backgroundColor: "#0b1020",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#273449",
+    padding: 12,
+    marginBottom: 10,
+  },
+  aiSubSectionTitle: {
+    color: "#a5b4fc",
+    fontSize: 10,
+    fontWeight: "700",
+    fontFamily: "monospace",
+    letterSpacing: 1.2,
+    marginBottom: 10,
+  },
+  aiSubMeta: {
+    color: "#9ca3af",
+    fontSize: 10,
+    fontFamily: "monospace",
+    marginBottom: 10,
+    lineHeight: 16,
+  },
+  aiSubHint: {
+    color: "#6b7280",
+    fontSize: 9,
+    fontFamily: "monospace",
+    lineHeight: 14,
+    marginBottom: 10,
+  },
+  aiMetricStack: {
+    gap: 6,
+  },
+  aiStackBelowTable: {
+    marginTop: 10,
+  },
+  aiConfusionTable: {
+    marginBottom: 0,
+  },
+  aiHScroll: {
+    marginTop: 2,
+  },
+  aiWideTable: {
+    minWidth: 520,
+    paddingBottom: 4,
+  },
+  aiBucketTable: {
+    minWidth: 300,
+    paddingBottom: 4,
+  },
+  aiTableHeader: {
+    paddingVertical: 8,
   },
   meta: {
     color: "#6b7280",
@@ -1481,11 +1582,11 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
   aiTrustHint: {
-    color: "#4b5563",
-    fontSize: 8,
+    color: "#6b7280",
+    fontSize: 9,
     fontFamily: "monospace",
-    marginBottom: 6,
-    lineHeight: 12,
+    marginBottom: 10,
+    lineHeight: 14,
   },
   thTrustPnl: {
     width: 72,
