@@ -23,7 +23,7 @@ function pickBestRun(
   const passesGuardrails = (run: (typeof runs)[number]): boolean =>
     run.valRecall >= MIN_VAL_RECALL && (run.valSpecificity ?? 0) >= MIN_VAL_SPECIFICITY;
   const scoreKey = (run: (typeof runs)[number]) => ({
-    fnCost: run.valFnPnlWeightedCost ?? Number.POSITIVE_INFINITY,
+    fnLoss: run.valFnPnlWeightedLoss ?? Number.POSITIVE_INFINITY,
     prAucLoss: run.valPrAucLoss ?? 0,
     valLoss: run.valLoss,
     valBrier: run.valBrier ?? Number.POSITIVE_INFINITY,
@@ -34,7 +34,7 @@ function pickBestRun(
   ): boolean => {
     const a = scoreKey(candidate);
     const b = scoreKey(incumbent);
-    if (a.fnCost !== b.fnCost) return a.fnCost < b.fnCost;
+    if (a.fnLoss !== b.fnLoss) return a.fnLoss < b.fnLoss;
     if (a.prAucLoss !== b.prAucLoss) return a.prAucLoss > b.prAucLoss;
     if (a.valLoss !== b.valLoss) return a.valLoss < b.valLoss;
     if (a.valBrier !== b.valBrier) return a.valBrier < b.valBrier;
@@ -133,7 +133,7 @@ async function main(): Promise<void> {
     valRecall: Number(run.valRecall.toFixed(4)),
     valSpecificity: Number((run.valSpecificity ?? 0).toFixed(4)),
     valPrAucLoss: Number((run.valPrAucLoss ?? 0).toFixed(4)),
-    valFnPnlWeightedCost: Number((run.valFnPnlWeightedCost ?? 0).toFixed(2)),
+    valFnPnlWeightedLoss: Number((run.valFnPnlWeightedLoss ?? 0).toFixed(2)),
     valTpPnlAmount: Number((run.valTpPnlAmount ?? 0).toFixed(2)),
     valTrustPnl: Number((run.valTrustPnl ?? 0).toFixed(2)),
     valBrier: Number((run.valBrier ?? 0).toFixed(4)),
@@ -147,8 +147,8 @@ async function main(): Promise<void> {
   const avgValRecall = avg(trainedRuns.map((r) => r.valRecall));
   const avgValSpecificity = avg(trainedRuns.map((r) => r.valSpecificity ?? 0));
   const avgValPrAucLoss = avg(trainedRuns.map((r) => r.valPrAucLoss ?? 0));
-  const avgValFnPnlWeightedCost = avg(
-    trainedRuns.map((r) => r.valFnPnlWeightedCost ?? 0),
+  const avgValFnPnlWeightedLoss = avg(
+    trainedRuns.map((r) => r.valFnPnlWeightedLoss ?? 0),
   );
   const avgValTpPnlAmount = avg(trainedRuns.map((r) => r.valTpPnlAmount ?? 0));
   const avgValTrustPnl = avg(trainedRuns.map((r) => r.valTrustPnl ?? 0));
@@ -175,7 +175,7 @@ async function main(): Promise<void> {
         metricsByRun,
         winnerSelectionOrder: [
           `Guardrails: recall >= ${MIN_VAL_RECALL}, specificity >= ${MIN_VAL_SPECIFICITY} (fallback to all runs if none qualify)`,
-          "Lower valFnPnlWeightedCost",
+          "Lower valFnPnlWeightedLoss",
           "Higher valPrAucLoss",
           "Lower valLoss",
           "Lower valBrier",
@@ -184,8 +184,8 @@ async function main(): Promise<void> {
           run: bestRun.index + 1,
           modelVersion: bestRun.run.modelVersion,
           valPrAucLoss: Number((bestRun.run.valPrAucLoss ?? 0).toFixed(4)),
-          valFnPnlWeightedCost: Number(
-            (bestRun.run.valFnPnlWeightedCost ?? 0).toFixed(2),
+          valFnPnlWeightedLoss: Number(
+            (bestRun.run.valFnPnlWeightedLoss ?? 0).toFixed(2),
           ),
           valTpPnlAmount: Number((bestRun.run.valTpPnlAmount ?? 0).toFixed(2)),
           valTrustPnl: Number((bestRun.run.valTrustPnl ?? 0).toFixed(2)),
@@ -201,7 +201,7 @@ async function main(): Promise<void> {
           valRecall: Number(avgValRecall.toFixed(4)),
           valSpecificity: Number(avgValSpecificity.toFixed(4)),
           valPrAucLoss: Number(avgValPrAucLoss.toFixed(4)),
-          valFnPnlWeightedCost: Number(avgValFnPnlWeightedCost.toFixed(2)),
+          valFnPnlWeightedLoss: Number(avgValFnPnlWeightedLoss.toFixed(2)),
           valTpPnlAmount: Number(avgValTpPnlAmount.toFixed(2)),
           valTrustPnl: Number(avgValTrustPnl.toFixed(2)),
           valBrier: Number(avgValBrier.toFixed(4)),
@@ -218,8 +218,8 @@ async function main(): Promise<void> {
           valRecall: Number(bestRun.run.valRecall.toFixed(4)),
           valSpecificity: Number((bestRun.run.valSpecificity ?? 0).toFixed(4)),
           valPrAucLoss: Number((bestRun.run.valPrAucLoss ?? 0).toFixed(4)),
-          valFnPnlWeightedCost: Number(
-            (bestRun.run.valFnPnlWeightedCost ?? 0).toFixed(2),
+          valFnPnlWeightedLoss: Number(
+            (bestRun.run.valFnPnlWeightedLoss ?? 0).toFixed(2),
           ),
           valTpPnlAmount: Number((bestRun.run.valTpPnlAmount ?? 0).toFixed(2)),
           valTrustPnl: Number((bestRun.run.valTrustPnl ?? 0).toFixed(2)),

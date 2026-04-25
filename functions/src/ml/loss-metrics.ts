@@ -155,7 +155,7 @@ export function applyTemperatureToProb(prob: number, temperature: number): numbe
 /** Same ordering as `pickBestRun` in `scripts/train-lstm.ts` (higher PR-AUC on loss class wins). */
 export interface LossObjectiveScores {
   valPrAucLoss: number;
-  valFnPnlWeightedCost: number;
+  valFnPnlWeightedLoss: number;
   valLoss: number;
 }
 
@@ -165,8 +165,8 @@ export function isBetterLossObjectivePickBest(
 ): boolean {
   if (candidate.valPrAucLoss > best.valPrAucLoss) return true;
   if (candidate.valPrAucLoss < best.valPrAucLoss) return false;
-  if (candidate.valFnPnlWeightedCost < best.valFnPnlWeightedCost) return true;
-  if (candidate.valFnPnlWeightedCost > best.valFnPnlWeightedCost) return false;
+  if (candidate.valFnPnlWeightedLoss < best.valFnPnlWeightedLoss) return true;
+  if (candidate.valFnPnlWeightedLoss > best.valFnPnlWeightedLoss) return false;
   return candidate.valLoss < best.valLoss;
 }
 

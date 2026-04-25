@@ -1,0 +1,23 @@
+---
+description: Keep valFnPnlWeightedLoss and valFnPnlWeightedCost compatibility in sync
+alwaysApply: true
+---
+
+# FN weighted metric compatibility
+
+When changing any code that reads, writes, renames, or selects on `valFnPnlWeightedLoss`, you must also review `valFnPnlWeightedCost` usage for backward compatibility.
+
+## Required checks before done
+
+1. Search for both keys and inspect all remaining references:
+   - `valFnPnlWeightedLoss`
+   - `valFnPnlWeightedCost`
+2. Keep compatibility paths intentional:
+   - New writes should use `valFnPnlWeightedLoss`.
+   - Read paths that may touch historical data should support `valFnPnlWeightedCost` fallback when needed.
+3. Keep names aligned across:
+   - `functions/src` training + selection logic
+   - shared/app types
+   - UI metric rendering labels and field access
+   - tests that assert selection behavior
+4. If intentionally removing `valFnPnlWeightedCost` support, update all readers in the same change and document that migration decision.

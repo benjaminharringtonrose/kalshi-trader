@@ -495,7 +495,7 @@ export async function trainAndPersistLstmModel(
             });
             const cand: LossObjectiveScores = {
               valPrAucLoss: pr,
-              valFnPnlWeightedCost: fnC,
+              valFnPnlWeightedLoss: fnC,
               valLoss: valLossNum,
             };
             if (
@@ -510,7 +510,7 @@ export async function trainAndPersistLstmModel(
               log.info("LSTM best checkpoint (loss objective)", {
                 epoch: bestCompositeEpoch,
                 valPrAucLoss: fmtMetric(pr),
-                valFnPnlWeightedCost: fmtMetric(fnC),
+                valFnPnlWeightedLoss: fmtMetric(fnC),
                 valLoss: fmtMetric(valLossNum),
               });
             }
@@ -561,8 +561,8 @@ export async function trainAndPersistLstmModel(
         valPrAucLoss: bestCompositeObjectiveRef.current
           ? fmtMetric(bestCompositeObjectiveRef.current.valPrAucLoss)
           : "n/a",
-        valFnPnlWeightedCost: bestCompositeObjectiveRef.current
-          ? fmtMetric(bestCompositeObjectiveRef.current.valFnPnlWeightedCost)
+        valFnPnlWeightedLoss: bestCompositeObjectiveRef.current
+          ? fmtMetric(bestCompositeObjectiveRef.current.valFnPnlWeightedLoss)
           : "n/a",
       });
     } else if (bestValLossWeights && bestValLossEpoch > 0) {
@@ -651,7 +651,7 @@ export async function trainAndPersistLstmModel(
     );
     const valSpecificity = specificity(liveConfusion);
     const valPrAucLoss = prAucLoss(probsMetrics, labelsMetrics);
-    const valFnPnlWeightedCost = fnPnlWeightedCost({
+    const valFnPnlWeightedLoss = fnPnlWeightedCost({
       probs: probsMetrics,
       labels: labelsMetrics,
       pnls: pnlsMetrics,
@@ -677,7 +677,7 @@ export async function trainAndPersistLstmModel(
       calibHoldout: useCalibHoldout,
       valPrAucLoss: fmtMetric(valPrAucLoss),
       valSpecificity: fmtMetric(valSpecificity),
-      valFnPnlWeightedCost: fmtMetric(valFnPnlWeightedCost),
+      valFnPnlWeightedLoss: fmtMetric(valFnPnlWeightedLoss),
       valTpPnlAmount: fmtMetric(valTpPnlAmount),
       valTrustPnl: fmtMetric(valTrustPnl),
       calibrationTemperature: fmtMetric(calibrationTemperature),
@@ -747,7 +747,7 @@ export async function trainAndPersistLstmModel(
       valBalancedAccuracy: metrics.balancedAccuracy,
       valPrAucLoss,
       valBrier: metrics.brier,
-      valFnPnlWeightedCost,
+      valFnPnlWeightedLoss,
       valTpPnlAmount,
       valTrustPnl,
       calibrationTemperature,

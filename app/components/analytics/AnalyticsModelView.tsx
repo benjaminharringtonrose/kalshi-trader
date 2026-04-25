@@ -1038,12 +1038,17 @@ function AiModelSection({
                   value={fmtPct(aiModelStatus.latest.valSpecificity)}
                 />
               ) : null}
-              {typeof aiModelStatus.latest.valFnPnlWeightedCost === "number" ? (
-                <MetricPnlRow
-                  label="Validation FN weighted loss"
-                  amount={-Math.abs(aiModelStatus.latest.valFnPnlWeightedCost)}
-                />
-              ) : null}
+              {(() => {
+                const fnWeightedLoss =
+                  aiModelStatus.latest.valFnPnlWeightedLoss ??
+                  aiModelStatus.latest.valFnPnlWeightedCost;
+                return typeof fnWeightedLoss === "number" ? (
+                  <MetricPnlRow
+                    label="Validation FN weighted loss"
+                    amount={-Math.abs(fnWeightedLoss)}
+                  />
+                ) : null;
+              })()}
               {typeof aiModelStatus.latest.valTpPnlAmount === "number" ? (
                 <MetricPnlRow
                   label="Validation TP amount"
