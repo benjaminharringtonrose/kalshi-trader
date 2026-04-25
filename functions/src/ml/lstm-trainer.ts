@@ -244,7 +244,7 @@ async function uploadModelDirectory(args: {
       });
     }),
   );
-  return latestPrefix;
+  return versionPrefix;
 }
 
 export async function trainAndPersistLstmModel(

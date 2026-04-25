@@ -1,4 +1,5 @@
 import { trainAndPersistLstmModel } from "../ml/lstm-trainer";
+import { saveAiModelStatus } from "../persistence/firestore-persistence";
 
 const DEFAULT_RUN_COUNT = 5;
 const SAVE_MODEL_FLAG = "--save";
@@ -139,6 +140,16 @@ async function main(): Promise<void> {
   const avgTrainSamples = avg(trainedRuns.map((r) => r.trainSamples));
   const avgValSamples = avg(trainedRuns.map((r) => r.valSamples));
   const bestRun = pickBestRun(trainedRuns);
+  if (persistModelToStorage) {
+    await saveAiModelStatus({
+      enabled: true,
+      latest: bestRun.run,
+      lastError: null,
+    });
+    console.log(
+      `Promoted best run ${bestRun.index + 1}/${runCount} as active model (${bestRun.run.modelVersion}).`,
+    );
+  }
 
   console.log(`LSTM training complete (${runCount} runs)`);
   console.log(
