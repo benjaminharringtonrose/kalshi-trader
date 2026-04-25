@@ -23,11 +23,15 @@ This skill may adjust a small bundle of related configs in the same iteration (f
      - `cd functions && npm run train:lstm`
    - Record baseline metrics from the final JSON block (`averages.valAuc`, `averages.valLoss`).
    - If the user pastes a recent `averages` block (for example from a prior run), you may treat that as the **recorded baseline** and skip re-running baseline to save wall-clock time. State clearly in the report that selection used a user-supplied baseline.
+   - After baseline, form an **educated hypothesis** (what likely improves AUC / calibration) before running the 10-iteration sweep.
 3. **Exactly 10 Iterations (two supported modes)**
    - **Mode A — Scripted sweep (preferred):** From `functions/`, run:
      - `npm run train:lstm:tune`  
        or `bash scripts/run-lstm-tuning-iterations.sh [path/to/out.jsonl]`  
      This runs **10 fixed env-var bundles** in sequence (LR, epochs, batch size, sequence/units/dense, dropout, class weight, focal+LR). Default output is `functions/.lstm-tuning-results.jsonl` (gitignored). Each line is one JSON object: `id`, `env`, `valAuc`, `valLoss`, `valBrier`, `valPrAucLoss`, parsed from the log line after `LSTM training complete`.
+     - You are expected to **edit the env bundles in `functions/scripts/run-lstm-tuning-iterations.sh` after baseline** when warranted by results (for example changing variable names/values to test a stronger hypothesis).
+     - Keep exactly **10** scripted iterations; do not add/remove iteration count in this workflow.
+     - Document every edited bundle (`Iter1..Iter10`) in the final report.
      - Expect roughly **3–4 minutes per iteration** on a typical laptop (~35–45 minutes total). If the host kills long jobs, run the script locally or run iterations in smaller batches and merge JSONL lines manually.
    - **Winner selection (scripted or manual):** Load baseline `valAuc` / `valLoss` plus every JSONL line (or your manual log). Pick the candidate with **highest `valAuc`**, tie-break **lower `valLoss`**, over **baseline + Iter1..Iter10**. Ignore `valPrAucLoss` for this step (that ordering is only for `pickBestRun` *within* each `train:lstm` invocation).
    - **Apply best to repo:** Map the winning row’s `env` string to defaults in `functions/src/config/index.ts` (`optionalNum` / `optionalBool` second argument only for knobs that were overridden). Revert any experimental edits that are not part of the winner. Then run `tsc --noEmit -p tsconfig.json` in `functions/`.
