@@ -204,7 +204,7 @@ function SettledSection({
             label={isPartialDataset ? "Load full history" : "Refresh"}
             onPress={onRefreshDataset}
             loading={refreshDatasetLoading ?? false}
-            style={styles.settledRefreshBtn}
+            style={styles.analyticsHeaderActionBtn}
           />
         ) : null}
       </View>
@@ -973,7 +973,7 @@ function AiModelSection({
           label="Reset"
           onPress={handleResetTradeAiFields}
           loading={resettingTradeAi}
-          style={styles.aiMetricsResetBtn}
+          style={styles.analyticsHeaderActionBtn}
         />
       }
     >
@@ -1421,16 +1421,11 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  settledRefreshBtn: {
+  /** Same compact `ActionButton` treatment for settled Refresh and AI Reset (tighter horizontal pad). */
+  analyticsHeaderActionBtn: {
     flexShrink: 0,
     alignSelf: "center",
-  },
-  aiMetricsResetBtn: {
-    flexShrink: 0,
-    alignSelf: "center",
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    minHeight: 28,
+    paddingHorizontal: 6,
   },
   settledError: {
     color: "#f87171",
