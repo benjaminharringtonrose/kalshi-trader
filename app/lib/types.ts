@@ -132,9 +132,13 @@ export interface AiModelRunSummary {
   valBalancedAccuracy?: number;
   valPrAucLoss?: number;
   valBrier?: number;
+  valFpFnWeightedLoss?: number;
+  /** @deprecated Use `valFpFnWeightedLoss`. */
   valFnPnlWeightedLoss?: number;
-  /** @deprecated Use `valFnPnlWeightedLoss`. */
+  /** @deprecated Use `valFpFnWeightedLoss`. */
   valFnPnlWeightedCost?: number;
+  valTpTnAmount?: number;
+  /** @deprecated Use `valTpTnAmount`. */
   valTpPnlAmount?: number;
   valTrustPnl?: number;
   calibrationTemperature?: number;

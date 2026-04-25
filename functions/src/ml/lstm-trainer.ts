@@ -27,13 +27,13 @@ import {
   brierScoreFromArrays,
   calibrateTemperatureScaling,
   confusionAtThreshold,
-  fnPnlWeightedCost,
+  fpFnWeightedLoss,
   isBetterLossObjectivePickBest,
   prAucLoss,
   reliabilityByConfidenceBuckets,
   specificity,
   thresholdSweepFromArrays,
-  tpPnlAmount,
+  tpTnAmount,
   type LossObjectiveScores,
 } from "./loss-metrics";
 
@@ -487,7 +487,7 @@ export async function trainAndPersistLstmModel(
             disposePredictOutput(predRaw);
 
             const pr = prAucLoss(rawProbs, dataset.valYs);
-            const fnC = fnPnlWeightedCost({
+            const fpFnLoss = fpFnWeightedLoss({
               probs: rawProbs,
               labels: dataset.valYs,
               pnls: dataset.valPnls,
@@ -495,7 +495,7 @@ export async function trainAndPersistLstmModel(
             });
             const cand: LossObjectiveScores = {
               valPrAucLoss: pr,
-              valFnPnlWeightedLoss: fnC,
+              valFnPnlWeightedLoss: fpFnLoss,
               valLoss: valLossNum,
             };
             if (
@@ -510,7 +510,7 @@ export async function trainAndPersistLstmModel(
               log.info("LSTM best checkpoint (loss objective)", {
                 epoch: bestCompositeEpoch,
                 valPrAucLoss: fmtMetric(pr),
-                valFnPnlWeightedLoss: fmtMetric(fnC),
+                valFnPnlWeightedLoss: fmtMetric(fpFnLoss),
                 valLoss: fmtMetric(valLossNum),
               });
             }
@@ -651,13 +651,13 @@ export async function trainAndPersistLstmModel(
     );
     const valSpecificity = specificity(liveConfusion);
     const valPrAucLoss = prAucLoss(probsMetrics, labelsMetrics);
-    const valFnPnlWeightedLoss = fnPnlWeightedCost({
+    const valFpFnWeightedLoss = fpFnWeightedLoss({
       probs: probsMetrics,
       labels: labelsMetrics,
       pnls: pnlsMetrics,
       threshold: aiCfg.confidenceThreshold,
     });
-    const valTpPnlAmount = tpPnlAmount({
+    const valTpTnAmount = tpTnAmount({
       probs: probsMetrics,
       labels: labelsMetrics,
       pnls: pnlsMetrics,
@@ -677,8 +677,8 @@ export async function trainAndPersistLstmModel(
       calibHoldout: useCalibHoldout,
       valPrAucLoss: fmtMetric(valPrAucLoss),
       valSpecificity: fmtMetric(valSpecificity),
-      valFnPnlWeightedLoss: fmtMetric(valFnPnlWeightedLoss),
-      valTpPnlAmount: fmtMetric(valTpPnlAmount),
+      valFpFnWeightedLoss: fmtMetric(valFpFnWeightedLoss),
+      valTpTnAmount: fmtMetric(valTpTnAmount),
       valTrustPnl: fmtMetric(valTrustPnl),
       calibrationTemperature: fmtMetric(calibrationTemperature),
       recommendedThreshold: bestSweep?.threshold,
@@ -747,8 +747,14 @@ export async function trainAndPersistLstmModel(
       valBalancedAccuracy: metrics.balancedAccuracy,
       valPrAucLoss,
       valBrier: metrics.brier,
-      valFnPnlWeightedLoss,
-      valTpPnlAmount,
+      valFpFnWeightedLoss,
+      /** Backward-compatible alias. */
+      valFnPnlWeightedLoss: valFpFnWeightedLoss,
+      /** Backward-compatible alias. */
+      valFnPnlWeightedCost: valFpFnWeightedLoss,
+      valTpTnAmount,
+      /** Backward-compatible alias. */
+      valTpPnlAmount: valTpTnAmount,
       valTrustPnl,
       calibrationTemperature,
       checkpointSelectionEpoch:

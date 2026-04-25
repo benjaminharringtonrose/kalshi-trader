@@ -1039,20 +1039,21 @@ function AiModelSection({
                 />
               ) : null}
               {(() => {
-                const fnWeightedLoss =
+                const fpFnWeightedLoss =
+                  aiModelStatus.latest.valFpFnWeightedLoss ??
                   aiModelStatus.latest.valFnPnlWeightedLoss ??
                   aiModelStatus.latest.valFnPnlWeightedCost;
-                return typeof fnWeightedLoss === "number" ? (
+                return typeof fpFnWeightedLoss === "number" ? (
                   <MetricPnlRow
-                    label="Validation FN weighted loss"
-                    amount={-Math.abs(fnWeightedLoss)}
+                    label="Validation FP/FN weighted loss"
+                    amount={-Math.abs(fpFnWeightedLoss)}
                   />
                 ) : null;
               })()}
-              {typeof aiModelStatus.latest.valTpPnlAmount === "number" ? (
+              {typeof (aiModelStatus.latest.valTpTnAmount ?? aiModelStatus.latest.valTpPnlAmount) === "number" ? (
                 <MetricPnlRow
-                  label="Validation TP amount"
-                  amount={aiModelStatus.latest.valTpPnlAmount}
+                  label="Validation TP/TN amount"
+                  amount={aiModelStatus.latest.valTpTnAmount ?? aiModelStatus.latest.valTpPnlAmount ?? 0}
                 />
               ) : null}
               {typeof aiModelStatus.latest.valTrustPnl === "number" ? (

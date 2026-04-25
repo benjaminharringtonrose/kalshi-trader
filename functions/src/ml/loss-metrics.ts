@@ -114,6 +114,54 @@ export function tpPnlAmount(args: {
   return total;
 }
 
+export function fpFnWeightedLoss(args: {
+  probs: number[];
+  labels: number[];
+  pnls: number[];
+  threshold: number;
+}): number {
+  const { probs, labels, pnls, threshold } = args;
+  if (probs.length === 0 || probs.length !== labels.length || probs.length !== pnls.length) {
+    return 0;
+  }
+  let totalLoss = 0;
+  for (let i = 0; i < probs.length; i++) {
+    const predWin = probs[i]! >= threshold;
+    const isWin = labels[i] === 1;
+    const pnl = pnls[i]!;
+    if (!predWin && isWin) {
+      totalLoss += Math.max(0, pnl);
+    } else if (predWin && !isWin) {
+      totalLoss += Math.max(0, -pnl);
+    }
+  }
+  return totalLoss;
+}
+
+export function tpTnAmount(args: {
+  probs: number[];
+  labels: number[];
+  pnls: number[];
+  threshold: number;
+}): number {
+  const { probs, labels, pnls, threshold } = args;
+  if (probs.length === 0 || probs.length !== labels.length || probs.length !== pnls.length) {
+    return 0;
+  }
+  let total = 0;
+  for (let i = 0; i < probs.length; i++) {
+    const predWin = probs[i]! >= threshold;
+    const isWin = labels[i] === 1;
+    const pnl = pnls[i]!;
+    if (predWin && isWin) {
+      total += Math.max(0, pnl);
+    } else if (!predWin && !isWin) {
+      total += Math.max(0, -pnl);
+    }
+  }
+  return total;
+}
+
 export function calibrateTemperatureScaling(args: {
   probs: number[];
   labels: number[];

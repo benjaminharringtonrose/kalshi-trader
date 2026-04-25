@@ -23,7 +23,10 @@ function pickBestRun(
   const passesGuardrails = (run: (typeof runs)[number]): boolean =>
     run.valRecall >= MIN_VAL_RECALL && (run.valSpecificity ?? 0) >= MIN_VAL_SPECIFICITY;
   const scoreKey = (run: (typeof runs)[number]) => ({
-    fnLoss: run.valFnPnlWeightedLoss ?? Number.POSITIVE_INFINITY,
+    fpFnLoss:
+      run.valFpFnWeightedLoss ??
+      run.valFnPnlWeightedLoss ??
+      Number.POSITIVE_INFINITY,
     prAucLoss: run.valPrAucLoss ?? 0,
     valLoss: run.valLoss,
     valBrier: run.valBrier ?? Number.POSITIVE_INFINITY,
@@ -34,7 +37,7 @@ function pickBestRun(
   ): boolean => {
     const a = scoreKey(candidate);
     const b = scoreKey(incumbent);
-    if (a.fnLoss !== b.fnLoss) return a.fnLoss < b.fnLoss;
+    if (a.fpFnLoss !== b.fpFnLoss) return a.fpFnLoss < b.fpFnLoss;
     if (a.prAucLoss !== b.prAucLoss) return a.prAucLoss > b.prAucLoss;
     if (a.valLoss !== b.valLoss) return a.valLoss < b.valLoss;
     if (a.valBrier !== b.valBrier) return a.valBrier < b.valBrier;
@@ -133,8 +136,10 @@ async function main(): Promise<void> {
     valRecall: Number(run.valRecall.toFixed(4)),
     valSpecificity: Number((run.valSpecificity ?? 0).toFixed(4)),
     valPrAucLoss: Number((run.valPrAucLoss ?? 0).toFixed(4)),
-    valFnPnlWeightedLoss: Number((run.valFnPnlWeightedLoss ?? 0).toFixed(2)),
-    valTpPnlAmount: Number((run.valTpPnlAmount ?? 0).toFixed(2)),
+    valFpFnWeightedLoss: Number(
+      (run.valFpFnWeightedLoss ?? run.valFnPnlWeightedLoss ?? 0).toFixed(2),
+    ),
+    valTpTnAmount: Number((run.valTpTnAmount ?? run.valTpPnlAmount ?? 0).toFixed(2)),
     valTrustPnl: Number((run.valTrustPnl ?? 0).toFixed(2)),
     valBrier: Number((run.valBrier ?? 0).toFixed(4)),
     modelStoragePrefix: run.modelStoragePrefix,
@@ -147,10 +152,12 @@ async function main(): Promise<void> {
   const avgValRecall = avg(trainedRuns.map((r) => r.valRecall));
   const avgValSpecificity = avg(trainedRuns.map((r) => r.valSpecificity ?? 0));
   const avgValPrAucLoss = avg(trainedRuns.map((r) => r.valPrAucLoss ?? 0));
-  const avgValFnPnlWeightedLoss = avg(
-    trainedRuns.map((r) => r.valFnPnlWeightedLoss ?? 0),
+  const avgValFpFnWeightedLoss = avg(
+    trainedRuns.map((r) => r.valFpFnWeightedLoss ?? r.valFnPnlWeightedLoss ?? 0),
   );
-  const avgValTpPnlAmount = avg(trainedRuns.map((r) => r.valTpPnlAmount ?? 0));
+  const avgValTpTnAmount = avg(
+    trainedRuns.map((r) => r.valTpTnAmount ?? r.valTpPnlAmount ?? 0),
+  );
   const avgValTrustPnl = avg(trainedRuns.map((r) => r.valTrustPnl ?? 0));
   const avgValBrier = avg(trainedRuns.map((r) => r.valBrier ?? 0));
   const avgTrainSamples = avg(trainedRuns.map((r) => r.trainSamples));
@@ -175,7 +182,7 @@ async function main(): Promise<void> {
         metricsByRun,
         winnerSelectionOrder: [
           `Guardrails: recall >= ${MIN_VAL_RECALL}, specificity >= ${MIN_VAL_SPECIFICITY} (fallback to all runs if none qualify)`,
-          "Lower valFnPnlWeightedLoss",
+          "Lower valFpFnWeightedLoss",
           "Higher valPrAucLoss",
           "Lower valLoss",
           "Lower valBrier",
@@ -184,10 +191,16 @@ async function main(): Promise<void> {
           run: bestRun.index + 1,
           modelVersion: bestRun.run.modelVersion,
           valPrAucLoss: Number((bestRun.run.valPrAucLoss ?? 0).toFixed(4)),
-          valFnPnlWeightedLoss: Number(
-            (bestRun.run.valFnPnlWeightedLoss ?? 0).toFixed(2),
+          valFpFnWeightedLoss: Number(
+            (
+              bestRun.run.valFpFnWeightedLoss ??
+              bestRun.run.valFnPnlWeightedLoss ??
+              0
+            ).toFixed(2),
           ),
-          valTpPnlAmount: Number((bestRun.run.valTpPnlAmount ?? 0).toFixed(2)),
+          valTpTnAmount: Number(
+            (bestRun.run.valTpTnAmount ?? bestRun.run.valTpPnlAmount ?? 0).toFixed(2),
+          ),
           valTrustPnl: Number((bestRun.run.valTrustPnl ?? 0).toFixed(2)),
           valLoss: Number(bestRun.run.valLoss.toFixed(4)),
         },
@@ -201,8 +214,8 @@ async function main(): Promise<void> {
           valRecall: Number(avgValRecall.toFixed(4)),
           valSpecificity: Number(avgValSpecificity.toFixed(4)),
           valPrAucLoss: Number(avgValPrAucLoss.toFixed(4)),
-          valFnPnlWeightedLoss: Number(avgValFnPnlWeightedLoss.toFixed(2)),
-          valTpPnlAmount: Number(avgValTpPnlAmount.toFixed(2)),
+          valFpFnWeightedLoss: Number(avgValFpFnWeightedLoss.toFixed(2)),
+          valTpTnAmount: Number(avgValTpTnAmount.toFixed(2)),
           valTrustPnl: Number(avgValTrustPnl.toFixed(2)),
           valBrier: Number(avgValBrier.toFixed(4)),
         },
@@ -218,10 +231,16 @@ async function main(): Promise<void> {
           valRecall: Number(bestRun.run.valRecall.toFixed(4)),
           valSpecificity: Number((bestRun.run.valSpecificity ?? 0).toFixed(4)),
           valPrAucLoss: Number((bestRun.run.valPrAucLoss ?? 0).toFixed(4)),
-          valFnPnlWeightedLoss: Number(
-            (bestRun.run.valFnPnlWeightedLoss ?? 0).toFixed(2),
+          valFpFnWeightedLoss: Number(
+            (
+              bestRun.run.valFpFnWeightedLoss ??
+              bestRun.run.valFnPnlWeightedLoss ??
+              0
+            ).toFixed(2),
           ),
-          valTpPnlAmount: Number((bestRun.run.valTpPnlAmount ?? 0).toFixed(2)),
+          valTpTnAmount: Number(
+            (bestRun.run.valTpTnAmount ?? bestRun.run.valTpPnlAmount ?? 0).toFixed(2),
+          ),
           valTrustPnl: Number((bestRun.run.valTrustPnl ?? 0).toFixed(2)),
           valBrier: Number((bestRun.run.valBrier ?? 0).toFixed(4)),
           modelStoragePrefix: bestRun.run.modelStoragePrefix,
