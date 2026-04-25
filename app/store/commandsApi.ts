@@ -12,7 +12,8 @@ interface CommandPayload {
     | "update_config"
     | "reconcile_pnl"
     | "sync_kalshi_app_trades"
-    | "dry_run_cycle";
+    | "dry_run_cycle"
+    | "reset_trade_ai_fields";
   strategyId?: string;
   marketScope?:
     | "global"
@@ -86,6 +87,8 @@ interface CommandPayload {
 interface CommandResponse {
   success: boolean;
   message: string;
+  tradeCount?: number;
+  batchCommits?: number;
 }
 
 export const commandsApi = createApi({

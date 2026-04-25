@@ -11,29 +11,39 @@ export default function CollapsibleSection({
   title,
   children,
   defaultExpanded = false,
+  headerRight,
 }: {
   title: string;
   children: React.ReactNode;
   /** When true, section starts open (default: collapsed). */
   defaultExpanded?: boolean;
+  /** Optional control(s) on the right side of the header row (does not toggle expand). */
+  headerRight?: React.ReactNode;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   return (
     <View style={styles.card}>
-      <HapticPressable
-        onPress={() => setExpanded((e) => !e)}
-        style={styles.header}
-        accessibilityRole="button"
-        accessibilityState={{ expanded }}
-        accessibilityLabel={`${title}, ${expanded ? "expanded" : "collapsed"}. Tap to toggle.`}
-      >
-        <Ionicons
-          name={expanded ? "chevron-down" : "chevron-forward"}
-          size={16}
-          color="#9ca3af"
-        />
-        <Text style={styles.sectionTitle}>{title}</Text>
-      </HapticPressable>
+      <View style={styles.headerRow}>
+        <HapticPressable
+          onPress={() => setExpanded((e) => !e)}
+          style={styles.headerTap}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          accessibilityLabel={`${title}, ${expanded ? "expanded" : "collapsed"}. Tap to toggle.`}
+        >
+          <Ionicons
+            name={expanded ? "chevron-down" : "chevron-forward"}
+            size={16}
+            color="#9ca3af"
+          />
+          <Text style={styles.sectionTitle} numberOfLines={1}>
+            {title}
+          </Text>
+        </HapticPressable>
+        {headerRight ? (
+          <View style={styles.headerRight}>{headerRight}</View>
+        ) : null}
+      </View>
       {expanded ? <View style={styles.body}>{children}</View> : null}
     </View>
   );
@@ -48,11 +58,21 @@ const styles = StyleSheet.create({
     borderColor: "#1f2937",
     marginBottom: 12,
   },
-  header: {
+  headerRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     marginBottom: 0,
+  },
+  headerTap: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  headerRight: {
+    flexShrink: 0,
   },
   body: {
     marginTop: 8,
@@ -64,5 +84,6 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     letterSpacing: 1,
     flex: 1,
+    minWidth: 0,
   },
 });

@@ -1,5 +1,12 @@
 import React, { useMemo, useState } from "react";
-import { View, Text, StyleSheet, ScrollView } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Platform,
+  Alert as RNAlert,
+} from "react-native";
 import type {
   BucketRow,
   CliPrintModel,
@@ -18,6 +25,7 @@ import {
   toAiScoredTrades,
   type ThresholdSweepRow,
 } from "../../lib/aiMetrics";
+import { useSendCommandMutation } from "../../store/commandsApi";
 
 function fmtMoney(n: number) {
   const sign = n >= 0 ? "+" : "";
@@ -816,13 +824,18 @@ function AiModelSection({
   aiModelConfidenceThreshold,
   aiModelConfidenceLowerBound,
   aiModelConfidenceUpperBound,
+  onRefreshTrades,
 }: {
   trades: TradeRecord[];
   aiModelStatus: AiModelStatus | null;
   aiModelConfidenceThreshold?: number;
   aiModelConfidenceLowerBound?: number;
   aiModelConfidenceUpperBound?: number;
+  /** Refetch trades after clearing AI fields (e.g. load full history). */
+  onRefreshTrades?: () => void;
 }) {
+  const [sendCommand, { isLoading: resettingTradeAi }] = useSendCommandMutation();
+
   const activeThreshold =
     aiModelConfidenceThreshold ?? DEFAULT_AI_DECISION_THRESHOLD;
   const activeLowerBound =
@@ -910,8 +923,60 @@ function AiModelSection({
     activeThreshold,
   ]);
 
+  const handleResetTradeAiFields = () => {
+    const msg =
+      "Remove AI prediction fields from every trade in Firestore? Use this after changing models so analytics are not mixed with old predictions.";
+    const run = () => {
+      void (async () => {
+        try {
+          const result = await sendCommand({
+            command: "reset_trade_ai_fields",
+          }).unwrap();
+          onRefreshTrades?.();
+          const detail =
+            typeof result.tradeCount === "number"
+              ? `${result.message} (${result.tradeCount} documents)`
+              : result.message;
+          if (Platform.OS === "web") {
+            if (typeof window !== "undefined") window.alert(detail);
+          } else {
+            RNAlert.alert("AI fields cleared", detail);
+          }
+        } catch (err) {
+          const text =
+            err && typeof err === "object" && "message" in err
+              ? String((err as { message: string }).message)
+              : String(err);
+          if (Platform.OS === "web") {
+            if (typeof window !== "undefined") window.alert(text);
+          } else {
+            RNAlert.alert("Reset failed", text);
+          }
+        }
+      })();
+    };
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined" && window.confirm(msg)) run();
+      return;
+    }
+    RNAlert.alert("Reset trade AI fields", msg, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Reset", style: "destructive", onPress: run },
+    ]);
+  };
+
   return (
-    <CollapsibleSection title="AI model metrics">
+    <CollapsibleSection
+      title="AI model metrics"
+      headerRight={
+        <ActionButton
+          label="Reset"
+          onPress={handleResetTradeAiFields}
+          loading={resettingTradeAi}
+          style={styles.aiMetricsResetBtn}
+        />
+      }
+    >
       <AiSubSection title="Training (validation)">
         {aiModelStatus?.latest ? (
           <>
@@ -1297,6 +1362,7 @@ export default function AnalyticsModelView({
         aiModelConfidenceThreshold={aiModelConfidenceThreshold}
         aiModelConfidenceLowerBound={aiModelConfidenceLowerBound}
         aiModelConfidenceUpperBound={aiModelConfidenceUpperBound}
+        onRefreshTrades={onRefreshDataset}
       />
       <AiDrivenTradesSection trades={trades} />
 
@@ -1358,6 +1424,13 @@ const styles = StyleSheet.create({
   settledRefreshBtn: {
     flexShrink: 0,
     alignSelf: "center",
+  },
+  aiMetricsResetBtn: {
+    flexShrink: 0,
+    alignSelf: "center",
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    minHeight: 28,
   },
   settledError: {
     color: "#f87171",

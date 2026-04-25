@@ -20,6 +20,7 @@ import {
   saveConfigOverridesForMarket,
   removeGlobalConfigOverridesEntryGuardFields,
   addAlert,
+  clearAllTradeAiInferenceFields,
   type MarketScope,
   type RiskOverrides,
 } from "./persistence/firestore-persistence";
@@ -132,7 +133,7 @@ export const trainLstmModel = onSchedule(
 export const commandHandler = onCall(
   {
     memory: "512MiB",
-    timeoutSeconds: 120,
+    timeoutSeconds: 240,
     region: "us-central1",
     cors: true,
     /** Required for web/Expo: Cloud Run must allow unauthenticated invoke; SDK sends no user IAM token. */
@@ -344,6 +345,22 @@ export const commandHandler = onCall(
         return {
           success: true,
           message: "Dry run complete (no trades)",
+        };
+      }
+
+      case "reset_trade_ai_fields": {
+        const { tradeCount, batchCommits } = await clearAllTradeAiInferenceFields();
+        await addAlert({
+          id: uuidv4(),
+          severity: "info",
+          message: `Cleared AI fields on ${tradeCount} trade(s) (${batchCommits} batch commit(s))`,
+          timestamp: new Date().toISOString(),
+        });
+        return {
+          success: true,
+          message: `Removed AI inference fields from ${tradeCount} trade(s).`,
+          tradeCount,
+          batchCommits,
         };
       }
 

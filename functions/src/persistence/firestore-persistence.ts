@@ -337,6 +337,39 @@ export async function deleteAllTrades(): Promise<void> {
   }
 }
 
+/** Firestore `FieldValue.delete()` for each key — strips persisted AI inference from a trade doc. */
+const TRADE_AI_FIELD_DELETES: Record<string, FirebaseFirestore.FieldValue> = {
+  aiPredWinProb: FieldValue.delete(),
+  aiPredConfidence: FieldValue.delete(),
+  aiPredLabel: FieldValue.delete(),
+  aiModelVersion: FieldValue.delete(),
+  aiPredAt: FieldValue.delete(),
+  aiDecisionUsed: FieldValue.delete(),
+};
+
+/**
+ * Removes AI prediction fields from every document in `trades` (batch updates).
+ * Use after deploying a new model so analytics / sequences are not mixed with old predictions.
+ */
+export async function clearAllTradeAiInferenceFields(): Promise<{
+  tradeCount: number;
+  batchCommits: number;
+}> {
+  const snap = await tradesCol().get();
+  const docs = snap.docs;
+  const chunk = 450;
+  let batchCommits = 0;
+  for (let i = 0; i < docs.length; i += chunk) {
+    const batch = db.batch();
+    for (const d of docs.slice(i, i + chunk)) {
+      batch.update(d.ref, { ...TRADE_AI_FIELD_DELETES });
+    }
+    await batch.commit();
+    batchCommits++;
+  }
+  return { tradeCount: docs.length, batchCommits };
+}
+
 // ── Positions ──
 
 export async function loadPositions(): Promise<OpenPosition[]> {
