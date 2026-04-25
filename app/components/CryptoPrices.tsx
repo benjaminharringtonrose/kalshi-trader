@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import type { TickerData } from "../store/cryptoPricesSlice";
 import { LIVE_PRICE_PRODUCTS } from "../lib/liveCryptoAssets";
+import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../lib/scanMarkets";
 import { formatPrice, parseStrike } from "./utils/cryptoPrices";
 import { isOpenSectionTrade } from "./utils/tradeBlotter";
 import type { ScannedMarket, Signal, TradeRecord } from "../lib/types";
@@ -140,12 +141,23 @@ export default function CryptoPrices() {
   const { tickers, connected } = useSelector(
     (s: RootState) => s.cryptoPrices,
   );
+  const cfg = useSelector((s: RootState) => s.bot.config);
   const trades = useSelector((s: RootState) => s.trades.recentTrades);
   const positions = useSelector((s: RootState) => s.positions.positions);
   const scannedMarkets = useSelector((s: RootState) => s.signals.scannedMarkets);
   const signals = useSelector((s: RootState) => s.signals.signals);
   const { width } = useWindowDimensions();
   const columns = width >= 900 ? 3 : 2;
+  const enabledScanPrefixes = new Set(
+    cfg?.cryptoEventPrefixes?.length
+      ? cfg.cryptoEventPrefixes
+      : DEFAULT_CRYPTO_EVENT_PREFIXES,
+  );
+  const visibleProducts = useMemo(
+    () =>
+      PRODUCTS.filter((p) => enabledScanPrefixes.has(`KX${p.symbol}`)),
+    [enabledScanPrefixes],
+  );
 
   const {
     tradeStrikeBySymbol,
@@ -165,7 +177,7 @@ export default function CryptoPrices() {
           (a, b) =>
             new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
         );
-      for (const p of PRODUCTS) {
+      for (const p of visibleProducts) {
         const prefix = `KX${p.symbol}`;
         scanned[p.symbol] = scannedMarkets.some((m) =>
           m.ticker.startsWith(prefix),
@@ -204,11 +216,11 @@ export default function CryptoPrices() {
         activeBySymbol: active,
         scannedBySymbol: scanned,
       };
-    }, [trades, positions, scannedMarkets, signals]);
+    }, [trades, positions, scannedMarkets, signals, visibleProducts]);
 
   const rows: (typeof PRODUCTS)[] = [];
-  for (let i = 0; i < PRODUCTS.length; i += columns) {
-    rows.push(PRODUCTS.slice(i, i + columns));
+  for (let i = 0; i < visibleProducts.length; i += columns) {
+    rows.push(visibleProducts.slice(i, i + columns));
   }
 
   return (
