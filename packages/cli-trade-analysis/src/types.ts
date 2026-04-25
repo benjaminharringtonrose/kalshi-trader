@@ -29,6 +29,9 @@ export interface TradeRecord {
   entryTrendDisplacement?: number;
   entryTrendVolatility?: number;
   entrySpotVsStrikePct?: number;
+  sizingStrength?: number;
+  entryTrendUpStrength?: number;
+  entryTrendDownStrength?: number;
 }
 
 export type Settled = TradeRecord & { pnl: number };

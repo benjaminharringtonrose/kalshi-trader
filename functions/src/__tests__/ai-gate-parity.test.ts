@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import {
+  analyticsWouldTakeFromProb,
+  executorAiGateBlocksEntry,
+  gateBlocksMatchesAnalyticsReject,
+  inferWinLossLabelFromProb,
+} from "../ml/ai-gate";
+
+describe("AI gate parity (executor vs analytics prob path)", () => {
+  const bounds = { lowerBound: 0.45, upperBound: 0.6, confidenceThreshold: 0.6 };
+
+  it("matches in-band below threshold: block entry and analytics would not take", () => {
+    const p = 0.55;
+    expect(inferWinLossLabelFromProb(p, bounds.confidenceThreshold)).toBe(
+      "loss",
+    );
+    expect(
+      executorAiGateBlocksEntry({
+        aiModelEnabled: true,
+        predictionPresent: true,
+        p,
+        ...bounds,
+      }),
+    ).toBe(true);
+    expect(analyticsWouldTakeFromProb({ p, ...bounds })).toBe(false);
+    expect(gateBlocksMatchesAnalyticsReject({ p, ...bounds })).toBe(true);
+  });
+
+  it("matches in-band at/above threshold: no block, analytics takes", () => {
+    const p = 0.6;
+    expect(
+      executorAiGateBlocksEntry({
+        aiModelEnabled: true,
+        predictionPresent: true,
+        p,
+        ...bounds,
+      }),
+    ).toBe(false);
+    expect(analyticsWouldTakeFromProb({ p, ...bounds })).toBe(true);
+  });
+
+  it("out-of-band low prob: executor does not block; analytics still takes", () => {
+    const p = 0.2;
+    expect(
+      executorAiGateBlocksEntry({
+        aiModelEnabled: true,
+        predictionPresent: true,
+        p,
+        ...bounds,
+      }),
+    ).toBe(false);
+    expect(analyticsWouldTakeFromProb({ p, ...bounds })).toBe(true);
+    expect(gateBlocksMatchesAnalyticsReject({ p, ...bounds })).toBe(true);
+  });
+
+  it("out-of-band high prob: neither blocks nor rejects in analytics", () => {
+    const p = 0.95;
+    expect(
+      executorAiGateBlocksEntry({
+        aiModelEnabled: true,
+        predictionPresent: true,
+        p,
+        ...bounds,
+      }),
+    ).toBe(false);
+    expect(analyticsWouldTakeFromProb({ p, ...bounds })).toBe(true);
+  });
+
+  it("disabled AI or missing prediction never blocks", () => {
+    const p = 0.55;
+    expect(
+      executorAiGateBlocksEntry({
+        aiModelEnabled: false,
+        predictionPresent: true,
+        p,
+        ...bounds,
+      }),
+    ).toBe(false);
+    expect(
+      executorAiGateBlocksEntry({
+        aiModelEnabled: true,
+        predictionPresent: false,
+        p,
+        ...bounds,
+      }),
+    ).toBe(false);
+  });
+});

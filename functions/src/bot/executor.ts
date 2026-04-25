@@ -300,6 +300,9 @@ async function executeDirectionalPaper(
     yesDepthAtEntry: signal.yesDepth,
     noDepthAtEntry: signal.noDepth,
     volumeAtEntry: signal.volume,
+    sizingStrength: signal.sizingStrength,
+    entryTrendUpStrength: signal.entryTrendUpStrength,
+    entryTrendDownStrength: signal.entryTrendDownStrength,
     aiDecisionUsed,
     ...(aiPrediction ?? {}),
   };
@@ -532,6 +535,9 @@ async function executeDirectionalLive(
       yesDepthAtEntry: signal.yesDepth,
       noDepthAtEntry: signal.noDepth,
       volumeAtEntry: signal.volume,
+      sizingStrength: signal.sizingStrength,
+      entryTrendUpStrength: signal.entryTrendUpStrength,
+      entryTrendDownStrength: signal.entryTrendDownStrength,
       aiDecisionUsed,
       ...(aiPrediction ?? {}),
     };

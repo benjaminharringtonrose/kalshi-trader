@@ -28,6 +28,8 @@ export function signalContext(signal: Signal): Record<string, unknown> {
     volume: signal.volume,
     suggestedPositionSize: signal.suggestedPositionSize,
     sizingStrength: signal.sizingStrength,
+    entryTrendUpStrength: signal.entryTrendUpStrength,
+    entryTrendDownStrength: signal.entryTrendDownStrength,
     combinedSpreadAtEntry: signal.combinedSpreadAtEntry,
     detectedAt: signal.detectedAt,
     totalCostPerContract: signal.totalCostPerContract,

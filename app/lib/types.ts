@@ -135,6 +135,13 @@ export interface AiModelRunSummary {
   valFnPnlWeightedCost?: number;
   calibrationTemperature?: number;
   deadzoneExcludedCount?: number;
+  checkpointSelectionEpoch?: number;
+  valMetricsHoldoutBrier?: number;
+  recommendedValThreshold?: number;
+  recommendedValTrustPnl?: number;
+  valThresholdSweepJson?: string;
+  valReliabilityBucketsJson?: string;
+  valInBoundsSweepSamples?: number;
 }
 
 export interface AiModelStatus {
@@ -179,6 +186,9 @@ export interface Signal {
   side?: TradeSide;
   entryReason?: string;
   suggestedPositionSize?: number;
+  sizingStrength?: number;
+  entryTrendUpStrength?: number;
+  entryTrendDownStrength?: number;
   combinedSpreadAtEntry?: number;
   directionalSpreadAtEntry?: number;
   entryTrendDisplacement?: number;
@@ -230,6 +240,9 @@ export interface TradeRecord {
   yesDepthAtEntry?: number;
   noDepthAtEntry?: number;
   volumeAtEntry?: number;
+  sizingStrength?: number;
+  entryTrendUpStrength?: number;
+  entryTrendDownStrength?: number;
 }
 
 export interface OpenPosition {

@@ -3,6 +3,7 @@ functions/lib/
 functions/.env
 functions/service-account.json
 functions/reports/
+functions/.lstm-tuning-results.jsonl
 **/dist/
 .expo/
 *.local

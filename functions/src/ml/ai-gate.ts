@@ -1,0 +1,67 @@
+/**
+ * Pure helpers mirroring live executor AI gate vs analytics "would take" logic
+ * (probability path, no stored `aiPredLabel`).
+ */
+
+export function inferWinLossLabelFromProb(
+  p: number,
+  confidenceThreshold: number,
+): "win" | "loss" {
+  return p >= confidenceThreshold ? "win" : "loss";
+}
+
+/** True when the bot would skip the entry solely because of the AI gate (in-band + predicted loss). */
+export function executorAiGateBlocksEntry(args: {
+  aiModelEnabled: boolean;
+  predictionPresent: boolean;
+  p: number;
+  lowerBound: number;
+  upperBound: number;
+  confidenceThreshold: number;
+}): boolean {
+  const {
+    aiModelEnabled,
+    predictionPresent,
+    p,
+    lowerBound,
+    upperBound,
+    confidenceThreshold,
+  } = args;
+  if (!aiModelEnabled || !predictionPresent) return false;
+  const inBand = p >= lowerBound && p <= upperBound;
+  if (!inBand) return false;
+  return inferWinLossLabelFromProb(p, confidenceThreshold) !== "win";
+}
+
+/**
+ * Same as dashboard `aiWouldTakeTrade` when `aiPredLabel` is absent (prob-only path).
+ */
+export function analyticsWouldTakeFromProb(args: {
+  p: number;
+  lowerBound: number;
+  upperBound: number;
+  confidenceThreshold: number;
+}): boolean {
+  const { p, lowerBound, upperBound, confidenceThreshold } = args;
+  const inRange = p >= lowerBound && p <= upperBound;
+  if (!inRange) return true;
+  return p >= confidenceThreshold;
+}
+
+export function gateBlocksMatchesAnalyticsReject(args: {
+  p: number;
+  lowerBound: number;
+  upperBound: number;
+  confidenceThreshold: number;
+}): boolean {
+  const take = analyticsWouldTakeFromProb(args);
+  const block = executorAiGateBlocksEntry({
+    aiModelEnabled: true,
+    predictionPresent: true,
+    p: args.p,
+    lowerBound: args.lowerBound,
+    upperBound: args.upperBound,
+    confidenceThreshold: args.confidenceThreshold,
+  });
+  return block === !take;
+}

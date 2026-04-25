@@ -16,17 +16,24 @@ import {
 import { createLogger } from "../utils/logger";
 import {
   buildSequenceDataset,
+  ensureDefaultDisableFeatureGroupsEnv,
   evaluateBinaryMetrics,
   type AiFeatureNormalization,
 } from "./lstm-features";
 import { loadTensorflow } from "./tf-runtime";
 import {
   applyTemperatureToProb,
+  bestThresholdByTrustPnl,
+  brierScoreFromArrays,
   calibrateTemperatureScaling,
   confusionAtThreshold,
   fnPnlWeightedCost,
+  isBetterLossObjectivePickBest,
   prAucLoss,
+  reliabilityByConfidenceBuckets,
   specificity,
+  thresholdSweepFromArrays,
+  type LossObjectiveScores,
 } from "./loss-metrics";
 
 const log = createLogger("lstm-trainer");
@@ -50,6 +57,12 @@ interface PersistedModelMetadata {
   features: string[];
   normalization: AiFeatureNormalization;
   calibrationTemperature?: number;
+  /** JSON array of reliability bucket rows (metrics holdout). */
+  valReliabilityBucketsJson?: string;
+  /** JSON array of threshold sweep rows on in-bounds metrics holdout. */
+  valThresholdSweepJson?: string;
+  recommendedValThreshold?: number;
+  recommendedValTrustPnl?: number;
 }
 
 function lastValue(v: unknown): number {
@@ -242,6 +255,7 @@ export async function trainAndPersistLstmModel(
   if (!aiCfg.enabled) {
     return { status: "skipped", reason: "AI model disabled by config" };
   }
+  ensureDefaultDisableFeatureGroupsEnv();
   try {
     const trades = await loadTrades();
     const settledTrades = trades.filter(
@@ -427,25 +441,80 @@ export async function trainAndPersistLstmModel(
 
     const fmtMetric = (n: number | undefined): string =>
       typeof n === "number" && Number.isFinite(n) ? n.toFixed(4) : "n/a";
+
+    let bestObjective: LossObjectiveScores | null = null;
+    /** Holder so post-`fit()` reads see composite scores (closure assignments to locals are not typed through `await`). */
+    const bestCompositeObjectiveRef: { current: LossObjectiveScores | null } =
+      { current: null };
+    let bestCompositeEpoch = 0;
+    let bestCompositeWeights: tfTypes.Tensor[] | null = null;
+
     let bestValLoss = Number.POSITIVE_INFINITY;
-    let bestEpoch = 0;
-    let bestWeights: tfTypes.Tensor[] | null = null;
+    let bestValLossEpoch = 0;
+    let bestValLossWeights: tfTypes.Tensor[] | null = null;
+
+    const disposePredictOutput = (
+      predRaw: tfTypes.Tensor | tfTypes.Tensor[],
+    ) => {
+      if (Array.isArray(predRaw)) tf.dispose(predRaw);
+      else predRaw.dispose();
+    };
+
     const callbacks: tfTypes.CustomCallbackArgs[] = [
       {
         onEpochEnd: async (epoch, logs) => {
-          const valLoss = logs?.val_loss;
-          if (typeof valLoss === "number" && Number.isFinite(valLoss)) {
-            if (valLoss < bestValLoss) {
-              if (bestWeights) tf.dispose(bestWeights);
-              bestWeights = model.getWeights().map((w) => w.clone());
-              bestValLoss = valLoss;
-              bestEpoch = epoch + 1;
-              log.info("LSTM best checkpoint updated", {
-                epoch: bestEpoch,
-                valLoss: fmtMetric(valLoss),
+          const valLossRaw = logs?.val_loss;
+          const valLossNum =
+            typeof valLossRaw === "number" && Number.isFinite(valLossRaw)
+              ? valLossRaw
+              : Number.POSITIVE_INFINITY;
+
+          if (valLossNum < bestValLoss) {
+            if (bestValLossWeights) tf.dispose(bestValLossWeights);
+            bestValLossWeights = model.getWeights().map((w) => w.clone());
+            bestValLoss = valLossNum;
+            bestValLossEpoch = epoch + 1;
+          }
+
+          const valLen = dataset.valYs.length;
+          if (valLen >= 2) {
+            const predRaw = model.predict(valXs);
+            const valPred = Array.isArray(predRaw)
+              ? (predRaw[0] as tfTypes.Tensor)
+              : (predRaw as tfTypes.Tensor);
+            const rawProbs = Array.from(valPred.dataSync());
+            disposePredictOutput(predRaw);
+
+            const pr = prAucLoss(rawProbs, dataset.valYs);
+            const fnC = fnPnlWeightedCost({
+              probs: rawProbs,
+              labels: dataset.valYs,
+              pnls: dataset.valPnls,
+              threshold: aiCfg.confidenceThreshold,
+            });
+            const cand: LossObjectiveScores = {
+              valPrAucLoss: pr,
+              valFnPnlWeightedCost: fnC,
+              valLoss: valLossNum,
+            };
+            if (
+              !bestObjective ||
+              isBetterLossObjectivePickBest(cand, bestObjective)
+            ) {
+              if (bestCompositeWeights) tf.dispose(bestCompositeWeights);
+              bestCompositeWeights = model.getWeights().map((w) => w.clone());
+              bestObjective = cand;
+              bestCompositeObjectiveRef.current = cand;
+              bestCompositeEpoch = epoch + 1;
+              log.info("LSTM best checkpoint (loss objective)", {
+                epoch: bestCompositeEpoch,
+                valPrAucLoss: fmtMetric(pr),
+                valFnPnlWeightedCost: fmtMetric(fnC),
+                valLoss: fmtMetric(valLossNum),
               });
             }
           }
+
           log.info("LSTM epoch complete", {
             epoch: epoch + 1,
             epochs: aiCfg.epochs,
@@ -478,54 +547,128 @@ export async function trainAndPersistLstmModel(
       classWeight: fitClassWeight,
     });
 
-    if (bestWeights && bestEpoch > 0) {
-      model.setWeights(bestWeights);
-      tf.dispose(bestWeights);
-      bestWeights = null;
-      log.info("Restored best model weights", {
-        bestEpoch,
+    if (bestCompositeWeights && bestCompositeEpoch > 0) {
+      if (bestValLossWeights) {
+        tf.dispose(bestValLossWeights);
+        bestValLossWeights = null;
+      }
+      model.setWeights(bestCompositeWeights);
+      tf.dispose(bestCompositeWeights);
+      bestCompositeWeights = null;
+      log.info("Restored best model weights (loss objective)", {
+        bestEpoch: bestCompositeEpoch,
+        valPrAucLoss: bestCompositeObjectiveRef.current
+          ? fmtMetric(bestCompositeObjectiveRef.current.valPrAucLoss)
+          : "n/a",
+        valFnPnlWeightedCost: bestCompositeObjectiveRef.current
+          ? fmtMetric(bestCompositeObjectiveRef.current.valFnPnlWeightedCost)
+          : "n/a",
+      });
+    } else if (bestValLossWeights && bestValLossEpoch > 0) {
+      if (bestCompositeWeights) {
+        tf.dispose(bestCompositeWeights);
+        bestCompositeWeights = null;
+      }
+      model.setWeights(bestValLossWeights);
+      tf.dispose(bestValLossWeights);
+      bestValLossWeights = null;
+      log.info("Restored best model weights (val_loss fallback)", {
+        bestEpoch: bestValLossEpoch,
         bestValLoss: fmtMetric(bestValLoss),
       });
     }
 
-    const predRaw = model.predict(valXs);
-    const valPred = Array.isArray(predRaw)
-      ? (predRaw[0] as import("@tensorflow/tfjs").Tensor)
-      : (predRaw as import("@tensorflow/tfjs").Tensor);
-    const rawProbs = Array.from(await valPred.data());
+    const predRawFinal = model.predict(valXs);
+    const valPredFinal = Array.isArray(predRawFinal)
+      ? (predRawFinal[0] as import("@tensorflow/tfjs").Tensor)
+      : (predRawFinal as import("@tensorflow/tfjs").Tensor);
+    const rawProbsFull = Array.from(await valPredFinal.data());
+
+    const nVal = dataset.valYs.length;
+    const useCalibHoldout = nVal >= 8;
+    const calibN = useCalibHoldout ? Math.floor(nVal / 2) : nVal;
+    const rawCalib = rawProbsFull.slice(0, calibN);
+    const labelsCalib = dataset.valYs.slice(0, calibN);
+    const rawMetrics = useCalibHoldout
+      ? rawProbsFull.slice(calibN)
+      : rawProbsFull.slice(0);
+    const labelsMetrics = useCalibHoldout
+      ? dataset.valYs.slice(calibN)
+      : dataset.valYs.slice(0);
+    const pnlsMetrics = useCalibHoldout
+      ? dataset.valPnls.slice(calibN)
+      : dataset.valPnls.slice(0);
+
     const calibrationTemperature = aiCfg.calibrationEnabled
       ? calibrateTemperatureScaling({
-          probs: rawProbs,
-          labels: dataset.valYs,
+          probs: rawCalib,
+          labels: labelsCalib,
         })
       : 1;
-    const probs = rawProbs.map((p) =>
+    const probsMetrics = rawMetrics.map((p) =>
       applyTemperatureToProb(p, calibrationTemperature),
     );
+
+    const inBoundsIdx: number[] = [];
+    for (let i = 0; i < probsMetrics.length; i++) {
+      const p = probsMetrics[i]!;
+      if (
+        p >= aiCfg.confidenceLowerBound &&
+        p <= aiCfg.confidenceUpperBound
+      ) {
+        inBoundsIdx.push(i);
+      }
+    }
+    const probsIn = inBoundsIdx.map((i) => probsMetrics[i]!);
+    const labelsIn = inBoundsIdx.map((i) => labelsMetrics[i]!);
+    const pnlsIn = inBoundsIdx.map((i) => pnlsMetrics[i]!);
+
+    const sweepThresholds: number[] = [];
+    for (let t = 0.5; t <= 0.95 + 1e-9; t += 0.05) {
+      sweepThresholds.push(Number(t.toFixed(2)));
+    }
+    const sweepRows =
+      probsIn.length > 0
+        ? thresholdSweepFromArrays(probsIn, labelsIn, pnlsIn, sweepThresholds)
+        : [];
+    const bestSweep = bestThresholdByTrustPnl(sweepRows);
+
+    const reliabilityRows = reliabilityByConfidenceBuckets(
+      probsMetrics,
+      labelsMetrics,
+    );
+
     const metrics = evaluateBinaryMetrics(
-      probs,
-      dataset.valYs,
+      probsMetrics,
+      labelsMetrics,
       aiCfg.confidenceThreshold,
     );
     const liveConfusion = confusionAtThreshold(
-      probs,
-      dataset.valYs,
+      probsMetrics,
+      labelsMetrics,
       aiCfg.confidenceThreshold,
     );
     const valSpecificity = specificity(liveConfusion);
-    const valPrAucLoss = prAucLoss(probs, dataset.valYs);
+    const valPrAucLoss = prAucLoss(probsMetrics, labelsMetrics);
     const valFnPnlWeightedCost = fnPnlWeightedCost({
-      probs,
-      labels: dataset.valYs,
-      pnls: dataset.valPnls,
+      probs: probsMetrics,
+      labels: labelsMetrics,
+      pnls: pnlsMetrics,
       threshold: aiCfg.confidenceThreshold,
     });
-    log.info("LSTM loss-focused objective metrics", {
+    const valMetricsHoldoutBrier = brierScoreFromArrays(
+      probsMetrics,
+      labelsMetrics,
+    );
+    log.info("LSTM loss-focused objective metrics (metrics holdout)", {
       threshold: aiCfg.confidenceThreshold,
+      calibHoldout: useCalibHoldout,
       valPrAucLoss: fmtMetric(valPrAucLoss),
       valSpecificity: fmtMetric(valSpecificity),
       valFnPnlWeightedCost: fmtMetric(valFnPnlWeightedCost),
       calibrationTemperature: fmtMetric(calibrationTemperature),
+      recommendedThreshold: bestSweep?.threshold,
+      recommendedTrustPnl: bestSweep?.trustPnl,
     });
     const runId = uuidv4();
     const modelVersion = `${new Date().toISOString().slice(0, 10)}-${runId.slice(0, 8)}`;
@@ -550,6 +693,10 @@ export async function trainAndPersistLstmModel(
           aiCfg.calibrationEnabled && Number.isFinite(calibrationTemperature)
             ? calibrationTemperature
             : undefined,
+        valReliabilityBucketsJson: JSON.stringify(reliabilityRows),
+        valThresholdSweepJson: JSON.stringify(sweepRows),
+        recommendedValThreshold: bestSweep?.threshold,
+        recommendedValTrustPnl: bestSweep?.trustPnl,
       };
       await fs.writeFile(
         path.join(tmpDir, "metadata.json"),
@@ -586,6 +733,18 @@ export async function trainAndPersistLstmModel(
       valBrier: metrics.brier,
       valFnPnlWeightedCost,
       calibrationTemperature,
+      checkpointSelectionEpoch:
+        bestCompositeEpoch > 0
+          ? bestCompositeEpoch
+          : bestValLossEpoch > 0
+            ? bestValLossEpoch
+            : undefined,
+      valMetricsHoldoutBrier,
+      recommendedValThreshold: bestSweep?.threshold,
+      recommendedValTrustPnl: bestSweep?.trustPnl,
+      valThresholdSweepJson: JSON.stringify(sweepRows),
+      valReliabilityBucketsJson: JSON.stringify(reliabilityRows),
+      valInBoundsSweepSamples: probsIn.length,
     };
 
     if (persistModelToStorage) {
@@ -597,7 +756,9 @@ export async function trainAndPersistLstmModel(
       });
     }
 
-    const disposal: tfTypes.Tensor[] = [trainXs, trainYs, valXs, valYs, valPred];
+    const disposal: tfTypes.Tensor[] = [trainXs, trainYs, valXs, valYs];
+    if (Array.isArray(predRawFinal)) disposal.push(...predRawFinal);
+    else disposal.push(predRawFinal);
     if (aiCfg.twoHeadEnabled) {
       if (trainRiskYs) disposal.push(trainRiskYs);
       if (valRiskYs) disposal.push(valRiskYs);

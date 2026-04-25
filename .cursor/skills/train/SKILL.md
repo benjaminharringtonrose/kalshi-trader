@@ -1,6 +1,6 @@
 ---
 name: train
-description: Run iterative LSTM tuning for this repo by executing npm run train:lstm across 10 tuning iterations in metrics-only mode (default), then revert/apply to the single best-performing configuration and persist only if that best candidate is new via -- --save. This skill can tune multiple config knobs at once when it improves search efficiency, and it should proactively suggest new training logic or ideas when results plateau. Use when the user invokes /train or asks to improve model training metrics automatically.
+description: Run iterative LSTM tuning via `npm run train:lstm:tune` (10 preset env bundles → `functions/.lstm-tuning-results.jsonl`) or manual `train:lstm` iterations, pick the best by valAuc then valLoss (baseline vs Iter1..10), apply defaults in `functions/src/config/index.ts`, and persist with `train:lstm -- --save` only when an iteration beats baseline. Use for /train or automated LSTM metric tuning.
 ---
 
 # Train
@@ -19,16 +19,20 @@ This skill may adjust a small bundle of related configs in the same iteration (f
    - Work only in `functions/` unless a shared type/config file requires edits.
    - Do not change inference/trading decision logic in this workflow.
 2. **Baseline First**
-   - Run baseline once with current code in metrics-only mode (no model upload):
+   - Prefer running baseline once with current code in metrics-only mode (no model upload):
      - `cd functions && npm run train:lstm`
-   - Record baseline metrics from the final JSON block.
-3. **Exactly 10 Iterations**
-   - Perform 10 sequential tuning attempts every time (no early stop).
-   - Each iteration must run:
-     - `cd functions && npm run train:lstm`
-   - Use env-var overrides for quick experiments when possible.
-   - It is acceptable to change multiple related knobs in one iteration; document exactly which knobs changed.
-   - Only persist code changes that are promising.
+   - Record baseline metrics from the final JSON block (`averages.valAuc`, `averages.valLoss`).
+   - If the user pastes a recent `averages` block (for example from a prior run), you may treat that as the **recorded baseline** and skip re-running baseline to save wall-clock time. State clearly in the report that selection used a user-supplied baseline.
+3. **Exactly 10 Iterations (two supported modes)**
+   - **Mode A — Scripted sweep (preferred):** From `functions/`, run:
+     - `npm run train:lstm:tune`  
+       or `bash scripts/run-lstm-tuning-iterations.sh [path/to/out.jsonl]`  
+     This runs **10 fixed env-var bundles** in sequence (LR, epochs, batch size, sequence/units/dense, dropout, class weight, focal+LR). Default output is `functions/.lstm-tuning-results.jsonl` (gitignored). Each line is one JSON object: `id`, `env`, `valAuc`, `valLoss`, `valBrier`, `valPrAucLoss`, parsed from the log line after `LSTM training complete`.
+     - Expect roughly **3–4 minutes per iteration** on a typical laptop (~35–45 minutes total). If the host kills long jobs, run the script locally or run iterations in smaller batches and merge JSONL lines manually.
+   - **Winner selection (scripted or manual):** Load baseline `valAuc` / `valLoss` plus every JSONL line (or your manual log). Pick the candidate with **highest `valAuc`**, tie-break **lower `valLoss`**, over **baseline + Iter1..Iter10**. Ignore `valPrAucLoss` for this step (that ordering is only for `pickBestRun` *within* each `train:lstm` invocation).
+   - **Apply best to repo:** Map the winning row’s `env` string to defaults in `functions/src/config/index.ts` (`optionalNum` / `optionalBool` second argument only for knobs that were overridden). Revert any experimental edits that are not part of the winner. Then run `tsc --noEmit -p tsconfig.json` in `functions/`.
+   - **Mode B — Manual:** Perform 10 sequential `npm run train:lstm` runs with your own env overrides; document knobs per iteration. Same selection and apply rules as Mode A.
+   - Only persist code changes that match the selected winner.
 4. **Metric Selection**
    - Primary winner: highest `valAuc`.
    - Tie-breaker: lower `valLoss`.
@@ -79,15 +83,14 @@ Prefer changing one cluster per iteration so results are attributable, but use b
 
 ## Safe Workflow Template
 
-1. Capture baseline run metrics with default `npm run train:lstm` (metrics-only).
-2. Track touched files from this session.
-3. Run iteration 1 in metrics-only mode; log metrics.
-4. Run iterations 2..10 in metrics-only mode; log metrics for each.
-5. Compare all candidates (baseline + iterations) and select best by `valAuc`, tie-break `valLoss`.
-6. Revert/apply touched files to match the selected best candidate.
-7. Persist once with `npm run train:lstm -- --save` only if selected best is new (`IterX`), otherwise skip save.
-8. Re-run `tsc --noEmit -p tsconfig.json` in `functions/`.
-9. Return concise summary with numeric evidence.
+1. Capture baseline (run `npm run train:lstm` or accept user-supplied `averages`).
+2. Track touched files from this session (typically only `functions/src/config/index.ts` when applying defaults).
+3. Run **Mode A**: `cd functions && npm run train:lstm:tune` **or** Mode B manual iterations.
+4. Compare baseline + JSONL lines (or manual table); select best by `valAuc`, tie-break `valLoss`.
+5. Revert/apply `functions/src/config/index.ts` defaults to match the winner; discard losing experiments.
+6. Persist once with `cd functions && npm run train:lstm -- --save` only if the winner is **Iter1..Iter10** (not baseline). Requires working Firebase/Storage credentials; if this step fails, still report the winning config and note that artifacts were not uploaded.
+7. Re-run `tsc --noEmit -p tsconfig.json` in `functions/`.
+8. Return concise summary with numeric evidence (include path to JSONL if used).
 
 ## Output Format
 

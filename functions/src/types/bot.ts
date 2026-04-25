@@ -133,6 +133,19 @@ export interface AiModelRunSummary {
   valFnPnlWeightedCost?: number;
   calibrationTemperature?: number;
   deadzoneExcludedCount?: number;
+  /** Epoch (1-based) whose weights were restored (loss objective or val_loss fallback). */
+  checkpointSelectionEpoch?: number;
+  /** Brier score on the metrics holdout slice after calib-split temperature fit. */
+  valMetricsHoldoutBrier?: number;
+  /** Best threshold by Trust P&L on in-bounds val metrics holdout (sweep 0.50–0.95). */
+  recommendedValThreshold?: number;
+  recommendedValTrustPnl?: number;
+  /** JSON array of `ThresholdSweepRowVal` from val metrics holdout (in-bounds). */
+  valThresholdSweepJson?: string;
+  /** JSON array of reliability bucket rows (metrics holdout). */
+  valReliabilityBucketsJson?: string;
+  /** Count of in-bounds rows used for threshold sweep. */
+  valInBoundsSweepSamples?: number;
 }
 
 export interface AiModelStatus {

@@ -954,6 +954,26 @@ function AiModelSection({
                 value={`${aiModelStatus.latest.trainSamples} / ${aiModelStatus.latest.valSamples}`}
               />
             </View>
+            {typeof aiModelStatus.latest.recommendedValThreshold === "number" ? (
+              <Text style={styles.aiSubMeta}>
+                Last run val sweep (in-bounds): best threshold by Trust P&L{" "}
+                {fmtPct(aiModelStatus.latest.recommendedValThreshold)}
+                {typeof aiModelStatus.latest.recommendedValTrustPnl ===
+                "number"
+                  ? ` (${fmtMoney(aiModelStatus.latest.recommendedValTrustPnl)} on val)`
+                  : ""}
+                {typeof aiModelStatus.latest.valInBoundsSweepSamples ===
+                "number"
+                  ? ` · ${aiModelStatus.latest.valInBoundsSweepSamples} val rows in band`
+                  : ""}
+                {Math.abs(
+                  aiModelStatus.latest.recommendedValThreshold -
+                    activeThreshold,
+                ) > 0.005
+                  ? ` — live gate uses ${fmtPct(activeThreshold)}; consider aligning if you want training and prod to match.`
+                  : ""}
+              </Text>
+            ) : null}
           </>
         ) : (
           <Text style={styles.muted}>No completed AI training run yet.</Text>

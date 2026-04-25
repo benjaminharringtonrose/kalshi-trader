@@ -41,6 +41,14 @@ export const AI_FEATURE_NAMES = [
   "dowSin",
   "dowCos",
   "isTopUp",
+  /** Chosen-leg trend score (0–1); same semantics as `Signal.sizingStrength` / persisted `TradeRecord.sizingStrength`. */
+  "trendChosenStrength",
+  /** YES-leg trend strength at entry when the directional strategy recorded it. */
+  "trendUpStrength",
+  /** NO-leg trend strength at entry when the directional strategy recorded it. */
+  "trendDownStrength",
+  /** Fees divided by total entry notional (cost); comparable train vs inference. */
+  "feeToNotionalRatio",
 ] as const;
 
 export type AiFeatureName = (typeof AI_FEATURE_NAMES)[number];
@@ -65,21 +73,59 @@ export interface AiSequenceDataset {
   normalization: AiFeatureNormalization;
 }
 
-type AblationGroup = "market" | "strategy" | "microstructure" | "time" | "topup";
+type AblationGroup =
+  | "market"
+  | "strategy"
+  | "microstructure"
+  | "time"
+  | "topup"
+  /** Trend leg strengths, chosen-leg score, fee/notional (see `AI_FEATURE_NAMES` tail). */
+  | "conviction";
 
-const DEFAULT_DISABLED_GROUPS = "strategy,time,topup";
+/**
+ * Default disabled groups only. **`conviction` is omitted** so trend-strength + fee/notional
+ * features stay on unless you add `conviction` to `AI_MODEL_DISABLE_FEATURE_GROUPS`.
+ */
+export const DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS = "strategy,time,topup";
 
-const DISABLED_GROUPS = new Set<AblationGroup>(
-  (process.env.AI_MODEL_DISABLE_FEATURE_GROUPS ?? DEFAULT_DISABLED_GROUPS)
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter((s): s is AblationGroup =>
-      ["market", "strategy", "microstructure", "time", "topup"].includes(s),
-    ),
-);
+const ABLATION_GROUP_IDS: readonly AblationGroup[] = [
+  "market",
+  "strategy",
+  "microstructure",
+  "time",
+  "topup",
+  "conviction",
+];
+
+function parseDisabledFeatureGroups(
+  raw: string | undefined,
+): Set<AblationGroup> {
+  const s = raw ?? DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS;
+  return new Set(
+    s
+      .split(",")
+      .map((x) => x.trim().toLowerCase())
+      .filter((x): x is AblationGroup =>
+        (ABLATION_GROUP_IDS as readonly string[]).includes(x),
+      ),
+  );
+}
+
+/** Re-reads `process.env` each call so training can set env before building sequences. */
+export function getDisabledFeatureGroups(): Set<AblationGroup> {
+  return parseDisabledFeatureGroups(process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"]);
+}
+
+/** If unset, pin env to the repo default (conviction features on). */
+export function ensureDefaultDisableFeatureGroupsEnv(): void {
+  if (process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] === undefined) {
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] =
+      DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS;
+  }
+}
 
 function groupEnabled(group: AblationGroup): boolean {
-  return !DISABLED_GROUPS.has(group);
+  return !getDisabledFeatureGroups().has(group);
 }
 
 function toMs(iso: string | null | undefined): number | null {
@@ -91,6 +137,10 @@ function toMs(iso: string | null | undefined): number | null {
 function clampFinite(n: number, fallback = 0): number {
   if (!Number.isFinite(n)) return fallback;
   return n;
+}
+
+function feeToNotionalRatio(fees: number, notional: number): number {
+  return clampFinite(fees / Math.max(notional, 1e-6), 0);
 }
 
 function sideFlags(
@@ -290,6 +340,7 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
   const microEnabled = groupEnabled("microstructure");
   const timeEnabled = groupEnabled("time");
   const topupEnabled = groupEnabled("topup");
+  const convictionEnabled = groupEnabled("conviction");
   return [
     clampFinite(trade.edgePct, 0),
     clampFinite(trade.totalCost, 0),
@@ -330,6 +381,10 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     timeEnabled ? t.dowSin : 0,
     timeEnabled ? t.dowCos : 0,
     topupEnabled ? isTopUp(trade.entryReason) : 0,
+    convictionEnabled ? clampFinite(trade.sizingStrength ?? 0, 0) : 0,
+    convictionEnabled ? clampFinite(trade.entryTrendUpStrength ?? 0, 0) : 0,
+    convictionEnabled ? clampFinite(trade.entryTrendDownStrength ?? 0, 0) : 0,
+    convictionEnabled ? feeToNotionalRatio(trade.totalFees, trade.totalCost) : 0,
   ];
 }
 
@@ -377,6 +432,7 @@ export function buildSignalFeatureVector(args: {
   const microEnabled = groupEnabled("microstructure");
   const timeEnabled = groupEnabled("time");
   const topupEnabled = groupEnabled("topup");
+  const convictionEnabled = groupEnabled("conviction");
   return [
     clampFinite(signal.edgePct, 0),
     clampFinite(totalCost, 0),
@@ -417,6 +473,10 @@ export function buildSignalFeatureVector(args: {
     timeEnabled ? t.dowSin : 0,
     timeEnabled ? t.dowCos : 0,
     topupEnabled ? isTopUp(signal.entryReason) : 0,
+    convictionEnabled ? clampFinite(signal.sizingStrength ?? 0, 0) : 0,
+    convictionEnabled ? clampFinite(signal.entryTrendUpStrength ?? 0, 0) : 0,
+    convictionEnabled ? clampFinite(signal.entryTrendDownStrength ?? 0, 0) : 0,
+    convictionEnabled ? feeToNotionalRatio(feeEstimate, totalCost) : 0,
   ];
 }
 

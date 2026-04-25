@@ -20,11 +20,11 @@ flowchart TD
     D --> D1[Optional class weighting]
     D --> D2[Optional focal loss]
     D --> D3[Optional balanced minibatch oversample]
-    D --> D4[Restore best epoch weights by val_loss]
+    D --> D4[Restore best epoch weights by loss objective: PR-AUC loss, FN cost, val_loss]
 
     D4 --> E[Validation inference]
-    E --> E1[Optional temperature calibration]
-    E1 --> E2[Metrics: valAuc, valLoss, valPrAucLoss, valBrier, specificity, FN cost]
+    E --> E1[Temperature fit on first half of val when nVal>=8; metrics on second half]
+    E1 --> E2[Metrics + Brier + PR-AUC loss + FN cost + threshold sweep + reliability buckets]
     E2 --> F[Optional model artifact persistence to Storage]
     F --> G[Status metadata saved to Firestore]
 
@@ -94,7 +94,7 @@ Quick intuition:
 Training entrypoint is `functions/src/scripts/train-lstm.ts`, which calls `trainAndPersistLstmModel()` in `functions/src/ml/lstm-trainer.ts`.
 
 1. Load settled trades; skip if below `minSettledTrades`.
-2. Build sequence dataset via `buildSequenceDataset()` in `functions/src/ml/lstm-features.ts`.
+2. Build sequence dataset via `buildSequenceDataset()` in `functions/src/ml/lstm-features.ts`. Optional feature ablation: env `AI_MODEL_DISABLE_FEATURE_GROUPS` is a comma list. **Default** (also applied at train/inference entry if unset) is `strategy,time,topup` via `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS` — the **`conviction`** group is **not** listed so the last four inputs (chosen/up/down trend strengths and fee-to-notional) are **on by default**, independent of the `microstructure` toggle. Compare with vs without `conviction` via `cd functions && npm run train:lstm:ablate-conviction` (two full `train:lstm` runs; ~7–10 minutes total on a typical laptop).
 3. Build model architecture from config:
    - recurrent core: `gru` (default) or `lstm`
    - optional layer norm
@@ -103,10 +103,17 @@ Training entrypoint is `functions/src/scripts/train-lstm.ts`, which calls `train
    - optional auto class weighting + multiplier
    - optional focal loss
    - optional balanced minibatch oversampling
-5. Train for `epochs`, track best `val_loss`, restore best weights.
-6. Run validation predictions and compute metrics.
-7. If calibration enabled, fit temperature on validation and evaluate using calibrated probabilities.
-8. Save run summary; optionally persist model artifacts and metadata (`model.json`, weights, normalization, calibration temperature).
+5. Train for `epochs`. Each epoch (when validation has at least two rows) scores validation with raw win-head probabilities at the configured decision threshold: **`valPrAucLoss`** (PR-AUC treating **loss as the positive class**, via score `1 - p` — higher is better at ranking losses), **`valFnPnlWeightedCost`** (sum of positive P&L on false negatives at that threshold), and **`val_loss`**. Weights from the best epoch use the **same ordering as multi-run `pickBestRun`** in `scripts/train-lstm.ts`: maximize `valPrAucLoss`, then minimize `valFnPnlWeightedCost`, then minimize `val_loss`. If those scores are unavailable, we fall back to best `val_loss` only.
+6. After training, run validation predictions again on the **full** validation tensor. When there are at least eight validation rows, the first **half** (time-ordered) is used **only** to fit optional temperature scaling; **all reported validation metrics**, Brier, confusion at the live threshold, PR-AUC loss, FN cost, in-bounds **threshold sweep** (Trust P&L), and **reliability buckets** use the **second half** with temperature applied. With fewer than eight rows, temperature is fit on the full validation set and metrics use the same slice (no holdout split).
+7. Save run summary (including `recommendedValThreshold`, sweep JSON, reliability JSON, `checkpointSelectionEpoch`); optionally persist model artifacts and metadata (`model.json`, weights, normalization, calibration temperature, same JSON fields where applicable).
+
+### Checkpoint vs multi-run pick vs live gate
+
+| Stage | What is optimized / compared |
+| ----- | ---------------------------- |
+| **Per-epoch checkpoint (single train)** | Same composite as above on **raw** epoch validation predictions (temperature not refit each epoch for speed). |
+| **`pickBestRun` (CLI `--iterations`)** | Compares **completed** runs using each run’s final summary `valPrAucLoss`, `valFnPnlWeightedCost`, `valLoss` — now aligned with the checkpoint objective on the metrics holdout. |
+| **Live executor** | Uses **runtime** `confidenceLowerBound` / `confidenceUpperBound` / `confidenceThreshold`: if AI is enabled and `p` is in-band, entry requires `aiPredLabel === "win"` (`p >= confidenceThreshold`). Analytics “would take” without a stored label matches **out-of-band always take** and **in-band take iff** `p >= threshold`; see `functions/src/ml/ai-gate.ts` and `ai-gate-parity.test.ts`. |
 
 ## Inference Flow
 
@@ -118,7 +125,7 @@ Inference lives in `functions/src/ml/lstm-inference.ts`.
    - last `sequenceLength - 1` recent trades
    - current candidate signal as final step
 4. Normalize features with saved training normalization.
-5. Predict `p(win)`; if two-head is enabled, use the win head.
+5. Predict `p(win)`; if the saved graph has two outputs, **only the win head** is read (`twoHeadEnabled` defaults off in env; the second head does not affect the gate until a combined risk path is implemented).
 6. Apply saved temperature calibration.
 7. Return:
    - `aiPredWinProb`

@@ -568,6 +568,8 @@ function buildDirectionalSignal(
     trendDisplacement?: number;
     trendVolatility?: number;
     spotVsStrikePct?: number;
+    trendUpStrength?: number;
+    trendDownStrength?: number;
   },
 ): StrategySignal | null {
   const { bestYesBid, bestNoBid } = orderbook;
@@ -650,6 +652,8 @@ function buildDirectionalSignal(
     entryTrendDisplacement: entryFeatures?.trendDisplacement,
     entryTrendVolatility: entryFeatures?.trendVolatility,
     entrySpotVsStrikePct: entryFeatures?.spotVsStrikePct,
+    entryTrendUpStrength: entryFeatures?.trendUpStrength,
+    entryTrendDownStrength: entryFeatures?.trendDownStrength,
   };
 }
 
@@ -1152,6 +1156,8 @@ export const custom: Strategy = {
             trendDisplacement: trendStats.displacement,
             trendVolatility: trendStats.volatility,
             spotVsStrikePct,
+            trendUpStrength: side === "yes" ? strength : 0,
+            trendDownStrength: side === "no" ? strength : 0,
           },
         );
         if (sig) {
@@ -1537,6 +1543,8 @@ export const custom: Strategy = {
           trendDisplacement: trend.displacement,
           trendVolatility: trendStats.volatility,
           spotVsStrikePct,
+          trendUpStrength: trend.upStrength,
+          trendDownStrength: trend.downStrength,
         },
       );
       if (sig) {

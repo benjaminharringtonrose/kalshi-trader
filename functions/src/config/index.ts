@@ -515,7 +515,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
       0.8,
       Math.max(0, optionalNum("AI_MODEL_DROPOUT_RATE", 0.2)),
     ),
-    autoClassWeight: optionalBool("AI_MODEL_AUTO_CLASS_WEIGHT", false),
+    autoClassWeight: optionalBool("AI_MODEL_AUTO_CLASS_WEIGHT", true),
     lossClassWeightMultiplier: Math.max(
       0.1,
       optionalNum("AI_MODEL_LOSS_CLASS_WEIGHT_MULTIPLIER", 1),

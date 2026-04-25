@@ -131,3 +131,125 @@ export function applyTemperatureToProb(prob: number, temperature: number): numbe
   return 1 / (1 + Math.exp(-z));
 }
 
+/** Same ordering as `pickBestRun` in `scripts/train-lstm.ts` (higher PR-AUC on loss class wins). */
+export interface LossObjectiveScores {
+  valPrAucLoss: number;
+  valFnPnlWeightedCost: number;
+  valLoss: number;
+}
+
+export function isBetterLossObjectivePickBest(
+  candidate: LossObjectiveScores,
+  best: LossObjectiveScores,
+): boolean {
+  if (candidate.valPrAucLoss > best.valPrAucLoss) return true;
+  if (candidate.valPrAucLoss < best.valPrAucLoss) return false;
+  if (candidate.valFnPnlWeightedCost < best.valFnPnlWeightedCost) return true;
+  if (candidate.valFnPnlWeightedCost > best.valFnPnlWeightedCost) return false;
+  return candidate.valLoss < best.valLoss;
+}
+
+export interface ThresholdSweepRowVal {
+  threshold: number;
+  samples: number;
+  accepted: number;
+  trustPnl: number;
+}
+
+/** Threshold sweep on parallel arrays (settled val rows). */
+export function thresholdSweepFromArrays(
+  probs: number[],
+  labels: number[],
+  pnls: number[],
+  thresholds: number[],
+): ThresholdSweepRowVal[] {
+  const n = probs.length;
+  return thresholds.map((threshold) => {
+    let tp = 0;
+    let fp = 0;
+    let tn = 0;
+    let fn = 0;
+    let trustPnl = 0;
+    for (let i = 0; i < n; i++) {
+      const predWin = probs[i]! >= threshold;
+      const win = labels[i]! > 0;
+      if (predWin) trustPnl += pnls[i]!;
+      if (predWin && win) tp++;
+      else if (predWin && !win) fp++;
+      else if (!predWin && win) fn++;
+      else tn++;
+    }
+    return {
+      threshold,
+      samples: n,
+      accepted: tp + fp,
+      trustPnl: Math.round(trustPnl * 100) / 100,
+    };
+  });
+}
+
+export function bestThresholdByTrustPnl(
+  rows: ThresholdSweepRowVal[],
+): { threshold: number; trustPnl: number } | null {
+  if (rows.length === 0) return null;
+  let best = rows[0]!;
+  for (const r of rows) {
+    if (r.trustPnl > best.trustPnl) best = r;
+  }
+  return { threshold: best.threshold, trustPnl: best.trustPnl };
+}
+
+export interface ReliabilityBucketRow {
+  bucket: string;
+  count: number;
+  meanPred: number;
+  winRate: number;
+}
+
+/** Same confidence bins as dashboard AI analytics bucket table. */
+export function reliabilityByConfidenceBuckets(
+  probs: number[],
+  labels: number[],
+): ReliabilityBucketRow[] {
+  const defs = [
+    { min: 0.5, max: 0.6, label: "0.50-0.59" },
+    { min: 0.6, max: 0.7, label: "0.60-0.69" },
+    { min: 0.7, max: 0.8, label: "0.70-0.79" },
+    { min: 0.8, max: 0.9, label: "0.80-0.89" },
+    { min: 0.9, max: 1.01, label: "0.90-1.00" },
+  ];
+  const rows: ReliabilityBucketRow[] = [];
+  for (const b of defs) {
+    const idx: number[] = [];
+    for (let i = 0; i < probs.length; i++) {
+      const p = probs[i]!;
+      if (p >= b.min && p < b.max) idx.push(i);
+    }
+    if (idx.length === 0) continue;
+    let sumP = 0;
+    let wins = 0;
+    for (const i of idx) {
+      sumP += probs[i]!;
+      if (labels[i]! > 0) wins++;
+    }
+    rows.push({
+      bucket: b.label,
+      count: idx.length,
+      meanPred: Math.round((sumP / idx.length) * 1000) / 1000,
+      winRate: Math.round((wins / idx.length) * 1000) / 1000,
+    });
+  }
+  return rows;
+}
+
+export function brierScoreFromArrays(probs: number[], labels: number[]): number {
+  if (probs.length === 0 || probs.length !== labels.length) return 0;
+  let sum = 0;
+  for (let i = 0; i < probs.length; i++) {
+    const y = labels[i]! > 0 ? 1 : 0;
+    const e = probs[i]! - y;
+    sum += e * e;
+  }
+  return sum / probs.length;
+}
+

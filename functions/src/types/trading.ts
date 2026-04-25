@@ -21,8 +21,12 @@ export interface Signal {
   entryReason?: string;
   suggestedPositionSize?: number;
   isTopUp?: boolean;
-  /** Strength (0–1) used for `trend_spread` position sizing. */
+  /** Strength (0–1) used for `trend_spread` position sizing (chosen-leg trend score). */
   sizingStrength?: number;
+  /** YES-leg trend strength (0–1) at signal time when the directional strategy computed both legs. */
+  entryTrendUpStrength?: number;
+  /** NO-leg trend strength (0–1) at signal time when the directional strategy computed both legs. */
+  entryTrendDownStrength?: number;
   /** Combined YES+NO implied spread at signal time (`impliedYesAsk + impliedNoAsk - 1`). */
   combinedSpreadAtEntry?: number;
   /** Chosen-side spread at entry (`impliedAsk - bestBid` on trade leg). */
@@ -97,6 +101,12 @@ export interface TradeRecord {
   noDepthAtEntry?: number;
   /** Market volume observed at entry signal time. */
   volumeAtEntry?: number;
+  /** Chosen-leg trend strength (0–1) at entry; mirrors `Signal.sizingStrength`. */
+  sizingStrength?: number;
+  /** YES-leg trend strength (0–1) at entry when recorded by the strategy. */
+  entryTrendUpStrength?: number;
+  /** NO-leg trend strength (0–1) at entry when recorded by the strategy. */
+  entryTrendDownStrength?: number;
 }
 
 export interface OpenPosition {

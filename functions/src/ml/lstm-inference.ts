@@ -12,6 +12,7 @@ import { createLogger } from "../utils/logger";
 import {
   buildSignalFeatureVector,
   buildTradeFeatureVector,
+  ensureDefaultDisableFeatureGroupsEnv,
   normalizeFeatureVector,
   type AiFeatureNormalization,
 } from "./lstm-features";
@@ -219,6 +220,7 @@ export async function predictTradeOutcome(args: {
   contracts: number;
   createdAtIso: string;
 }): Promise<TradeAiPrediction | null> {
+  ensureDefaultDisableFeatureGroupsEnv();
   let loaded: LoadedInferenceModel | null = null;
   try {
     loaded = await loadModelFromStatus();
@@ -239,6 +241,8 @@ export async function predictTradeOutcome(args: {
 
   const xs = loaded.tf.tensor3d([seq], [1, loaded.sequenceLength, seq[0]!.length]);
   const predRaw = loaded.model.predict(xs);
+  // Two-head checkpoints still only expose the win head here; the second head
+  // is not combined into the live gate until a dedicated risk path exists.
   const pred = Array.isArray(predRaw)
     ? (predRaw[0] as import("@tensorflow/tfjs").Tensor)
     : (predRaw as import("@tensorflow/tfjs").Tensor);

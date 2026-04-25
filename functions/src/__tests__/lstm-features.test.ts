@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { TradeRecord } from "../types";
 import {
+  AI_FEATURE_NAMES,
   buildSequenceDataset,
   normalizeFeatureVector,
   buildSignalFeatureVector,
+  buildTradeFeatureVector,
   evaluateBinaryMetrics,
 } from "../ml/lstm-features";
 
@@ -57,6 +59,43 @@ describe("lstm-features", () => {
       validationSplit: 0.2,
     });
     expect(ds).toBeNull();
+  });
+
+  test("trade and signal feature vectors match AI_FEATURE_NAMES length", () => {
+    const trade = makeTrade(0, 1);
+    const tv = buildTradeFeatureVector({
+      ...trade,
+      sizingStrength: 0.7,
+      entryTrendUpStrength: 0.7,
+      entryTrendDownStrength: 0.2,
+    });
+    expect(tv.length).toBe(AI_FEATURE_NAMES.length);
+    const sv = buildSignalFeatureVector({
+      signal: {
+        ticker: "KXBTC-1",
+        title: "test",
+        bestYesBidPrice: 0.55,
+        bestNoBidPrice: 0.45,
+        impliedYesAsk: 0.58,
+        impliedNoAsk: 0.42,
+        takerFeeYes: 0.01,
+        takerFeeNo: 0.01,
+        totalCostPerContract: 0.59,
+        edgePct: 3,
+        yesDepth: 10,
+        noDepth: 10,
+        volume: 10000,
+        detectedAt: new Date().toISOString(),
+        side: "yes",
+        sizingStrength: 0.65,
+        entryTrendUpStrength: 0.65,
+        entryTrendDownStrength: 0.15,
+      },
+      contracts: 10,
+      totalCost: 5.9,
+      createdAtIso: new Date().toISOString(),
+    });
+    expect(sv.length).toBe(AI_FEATURE_NAMES.length);
   });
 
   test("normalizeFeatureVector handles constant columns safely", () => {
