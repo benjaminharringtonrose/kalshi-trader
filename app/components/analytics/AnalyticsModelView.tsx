@@ -29,7 +29,17 @@ import { useSendCommandMutation } from "../../store/commandsApi";
 
 function fmtMoney(n: number) {
   const sign = n >= 0 ? "+" : "";
-  return `${sign}$${n.toFixed(2)}`;
+  return `${sign}$${Math.abs(n).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function fmtCurrency(n: number) {
+  return `$${Math.abs(n).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 function fmtPct(n: number) {
@@ -251,12 +261,12 @@ function SettledSection({
           <Text style={styles.settledGroupLabel}>Costs &amp; edge</Text>
           <MetricRow
             label="Total fees"
-            value={`$${s.totalFees.toFixed(2)}`}
+            value={fmtCurrency(s.totalFees)}
             compact
           />
           <MetricRow
             label="Total cost"
-            value={`$${s.totalCost.toFixed(2)}`}
+            value={fmtCurrency(s.totalCost)}
             compact
           />
           <MetricRow
