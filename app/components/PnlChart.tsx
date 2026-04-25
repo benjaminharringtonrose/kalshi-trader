@@ -20,17 +20,13 @@ import {
 import ActionButton from "./ActionButton";
 import HapticPressable from "./HapticPressable";
 
-type TimeRange = "1h" | "3h" | "6h" | "12h" | "24h" | "3d" | "7d" | "30d" | "all";
+type TimeRange = "1d" | "3d" | "7d" | "30d" | "all";
 
 const MS_HOUR = 3_600_000;
 const MS_DAY = 24 * MS_HOUR;
 
 const TIME_RANGES: { key: TimeRange; label: string; ms: number | null }[] = [
-  { key: "1h", label: "1H", ms: MS_HOUR },
-  { key: "3h", label: "3H", ms: 3 * MS_HOUR },
-  { key: "6h", label: "6H", ms: 6 * MS_HOUR },
-  { key: "12h", label: "12H", ms: 12 * MS_HOUR },
-  { key: "24h", label: "24H", ms: 24 * MS_HOUR },
+  { key: "1d", label: "1D", ms: 24 * MS_HOUR },
   { key: "3d", label: "3D", ms: 3 * MS_DAY },
   { key: "7d", label: "7D", ms: 7 * MS_DAY },
   { key: "30d", label: "30D", ms: 30 * MS_DAY },
@@ -75,7 +71,7 @@ export default function PnlChart() {
     () => sumAllTimeSettledPnl(chartTrades, isPaper),
     [chartTrades, isPaper],
   );
-  const [selectedRange, setSelectedRange] = useState<TimeRange>("24h");
+  const [selectedRange, setSelectedRange] = useState<TimeRange>("all");
 
   const [containerWidth, setContainerWidth] = useState(0);
   const [pointerIdx, setPointerIdx] = useState(-1);
@@ -124,26 +120,9 @@ export default function PnlChart() {
       };
     }
 
-    const hideXLabels =
-      selectedRange === "12h" ||
-      selectedRange === "24h" ||
-      selectedRange === "3d" ||
-      selectedRange === "7d" ||
-      selectedRange === "30d" ||
-      selectedRange === "all";
-    const maxLabels = Math.max(3, Math.floor(chartWidth / 90));
-    const labelInterval = Math.max(
-      1,
-      Math.floor(visibleData.length / maxLabels),
-    );
-
-    const data = visibleData.map((d, i) => ({
+    const data = visibleData.map((d) => ({
       value: d.cumulativePnl,
-      label:
-        !hideXLabels &&
-        (i % labelInterval === 0 || i === visibleData.length - 1)
-          ? formatEpochLocal(d.epochMs)
-          : "",
+      label: "",
       labelTextStyle: {
         color: LABEL_COLOR,
         fontSize: 9,
@@ -187,7 +166,7 @@ export default function PnlChart() {
       stepHeight: stepH,
       spacing: sp,
     };
-  }, [visibleData, chartWidth, selectedRange]);
+  }, [visibleData, chartWidth]);
 
   if (!hasAnyData) {
     return (
@@ -230,7 +209,7 @@ export default function PnlChart() {
         <Text style={styles.title}>
           {selectedRange === "all"
             ? "P&L (ALL TIME)"
-            : selectedRange === "24h"
+            : selectedRange === "1d"
               ? "P&L TODAY"
               : `P&L (LAST ${rangeLabel})`}
         </Text>
