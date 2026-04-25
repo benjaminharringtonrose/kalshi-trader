@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -24,11 +24,15 @@ function isDigit(char: string): boolean {
 }
 
 function coerceStringValue(value: number | string): string {
-  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "--";
+  if (typeof value === "number")
+    return Number.isFinite(value) ? String(value) : "--";
   return value;
 }
 
-function alignStrings(prev: string, next: string): { prevChars: string[]; nextChars: string[] } {
+function alignStrings(
+  prev: string,
+  next: string,
+): { prevChars: string[]; nextChars: string[] } {
   const maxLen = Math.max(prev.length, next.length);
   return {
     prevChars: prev.padStart(maxLen, " ").split(""),
@@ -92,7 +96,10 @@ function DigitRoll({
     <View style={[styles.slot, { height: rowHeight }]}>
       <Animated.View style={stripStyle}>
         {DIGIT_STRIP.map((digit, idx) => (
-          <Text key={`${digit}-${idx}`} style={[styles.digitText, { lineHeight: rowHeight }, textStyle]}>
+          <Text
+            key={`${digit}-${idx}`}
+            style={[styles.digitText, { lineHeight: rowHeight }, textStyle]}
+          >
             {digit}
           </Text>
         ))}
@@ -107,6 +114,7 @@ export default function RollingNumber({
   rowHeight = 24,
   durationMs = 260,
   fadeSize = 10,
+  fadeInset = 4,
   fadeColor = "#111827",
   style,
   textStyle,
@@ -116,36 +124,64 @@ export default function RollingNumber({
   rowHeight?: number;
   durationMs?: number;
   fadeSize?: number;
+  /** Extra top/bottom space so fade masks don't clip resting glyphs. */
+  fadeInset?: number;
   fadeColor?: string;
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
 }) {
   const nextValue = coerceStringValue(value);
+  const [showFadeMask, setShowFadeMask] = useState(false);
+  const fadeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevValueRef = useRef(nextValue);
   const prevNumericRef = useRef<number | null>(parseFiniteNumber(nextValue));
   const prevValue = prevValueRef.current;
   const nextNumeric = parseFiniteNumber(nextValue);
-  const rollDirection = toDirection(direction, prevNumericRef.current, nextNumeric);
+  const rollDirection = toDirection(
+    direction,
+    prevNumericRef.current,
+    nextNumeric,
+  );
   const { prevChars, nextChars } = alignStrings(prevValue, nextValue);
 
   useEffect(() => {
+    if (nextValue !== prevValue) {
+      setShowFadeMask(true);
+      if (fadeTimeoutRef.current) clearTimeout(fadeTimeoutRef.current);
+      fadeTimeoutRef.current = setTimeout(() => {
+        setShowFadeMask(false);
+        fadeTimeoutRef.current = null;
+      }, Math.max(120, durationMs + 40));
+    }
     prevValueRef.current = nextValue;
     prevNumericRef.current = nextNumeric;
-  }, [nextNumeric, nextValue]);
+  }, [durationMs, nextNumeric, nextValue, prevValue]);
+
+  useEffect(
+    () => () => {
+      if (fadeTimeoutRef.current) clearTimeout(fadeTimeoutRef.current);
+    },
+    [],
+  );
 
   return (
-    <View style={[styles.container, style]}>
+    <View style={[styles.container, { paddingVertical: fadeInset }, style]}>
       <View style={styles.row}>
         {nextChars.map((nextChar, idx) => {
           const prevChar = prevChars[idx] ?? " ";
           if (!isDigit(nextChar)) {
             return (
-              <Text key={`static-${idx}-${nextChar}`} style={[styles.digitText, { lineHeight: rowHeight }, textStyle]}>
+              <Text
+                key={`static-${idx}-${nextChar}`}
+                style={[styles.digitText, { lineHeight: rowHeight }, textStyle]}
+              >
                 {nextChar}
               </Text>
             );
           }
-          const fromDigit = isDigit(prevChar) ? Number(prevChar) : Number(nextChar);
+          const fromDigit = isDigit(prevChar)
+            ? Number(prevChar)
+            : Number(nextChar);
           return (
             <DigitRoll
               key={`digit-${idx}-${nextChar}`}
@@ -159,17 +195,25 @@ export default function RollingNumber({
           );
         })}
       </View>
-      {fadeSize > 0 ? (
+      {fadeSize > 0 && showFadeMask ? (
         <>
           <LinearGradient
             pointerEvents="none"
             colors={[fadeColor, "transparent"]}
-            style={[styles.fadeMask, styles.fadeTop, { height: fadeSize }]}
+            style={[
+              styles.fadeMask,
+              styles.fadeTop,
+              { height: fadeSize, top: fadeInset },
+            ]}
           />
           <LinearGradient
             pointerEvents="none"
             colors={["transparent", fadeColor]}
-            style={[styles.fadeMask, styles.fadeBottom, { height: fadeSize }]}
+            style={[
+              styles.fadeMask,
+              styles.fadeBottom,
+              { height: fadeSize, bottom: fadeInset },
+            ]}
           />
         </>
       ) : null}
