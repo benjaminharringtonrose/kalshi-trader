@@ -117,8 +117,6 @@ function PriceCard({
               direction="auto"
               rowHeight={20}
               durationMs={260}
-              fadeSize={8}
-              fadeColor="#1f2937"
               textStyle={styles.price}
             />
           </View>

@@ -7,7 +7,6 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -113,9 +112,6 @@ export default function RollingNumber({
   direction = "auto",
   rowHeight = 24,
   durationMs = 260,
-  fadeSize = 10,
-  fadeInset = 4,
-  fadeColor = "#111827",
   style,
   textStyle,
 }: {
@@ -123,16 +119,10 @@ export default function RollingNumber({
   direction?: RollDirection;
   rowHeight?: number;
   durationMs?: number;
-  fadeSize?: number;
-  /** Extra top/bottom space so fade masks don't clip resting glyphs. */
-  fadeInset?: number;
-  fadeColor?: string;
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
 }) {
   const nextValue = coerceStringValue(value);
-  const [showFadeMask, setShowFadeMask] = useState(false);
-  const fadeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevValueRef = useRef(nextValue);
   const prevNumericRef = useRef<number | null>(parseFiniteNumber(nextValue));
   const prevValue = prevValueRef.current;
@@ -145,27 +135,12 @@ export default function RollingNumber({
   const { prevChars, nextChars } = alignStrings(prevValue, nextValue);
 
   useEffect(() => {
-    if (nextValue !== prevValue) {
-      setShowFadeMask(true);
-      if (fadeTimeoutRef.current) clearTimeout(fadeTimeoutRef.current);
-      fadeTimeoutRef.current = setTimeout(() => {
-        setShowFadeMask(false);
-        fadeTimeoutRef.current = null;
-      }, Math.max(120, durationMs + 40));
-    }
     prevValueRef.current = nextValue;
     prevNumericRef.current = nextNumeric;
-  }, [durationMs, nextNumeric, nextValue, prevValue]);
-
-  useEffect(
-    () => () => {
-      if (fadeTimeoutRef.current) clearTimeout(fadeTimeoutRef.current);
-    },
-    [],
-  );
+  }, [nextNumeric, nextValue]);
 
   return (
-    <View style={[styles.container, { paddingVertical: fadeInset }, style]}>
+    <View style={[styles.container, style]}>
       <View style={styles.row}>
         {nextChars.map((nextChar, idx) => {
           const prevChar = prevChars[idx] ?? " ";
@@ -195,28 +170,6 @@ export default function RollingNumber({
           );
         })}
       </View>
-      {fadeSize > 0 && showFadeMask ? (
-        <>
-          <LinearGradient
-            pointerEvents="none"
-            colors={[fadeColor, "transparent"]}
-            style={[
-              styles.fadeMask,
-              styles.fadeTop,
-              { height: fadeSize, top: fadeInset },
-            ]}
-          />
-          <LinearGradient
-            pointerEvents="none"
-            colors={["transparent", fadeColor]}
-            style={[
-              styles.fadeMask,
-              styles.fadeBottom,
-              { height: fadeSize, bottom: fadeInset },
-            ]}
-          />
-        </>
-      ) : null}
     </View>
   );
 }
@@ -242,16 +195,5 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     includeFontPadding: false,
     textAlignVertical: "center",
-  },
-  fadeMask: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-  },
-  fadeTop: {
-    top: 0,
-  },
-  fadeBottom: {
-    bottom: 0,
   },
 });
