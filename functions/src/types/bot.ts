@@ -132,6 +132,7 @@ export interface AiModelRunSummary {
   valBrier?: number;
   valFnPnlWeightedCost?: number;
   valTpPnlAmount?: number;
+  valTrustPnl?: number;
   calibrationTemperature?: number;
   deadzoneExcludedCount?: number;
   /** Epoch (1-based) whose weights were restored (loss objective or val_loss fallback). */

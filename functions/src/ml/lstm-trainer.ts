@@ -663,6 +663,11 @@ export async function trainAndPersistLstmModel(
       pnls: pnlsMetrics,
       threshold: aiCfg.confidenceThreshold,
     });
+    const valTrustPnl = pnlsMetrics.reduce(
+      (sum, pnl, i) =>
+        probsMetrics[i]! >= aiCfg.confidenceThreshold ? sum + pnl : sum,
+      0,
+    );
     const valMetricsHoldoutBrier = brierScoreFromArrays(
       probsMetrics,
       labelsMetrics,
@@ -674,6 +679,7 @@ export async function trainAndPersistLstmModel(
       valSpecificity: fmtMetric(valSpecificity),
       valFnPnlWeightedCost: fmtMetric(valFnPnlWeightedCost),
       valTpPnlAmount: fmtMetric(valTpPnlAmount),
+      valTrustPnl: fmtMetric(valTrustPnl),
       calibrationTemperature: fmtMetric(calibrationTemperature),
       recommendedThreshold: bestSweep?.threshold,
       recommendedTrustPnl: bestSweep?.trustPnl,
@@ -743,6 +749,7 @@ export async function trainAndPersistLstmModel(
       valBrier: metrics.brier,
       valFnPnlWeightedCost,
       valTpPnlAmount,
+      valTrustPnl,
       calibrationTemperature,
       checkpointSelectionEpoch:
         bestCompositeEpoch > 0

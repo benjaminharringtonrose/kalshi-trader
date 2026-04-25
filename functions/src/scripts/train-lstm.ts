@@ -135,6 +135,7 @@ async function main(): Promise<void> {
     valPrAucLoss: Number((run.valPrAucLoss ?? 0).toFixed(4)),
     valFnPnlWeightedCost: Number((run.valFnPnlWeightedCost ?? 0).toFixed(2)),
     valTpPnlAmount: Number((run.valTpPnlAmount ?? 0).toFixed(2)),
+    valTrustPnl: Number((run.valTrustPnl ?? 0).toFixed(2)),
     valBrier: Number((run.valBrier ?? 0).toFixed(4)),
     modelStoragePrefix: run.modelStoragePrefix,
   }));
@@ -150,6 +151,7 @@ async function main(): Promise<void> {
     trainedRuns.map((r) => r.valFnPnlWeightedCost ?? 0),
   );
   const avgValTpPnlAmount = avg(trainedRuns.map((r) => r.valTpPnlAmount ?? 0));
+  const avgValTrustPnl = avg(trainedRuns.map((r) => r.valTrustPnl ?? 0));
   const avgValBrier = avg(trainedRuns.map((r) => r.valBrier ?? 0));
   const avgTrainSamples = avg(trainedRuns.map((r) => r.trainSamples));
   const avgValSamples = avg(trainedRuns.map((r) => r.valSamples));
@@ -186,6 +188,7 @@ async function main(): Promise<void> {
             (bestRun.run.valFnPnlWeightedCost ?? 0).toFixed(2),
           ),
           valTpPnlAmount: Number((bestRun.run.valTpPnlAmount ?? 0).toFixed(2)),
+          valTrustPnl: Number((bestRun.run.valTrustPnl ?? 0).toFixed(2)),
           valLoss: Number(bestRun.run.valLoss.toFixed(4)),
         },
         averages: {
@@ -200,6 +203,7 @@ async function main(): Promise<void> {
           valPrAucLoss: Number(avgValPrAucLoss.toFixed(4)),
           valFnPnlWeightedCost: Number(avgValFnPnlWeightedCost.toFixed(2)),
           valTpPnlAmount: Number(avgValTpPnlAmount.toFixed(2)),
+          valTrustPnl: Number(avgValTrustPnl.toFixed(2)),
           valBrier: Number(avgValBrier.toFixed(4)),
         },
         bestRun: {
@@ -218,6 +222,7 @@ async function main(): Promise<void> {
             (bestRun.run.valFnPnlWeightedCost ?? 0).toFixed(2),
           ),
           valTpPnlAmount: Number((bestRun.run.valTpPnlAmount ?? 0).toFixed(2)),
+          valTrustPnl: Number((bestRun.run.valTrustPnl ?? 0).toFixed(2)),
           valBrier: Number((bestRun.run.valBrier ?? 0).toFixed(4)),
           modelStoragePrefix: bestRun.run.modelStoragePrefix,
         },

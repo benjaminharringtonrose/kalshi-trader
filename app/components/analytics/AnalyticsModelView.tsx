@@ -1040,14 +1040,20 @@ function AiModelSection({
               ) : null}
               {typeof aiModelStatus.latest.valFnPnlWeightedCost === "number" ? (
                 <MetricPnlRow
-                  label="Validation FN weighted cost"
-                  amount={aiModelStatus.latest.valFnPnlWeightedCost}
+                  label="Validation FN weighted loss"
+                  amount={-Math.abs(aiModelStatus.latest.valFnPnlWeightedCost)}
                 />
               ) : null}
               {typeof aiModelStatus.latest.valTpPnlAmount === "number" ? (
                 <MetricPnlRow
                   label="Validation TP amount"
                   amount={aiModelStatus.latest.valTpPnlAmount}
+                />
+              ) : null}
+              {typeof aiModelStatus.latest.valTrustPnl === "number" ? (
+                <MetricPnlRow
+                  label="Validation trust P&L"
+                  amount={aiModelStatus.latest.valTrustPnl}
                 />
               ) : null}
               <MetricRow
