@@ -269,6 +269,11 @@ function SettledSection({
             value={fmtCurrency(s.totalCost)}
             compact
           />
+          <MetricPnlRow
+            label="P&L if all won"
+            amount={s.totalMaxWinPnl}
+            compact
+          />
           <MetricRow
             label="Fee / cost"
             value={fmtPct(s.feeToCostRatio)}

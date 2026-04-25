@@ -428,6 +428,13 @@ export function buildCliPrintModel(
     const totalPnl = pnls.reduce((a, b) => a + b, 0);
     const totalFees = settled.reduce((a, t) => a + t.totalFees, 0);
     const totalCost = settled.reduce((a, t) => a + t.totalCost, 0);
+    const totalMaxWinPnl = Math.round(
+      settled.reduce((a, t) => {
+        // Same held-side notion as blotter preview/executor: YES leg if present, else NO.
+        const contracts = t.yesContracts > 0 ? t.yesContracts : t.noContracts;
+        return a + (contracts * 1.0 - t.totalCost);
+      }, 0) * 100,
+    ) / 100;
     const winEdges = settled.filter((t) => t.pnl > 0).map((t) => t.edgePct);
     const lossEdges = settled.filter((t) => t.pnl < 0).map((t) => t.edgePct);
     const sortedByPnl = [...settled].sort((a, b) => a.pnl - b.pnl);
@@ -442,6 +449,7 @@ export function buildCliPrintModel(
       avgPnl: totalPnl / settled.length,
       totalFees,
       totalCost,
+      totalMaxWinPnl,
       feeToCostRatio: totalCost > 0 ? totalFees / totalCost : 0,
       avgEdgePct: settled.reduce((a, t) => a + t.edgePct, 0) / settled.length,
       avgWin: wins.length ? wins.reduce((a, b) => a + b, 0) / wins.length : 0,

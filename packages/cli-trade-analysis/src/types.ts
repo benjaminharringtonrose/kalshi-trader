@@ -78,6 +78,8 @@ export interface CliPrintModel {
     avgPnl: number;
     totalFees: number;
     totalCost: number;
+    /** Counterfactual: sum((max held-side contracts * $1) - totalCost) across settled trades. */
+    totalMaxWinPnl: number;
     feeToCostRatio: number;
     avgEdgePct: number;
     avgWin: number;
