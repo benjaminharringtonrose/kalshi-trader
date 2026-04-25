@@ -107,7 +107,7 @@ export const trainLstmModel = onSchedule(
   {
     schedule: aiModelConfig.scheduleCron,
     timeZone: "America/New_York",
-    timeoutSeconds: 900,
+    timeoutSeconds: 1200,
     memory: "1GiB",
     maxInstances: 1,
   },

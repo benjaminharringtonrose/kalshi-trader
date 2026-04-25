@@ -722,7 +722,9 @@ export async function trainAndPersistLstmModel(
       settledTradesUsed: dataset.settledTradesUsed,
       deadzoneExcludedCount: dataset.deadzoneExcludedCount,
       classBalanceWinRate: dataset.classBalanceWinRate,
-      valLoss: lastValue(history.history["val_loss"]),
+      valLoss:
+        bestCompositeObjectiveRef.current?.valLoss ??
+        (bestValLossEpoch > 0 ? bestValLoss : lastValue(history.history["val_loss"])),
       valAccuracy: metrics.accuracy,
       valAuc: metrics.auc,
       valPrecision: metrics.precision,
