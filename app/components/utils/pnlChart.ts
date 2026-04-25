@@ -6,35 +6,108 @@ export interface PnlChartDataPoint {
   cumulativePnl: number;
 }
 
-export function utcDatePrefix(iso: string): string {
-  return iso.slice(0, 10);
+const MS_PER_DAY = 86_400_000;
+
+function isoHmsFromEpoch(epochMs: number): string {
+  const d = new Date(epochMs);
+  if (!Number.isFinite(d.getTime())) return "";
+  return d.toISOString().slice(11, 19) + "Z";
 }
 
-export function currentUtcDatePrefix(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-/** Cumulative settled P&L over one day (UTC), for intraday range buttons. */
-export function buildTodayPnlSeries(
+/**
+ * Cumulative settled P&L for trades with `settledAt` in [windowStartMs, windowEndMs],
+ * rebased so P&L is 0 at the left edge of the window (rolling window, not calendar day).
+ */
+export function buildRollingWindowPnlSeries(
   trades: TradeRecord[],
   isPaper: boolean,
+  windowStartMs: number,
+  windowEndMs: number,
 ): PnlChartDataPoint[] {
-  const day = currentUtcDatePrefix();
   const settled = trades
     .filter(
       (t) =>
         t.status === "settled" &&
         t.pnl !== null &&
         t.settledAt &&
-        utcDatePrefix(t.settledAt) === day &&
         (t.paperTrade === undefined || t.paperTrade === isPaper),
     )
-    .sort(
-      (a, b) =>
-        new Date(a.settledAt!).getTime() - new Date(b.settledAt!).getTime(),
-    );
+    .map((t) => ({ trade: t, epoch: new Date(t.settledAt!).getTime() }))
+    .filter(
+      ({ epoch }) =>
+        epoch >= windowStartMs &&
+        epoch <= windowEndMs &&
+        Number.isFinite(epoch),
+    )
+    .sort((a, b) => a.epoch - b.epoch)
+    .map(({ trade }) => trade);
 
-  return cumulativeSeriesFromSettled(settled);
+  const startLabel = isoHmsFromEpoch(windowStartMs);
+  const endLabel = isoHmsFromEpoch(windowEndMs);
+
+  if (settled.length === 0) {
+    return [
+      {
+        time: startLabel,
+        epochMs: windowStartMs,
+        cumulativePnl: 0,
+      },
+      {
+        time: endLabel,
+        epochMs: windowEndMs,
+        cumulativePnl: 0,
+      },
+    ];
+  }
+
+  const points: PnlChartDataPoint[] = [
+    {
+      time: startLabel,
+      epochMs: windowStartMs - 1000,
+      cumulativePnl: 0,
+    },
+  ];
+  let cumulative = 0;
+  for (const t of settled) {
+    cumulative += t.pnl!;
+    const iso = t.settledAt!;
+    const epoch = new Date(iso).getTime();
+    const utcHms =
+      iso.length >= 19
+        ? iso.slice(11, 19)
+        : new Date(iso).toISOString().slice(11, 19);
+    points.push({
+      time: `${utcHms}Z`,
+      epochMs: epoch,
+      cumulativePnl: Math.round(cumulative * 100) / 100,
+    });
+  }
+  const last = points[points.length - 1]!;
+  if (last.epochMs < windowEndMs) {
+    points.push({
+      time: endLabel,
+      epochMs: windowEndMs,
+      cumulativePnl: last.cumulativePnl,
+    });
+  }
+  return points;
+}
+
+/**
+ * Rolling last 24h of settled P&L ending at `nowMs` (not UTC calendar midnight).
+ * Kept name for callers; use {@link buildRollingWindowPnlSeries} for arbitrary spans.
+ */
+export function buildTodayPnlSeries(
+  trades: TradeRecord[],
+  isPaper: boolean,
+  nowMs: number = Date.now(),
+): PnlChartDataPoint[] {
+  return buildRollingWindowPnlSeries(
+    trades,
+    isPaper,
+    nowMs - MS_PER_DAY,
+    nowMs,
+  );
 }
 
 /** Cumulative settled P&L across all time, sorted by settlement (ALL range). */
@@ -89,30 +162,6 @@ export function cumulativeSeriesFromSettled(
     });
   }
   return points;
-}
-
-export function filterDataForWindow(
-  fullData: PnlChartDataPoint[],
-  windowStartMs: number,
-  windowEndMs: number,
-): PnlChartDataPoint[] {
-  if (fullData.length === 0) return [];
-
-  const inWindow = fullData.filter(
-    (d) => d.epochMs >= windowStartMs && d.epochMs <= windowEndMs,
-  );
-
-  const beforeWindow = fullData.filter((d) => d.epochMs < windowStartMs);
-  if (beforeWindow.length > 0) {
-    const lastBefore = beforeWindow[beforeWindow.length - 1]!;
-    inWindow.unshift({
-      time: new Date(windowStartMs).toISOString().slice(11, 19) + "Z",
-      epochMs: windowStartMs,
-      cumulativePnl: lastBefore.cumulativePnl,
-    });
-  }
-
-  return inWindow;
 }
 
 export function sumAllTimeSettledPnl(
