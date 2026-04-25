@@ -520,7 +520,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
       0.1,
       optionalNum("AI_MODEL_LOSS_CLASS_WEIGHT_MULTIPLIER", 1),
     ),
-    focalLossGamma: Math.max(0, optionalNum("AI_MODEL_FOCAL_GAMMA", 0)),
+    focalLossGamma: Math.max(0, optionalNum("AI_MODEL_FOCAL_GAMMA", 1.5)),
     focalLossAlpha: Math.min(
       0.99,
       Math.max(0.01, optionalNum("AI_MODEL_FOCAL_ALPHA", 0.25)),
