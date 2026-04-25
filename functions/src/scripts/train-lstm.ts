@@ -4,6 +4,8 @@ import { saveAiModelStatus } from "../persistence/firestore-persistence";
 const DEFAULT_RUN_COUNT = 5;
 const SAVE_MODEL_FLAG = "--save";
 const ITERATIONS_FLAG_PREFIX = "--iterations=";
+const MIN_VAL_RECALL = 0.25;
+const MIN_VAL_SPECIFICITY = 0.05;
 
 function avg(values: number[]): number {
   if (values.length === 0) return 0;
@@ -18,32 +20,42 @@ function pickBestRun(
   if (runs.length === 0) {
     throw new Error("Cannot pick best run from an empty set.");
   }
-  let bestIdx = 0;
-  for (let i = 1; i < runs.length; i++) {
-    const best = runs[bestIdx]!;
-    const candidate = runs[i]!;
-    const bestPrLoss = best.valPrAucLoss ?? 0;
-    const candidatePrLoss = candidate.valPrAucLoss ?? 0;
-    if (candidatePrLoss > bestPrLoss) {
-      bestIdx = i;
-      continue;
-    }
-    if (candidatePrLoss < bestPrLoss) continue;
+  const passesGuardrails = (run: (typeof runs)[number]): boolean =>
+    run.valRecall >= MIN_VAL_RECALL && (run.valSpecificity ?? 0) >= MIN_VAL_SPECIFICITY;
+  const scoreKey = (run: (typeof runs)[number]) => ({
+    fnCost: run.valFnPnlWeightedCost ?? Number.POSITIVE_INFINITY,
+    prAucLoss: run.valPrAucLoss ?? 0,
+    valLoss: run.valLoss,
+    valBrier: run.valBrier ?? Number.POSITIVE_INFINITY,
+  });
+  const isCandidateBetter = (
+    candidate: (typeof runs)[number],
+    incumbent: (typeof runs)[number],
+  ): boolean => {
+    const a = scoreKey(candidate);
+    const b = scoreKey(incumbent);
+    if (a.fnCost !== b.fnCost) return a.fnCost < b.fnCost;
+    if (a.prAucLoss !== b.prAucLoss) return a.prAucLoss > b.prAucLoss;
+    if (a.valLoss !== b.valLoss) return a.valLoss < b.valLoss;
+    if (a.valBrier !== b.valBrier) return a.valBrier < b.valBrier;
+    return false;
+  };
 
-    const bestFnCost = best.valFnPnlWeightedCost ?? Number.POSITIVE_INFINITY;
-    const candidateFnCost =
-      candidate.valFnPnlWeightedCost ?? Number.POSITIVE_INFINITY;
-    if (candidateFnCost < bestFnCost) {
-      bestIdx = i;
-      continue;
-    }
-    if (candidateFnCost > bestFnCost) continue;
-
-    if (candidate.valLoss < best.valLoss) {
-      bestIdx = i;
+  const guardrailEligible = runs
+    .map((run, index) => ({ run, index }))
+    .filter(({ run }) => passesGuardrails(run));
+  const pool =
+    guardrailEligible.length > 0
+      ? guardrailEligible
+      : runs.map((run, index) => ({ run, index }));
+  let best = pool[0]!;
+  for (let i = 1; i < pool.length; i++) {
+    const candidate = pool[i]!;
+    if (isCandidateBetter(candidate.run, best.run)) {
+      best = candidate;
     }
   }
-  return { run: runs[bestIdx]!, index: bestIdx };
+  return best;
 }
 
 async function main(): Promise<void> {
@@ -158,9 +170,11 @@ async function main(): Promise<void> {
         runs: runCount,
         metricsByRun,
         winnerSelectionOrder: [
-          "Higher valPrAucLoss",
+          `Guardrails: recall >= ${MIN_VAL_RECALL}, specificity >= ${MIN_VAL_SPECIFICITY} (fallback to all runs if none qualify)`,
           "Lower valFnPnlWeightedCost",
+          "Higher valPrAucLoss",
           "Lower valLoss",
+          "Lower valBrier",
         ],
         selectedBestRun: {
           run: bestRun.index + 1,
