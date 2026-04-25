@@ -8,6 +8,7 @@ import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../lib/scanMarkets";
 import { formatPrice, parseStrike } from "./utils/cryptoPrices";
 import { isOpenSectionTrade } from "./utils/tradeBlotter";
 import type { ScannedMarket, Signal, TradeRecord } from "../lib/types";
+import RollingNumber from "./RollingNumber";
 
 const PRODUCTS = LIVE_PRICE_PRODUCTS;
 
@@ -109,7 +110,18 @@ function PriceCard({
 
       {ticker ? (
         <>
-          <Text style={styles.price}>${formatPrice(ticker.price, symbol)}</Text>
+          <View style={styles.priceRow}>
+            <Text style={styles.priceDollar}>$</Text>
+            <RollingNumber
+              value={formatPrice(ticker.price, symbol)}
+              direction="auto"
+              rowHeight={20}
+              durationMs={260}
+              fadeSize={8}
+              fadeColor="#1f2937"
+              textStyle={styles.price}
+            />
+          </View>
           <Text style={[styles.change, { color: changeColor }]}>
             {distPct !== null
               ? `${distPct >= 0 ? "+" : ""}${distPct.toFixed(2)}% from strike`
@@ -355,6 +367,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
     fontFamily: "monospace",
+  },
+  priceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 0,
+  },
+  priceDollar: {
+    color: "#e5e7eb",
+    fontSize: 16,
+    fontWeight: "700",
+    fontFamily: "monospace",
+    lineHeight: 20,
   },
   change: {
     fontSize: 12,

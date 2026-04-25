@@ -396,7 +396,11 @@ function RankableBucketTable({
 
 function HourOfDayBucketTable({ rows }: { rows: BucketRow[] }) {
   const withoutUnknown = useMemo(
-    () => rows.filter((r) => r.bucket !== "unknown"),
+    () =>
+      rows.filter((r) => {
+        const b = r.bucket.trim().toLowerCase();
+        return b !== "unknown" && b !== "unkown";
+      }),
     [rows],
   );
   return (
@@ -551,9 +555,20 @@ function sortedDayOfWeekRows(
 /** Entry day of week bucket table with “Rank by” controls. */
 function DayOfWeekBucketTable({ rows }: { rows: BucketRow[] }) {
   const [sort, setSort] = useState<DayOfWeekSort>("day");
-  const sorted = useMemo(() => sortedDayOfWeekRows(rows, sort), [rows, sort]);
+  const withoutUnknown = useMemo(
+    () =>
+      rows.filter((r) => {
+        const b = r.bucket.trim().toLowerCase();
+        return b !== "unknown" && b !== "unkown";
+      }),
+    [rows],
+  );
+  const sorted = useMemo(
+    () => sortedDayOfWeekRows(withoutUnknown, sort),
+    [withoutUnknown, sort],
+  );
 
-  if (!rows.length) return null;
+  if (!withoutUnknown.length) return null;
 
   return (
     <CollapsibleSection title="By entry day of week">
@@ -1381,7 +1396,16 @@ export default function AnalyticsModelView({
       />
       <RankableBucketTable
         title="By time to close at entry"
-        rows={model.buckets.byTimeToCloseAtEntry}
+        rows={model.buckets.byTimeToCloseAtEntry.filter((r) => {
+          const b = r.bucket.trim().toLowerCase();
+          return (
+            b !== "unknown" &&
+            b !== "unkown" &&
+            r.bucket !== "15–30m" &&
+            r.bucket !== "30–60m" &&
+            r.bucket !== "60m+"
+          );
+        })}
       />
       <RankableBucketTable
         title="By entry hour bucket"
