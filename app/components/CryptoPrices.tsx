@@ -115,10 +115,13 @@ function PriceCard({
               ? `${distPct >= 0 ? "+" : ""}${distPct.toFixed(2)}% from strike`
               : `${ticker.changePct >= 0 ? "+" : ""}${ticker.changePct.toFixed(2)}% 24h`}
           </Text>
-          {tradeStrike !== null ? (
+          {distanceStrike !== null ? (
             <View style={styles.rangeRow}>
               <Text style={styles.rangeLabel}>STRIKE</Text>
-              <Text style={styles.rangeValue}> ${formatPrice(tradeStrike, symbol)}</Text>
+              <Text style={styles.rangeValue}>
+                {" "}
+                ${formatPrice(distanceStrike, symbol)}
+              </Text>
             </View>
           ) : (
             <View style={styles.rangeRow}>
