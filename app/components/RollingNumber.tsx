@@ -154,6 +154,17 @@ export default function RollingNumber({
               </Text>
             );
           }
+          const shouldAnimate = isDigit(prevChar) && prevChar !== nextChar;
+          if (!shouldAnimate) {
+            return (
+              <Text
+                key={`digit-static-${idx}-${nextChar}`}
+                style={[styles.digitText, { lineHeight: rowHeight }, textStyle]}
+              >
+                {nextChar}
+              </Text>
+            );
+          }
           const fromDigit = isDigit(prevChar)
             ? Number(prevChar)
             : Number(nextChar);

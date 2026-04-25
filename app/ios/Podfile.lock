@@ -90,6 +90,8 @@ PODS:
     - RNScreens
   - ExpoSymbols (55.0.7):
     - ExpoModulesCore
+  - ExpoSystemUI (55.0.16):
+    - ExpoModulesCore
   - FBLazyVector (0.83.6)
   - hermes-engine (0.14.1):
     - hermes-engine/Pre-built (= 0.14.1)
@@ -2249,6 +2251,7 @@ DEPENDENCIES:
   - ExpoModulesJSI (from `../node_modules/expo-modules-core`)
   - ExpoRouter (from `../node_modules/expo-router/ios`)
   - ExpoSymbols (from `../node_modules/expo-symbols/ios`)
+  - ExpoSystemUI (from `../node_modules/expo-system-ui/ios`)
   - FBLazyVector (from `../node_modules/react-native/Libraries/FBLazyVector`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
   - RCTDeprecation (from `../node_modules/react-native/ReactApple/Libraries/RCTFoundation/RCTDeprecation`)
@@ -2377,6 +2380,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/expo-router/ios"
   ExpoSymbols:
     :path: "../node_modules/expo-symbols/ios"
+  ExpoSystemUI:
+    :path: "../node_modules/expo-system-ui/ios"
   FBLazyVector:
     :path: "../node_modules/react-native/Libraries/FBLazyVector"
   hermes-engine:
@@ -2556,6 +2561,7 @@ SPEC CHECKSUMS:
   ExpoModulesJSI: 8589717ca75637de3b00f8dbf8cc734ee227f9bd
   ExpoRouter: 73e97e4468c4435576be4c4b72ff4b5276854a1a
   ExpoSymbols: 9dfd60e35b2fafb284adefaefe1c6d757e331708
+  ExpoSystemUI: 179b6f2b3bd151499e17115339ee047eaba636c3
   FBLazyVector: 427fa1856a481856091061293ce865a75aa4f20f
   hermes-engine: e6c8c8e874cbe5b7d561c12a30a535505f20475e
   libavif: 5f8e715bea24debec477006f21ef9e95432e254d

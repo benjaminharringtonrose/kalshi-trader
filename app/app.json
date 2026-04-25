@@ -4,6 +4,7 @@
     "slug": "kalshi-trader",
     "version": "1.0.0",
     "scheme": "kalshi-trader",
+    "backgroundColor": "#030712",
     "icon": "./assets/favicon.png",
     "ios": {
       "bundleIdentifier": "com.kalshitrader.app",
@@ -11,6 +12,9 @@
     },
     "android": {
       "package": "com.kalshitrader.app"
+    },
+    "splash": {
+      "backgroundColor": "#030712"
     },
     "web": {
       "bundler": "metro",

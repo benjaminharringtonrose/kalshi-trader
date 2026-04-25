@@ -93,6 +93,7 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flex: 1,
+    backgroundColor: "#030712",
   },
   content: {
     padding: 16,
