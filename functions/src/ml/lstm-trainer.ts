@@ -33,6 +33,7 @@ import {
   reliabilityByConfidenceBuckets,
   specificity,
   thresholdSweepFromArrays,
+  tpPnlAmount,
   type LossObjectiveScores,
 } from "./loss-metrics";
 
@@ -656,6 +657,12 @@ export async function trainAndPersistLstmModel(
       pnls: pnlsMetrics,
       threshold: aiCfg.confidenceThreshold,
     });
+    const valTpPnlAmount = tpPnlAmount({
+      probs: probsMetrics,
+      labels: labelsMetrics,
+      pnls: pnlsMetrics,
+      threshold: aiCfg.confidenceThreshold,
+    });
     const valMetricsHoldoutBrier = brierScoreFromArrays(
       probsMetrics,
       labelsMetrics,
@@ -666,6 +673,7 @@ export async function trainAndPersistLstmModel(
       valPrAucLoss: fmtMetric(valPrAucLoss),
       valSpecificity: fmtMetric(valSpecificity),
       valFnPnlWeightedCost: fmtMetric(valFnPnlWeightedCost),
+      valTpPnlAmount: fmtMetric(valTpPnlAmount),
       calibrationTemperature: fmtMetric(calibrationTemperature),
       recommendedThreshold: bestSweep?.threshold,
       recommendedTrustPnl: bestSweep?.trustPnl,
@@ -734,6 +742,7 @@ export async function trainAndPersistLstmModel(
       valPrAucLoss,
       valBrier: metrics.brier,
       valFnPnlWeightedCost,
+      valTpPnlAmount,
       calibrationTemperature,
       checkpointSelectionEpoch:
         bestCompositeEpoch > 0

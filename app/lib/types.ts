@@ -133,6 +133,7 @@ export interface AiModelRunSummary {
   valPrAucLoss?: number;
   valBrier?: number;
   valFnPnlWeightedCost?: number;
+  valTpPnlAmount?: number;
   calibrationTemperature?: number;
   deadzoneExcludedCount?: number;
   checkpointSelectionEpoch?: number;

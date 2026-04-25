@@ -1044,6 +1044,12 @@ function AiModelSection({
                   amount={aiModelStatus.latest.valFnPnlWeightedCost}
                 />
               ) : null}
+              {typeof aiModelStatus.latest.valTpPnlAmount === "number" ? (
+                <MetricPnlRow
+                  label="Validation TP amount"
+                  amount={aiModelStatus.latest.valTpPnlAmount}
+                />
+              ) : null}
               <MetricRow
                 label="Train / val samples"
                 value={`${aiModelStatus.latest.trainSamples} / ${aiModelStatus.latest.valSamples}`}
