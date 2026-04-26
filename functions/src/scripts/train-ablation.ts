@@ -54,12 +54,15 @@ function runSingleTrain(args: {
     AI_MODEL_DISABLE_FEATURE_GROUPS: args.disabledGroups,
     AI_MODEL_DISABLE_FEATURES: args.disabledFeatures,
   };
-  const scriptPath = resolve(__dirname, "train-lstm.js");
-  const result = spawnSync(process.execPath, [scriptPath, "--iterations=1"], {
+  const result = spawnSync(
+    "npm",
+    ["run", "train:lstm", "--", "--iterations=1"],
+    {
     env,
     encoding: "utf8",
     maxBuffer: 20 * 1024 * 1024,
-  });
+    },
+  );
   if (result.status !== 0) {
     throw new Error(
       `train-lstm failed (exit ${result.status ?? "unknown"}):\n${result.stderr || result.stdout}`,
