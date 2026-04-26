@@ -3,6 +3,7 @@ import { saveAiModelStatus } from "../persistence/firestore-persistence";
 
 const DEFAULT_RUN_COUNT = 5;
 const SAVE_MODEL_FLAG = "--save";
+const RANDOM_FLAG = "--random";
 const ITERATIONS_FLAG_PREFIX = "--iterations=";
 const MIN_VAL_RECALL = 0.25;
 const MIN_VAL_SPECIFICITY = 0.05;
@@ -88,6 +89,8 @@ async function main(): Promise<void> {
   const saveFromNpmConfig =
     hasNpmSaveFlag && npmSaveValue !== "false" && npmSaveValue !== "0";
   const persistModelToStorage = args.has(SAVE_MODEL_FLAG) || saveFromNpmConfig;
+  const randomSeeds = args.has(RANDOM_FLAG);
+  const baseSeed = Math.floor(Date.now() % 2_147_483_647);
   const trainedRuns: NonNullable<
     Awaited<ReturnType<typeof trainAndPersistLstmModel>>["run"]
   >[] = [];
@@ -96,14 +99,17 @@ async function main(): Promise<void> {
     `LSTM training mode: ${persistModelToStorage ? "persisting model artifacts to storage (--save)" : "no model persistence (metrics-only default)"}`,
   );
   console.log(`LSTM iterations: ${runCount}`);
+  console.log(`LSTM random seeds: ${randomSeeds ? "enabled" : "disabled"}`);
 
   for (let i = 0; i < runCount; i++) {
+    const runSeed = randomSeeds ? baseSeed + i : undefined;
     console.log(
-      `${ANSI_GREEN}Starting LSTM run ${i + 1}/${runCount}...${ANSI_RESET}`,
+      `${ANSI_GREEN}Starting LSTM run ${i + 1}/${runCount}${runSeed !== undefined ? ` (seed=${runSeed})` : ""}...${ANSI_RESET}`,
     );
     const result = await trainAndPersistLstmModel({
       source: "manual",
       persistModelToStorage,
+      seed: runSeed,
     });
 
     if (result.status === "trained" && result.run) {

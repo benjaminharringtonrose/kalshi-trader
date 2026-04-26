@@ -41,9 +41,18 @@ const log = createLogger("lstm-trainer");
 
 const MODEL_ROOT_PREFIX = "ai-models/lstm";
 
+function createSeededRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+
 export interface TrainLstmOptions {
   source: "manual" | "scheduled";
   persistModelToStorage?: boolean;
+  seed?: number;
 }
 
 export interface TrainLstmResult {
@@ -253,11 +262,20 @@ export async function trainAndPersistLstmModel(
 ): Promise<TrainLstmResult> {
   const aiCfg = buildAiModelConfigFromEnv();
   const persistModelToStorage = options.persistModelToStorage ?? true;
+  const prevMathRandom = Math.random;
+  const seeded = typeof options.seed === "number" && Number.isFinite(options.seed);
+  const seedInt = seeded
+    ? Math.max(1, Math.floor(Math.abs(options.seed!)) % 2_147_483_647)
+    : null;
   if (!aiCfg.enabled) {
     return { status: "skipped", reason: "AI model disabled by config" };
   }
   ensureDefaultDisableFeatureGroupsEnv();
   try {
+    if (seedInt !== null) {
+      Math.random = createSeededRng(seedInt);
+      log.info("LSTM seed applied", { seed: seedInt });
+    }
     const trades = await loadTrades();
     const settledTrades = trades.filter(
       (t) => t.status === "settled" && t.pnl !== null,
@@ -281,6 +299,27 @@ export async function trainAndPersistLstmModel(
     }
 
     const { tf, backend } = await loadTensorflow();
+    if (seedInt !== null) {
+      try {
+        tf.util.shuffle = (
+          array:
+            | any[]
+            | Float32Array<ArrayBufferLike>
+            | Int32Array<ArrayBufferLike>
+            | Uint32Array<ArrayBufferLike>,
+        ) => {
+          const rnd = createSeededRng(seedInt);
+          for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(rnd() * (i + 1));
+            const tmp = array[i]!;
+            array[i] = array[j]!;
+            array[j] = tmp;
+          }
+        };
+      } catch {
+        // Continue even if tf util shuffle cannot be patched in this runtime.
+      }
+    }
     log.info("Training LSTM model", {
       backend,
       trainSamples: dataset.trainXs.length,
@@ -792,8 +831,14 @@ export async function trainAndPersistLstmModel(
     if (tmpDir) {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }
+    if (seeded) {
+      Math.random = prevMathRandom;
+    }
     return { status: "trained", run };
   } catch (error) {
+    if (seeded) {
+      Math.random = prevMathRandom;
+    }
     const reason = error instanceof Error ? error.message : String(error);
     await saveAiModelStatus({
       enabled: aiCfg.enabled,

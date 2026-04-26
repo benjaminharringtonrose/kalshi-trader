@@ -152,6 +152,9 @@ Order of key gates:
 - Threshold controls **win vs loss classification**.
 - Training can run metrics-only by default (`npm run train:lstm`) and only persist with `npm run train:lstm -- --save`.
 - Iteration count for train script can be changed with `--iterations=N` (default stays `5`).
+- Randomized multi-run seeds can be enabled with `--random`:
+  - `cd functions && npm run train:lstm -- --random --iterations=5`
+  - each iteration uses a different seed and logs it in the run header.
 
 ## Individual Feature Ablation
 
