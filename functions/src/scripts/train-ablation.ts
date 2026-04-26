@@ -48,6 +48,7 @@ function metricNumber(obj: Record<string, unknown> | undefined, key: string): nu
 function runSingleTrain(args: {
   disabledGroups: string;
   disabledFeatures: string;
+  iterations: number;
 }): TrainOutput {
   const env = {
     ...process.env,
@@ -56,7 +57,7 @@ function runSingleTrain(args: {
   };
   const result = spawnSync(
     "npm",
-    ["run", "train:lstm", "--", "--iterations=1"],
+    ["run", "train:lstm", "--", `--iterations=${args.iterations}`],
     {
     env,
     encoding: "utf8",
@@ -135,6 +136,7 @@ function main(): void {
   const baselineRun = runSingleTrain({
     disabledGroups: toCsv(baseDisabledGroups),
     disabledFeatures: "",
+    iterations: 5,
   });
   rows.push(
     rowFromRun({
@@ -175,6 +177,7 @@ function main(): void {
     const run = runSingleTrain({
       disabledGroups: toCsv(disabledGroups),
       disabledFeatures: toCsv(disabledFeatures),
+      iterations: 1,
     });
     rows.push(
       rowFromRun({
