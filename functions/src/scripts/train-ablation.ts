@@ -132,7 +132,7 @@ function main(): void {
   const baseDisabledGroups = defaultDisabledGroups();
   const rows: AblationRow[] = [];
 
-  console.log("Running baseline (default feature config, 1 iteration)...");
+  console.log("Running baseline (default feature config, 5 iterations)...");
   const baselineRun = runSingleTrain({
     disabledGroups: toCsv(baseDisabledGroups),
     disabledFeatures: "",
