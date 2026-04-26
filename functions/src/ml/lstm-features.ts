@@ -99,6 +99,7 @@ type FeatureToggleGroup = AblationGroup | "core";
  */
 export const DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS =
   "strategy,time,topup,targetmovez";
+export const DEFAULT_AI_MODEL_DISABLE_FEATURES = "directionalSpreadAtEntry";
 
 const ABLATION_GROUP_IDS: readonly AblationGroup[] = [
   "market",
@@ -188,10 +189,11 @@ export function getDisabledFeatureGroups(): Set<AblationGroup> {
 }
 
 function parseDisabledFeatures(raw: string | undefined): Set<AiFeatureName> {
-  if (!raw) return new Set();
+  const s = raw ?? DEFAULT_AI_MODEL_DISABLE_FEATURES;
+  if (!s) return new Set();
   const valid = new Set<string>(AI_FEATURE_NAMES as readonly string[]);
   return new Set(
-    raw
+    s
       .split(",")
       .map((x) => x.trim())
       .filter((x): x is AiFeatureName => valid.has(x)),
@@ -208,6 +210,10 @@ export function ensureDefaultDisableFeatureGroupsEnv(): void {
   if (process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] === undefined) {
     process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] =
       DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS;
+  }
+  if (process.env["AI_MODEL_DISABLE_FEATURES"] === undefined) {
+    process.env["AI_MODEL_DISABLE_FEATURES"] =
+      DEFAULT_AI_MODEL_DISABLE_FEATURES;
   }
 }
 
