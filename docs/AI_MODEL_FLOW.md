@@ -152,3 +152,24 @@ Order of key gates:
 - Threshold controls **win vs loss classification**.
 - Training can run metrics-only by default (`npm run train:lstm`) and only persist with `npm run train:lstm -- --save`.
 - Iteration count for train script can be changed with `--iterations=N` (default stays `5`).
+
+## Individual Feature Ablation
+
+Use `train:ablation` to run a one-pass flip test over all individual features:
+
+- command: `cd functions && npm run train:ablation`
+- per run: `train-lstm --iterations=1`
+- baseline: default feature config
+- then for each feature in `AI_FEATURE_NAMES`:
+  - if enabled by default, disable that feature
+  - if disabled by default via group, enable only that feature while keeping peers disabled
+
+Outputs:
+
+- JSONL rows at `functions/.lstm-ablation-results.jsonl`
+- console summary table with key metrics (`valAuc`, `valLoss`, `valFpFnWeightedLoss`, `valTrustPnl`)
+
+Toggle knobs used by the ablation runner:
+
+- `AI_MODEL_DISABLE_FEATURE_GROUPS` (group-level toggles)
+- `AI_MODEL_DISABLE_FEATURES` (individual feature toggles)

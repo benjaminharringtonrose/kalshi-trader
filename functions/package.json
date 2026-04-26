@@ -21,6 +21,7 @@
     "fetch:kalshi:pnl": "npm run build && node lib/scripts/fetch-kalshi-pnl.js",
     "reconcile:trade:pnl": "npm run build && node lib/scripts/reconcile-trade-pnl.js",
     "train:lstm": "npm run build && node lib/scripts/train-lstm.js",
+    "train:ablation": "npm run build && node lib/scripts/train-ablation.js",
     "train:lstm:tune": "bash scripts/run-lstm-tuning-iterations.sh",
     "train:lstm:ablate-conviction": "bash scripts/run-lstm-conviction-ablation.sh"
   },

@@ -6,6 +6,8 @@ const SAVE_MODEL_FLAG = "--save";
 const ITERATIONS_FLAG_PREFIX = "--iterations=";
 const MIN_VAL_RECALL = 0.25;
 const MIN_VAL_SPECIFICITY = 0.05;
+const ANSI_GREEN = "\x1b[32m";
+const ANSI_RESET = "\x1b[0m";
 
 function avg(values: number[]): number {
   if (values.length === 0) return 0;
@@ -96,7 +98,9 @@ async function main(): Promise<void> {
   console.log(`LSTM iterations: ${runCount}`);
 
   for (let i = 0; i < runCount; i++) {
-    console.log(`Starting LSTM run ${i + 1}/${runCount}...`);
+    console.log(
+      `${ANSI_GREEN}Starting LSTM run ${i + 1}/${runCount}...${ANSI_RESET}`,
+    );
     const result = await trainAndPersistLstmModel({
       source: "manual",
       persistModelToStorage,

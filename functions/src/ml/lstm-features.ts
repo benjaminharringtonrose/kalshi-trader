@@ -1,5 +1,11 @@
 import type { Signal, TradeRecord } from "../types";
-import { brierScore as calcBrierScore, prAucLoss as calcPrAucLoss, specificity as calcSpecificity, confusionAtThreshold, balancedAccuracy as calcBalancedAccuracy } from "./loss-metrics";
+import {
+  brierScore as calcBrierScore,
+  prAucLoss as calcPrAucLoss,
+  specificity as calcSpecificity,
+  confusionAtThreshold,
+  balancedAccuracy as calcBalancedAccuracy,
+} from "./loss-metrics";
 
 export const AI_FEATURE_NAMES = [
   "edgePct",
@@ -18,6 +24,7 @@ export const AI_FEATURE_NAMES = [
   "entryTrendDisplacement",
   "entryTrendVolatility",
   "directionalSpotVsStrikePct",
+  "targetMoveZ",
   "isMarketBtc",
   "isMarketEth",
   "isMarketSol",
@@ -79,14 +86,19 @@ type AblationGroup =
   | "microstructure"
   | "time"
   | "topup"
+  /** Time-normalized distance-to-target feature (`targetMoveZ`). */
+  | "targetmovez"
   /** Trend leg strengths, chosen-leg score, fee/notional (see `AI_FEATURE_NAMES` tail). */
   | "conviction";
+
+type FeatureToggleGroup = AblationGroup | "core";
 
 /**
  * Default disabled groups only. **`conviction` is omitted** so trend-strength + fee/notional
  * features stay on unless you add `conviction` to `AI_MODEL_DISABLE_FEATURE_GROUPS`.
  */
-export const DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS = "strategy,time,topup";
+export const DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS =
+  "strategy,time,topup,targetmovez";
 
 const ABLATION_GROUP_IDS: readonly AblationGroup[] = [
   "market",
@@ -94,8 +106,65 @@ const ABLATION_GROUP_IDS: readonly AblationGroup[] = [
   "microstructure",
   "time",
   "topup",
+  "targetmovez",
   "conviction",
 ];
+
+const AI_FEATURE_GROUP_BY_INDEX: readonly FeatureToggleGroup[] = [
+  "core", // edgePct
+  "core", // totalCost
+  "core", // totalFees
+  "core", // yesContracts
+  "core", // noContracts
+  "core", // isYesSide
+  "core", // isNoSide
+  "core", // minutesToClose
+  "core", // minutesToCloseLe3
+  "core", // minutesToCloseLe5
+  "core", // minutesToCloseLe8
+  "core", // combinedSpreadAtEntry
+  "core", // directionalSpreadAtEntry
+  "core", // entryTrendDisplacement
+  "core", // entryTrendVolatility
+  "core", // directionalSpotVsStrikePct
+  "targetmovez", // targetMoveZ
+  "market", // isMarketBtc
+  "market", // isMarketEth
+  "market", // isMarketSol
+  "market", // isMarketXrp
+  "market", // isMarketDoge
+  "market", // isMarketBnb
+  "market", // isMarketHype
+  "market", // isMarketOther
+  "strategy", // isStrategyDirectional
+  "strategy", // isStrategyMomentum
+  "microstructure", // entryDepthImbalance
+  "microstructure", // entryLogDirectionalDepth
+  "microstructure", // entryLogVolume
+  "microstructure", // spreadDeteriorationDelta
+  "microstructure", // depthInstabilityProxy
+  "microstructure", // adverseDriftProxy
+  "microstructure", // eventProximityScore
+  "microstructure", // regimeVolatilityProxy
+  "time", // hourSin
+  "time", // hourCos
+  "time", // dowSin
+  "time", // dowCos
+  "topup", // isTopUp
+  "conviction", // trendChosenStrength
+  "conviction", // trendUpStrength
+  "conviction", // trendDownStrength
+  "conviction", // feeToNotionalRatio
+];
+
+export const AI_FEATURE_GROUPS: Record<AiFeatureName, FeatureToggleGroup> =
+  AI_FEATURE_NAMES.reduce(
+    (acc, name, i) => {
+      acc[name] = AI_FEATURE_GROUP_BY_INDEX[i]!;
+      return acc;
+    },
+    {} as Record<AiFeatureName, FeatureToggleGroup>,
+  );
 
 function parseDisabledFeatureGroups(
   raw: string | undefined,
@@ -113,7 +182,25 @@ function parseDisabledFeatureGroups(
 
 /** Re-reads `process.env` each call so training can set env before building sequences. */
 export function getDisabledFeatureGroups(): Set<AblationGroup> {
-  return parseDisabledFeatureGroups(process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"]);
+  return parseDisabledFeatureGroups(
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"],
+  );
+}
+
+function parseDisabledFeatures(raw: string | undefined): Set<AiFeatureName> {
+  if (!raw) return new Set();
+  const valid = new Set<string>(AI_FEATURE_NAMES as readonly string[]);
+  return new Set(
+    raw
+      .split(",")
+      .map((x) => x.trim())
+      .filter((x): x is AiFeatureName => valid.has(x)),
+  );
+}
+
+/** Re-reads `process.env` each call so scripts can toggle features per run. */
+export function getDisabledFeatures(): Set<AiFeatureName> {
+  return parseDisabledFeatures(process.env["AI_MODEL_DISABLE_FEATURES"]);
 }
 
 /** If unset, pin env to the repo default (conviction features on). */
@@ -201,6 +288,23 @@ function directionalSpotVsStrikePct(
   return isYesSide ? (raw as number) : -(raw as number);
 }
 
+/**
+ * Distance-to-target in expected-move units.
+ * Uses trend volatility scaled by sqrt(time) so the same raw distance gets
+ * lower pressure when there is more time left before close.
+ */
+function targetMoveZ(
+  directionalSpotVsStrike: number,
+  trendVolatility: number,
+  minutesUntilClose: number,
+): number {
+  const absVol = Math.max(0.05, Math.abs(clampFinite(trendVolatility, 0)));
+  const timeScale = Math.sqrt(Math.max(1, minutesUntilClose) / 60);
+  const expectedMovePct = absVol * timeScale;
+  const z = directionalSpotVsStrike / Math.max(1e-6, expectedMovePct);
+  return Math.max(-10, Math.min(10, clampFinite(z, 0)));
+}
+
 function marketFlags(ticker: string): {
   isBtc: number;
   isEth: number;
@@ -275,7 +379,9 @@ function depthInstabilityProxy(
 }
 
 function adverseDriftProxy(displacement: number, isYesSide: number): number {
-  return isYesSide ? -clampFinite(displacement, 0) : clampFinite(displacement, 0);
+  return isYesSide
+    ? -clampFinite(displacement, 0)
+    : clampFinite(displacement, 0);
 }
 
 function eventProximityScore(minutesUntilClose: number): number {
@@ -283,9 +389,16 @@ function eventProximityScore(minutesUntilClose: number): number {
   return 1 / (1 + m / 30);
 }
 
-function regimeVolatilityProxy(trendVolatility: number, spread: number): number {
+function regimeVolatilityProxy(
+  trendVolatility: number,
+  spread: number,
+): number {
   return Math.log1p(
-    Math.max(0, Math.abs(clampFinite(trendVolatility, 0)) + Math.abs(clampFinite(spread, 0))),
+    Math.max(
+      0,
+      Math.abs(clampFinite(trendVolatility, 0)) +
+        Math.abs(clampFinite(spread, 0)),
+    ),
   );
 }
 
@@ -334,14 +447,22 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
   );
   const adverseDrift = adverseDriftProxy(trendDisplacement, side.isYes);
   const eventProximity = eventProximityScore(m);
-  const regimeVolatility = regimeVolatilityProxy(trendVolatility, directionalSpread);
+  const regimeVolatility = regimeVolatilityProxy(
+    trendVolatility,
+    directionalSpread,
+  );
+  const directionalDistanceToTarget = directionalSpotVsStrikePct(
+    trade.entrySpotVsStrikePct,
+    side.isYes,
+  );
   const marketEnabled = groupEnabled("market");
   const strategyEnabled = groupEnabled("strategy");
   const microEnabled = groupEnabled("microstructure");
   const timeEnabled = groupEnabled("time");
   const topupEnabled = groupEnabled("topup");
+  const targetMoveZEnabled = groupEnabled("targetmovez");
   const convictionEnabled = groupEnabled("conviction");
-  return [
+  const vector = [
     clampFinite(trade.edgePct, 0),
     clampFinite(trade.totalCost, 0),
     clampFinite(trade.totalFees, 0),
@@ -357,7 +478,10 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     directionalSpread,
     trendDisplacement,
     trendVolatility,
-    directionalSpotVsStrikePct(trade.entrySpotVsStrikePct, side.isYes),
+    directionalDistanceToTarget,
+    targetMoveZEnabled
+      ? targetMoveZ(directionalDistanceToTarget, trendVolatility, m)
+      : 0,
     marketEnabled ? market.isBtc : 0,
     marketEnabled ? market.isEth : 0,
     marketEnabled ? market.isSol : 0,
@@ -384,8 +508,15 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     convictionEnabled ? clampFinite(trade.sizingStrength ?? 0, 0) : 0,
     convictionEnabled ? clampFinite(trade.entryTrendUpStrength ?? 0, 0) : 0,
     convictionEnabled ? clampFinite(trade.entryTrendDownStrength ?? 0, 0) : 0,
-    convictionEnabled ? feeToNotionalRatio(trade.totalFees, trade.totalCost) : 0,
+    convictionEnabled
+      ? feeToNotionalRatio(trade.totalFees, trade.totalCost)
+      : 0,
   ];
+  const disabledFeatures = getDisabledFeatures();
+  if (disabledFeatures.size === 0) return vector;
+  return vector.map((v, i) =>
+    disabledFeatures.has(AI_FEATURE_NAMES[i]!) ? 0 : v,
+  );
 }
 
 export function buildSignalFeatureVector(args: {
@@ -408,9 +539,13 @@ export function buildSignalFeatureVector(args: {
     directionalDepth(signal.yesDepth, signal.noDepth, side.isYes),
   );
   const entryLogVolume = log1pNonNegative(signal.volume);
-  const directionalSpread = clampFinite(directionalSpreadFromSignal(signal, side), 0);
+  const directionalSpread = clampFinite(
+    directionalSpreadFromSignal(signal, side),
+    0,
+  );
   const combinedSpread = clampFinite(
-    signal.combinedSpreadAtEntry ?? signal.impliedYesAsk + signal.impliedNoAsk - 1,
+    signal.combinedSpreadAtEntry ??
+      signal.impliedYesAsk + signal.impliedNoAsk - 1,
     0,
   );
   const trendDisplacement = clampFinite(signal.entryTrendDisplacement ?? 0, 0);
@@ -426,14 +561,22 @@ export function buildSignalFeatureVector(args: {
   );
   const adverseDrift = adverseDriftProxy(trendDisplacement, side.isYes);
   const eventProximity = eventProximityScore(m);
-  const regimeVolatility = regimeVolatilityProxy(trendVolatility, directionalSpread);
+  const regimeVolatility = regimeVolatilityProxy(
+    trendVolatility,
+    directionalSpread,
+  );
+  const directionalDistanceToTarget = directionalSpotVsStrikePct(
+    signal.entrySpotVsStrikePct,
+    side.isYes,
+  );
   const marketEnabled = groupEnabled("market");
   const strategyEnabled = groupEnabled("strategy");
   const microEnabled = groupEnabled("microstructure");
   const timeEnabled = groupEnabled("time");
   const topupEnabled = groupEnabled("topup");
+  const targetMoveZEnabled = groupEnabled("targetmovez");
   const convictionEnabled = groupEnabled("conviction");
-  return [
+  const vector = [
     clampFinite(signal.edgePct, 0),
     clampFinite(totalCost, 0),
     clampFinite(feeEstimate, 0),
@@ -449,7 +592,10 @@ export function buildSignalFeatureVector(args: {
     directionalSpread,
     trendDisplacement,
     trendVolatility,
-    directionalSpotVsStrikePct(signal.entrySpotVsStrikePct, side.isYes),
+    directionalDistanceToTarget,
+    targetMoveZEnabled
+      ? targetMoveZ(directionalDistanceToTarget, trendVolatility, m)
+      : 0,
     marketEnabled ? market.isBtc : 0,
     marketEnabled ? market.isEth : 0,
     marketEnabled ? market.isSol : 0,
@@ -478,6 +624,11 @@ export function buildSignalFeatureVector(args: {
     convictionEnabled ? clampFinite(signal.entryTrendDownStrength ?? 0, 0) : 0,
     convictionEnabled ? feeToNotionalRatio(feeEstimate, totalCost) : 0,
   ];
+  const disabledFeatures = getDisabledFeatures();
+  if (disabledFeatures.size === 0) return vector;
+  return vector.map((v, i) =>
+    disabledFeatures.has(AI_FEATURE_NAMES[i]!) ? 0 : v,
+  );
 }
 
 function deriveNormalization(sequences: number[][][]): AiFeatureNormalization {

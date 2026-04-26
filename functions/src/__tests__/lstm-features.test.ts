@@ -33,6 +33,49 @@ function makeTrade(i: number, pnl: number): TradeRecord {
 }
 
 describe("lstm-features", () => {
+  test("targetMoveZ can be toggled via its ablation group", () => {
+    const prev = process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"];
+    const trade = {
+      ...makeTrade(0, 1),
+      entrySpotVsStrikePct: 1.2,
+      entryTrendVolatility: 0.4,
+    };
+    const idx = AI_FEATURE_NAMES.indexOf("targetMoveZ");
+    expect(idx).toBeGreaterThan(-1);
+
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "strategy,time,topup";
+    const enabled = buildTradeFeatureVector(trade)[idx]!;
+
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] =
+      "strategy,time,topup,targetmovez";
+    const disabled = buildTradeFeatureVector(trade)[idx]!;
+
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = prev;
+    expect(Math.abs(enabled)).toBeGreaterThan(0);
+    expect(disabled).toBe(0);
+  });
+
+  test("AI_MODEL_DISABLE_FEATURES disables a single feature while keeping vector length", () => {
+    const prevGroups = process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"];
+    const prevFeatures = process.env["AI_MODEL_DISABLE_FEATURES"];
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "strategy,time,topup";
+    process.env["AI_MODEL_DISABLE_FEATURES"] = "targetMoveZ";
+
+    const trade = {
+      ...makeTrade(1, 1),
+      entrySpotVsStrikePct: 1.1,
+      entryTrendVolatility: 0.35,
+    };
+    const idx = AI_FEATURE_NAMES.indexOf("targetMoveZ");
+    const vec = buildTradeFeatureVector(trade);
+
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = prevGroups;
+    process.env["AI_MODEL_DISABLE_FEATURES"] = prevFeatures;
+
+    expect(vec.length).toBe(AI_FEATURE_NAMES.length);
+    expect(vec[idx]).toBe(0);
+  });
+
   test("buildSequenceDataset returns normalized train/val tensors", () => {
     const trades = Array.from({ length: 80 }, (_, i) =>
       makeTrade(i, i % 3 === 0 ? 1.5 : -0.9),
