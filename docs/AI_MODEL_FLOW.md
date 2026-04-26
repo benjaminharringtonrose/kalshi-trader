@@ -169,6 +169,12 @@ Outputs:
 - JSONL rows at `functions/.lstm-ablation-results.jsonl`
 - console summary table with key metrics (`valAuc`, `valLoss`, `valFpFnWeightedLoss`, `valTrustPnl`)
 
+Expected runtime:
+
+- total runs = `1 + AI_FEATURE_NAMES.length` (baseline + one flip per feature)
+- with current feature count, expect roughly **45 runs** total
+- wall-clock estimate on typical laptop: about **2-4 minutes per run** (often ~90-180 minutes total)
+
 Toggle knobs used by the ablation runner:
 
 - `AI_MODEL_DISABLE_FEATURE_GROUPS` (group-level toggles)
