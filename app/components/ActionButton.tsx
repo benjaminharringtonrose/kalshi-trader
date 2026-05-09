@@ -51,7 +51,7 @@ export default function ActionButton({
       disabled={inactive}
     >
       {loading ? (
-        <ActivityIndicator size="small" color="#60a5fa" />
+        <ActivityIndicator size={iconName ? "small" : 16} color="#60a5fa" />
       ) : iconName ? (
         <MaterialIcons name={iconName} size={iconSize} color="#60a5fa" />
       ) : (
