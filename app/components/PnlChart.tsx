@@ -1,10 +1,5 @@
 import React, { useMemo, useState, useCallback, useEffect } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  type LayoutChangeEvent,
-} from "react-native";
+import { View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
 import { useSelector } from "react-redux";
 import { LineChart } from "react-native-gifted-charts";
 import type { RootState } from "../store/store";
@@ -12,7 +7,6 @@ import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
 import {
   buildRollingWindowPnlSeries,
   buildAllTimePnlSeries,
-  sumAllTimeSettledPnl,
   niceStep,
   formatEpochLocal,
   formatEpochPointerLabel,
@@ -20,7 +14,7 @@ import {
 import ActionButton from "./ActionButton";
 import HapticPressable from "./HapticPressable";
 
-type TimeRange = "1d" | "3d" | "7d" | "30d" | "all";
+type TimeRange = "1d" | "3d" | "7d" | "15d" | "30d" | "all";
 
 const MS_HOUR = 3_600_000;
 const MS_DAY = 24 * MS_HOUR;
@@ -29,6 +23,7 @@ const TIME_RANGES: { key: TimeRange; label: string; ms: number | null }[] = [
   { key: "1d", label: "1D", ms: 24 * MS_HOUR },
   { key: "3d", label: "3D", ms: 3 * MS_DAY },
   { key: "7d", label: "7D", ms: 7 * MS_DAY },
+  { key: "15d", label: "15D", ms: 15 * MS_DAY },
   { key: "30d", label: "30D", ms: 30 * MS_DAY },
   { key: "all", label: "ALL", ms: null },
 ];
@@ -42,7 +37,6 @@ const Y_AXIS_WIDTH = 50;
 
 export default function PnlChart() {
   const {
-    fullHistoryStale,
     datasetTrades: chartTrades,
     isPartialDataset: chartIsPartial,
     loadFullHistory,
@@ -65,10 +59,6 @@ export default function PnlChart() {
 
   const allTimeData = useMemo(
     () => buildAllTimePnlSeries(chartTrades, isPaper),
-    [chartTrades, isPaper],
-  );
-  const allTimeTotal = useMemo(
-    () => sumAllTimeSettledPnl(chartTrades, isPaper),
     [chartTrades, isPaper],
   );
   const [selectedRange, setSelectedRange] = useState<TimeRange>("all");
@@ -102,6 +92,9 @@ export default function PnlChart() {
     TIME_RANGES.find((r) => r.key === selectedRange)?.label ?? "";
   const hasAnyData = allTimeData.length >= 2;
   const showEmptyWindow = visibleData.length < 2;
+  const fullHistoryAccessibilityLabel = chartIsPartial
+    ? "Load full history"
+    : "Refresh full history";
 
   const chartWidth = Math.max(100, containerWidth - Y_AXIS_WIDTH - 20);
   const chartLineColor = lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR;
@@ -173,21 +166,17 @@ export default function PnlChart() {
       <View style={styles.container} onLayout={onContainerLayout}>
         <View style={styles.headerRow}>
           <Text style={styles.title}>P&L</Text>
-          <Text style={[styles.totalValue, { color: LABEL_COLOR }]}>$0.00</Text>
-        </View>
-        <Text style={styles.subtitle}>
-          All-time settled: {allTimeTotal >= 0 ? "+" : ""}$
-          {allTimeTotal.toFixed(2)}
-          {chartIsPartial ? " · last 200 trades (live)" : ""}
-        </Text>
-        <View style={styles.historyActions}>
-          <ActionButton
-            label={
-              chartIsPartial ? "Load full history" : "Refresh full history"
-            }
-            onPress={loadFullHistory}
-            loading={fullHistoryLoading}
-          />
+          <View style={styles.headerRight}>
+            <Text style={[styles.totalValue, { color: LABEL_COLOR }]}>
+              $0.00
+            </Text>
+            <ActionButton
+              iconName="refresh"
+              accessibilityLabel={fullHistoryAccessibilityLabel}
+              onPress={loadFullHistory}
+              loading={fullHistoryLoading}
+            />
+          </View>
         </View>
         {fullHistoryError ? (
           <Text style={styles.errorText}>{fullHistoryError}</Text>
@@ -195,7 +184,7 @@ export default function PnlChart() {
         <View style={styles.emptyBox}>
           <Text style={styles.placeholder}>
             {chartIsPartial
-              ? "No settled trades in the live sample — load full history above if you have older settlements."
+              ? "No settled trades in the live sample — tap the refresh icon if you have older settlements."
               : "No settled trades yet"}
           </Text>
         </View>
@@ -206,40 +195,29 @@ export default function PnlChart() {
   return (
     <View style={styles.container} onLayout={onContainerLayout}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>
+        <Text style={styles.title} numberOfLines={1}>
           {selectedRange === "all"
             ? "P&L (ALL TIME)"
             : selectedRange === "1d"
               ? "P&L TODAY"
               : `P&L (LAST ${rangeLabel})`}
         </Text>
-        <Text
-          style={[
-            styles.totalValue,
-            { color: lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR },
-          ]}
-        >
-          {lastPnl >= 0 ? "+" : ""}${lastPnl.toFixed(2)}
-        </Text>
-      </View>
-      <Text style={styles.subtitle}>
-        All-time settled: {allTimeTotal >= 0 ? "+" : ""}$
-        {allTimeTotal.toFixed(2)}
-        {chartIsPartial
-          ? " · last 200 trades (live)"
-          : fullHistoryStale
-            ? " · full history (may be outdated)"
-            : selectedRange === "all"
-              ? " · full history"
-              : ""}
-      </Text>
-
-      <View style={styles.historyActions}>
-        <ActionButton
-          label={chartIsPartial ? "Load full history" : "Refresh full history"}
-          onPress={loadFullHistory}
-          loading={fullHistoryLoading}
-        />
+        <View style={styles.headerRight}>
+          <Text
+            style={[
+              styles.totalValue,
+              { color: lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR },
+            ]}
+          >
+            {lastPnl >= 0 ? "+" : ""}${lastPnl.toFixed(2)}
+          </Text>
+          <ActionButton
+            iconName="refresh"
+            accessibilityLabel={fullHistoryAccessibilityLabel}
+            onPress={loadFullHistory}
+            loading={fullHistoryLoading}
+          />
+        </View>
       </View>
       {fullHistoryError ? (
         <Text style={styles.errorText}>{fullHistoryError}</Text>
@@ -369,24 +347,21 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 8,
+    gap: 8,
   },
   title: {
+    flex: 1,
+    minWidth: 0,
     color: "#9ca3af",
     fontSize: 11,
     fontWeight: "700",
     fontFamily: "monospace",
   },
-  subtitle: {
-    color: "#6b7280",
-    fontSize: 10,
-    fontFamily: "monospace",
-    marginBottom: 6,
-  },
-  historyActions: {
+  headerRight: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 8,
     gap: 8,
+    flexShrink: 0,
   },
   errorText: {
     color: "#f87171",

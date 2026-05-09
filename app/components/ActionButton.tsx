@@ -7,25 +7,43 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { hapticLight } from "../lib/haptics";
 
 export default function ActionButton({
   label,
+  iconName,
+  iconSize = 26,
+  accessibilityLabel,
   onPress,
   loading = false,
   disabled = false,
   style,
 }: {
-  label: string;
+  /** Text label (default control). Omit when using `iconName`. */
+  label?: string;
+  /** When set, shows this Ionicons glyph instead of `label`. */
+  iconName?: keyof typeof MaterialIcons.glyphMap;
+  iconSize?: number;
+  /** Use when `iconName` is set (and for clearer a11y on icon-only controls). */
+  accessibilityLabel?: string;
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const inactive = disabled || loading;
+  const a11yLabel = accessibilityLabel ?? label ?? "Action";
   return (
     <Pressable
-      style={[styles.btn, inactive && styles.btnInactive, style]}
+      accessibilityRole="button"
+      accessibilityLabel={a11yLabel}
+      style={[
+        styles.btn,
+        iconName && !label && styles.btnIconOnly,
+        inactive && styles.btnInactive,
+        style,
+      ]}
       onPress={() => {
         hapticLight();
         onPress();
@@ -34,6 +52,8 @@ export default function ActionButton({
     >
       {loading ? (
         <ActivityIndicator size="small" color="#60a5fa" />
+      ) : iconName ? (
+        <MaterialIcons name={iconName} size={iconSize} color="#60a5fa" />
       ) : (
         <Text style={styles.btnText}>{label}</Text>
       )}
@@ -50,6 +70,9 @@ const styles = StyleSheet.create({
     minWidth: 100,
     alignItems: "center",
     justifyContent: "center",
+  },
+  btnIconOnly: {
+    minWidth: 16,
   },
   btnInactive: {
     opacity: 0.5,
