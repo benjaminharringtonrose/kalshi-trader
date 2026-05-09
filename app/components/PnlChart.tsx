@@ -192,25 +192,26 @@ export default function PnlChart() {
     );
   }
 
+  const rangePromt =
+    selectedRange === "all"
+      ? "P&L (ALL TIME): "
+      : selectedRange === "1d"
+        ? "P&L TODAY: "
+        : `P&L (LAST ${rangeLabel}): `;
+
   return (
     <View style={styles.container} onLayout={onContainerLayout}>
       <View style={styles.headerRow}>
-        <Text style={styles.title} numberOfLines={1}>
-          {selectedRange === "all"
-            ? "P&L (ALL TIME)"
-            : selectedRange === "1d"
-              ? "P&L TODAY"
-              : `P&L (LAST ${rangeLabel})`}
+        <Text
+          style={[
+            styles.title,
+            { color: lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR },
+          ]}
+          numberOfLines={1}
+        >
+          {`${rangePromt} ${lastPnl >= 0 ? "+" : ""}${lastPnl.toFixed(2)}`}
         </Text>
         <View style={styles.headerRight}>
-          <Text
-            style={[
-              styles.totalValue,
-              { color: lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR },
-            ]}
-          >
-            {lastPnl >= 0 ? "+" : ""}${lastPnl.toFixed(2)}
-          </Text>
           <ActionButton
             iconName="refresh"
             accessibilityLabel={fullHistoryAccessibilityLabel}
