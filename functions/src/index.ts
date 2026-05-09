@@ -103,32 +103,32 @@ export const prunePriceHistoryDaily = onSchedule(
 );
 
 /** Twice-daily AI model retraining (ET) for offline prediction analysis. */
-export const trainLstmModel = onSchedule(
-  {
-    schedule: aiModelConfig.scheduleCron,
-    timeZone: "America/New_York",
-    timeoutSeconds: 1200,
-    memory: "1GiB",
-    maxInstances: 1,
-  },
-  async () => {
-    if (!aiModelConfig.scheduledTrainingEnabled) {
-      log.info("AI model training schedule disabled; skipping");
-      return;
-    }
-    const result = await trainAndPersistLstmModel({ source: "scheduled" });
-    if (result.status === "failed") {
-      throw new Error(result.reason ?? "Unknown LSTM training failure");
-    }
-    log.info("AI model training finished", {
-      status: result.status,
-      reason: result.reason,
-      modelVersion: result.run?.modelVersion,
-      valAccuracy: result.run?.valAccuracy,
-      valAuc: result.run?.valAuc,
-    });
-  },
-);
+// export const trainLstmModel = onSchedule(
+//   {
+//     schedule: aiModelConfig.scheduleCron,
+//     timeZone: "America/New_York",
+//     timeoutSeconds: 1200,
+//     memory: "1GiB",
+//     maxInstances: 1,
+//   },
+//   async () => {
+//     if (!aiModelConfig.scheduledTrainingEnabled) {
+//       log.info("AI model training schedule disabled; skipping");
+//       return;
+//     }
+//     const result = await trainAndPersistLstmModel({ source: "scheduled" });
+//     if (result.status === "failed") {
+//       throw new Error(result.reason ?? "Unknown LSTM training failure");
+//     }
+//     log.info("AI model training finished", {
+//       status: result.status,
+//       reason: result.reason,
+//       modelVersion: result.run?.modelVersion,
+//       valAccuracy: result.run?.valAccuracy,
+//       valAuc: result.run?.valAuc,
+//     });
+//   },
+// );
 
 export const commandHandler = onCall(
   {
@@ -290,7 +290,8 @@ export const commandHandler = onCall(
             stopLossSpotProximityPct: _ignoredStopLossSpotProximityPct,
             earlyTakeProfitEnabled: _ignoredEarlyTakeProfitEnabled,
             earlyTakeProfitPrice: _ignoredEarlyTakeProfitPrice,
-            earlyTakeProfitMinMinutesLeft: _ignoredEarlyTakeProfitMinMinutesLeft,
+            earlyTakeProfitMinMinutesLeft:
+              _ignoredEarlyTakeProfitMinMinutesLeft,
             earlyTakeProfitMaxSpotDistancePct:
               _ignoredEarlyTakeProfitMaxSpotDistancePct,
             earlyCutLossEnabled: _ignoredEarlyCutLossEnabled,
@@ -349,7 +350,8 @@ export const commandHandler = onCall(
       }
 
       case "reset_trade_ai_fields": {
-        const { tradeCount, batchCommits } = await clearAllTradeAiInferenceFields();
+        const { tradeCount, batchCommits } =
+          await clearAllTradeAiInferenceFields();
         await addAlert({
           id: uuidv4(),
           severity: "info",

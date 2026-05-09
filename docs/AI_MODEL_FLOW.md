@@ -93,7 +93,7 @@ Quick intuition:
 
 Training entrypoint is `functions/src/scripts/train-lstm.ts`, which calls `trainAndPersistLstmModel()` in `functions/src/ml/lstm-trainer.ts`.
 
-1. Load settled trades via `loadSettledTradesForLstmTraining()` in `functions/src/ml/training-data.ts`: **Firestore** settled trades (real bot/import rows) plus an optional **JSONL** file if `AI_TRAINING_SYNTHETIC_JSONL` is set. Synthetic rows are generated offline (see below); they are **not** inserted into Firestore by default. Skip if merged count is below `minSettledTrades`.
+1. Load settled trades via `loadSettledTradesForLstmTraining()` in `functions/src/ml/training-data.ts`: **Firestore** settled trades (real bot/import rows) plus **JSONL** synthetic rows when `ml-datasets/synthetic-settled.jsonl` exists under the `functions/` cwd (default), unless `AI_TRAINING_SYNTHETIC_JSONL=none` / `off` / `0`. Set `AI_TRAINING_SYNTHETIC_JSONL` to another path to override. Synthetic rows are generated offline (see below); they are **not** inserted into Firestore by default. Skip if merged count is below `minSettledTrades`.
 2. Build sequence dataset via `buildSequenceDataset()` in `functions/src/ml/lstm-features.ts`. Optional feature ablation: env `AI_MODEL_DISABLE_FEATURE_GROUPS` is a comma list. **Default** (also applied at train/inference entry if unset) is `strategy,time,topup` via `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS` — the **`conviction`** group is **not** listed so the last four inputs (chosen/up/down trend strengths and fee-to-notional) are **on by default**, independent of the `microstructure` toggle. Compare with vs without `conviction` via `cd functions && npm run train:lstm:ablate-conviction` (two full `train:lstm` runs; ~7–10 minutes total on a typical laptop).
 3. Build model architecture from config:
    - recurrent core: `gru` (default) or `lstm`
@@ -112,7 +112,7 @@ Training entrypoint is `functions/src/scripts/train-lstm.ts`, which calls `train
 Hypothetical **YES** trades on **settled** crypto markets (same universe filters as the scanner) can be appended for training only:
 
 - **Build JSONL:** from `functions/`, run `npm run build:synthetic-dataset -- --out ml-datasets/synthetic-settled.jsonl`. Optional: `--max-historical-pages=N` (default `AI_SYNTHETIC_HISTORICAL_MARKET_PAGES`, often `0`), `--min-settled-ts` / `--max-settled-ts`, `--skip-live`. Tunables: `AI_SYNTHETIC_ENTRY_MINUTES_BEFORE_CLOSE` (default 10), `AI_SYNTHETIC_TAKER_FEE` (default `0.01`).
-- **Train with merge:** set `AI_TRAINING_SYNTHETIC_JSONL` to the file path (relative paths resolve from `functions/` cwd). Optional cap: `AI_TRAINING_SYNTHETIC_MAX_ROWS`. Trainer logs real vs synthetic counts and merged win rate.
+- **Train with merge:** by default the trainer loads `ml-datasets/synthetic-settled.jsonl` if present. Set `AI_TRAINING_SYNTHETIC_JSONL` to a different path (relative paths resolve from `functions/` cwd), or `none` to skip. Optional cap: `AI_TRAINING_SYNTHETIC_MAX_ROWS`. Trainer logs real vs synthetic counts and merged win rate.
 - **Caveat:** labels use a **declared** entry rule (1m candle close near `close_time`, fixed fees)—not identical to live execution. **`npm run backtest`** still evaluates **Firestore** trades only unless you extend the backtest script.
 
 ### Checkpoint vs multi-run pick vs live gate

@@ -6,10 +6,36 @@ import { createLogger } from "../utils/logger";
 
 const log = createLogger("training-data");
 
-function optionalEnvPath(key: string): string | undefined {
-  const raw = process.env[key]?.trim();
-  if (!raw) return undefined;
-  return path.isAbsolute(raw) ? raw : path.resolve(process.cwd(), raw);
+/** When `AI_TRAINING_SYNTHETIC_JSONL` is unset, training loads this file if it exists (`functions/` cwd). */
+export const DEFAULT_SYNTHETIC_SETTLED_JSONL = "ml-datasets/synthetic-settled.jsonl";
+
+function syntheticJsonlExplicitlyDisabled(raw: string): boolean {
+  return /^(none|off|0)$/i.test(raw.trim());
+}
+
+/**
+ * Resolve path to synthetic JSONL: explicit env path, or default file if present, or no synthetic.
+ * Set `AI_TRAINING_SYNTHETIC_JSONL=none` (or `off` / `0`) to skip even when the default file exists.
+ */
+async function resolveSyntheticJsonlPathForTraining(): Promise<string | undefined> {
+  const raw = process.env.AI_TRAINING_SYNTHETIC_JSONL?.trim() ?? "";
+  if (syntheticJsonlExplicitlyDisabled(raw)) {
+    return undefined;
+  }
+  if (raw.length > 0) {
+    return path.isAbsolute(raw) ? raw : path.resolve(process.cwd(), raw);
+  }
+  const defaultAbs = path.resolve(process.cwd(), DEFAULT_SYNTHETIC_SETTLED_JSONL);
+  try {
+    await fs.stat(defaultAbs);
+    log.info("Using default synthetic JSONL for training", { path: defaultAbs });
+    return defaultAbs;
+  } catch {
+    log.info("Default synthetic JSONL not found; training without synthetic rows", {
+      path: defaultAbs,
+    });
+    return undefined;
+  }
 }
 
 function optionalPositiveInt(key: string): number | undefined {
@@ -58,7 +84,9 @@ export interface LstmTrainingDataLoadResult {
 }
 
 /**
- * Firestore settled trades + optional synthetic JSONL (`AI_TRAINING_SYNTHETIC_JSONL`).
+ * Firestore settled trades + optional synthetic JSONL.
+ * By default, merges `ml-datasets/synthetic-settled.jsonl` when that file exists (from `functions/` cwd).
+ * Override path with `AI_TRAINING_SYNTHETIC_JSONL`, or set it to `none` / `off` / `0` to skip synthetic rows.
  * Synthetic rows are **training only** — not used by live executor or default backtest.
  */
 export async function loadSettledTradesForLstmTraining(): Promise<LstmTrainingDataLoadResult> {
@@ -67,7 +95,7 @@ export async function loadSettledTradesForLstmTraining(): Promise<LstmTrainingDa
     (t) => t.status === "settled" && t.pnl !== null && t.synthetic !== true,
   );
 
-  const synPath = optionalEnvPath("AI_TRAINING_SYNTHETIC_JSONL");
+  const synPath = await resolveSyntheticJsonlPathForTraining();
   let synthetic: TradeRecord[] = [];
   let syntheticCapped = false;
 
@@ -75,7 +103,7 @@ export async function loadSettledTradesForLstmTraining(): Promise<LstmTrainingDa
     try {
       synthetic = await loadSyntheticTradeRecordsFromJsonl(synPath);
     } catch (err) {
-      log.error("Failed to read AI_TRAINING_SYNTHETIC_JSONL", {
+      log.error("Failed to read synthetic training JSONL", {
         synPath,
         error: err instanceof Error ? err.message : String(err),
       });
