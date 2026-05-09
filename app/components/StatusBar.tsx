@@ -12,6 +12,9 @@ import type { RootState } from "../store/store";
 import { useSendCommandMutation } from "../store/commandsApi";
 import { isEntryHourHardBlockedNow } from "../lib/entryHoursBlocked";
 
+/** Shared width for PAUSE / DRY RUN / RESET column (fits “Resume (idle)”). */
+const ACTION_BTN_MIN_WIDTH = 132;
+
 type StatusBarProps = {
   /** When false, hides PAUSE / DRY RUN / RESET (e.g. until home P&L chart data is ready). */
   showActionButtons?: boolean;
@@ -103,27 +106,36 @@ export default function StatusBar({
   return (
     <View style={styles.container}>
       <View style={styles.topRow}>
-        <View style={styles.statusRow}>
-          <View style={[styles.dot, { backgroundColor: stateColor }]} />
-          <Text style={[styles.stateText, { color: stateColor }]}>
-            {botState}
+        <View style={styles.statusColumn}>
+          <View style={styles.statusRow}>
+            <View style={[styles.dot, { backgroundColor: stateColor }]} />
+            <Text style={[styles.stateText, { color: stateColor }]}>
+              {botState}
+            </Text>
+            <HapticPressable onPress={handleTogglePaper} disabled={toggling}>
+              {isPaper ? (
+                <View style={styles.paperBadge}>
+                  <Text style={styles.paperText}>
+                    PAPER
+                    {paperBalance != null
+                      ? ` $${Number(paperBalance).toFixed(0)}`
+                      : ""}
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.liveBadge}>
+                  <Text style={styles.liveText}>LIVE</Text>
+                </View>
+              )}
+            </HapticPressable>
+          </View>
+          <Text style={styles.scanInfoText}>
+            Scans: {status?.scanCount ?? 0}
+            {"  "}Last:{" "}
+            {status?.lastScanAt
+              ? new Date(status.lastScanAt).toLocaleTimeString()
+              : "--"}
           </Text>
-          <HapticPressable onPress={handleTogglePaper} disabled={toggling}>
-            {isPaper ? (
-              <View style={styles.paperBadge}>
-                <Text style={styles.paperText}>
-                  PAPER
-                  {paperBalance != null
-                    ? ` $${Number(paperBalance).toFixed(0)}`
-                    : ""}
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.liveBadge}>
-                <Text style={styles.liveText}>LIVE</Text>
-              </View>
-            )}
-          </HapticPressable>
         </View>
         {showActionButtons ? (
           <View style={styles.actions}>
@@ -159,15 +171,6 @@ export default function StatusBar({
           </View>
         ) : null}
       </View>
-      <View style={styles.infoRow}>
-        <Text style={styles.infoText}>
-          Scans: {status?.scanCount ?? 0}
-          {"  "}Last:{" "}
-          {status?.lastScanAt
-            ? new Date(status.lastScanAt).toLocaleTimeString()
-            : "--"}
-        </Text>
-      </View>
     </View>
   );
 }
@@ -183,12 +186,25 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    /** Match column height to the action buttons so the left block can space text vertically. */
+    alignItems: "stretch",
+  },
+  statusColumn: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: "space-between",
   },
   statusRow: {
     flexDirection: "row",
     alignItems: "center",
+    flexWrap: "wrap",
     gap: 8,
+  },
+  scanInfoText: {
+    /** Line up with state label (dot 10 + row gap 8). */
+    color: "#9ca3af",
+    fontSize: 12,
+    fontFamily: "monospace",
   },
   dot: {
     width: 10,
@@ -227,14 +243,20 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
   },
   actions: {
-    flexDirection: "row",
-    gap: 8,
+    flexDirection: "column",
+    gap: 6,
+    alignSelf: "flex-end",
+    /** Keep button stack top-aligned; row height still follows this column. */
+    justifyContent: "flex-start",
+    minWidth: ACTION_BTN_MIN_WIDTH,
   },
   btn: {
     backgroundColor: "#374151",
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 4,
+    minWidth: ACTION_BTN_MIN_WIDTH,
+    alignItems: "center",
   },
   resetBtn: {
     backgroundColor: "#7f1d1d",
@@ -247,13 +269,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "600",
     fontFamily: "monospace",
-  },
-  infoRow: {
-    marginTop: 8,
-  },
-  infoText: {
-    color: "#9ca3af",
-    fontSize: 12,
-    fontFamily: "monospace",
+    textAlign: "center",
   },
 });
