@@ -145,8 +145,8 @@ export default function StatusBar({
                 isPaused
                   ? pausedDuringRestrictedEntryHours
                     ? "Resume (idle)"
-                    : "RESUME"
-                  : "PAUSE"
+                    : "Resume"
+                  : "Pause"
               }
               onPress={handlePauseResume}
               disabled={toggling}
@@ -160,7 +160,7 @@ export default function StatusBar({
             />
             {isPaper ? (
               <ActionButton
-                label="RESET"
+                label="Reset"
                 onPress={handleReset}
                 disabled={toggling}
                 style={styles.statusActionWide}
