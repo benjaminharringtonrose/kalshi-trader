@@ -7,16 +7,17 @@ import {
   Platform,
 } from "react-native";
 import HapticPressable from "./HapticPressable";
+import ActionButton from "./ActionButton";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import { useSendCommandMutation } from "../store/commandsApi";
 import { isEntryHourHardBlockedNow } from "../lib/entryHoursBlocked";
 
-/** Shared width for PAUSE / DRY RUN / RESET column (fits “Resume (idle)”). */
+/** Shared width for PAUSE / Dry Run / RESET column (fits “Resume (idle)”). */
 const ACTION_BTN_MIN_WIDTH = 132;
 
 type StatusBarProps = {
-  /** When false, hides PAUSE / DRY RUN / RESET (e.g. until home P&L chart data is ready). */
+  /** When false, hides PAUSE / Dry Run / RESET (e.g. until home P&L chart data is ready). */
   showActionButtons?: boolean;
 };
 
@@ -139,35 +140,32 @@ export default function StatusBar({
         </View>
         {showActionButtons ? (
           <View style={styles.actions}>
-            <HapticPressable
-              style={styles.btn}
-              onPress={handlePauseResume}
-              disabled={toggling}
-            >
-              <Text style={styles.btnText}>
-                {isPaused
+            <ActionButton
+              label={
+                isPaused
                   ? pausedDuringRestrictedEntryHours
                     ? "Resume (idle)"
                     : "RESUME"
-                  : "PAUSE"}
-              </Text>
-            </HapticPressable>
-            <HapticPressable
-              style={[styles.btn, styles.dryRunBtn]}
+                  : "PAUSE"
+              }
+              onPress={handlePauseResume}
+              disabled={toggling}
+              style={styles.statusActionWide}
+            />
+            <ActionButton
+              label="Dry Run"
               onPress={handleDryRun}
               disabled={toggling}
-            >
-              <Text style={styles.btnText}>DRY RUN</Text>
-            </HapticPressable>
-            {isPaper && (
-              <HapticPressable
-                style={[styles.btn, styles.resetBtn]}
+              style={styles.statusActionWide}
+            />
+            {isPaper ? (
+              <ActionButton
+                label="RESET"
                 onPress={handleReset}
                 disabled={toggling}
-              >
-                <Text style={styles.btnText}>RESET</Text>
-              </HapticPressable>
-            )}
+                style={styles.statusActionWide}
+              />
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -250,25 +248,8 @@ const styles = StyleSheet.create({
     justifyContent: "flex-start",
     minWidth: ACTION_BTN_MIN_WIDTH,
   },
-  btn: {
-    backgroundColor: "#374151",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 4,
+  /** Wider than default `ActionButton` minWidth so “Resume (idle)” fits; same navy + blue label as elsewhere. */
+  statusActionWide: {
     minWidth: ACTION_BTN_MIN_WIDTH,
-    alignItems: "center",
-  },
-  resetBtn: {
-    backgroundColor: "#7f1d1d",
-  },
-  dryRunBtn: {
-    backgroundColor: "#1e3a8a",
-  },
-  btnText: {
-    color: "#d1d5db",
-    fontSize: 12,
-    fontWeight: "600",
-    fontFamily: "monospace",
-    textAlign: "center",
   },
 });

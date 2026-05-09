@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ActivityIndicator,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
 } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
@@ -19,10 +20,11 @@ export default function ActionButton({
   loading = false,
   disabled = false,
   style,
+  textStyle,
 }: {
   /** Text label (default control). Omit when using `iconName`. */
   label?: string;
-  /** When set, shows this Ionicons glyph instead of `label`. */
+  /** When set, shows this Material icon instead of `label`. */
   iconName?: keyof typeof MaterialIcons.glyphMap;
   iconSize?: number;
   /** Use when `iconName` is set (and for clearer a11y on icon-only controls). */
@@ -31,6 +33,8 @@ export default function ActionButton({
   loading?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Override label typography (defaults: blue monospace on navy). */
+  textStyle?: StyleProp<TextStyle>;
 }) {
   const inactive = disabled || loading;
   const a11yLabel = accessibilityLabel ?? label ?? "Action";
@@ -55,7 +59,7 @@ export default function ActionButton({
       ) : iconName ? (
         <MaterialIcons name={iconName} size={iconSize} color="#60a5fa" />
       ) : (
-        <Text style={styles.btnText}>{label}</Text>
+        <Text style={[styles.btnText, textStyle]}>{label}</Text>
       )}
     </Pressable>
   );
