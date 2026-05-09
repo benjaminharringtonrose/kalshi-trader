@@ -1,5 +1,6 @@
 import * as os from "os";
 import * as path from "path";
+import { inspect } from "node:util";
 import { promises as fs } from "fs";
 import * as tfTypes from "@tensorflow/tfjs";
 import { v4 as uuidv4 } from "uuid";
@@ -562,14 +563,24 @@ export async function trainAndPersistLstmModel(
             }
           }
 
-          log.info("LSTM epoch complete", {
-            epoch: epoch + 1,
-            epochs: aiCfg.epochs,
-            loss: fmtMetric(logs?.loss),
-            accuracy: fmtMetric(logs?.acc ?? logs?.accuracy),
-            valLoss: fmtMetric(logs?.val_loss),
-            valAccuracy: fmtMetric(logs?.val_acc ?? logs?.val_accuracy),
-          });
+          console.log(
+            `[lstm-trainer] LSTM epoch complete\n${inspect(
+              {
+                epoch: epoch + 1,
+                epochs: aiCfg.epochs,
+                loss: fmtMetric(logs?.loss),
+                accuracy: fmtMetric(logs?.acc ?? logs?.accuracy),
+                valLoss: fmtMetric(logs?.val_loss),
+                valAccuracy: fmtMetric(logs?.val_acc ?? logs?.val_accuracy),
+              },
+              {
+                colors: false,
+                compact: false,
+                depth: null,
+                breakLength: 100,
+              },
+            )}`,
+          );
         },
       },
     ];

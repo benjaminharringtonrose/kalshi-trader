@@ -24,7 +24,8 @@ function pickBestRun(
     throw new Error("Cannot pick best run from an empty set.");
   }
   const passesGuardrails = (run: (typeof runs)[number]): boolean =>
-    run.valRecall >= MIN_VAL_RECALL && (run.valSpecificity ?? 0) >= MIN_VAL_SPECIFICITY;
+    run.valRecall >= MIN_VAL_RECALL &&
+    (run.valSpecificity ?? 0) >= MIN_VAL_SPECIFICITY;
   const scoreKey = (run: (typeof runs)[number]) => ({
     fpFnLoss:
       run.valFpFnWeightedLoss ??
@@ -73,10 +74,14 @@ async function main(): Promise<void> {
   const parsedIterations = iterationsArg
     ? Number.parseInt(iterationsArg.slice(ITERATIONS_FLAG_PREFIX.length), 10)
     : Number.NaN;
-  const runCount = Number.isFinite(parsedIterations) && parsedIterations > 0
-    ? parsedIterations
-    : DEFAULT_RUN_COUNT;
-  if (iterationsArg && (!Number.isFinite(parsedIterations) || parsedIterations <= 0)) {
+  const runCount =
+    Number.isFinite(parsedIterations) && parsedIterations > 0
+      ? parsedIterations
+      : DEFAULT_RUN_COUNT;
+  if (
+    iterationsArg &&
+    (!Number.isFinite(parsedIterations) || parsedIterations <= 0)
+  ) {
     throw new Error(
       `Invalid --iterations value: "${iterationsArg}". Expected a positive integer.`,
     );
@@ -149,7 +154,9 @@ async function main(): Promise<void> {
     valFpFnWeightedLoss: Number(
       (run.valFpFnWeightedLoss ?? run.valFnPnlWeightedLoss ?? 0).toFixed(2),
     ),
-    valTpTnAmount: Number((run.valTpTnAmount ?? run.valTpPnlAmount ?? 0).toFixed(2)),
+    valTpTnAmount: Number(
+      (run.valTpTnAmount ?? run.valTpPnlAmount ?? 0).toFixed(2),
+    ),
     valTrustPnl: Number((run.valTrustPnl ?? 0).toFixed(2)),
     valBrier: Number((run.valBrier ?? 0).toFixed(4)),
     modelStoragePrefix: run.modelStoragePrefix,
@@ -163,7 +170,9 @@ async function main(): Promise<void> {
   const avgValSpecificity = avg(trainedRuns.map((r) => r.valSpecificity ?? 0));
   const avgValPrAucLoss = avg(trainedRuns.map((r) => r.valPrAucLoss ?? 0));
   const avgValFpFnWeightedLoss = avg(
-    trainedRuns.map((r) => r.valFpFnWeightedLoss ?? r.valFnPnlWeightedLoss ?? 0),
+    trainedRuns.map(
+      (r) => r.valFpFnWeightedLoss ?? r.valFnPnlWeightedLoss ?? 0,
+    ),
   );
   const avgValTpTnAmount = avg(
     trainedRuns.map((r) => r.valTpTnAmount ?? r.valTpPnlAmount ?? 0),
@@ -209,7 +218,11 @@ async function main(): Promise<void> {
             ).toFixed(2),
           ),
           valTpTnAmount: Number(
-            (bestRun.run.valTpTnAmount ?? bestRun.run.valTpPnlAmount ?? 0).toFixed(2),
+            (
+              bestRun.run.valTpTnAmount ??
+              bestRun.run.valTpPnlAmount ??
+              0
+            ).toFixed(2),
           ),
           valTrustPnl: Number((bestRun.run.valTrustPnl ?? 0).toFixed(2)),
           valLoss: Number(bestRun.run.valLoss.toFixed(4)),
@@ -249,7 +262,11 @@ async function main(): Promise<void> {
             ).toFixed(2),
           ),
           valTpTnAmount: Number(
-            (bestRun.run.valTpTnAmount ?? bestRun.run.valTpPnlAmount ?? 0).toFixed(2),
+            (
+              bestRun.run.valTpTnAmount ??
+              bestRun.run.valTpPnlAmount ??
+              0
+            ).toFixed(2),
           ),
           valTrustPnl: Number((bestRun.run.valTrustPnl ?? 0).toFixed(2)),
           valBrier: Number((bestRun.run.valBrier ?? 0).toFixed(4)),
