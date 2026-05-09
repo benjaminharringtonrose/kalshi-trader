@@ -153,7 +153,7 @@ export default function StatusBar({
               style={styles.statusActionWide}
             />
             <ActionButton
-              label="Dry Run"
+              label="Dry run"
               onPress={handleDryRun}
               disabled={toggling}
               style={styles.statusActionWide}
