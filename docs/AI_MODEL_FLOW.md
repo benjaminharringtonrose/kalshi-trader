@@ -93,7 +93,7 @@ Quick intuition:
 
 Training entrypoint is `functions/src/scripts/train-lstm.ts`, which calls `trainAndPersistLstmModel()` in `functions/src/ml/lstm-trainer.ts`.
 
-1. Load settled trades; skip if below `minSettledTrades`.
+1. Load settled trades via `loadSettledTradesForLstmTraining()` in `functions/src/ml/training-data.ts`: **Firestore** settled trades (real bot/import rows) plus an optional **JSONL** file if `AI_TRAINING_SYNTHETIC_JSONL` is set. Synthetic rows are generated offline (see below); they are **not** inserted into Firestore by default. Skip if merged count is below `minSettledTrades`.
 2. Build sequence dataset via `buildSequenceDataset()` in `functions/src/ml/lstm-features.ts`. Optional feature ablation: env `AI_MODEL_DISABLE_FEATURE_GROUPS` is a comma list. **Default** (also applied at train/inference entry if unset) is `strategy,time,topup` via `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS` — the **`conviction`** group is **not** listed so the last four inputs (chosen/up/down trend strengths and fee-to-notional) are **on by default**, independent of the `microstructure` toggle. Compare with vs without `conviction` via `cd functions && npm run train:lstm:ablate-conviction` (two full `train:lstm` runs; ~7–10 minutes total on a typical laptop).
 3. Build model architecture from config:
    - recurrent core: `gru` (default) or `lstm`
@@ -106,6 +106,14 @@ Training entrypoint is `functions/src/scripts/train-lstm.ts`, which calls `train
 5. Train for `epochs`. Each epoch (when validation has at least two rows) scores validation with raw win-head probabilities at the configured decision threshold: **`valPrAucLoss`** (PR-AUC treating **loss as the positive class**, via score `1 - p` — higher is better at ranking losses), **`valFnPnlWeightedCost`** (sum of positive P&L on false negatives at that threshold), and **`val_loss`**. Weights from the best epoch use the **same ordering as multi-run `pickBestRun`** in `scripts/train-lstm.ts`: maximize `valPrAucLoss`, then minimize `valFnPnlWeightedCost`, then minimize `val_loss`. If those scores are unavailable, we fall back to best `val_loss` only.
 6. After training, run validation predictions again on the **full** validation tensor. When there are at least eight validation rows, the first **half** (time-ordered) is used **only** to fit optional temperature scaling; **all reported validation metrics**, Brier, confusion at the live threshold, PR-AUC loss, FN cost, in-bounds **threshold sweep** (Trust P&L), and **reliability buckets** use the **second half** with temperature applied. With fewer than eight rows, temperature is fit on the full validation set and metrics use the same slice (no holdout split).
 7. Save run summary (including `recommendedValThreshold`, sweep JSON, reliability JSON, `checkpointSelectionEpoch`); optionally persist model artifacts and metadata (`model.json`, weights, normalization, calibration temperature, same JSON fields where applicable).
+
+### Synthetic settled dataset (optional, larger N)
+
+Hypothetical **YES** trades on **settled** crypto markets (same universe filters as the scanner) can be appended for training only:
+
+- **Build JSONL:** from `functions/`, run `npm run build:synthetic-dataset -- --out ml-datasets/synthetic-settled.jsonl`. Optional: `--max-historical-pages=N` (default `AI_SYNTHETIC_HISTORICAL_MARKET_PAGES`, often `0`), `--min-settled-ts` / `--max-settled-ts`, `--skip-live`. Tunables: `AI_SYNTHETIC_ENTRY_MINUTES_BEFORE_CLOSE` (default 10), `AI_SYNTHETIC_TAKER_FEE` (default `0.01`).
+- **Train with merge:** set `AI_TRAINING_SYNTHETIC_JSONL` to the file path (relative paths resolve from `functions/` cwd). Optional cap: `AI_TRAINING_SYNTHETIC_MAX_ROWS`. Trainer logs real vs synthetic counts and merged win rate.
+- **Caveat:** labels use a **declared** entry rule (1m candle close near `close_time`, fixed fees)—not identical to live execution. **`npm run backtest`** still evaluates **Firestore** trades only unless you extend the backtest script.
 
 ### Checkpoint vs multi-run pick vs live gate
 
@@ -148,6 +156,7 @@ Order of key gates:
 
 ## Notes On Semantics
 
+- Strike / spot context: the model is trained on **settlement P&L sign**, not a standalone “spot above/below strike” label; strike distance is an **input feature**. See [AI_TRADE_OUTCOME_AND_STRIKE.md](./AI_TRADE_OUTCOME_AND_STRIKE.md).
 - Bounds control **when AI is allowed to influence** decisions.
 - Threshold controls **win vs loss classification**.
 - Training can run metrics-only by default (`npm run train:lstm`) and only persist with `npm run train:lstm -- --save`.

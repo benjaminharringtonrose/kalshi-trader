@@ -99,7 +99,7 @@ type FeatureToggleGroup = AblationGroup | "core";
  */
 export const DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS =
   "strategy,time,topup,targetmovez";
-export const DEFAULT_AI_MODEL_DISABLE_FEATURES = "directionalSpreadAtEntry";
+export const DEFAULT_AI_MODEL_DISABLE_FEATURES = "edgePct";
 
 const ABLATION_GROUP_IDS: readonly AblationGroup[] = [
   "market",

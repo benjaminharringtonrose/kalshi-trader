@@ -847,8 +847,6 @@ export default function ControlsDashboard() {
     editingScope,
     locked,
     setLocked,
-    collapsed,
-    setCollapsed,
     sectionsOpen,
     toggleSection,
     local,
@@ -905,21 +903,9 @@ export default function ControlsDashboard() {
           useMobileHeaderLayout && styles.titleRowMobile,
         ]}
       >
-        <HapticPressable
-          style={[
-            styles.sectionFoldHeader,
-            styles.dashboardTitleFold,
-            !collapsed && styles.sectionFoldHeaderExpanded,
-          ]}
-          onPress={() => setCollapsed((v) => !v)}
-        >
-          <Ionicons
-            name={collapsed ? "chevron-forward" : "chevron-down"}
-            size={14}
-            color="#9ca3af"
-          />
+        <View style={[styles.sectionFoldHeader, styles.dashboardTitleFold]}>
           <Text style={styles.sectionFoldTitle}>CONTROLS</Text>
-        </HapticPressable>
+        </View>
         {useMobileHeaderLayout ? (
           <HapticPressable
             style={[
@@ -967,8 +953,7 @@ export default function ControlsDashboard() {
         </View>
       )}
 
-      {!collapsed && (
-        <>
+      <>
           {isGlobalScope && (
             <View style={styles.groupCard}>
               <View style={styles.scanMarketsFoldRow}>
@@ -2157,8 +2142,7 @@ export default function ControlsDashboard() {
               </HapticPressable>
             </View>
           )}
-        </>
-      )}
+      </>
     </View>
   );
 }
@@ -2229,7 +2213,7 @@ const styles = StyleSheet.create({
   scopeChipLabelSelected: {
     color: "#10b981",
   },
-  /** Tap target for collapsing the whole dashboard; chevron/title match SectionFoldHeader. */
+  /** Title column in header row (non-collapsible main CONTROLS block). */
   dashboardTitleFold: {
     flex: 1,
     minWidth: 0,

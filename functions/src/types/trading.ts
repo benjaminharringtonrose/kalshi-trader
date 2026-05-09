@@ -73,6 +73,8 @@ export interface TradeRecord {
   paperTrade?: boolean;
   /** True when created from Kalshi portfolio fill import (not the bot executor). */
   external?: boolean;
+  /** ML-only row from `build-synthetic-settled-dataset` (not stored in live `trades` by default). */
+  synthetic?: boolean;
   /** AI model-predicted win probability at entry time. */
   aiPredWinProb?: number;
   /** AI model confidence at entry time (`max(p, 1-p)`). */

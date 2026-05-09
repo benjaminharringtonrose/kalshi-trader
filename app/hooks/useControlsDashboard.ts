@@ -206,7 +206,6 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
   const [sendCommand, { isLoading }] = useSendCommandMutation();
   const [editingScope, setEditingScope] = useState<DashboardScope>("global");
   const [locked, setLocked] = useState(true);
-  const [collapsed, setCollapsed] = useState(true);
   const [sectionsOpen, setSectionsOpen] = useState<Record<SectionKey, boolean>>(
     INITIAL_SECTIONS_OPEN,
   );
@@ -410,8 +409,6 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
     setEditingScope,
     locked,
     setLocked,
-    collapsed,
-    setCollapsed,
     sectionsOpen,
     toggleSection,
     local,

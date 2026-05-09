@@ -48,8 +48,9 @@ export default function AnimatedTabBarButton({
         style={{
           flex: 1,
           width: "100%",
-          alignItems: "stretch",
-          justifyContent: "flex-start",
+          minHeight: 48,
+          alignItems: "center",
+          justifyContent: "center",
           transform: [{ scale }],
         }}
       >

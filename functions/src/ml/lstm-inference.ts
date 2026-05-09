@@ -27,7 +27,7 @@ interface PersistedModelMetadata {
   calibrationTemperature?: number;
 }
 
-interface LoadedInferenceModel {
+export interface LoadedInferenceModel {
   modelVersion: string;
   sequenceLength: number;
   featureCount: number;
@@ -90,6 +90,14 @@ async function downloadLatestModelFiles(prefix: string, localDir: string): Promi
       await file.download({ destination: path.join(localDir, name) });
     }),
   );
+}
+
+/**
+ * Latest persisted LSTM from Firestore `aiModelStatus` + GCS (same artifact as live inference).
+ * For offline scripts (backtest, analysis) that need the graph and normalization metadata.
+ */
+export async function loadLatestLstmInferenceModel(): Promise<LoadedInferenceModel | null> {
+  return loadModelFromStatus();
 }
 
 async function loadModelFromStatus(): Promise<LoadedInferenceModel | null> {

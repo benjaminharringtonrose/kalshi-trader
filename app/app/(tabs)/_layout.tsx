@@ -1,5 +1,5 @@
 import React from "react";
-import { Platform, Text, View } from "react-native";
+import { Platform, View } from "react-native";
 import { Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -19,48 +19,29 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: ACCENT,
         tabBarInactiveTintColor: "#94a3b8",
-        tabBarShowLabel: true,
+        tabBarShowLabel: false,
         tabBarHideOnKeyboard: true,
-        /**
-         * Custom label so text is centered in the full tab width. (Default TabBarIcon uses a
-         * ~31px-wide slot while our icon bubble is wider — that mismatch skewed labels.)
-         */
-        tabBarLabel: ({ color, children }) => (
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.85}
-            style={{
-              color,
-              fontSize: 11,
-              fontWeight: "600",
-              marginTop: 2,
-              textAlign: "center",
-              width: "100%",
-            }}
-          >
-            {children}
-          </Text>
-        ),
         tabBarIconStyle: {
           alignSelf: "center",
           alignItems: "center",
           justifyContent: "center",
           width: 56,
-          minHeight: 52,
+          /** RN can collapse icon slot without this → icons clipped under the pill background. */
+          minHeight: 48,
         },
         tabBarItemStyle: {
-          paddingTop: 4,
-          paddingBottom: 2,
+          paddingTop: 6,
+          paddingBottom: 6,
         },
         tabBarStyle: {
           position: "absolute",
           left: 14,
           right: 14,
           bottom: bottomInset,
+          /** Icon 23 + bubble padding 16 + item padding + safe layout slack (was clipping on iOS). */
           minHeight: 72,
-          paddingTop: 2,
-          paddingBottom: 8,
+          paddingTop: 8,
+          paddingBottom: 10,
           borderTopWidth: 0,
           borderRadius: 28,
           backgroundColor: "transparent",
@@ -100,6 +81,31 @@ export default function TabLayout() {
             >
               <Ionicons
                 name={focused ? "pulse" : "pulse-outline"}
+                size={23}
+                color={focused ? ACCENT : color}
+              />
+            </View>
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="controls"
+        options={{
+          title: "Controls",
+          tabBarIcon: ({ color, focused }) => (
+            <View
+              style={{
+                backgroundColor: focused
+                  ? "rgba(165, 180, 252, 0.2)"
+                  : "transparent",
+                paddingHorizontal: 16,
+                paddingTop: 8,
+                paddingBottom: 8,
+                borderRadius: 999,
+              }}
+            >
+              <Ionicons
+                name={focused ? "options" : "options-outline"}
                 size={23}
                 color={focused ? ACCENT : color}
               />

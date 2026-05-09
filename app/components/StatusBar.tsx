@@ -12,7 +12,14 @@ import type { RootState } from "../store/store";
 import { useSendCommandMutation } from "../store/commandsApi";
 import { isEntryHourHardBlockedNow } from "../lib/entryHoursBlocked";
 
-export default function StatusBar() {
+type StatusBarProps = {
+  /** When false, hides PAUSE / DRY RUN / RESET (e.g. until home P&L chart data is ready). */
+  showActionButtons?: boolean;
+};
+
+export default function StatusBar({
+  showActionButtons = true,
+}: StatusBarProps) {
   const status = useSelector((s: RootState) => s.bot.status);
   const risk = useSelector((s: RootState) => s.bot.risk);
   const cfg = useSelector((s: RootState) => s.bot.config);
@@ -118,37 +125,39 @@ export default function StatusBar() {
             )}
           </HapticPressable>
         </View>
-        <View style={styles.actions}>
-          <HapticPressable
-            style={styles.btn}
-            onPress={handlePauseResume}
-            disabled={toggling}
-          >
-            <Text style={styles.btnText}>
-              {isPaused
-                ? pausedDuringRestrictedEntryHours
-                  ? "Resume (idle)"
-                  : "RESUME"
-                : "PAUSE"}
-            </Text>
-          </HapticPressable>
-          <HapticPressable
-            style={[styles.btn, styles.dryRunBtn]}
-            onPress={handleDryRun}
-            disabled={toggling}
-          >
-            <Text style={styles.btnText}>DRY RUN</Text>
-          </HapticPressable>
-          {isPaper && (
+        {showActionButtons ? (
+          <View style={styles.actions}>
             <HapticPressable
-              style={[styles.btn, styles.resetBtn]}
-              onPress={handleReset}
+              style={styles.btn}
+              onPress={handlePauseResume}
               disabled={toggling}
             >
-              <Text style={styles.btnText}>RESET</Text>
+              <Text style={styles.btnText}>
+                {isPaused
+                  ? pausedDuringRestrictedEntryHours
+                    ? "Resume (idle)"
+                    : "RESUME"
+                  : "PAUSE"}
+              </Text>
             </HapticPressable>
-          )}
-        </View>
+            <HapticPressable
+              style={[styles.btn, styles.dryRunBtn]}
+              onPress={handleDryRun}
+              disabled={toggling}
+            >
+              <Text style={styles.btnText}>DRY RUN</Text>
+            </HapticPressable>
+            {isPaper && (
+              <HapticPressable
+                style={[styles.btn, styles.resetBtn]}
+                onPress={handleReset}
+                disabled={toggling}
+              >
+                <Text style={styles.btnText}>RESET</Text>
+              </HapticPressable>
+            )}
+          </View>
+        ) : null}
       </View>
       <View style={styles.infoRow}>
         <Text style={styles.infoText}>

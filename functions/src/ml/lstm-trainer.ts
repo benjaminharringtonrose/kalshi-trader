@@ -10,9 +10,9 @@ import type { AiModelRunSummary, AiModelStatus, TradeRecord } from "../types";
 import {
   addAiModelRun,
   loadAiModelStatus,
-  loadTrades,
   saveAiModelStatus,
 } from "../persistence/firestore-persistence";
+import { loadSettledTradesForLstmTraining } from "./training-data";
 import { createLogger } from "../utils/logger";
 import {
   buildSequenceDataset,
@@ -276,10 +276,17 @@ export async function trainAndPersistLstmModel(
       Math.random = createSeededRng(seedInt);
       log.info("LSTM seed applied", { seed: seedInt });
     }
-    const trades = await loadTrades();
-    const settledTrades = trades.filter(
+    const trainingLoad = await loadSettledTradesForLstmTraining();
+    const settledTrades = trainingLoad.trades.filter(
       (t) => t.status === "settled" && t.pnl !== null,
     );
+    log.info("LSTM training trade sources", {
+      merged: settledTrades.length,
+      realSettled: trainingLoad.realSettledCount,
+      synthetic: trainingLoad.syntheticCount,
+      syntheticPath: trainingLoad.syntheticPath,
+      syntheticCapped: trainingLoad.syntheticCapped,
+    });
     if (settledTrades.length < aiCfg.minSettledTrades) {
       const reason = `Need at least ${aiCfg.minSettledTrades} settled trades (have ${settledTrades.length})`;
       await updateStatusOnSkip(reason);

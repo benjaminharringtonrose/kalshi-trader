@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { ScrollView, Text, StyleSheet } from "react-native";
+import { ScrollView, Text, View, StyleSheet } from "react-native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import {
   buildCliPrintModel,
@@ -8,6 +8,7 @@ import {
 import { firebaseConfig } from "../lib/firebase";
 import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
 import AnalyticsModelView from "./analytics/AnalyticsModelView";
+import RecentLossesDiagnosticsSection from "./analytics/RecentLossesDiagnosticsSection";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 
@@ -67,6 +68,13 @@ export default function TradeAnalysisScreen() {
         fullHistoryStale={fullHistoryStale}
         datasetRefreshError={fullHistoryError}
       />
+
+      <View style={styles.lossesSection}>
+        <RecentLossesDiagnosticsSection
+          trades={datasetTrades}
+          isPartialDataset={isPartialDataset}
+        />
+      </View>
     </ScrollView>
   );
 }
@@ -90,5 +98,8 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     marginBottom: 12,
     letterSpacing: 2,
+  },
+  lossesSection: {
+    marginTop: 8,
   },
 });

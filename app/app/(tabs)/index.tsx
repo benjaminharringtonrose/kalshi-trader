@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import {
   ScrollView,
   View,
@@ -8,13 +8,16 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useSelector } from "react-redux";
+import type { RootState } from "../../store/store";
 import { useCoinbaseTicker } from "../../hooks/useCoinbaseTicker";
+import { useFullHistoryTrades } from "../../hooks/useFullHistoryTrades";
+import { buildAllTimePnlSeries } from "../../components/utils/pnlChart";
 import StatusBar from "../../components/StatusBar";
 import CryptoPrices from "../../components/CryptoPrices";
 import StrategyPanel from "../../components/StrategyPanel";
 import PnlChart from "../../components/PnlChart";
 import RiskGauge from "../../components/RiskGauge";
-import ControlsDashboard from "../../components/ControlsDashboard/ControlsDashboard";
 import SignalFeed from "../../components/SignalFeed";
 import AlertFeed from "../../components/AlertFeed";
 import TradeBlotter from "../../components/TradeBlotter";
@@ -24,6 +27,26 @@ export default function Dashboard() {
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
   const tabBarHeight = useBottomTabBarHeight();
+
+  const {
+    datasetTrades,
+    fullHistoryTrades,
+    loading: fullHistoryLoading,
+  } = useFullHistoryTrades();
+  const status = useSelector((s: RootState) => s.bot.status);
+  const cfg = useSelector((s: RootState) => s.bot.config);
+  const isPaper =
+    typeof status?.paperTradeOverride === "boolean"
+      ? status.paperTradeOverride
+      : (cfg?.paperTrade ?? true);
+  const allTimePnlSeries = useMemo(
+    () => buildAllTimePnlSeries(datasetTrades, isPaper),
+    [datasetTrades, isPaper],
+  );
+  /** Same readiness as {@link PnlChart} `hasAnyData`, or full history has been fetched once. */
+  const showStatusBarActions =
+    !fullHistoryLoading &&
+    (allTimePnlSeries.length >= 2 || fullHistoryTrades !== null);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -36,7 +59,7 @@ export default function Dashboard() {
       >
         <Text style={styles.header}>KALSHI TRADER</Text>
 
-        <StatusBar />
+        <StatusBar showActionButtons={showStatusBarActions} />
 
         <View style={styles.gap} />
         <StrategyPanel />
@@ -56,9 +79,6 @@ export default function Dashboard() {
             <RiskGauge />
           </View>
         </View>
-
-        <View style={styles.gap} />
-        <ControlsDashboard />
 
         <View style={styles.gap} />
         <CryptoPrices />

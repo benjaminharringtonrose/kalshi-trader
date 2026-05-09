@@ -19,11 +19,14 @@
     "backfill:paper:flag": "npm run build && node lib/scripts/backfill-paper-flag.js",
     "dump:trades": "npm run build && node lib/scripts/dump-trades.js",
     "fetch:kalshi:pnl": "npm run build && node lib/scripts/fetch-kalshi-pnl.js",
+    "fetch:kalshi:public-trades": "npm run build && node lib/scripts/fetch-kalshi-public-trades.js",
+    "build:synthetic-dataset": "npm run build && node lib/scripts/build-synthetic-settled-dataset.js",
     "reconcile:trade:pnl": "npm run build && node lib/scripts/reconcile-trade-pnl.js",
     "train:lstm": "npm run build && node lib/scripts/train-lstm.js",
     "train:ablation": "npm run build && node lib/scripts/train-ablation.js",
     "train:lstm:tune": "bash scripts/run-lstm-tuning-iterations.sh",
-    "train:lstm:ablate-conviction": "bash scripts/run-lstm-conviction-ablation.sh"
+    "train:lstm:ablate-conviction": "bash scripts/run-lstm-conviction-ablation.sh",
+    "backtest": "npm run build && node lib/scripts/backtest-lstm.js"
   },
   "engines": {
     "node": "22"
@@ -32,6 +35,7 @@
     "@kalshi/cli-trade-analysis": "file:../packages/cli-trade-analysis",
     "@tensorflow/tfjs": "^4.22.0",
     "coinbase-api": "^1.1.11",
+    "dotenv": "^17.4.2",
     "firebase-admin": "^13.8.0",
     "firebase-functions": "^7.2.5",
     "kalshi-typescript": "^3.0.0",
