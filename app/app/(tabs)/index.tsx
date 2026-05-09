@@ -33,8 +33,13 @@ export default function Dashboard() {
     fullHistoryTrades,
     loading: fullHistoryLoading,
   } = useFullHistoryTrades();
+  const connected = useSelector((s: RootState) => s.bot.connected);
   const status = useSelector((s: RootState) => s.bot.status);
   const cfg = useSelector((s: RootState) => s.bot.config);
+  const risk = useSelector((s: RootState) => s.bot.risk);
+  const recentTradesListenerHydrated = useSelector(
+    (s: RootState) => s.trades.recentTradesListenerHydrated,
+  );
   const isPaper =
     typeof status?.paperTradeOverride === "boolean"
       ? status.paperTradeOverride
@@ -43,10 +48,17 @@ export default function Dashboard() {
     () => buildAllTimePnlSeries(datasetTrades, isPaper),
     [datasetTrades, isPaper],
   );
-  /** Same readiness as {@link PnlChart} `hasAnyData`, or full history has been fetched once. */
-  const showStatusBarActions =
+  /** Firestore-backed home data + chart/history gate (see {@link PnlChart} `hasAnyData`). */
+  const homeFirestoreReady =
+    connected &&
+    status !== null &&
+    cfg !== null &&
+    risk !== null &&
+    recentTradesListenerHydrated;
+  const chartAndHistoryReady =
     !fullHistoryLoading &&
     (allTimePnlSeries.length >= 2 || fullHistoryTrades !== null);
+  const showStatusBarActions = homeFirestoreReady && chartAndHistoryReady;
 
   return (
     <SafeAreaView style={styles.safe}>
