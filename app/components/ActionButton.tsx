@@ -13,7 +13,7 @@ import { hapticLight } from "../lib/haptics";
 export default function ActionButton({
   label,
   iconName,
-  iconSize = 26,
+  iconSize = 16,
   accessibilityLabel,
   onPress,
   loading = false,
