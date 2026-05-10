@@ -1356,6 +1356,7 @@ async function writeStatusDocs(
     maxDirectionalSpread: config.momentum.maxDirectionalSpread,
     minDisplacement: config.momentum.minDisplacement,
     minTrendStrength: config.momentum.minTrendStrength,
+    volumeMinTrendForEntry: config.momentum.volumeMinTrendForEntry,
     minEntryImpliedAsk: config.momentum.minEntryImpliedAsk,
     maxEntryImpliedAsk: config.momentum.maxEntryImpliedAsk,
     cheapEntryMaxImpliedAsk: config.momentum.cheapEntryMaxImpliedAsk,

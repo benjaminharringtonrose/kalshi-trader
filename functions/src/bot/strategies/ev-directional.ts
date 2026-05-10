@@ -229,6 +229,14 @@ function withMarketOverrides(
       ...(ov.minTrendStrength !== undefined
         ? { minTrendStrength: ov.minTrendStrength }
         : {}),
+      ...(ov.volumeMinTrendForEntry !== undefined
+        ? {
+            volumeMinTrendForEntry: Math.max(
+              0,
+              Math.min(10, ov.volumeMinTrendForEntry),
+            ),
+          }
+        : {}),
       ...(ov.topUpEnabled !== undefined
         ? { topUpEnabled: ov.topUpEnabled }
         : {}),

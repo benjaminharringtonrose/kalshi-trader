@@ -441,7 +441,7 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
     rsiExhaustionMaxEntry: optionalNum("MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY", 78),
     volumeMinTrendForEntry: optionalNum(
       "MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY",
-      0.6,
+      0.2,
     ),
     emaCrossConfirmEnabled: optionalBool(
       "MOMENTUM_EMA_CROSS_CONFIRM_ENABLED",
@@ -863,6 +863,7 @@ export function applyRiskOverrides(overrides: {
   maxDirectionalSpread?: number;
   minDisplacement?: number;
   minTrendStrength?: number;
+  volumeMinTrendForEntry?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;
   topUpCooldownSec?: number;
@@ -970,6 +971,12 @@ export function applyRiskOverrides(overrides: {
     _config.momentum.minDisplacement = overrides.minDisplacement;
   if (overrides.minTrendStrength !== undefined)
     _config.momentum.minTrendStrength = overrides.minTrendStrength;
+  if (overrides.volumeMinTrendForEntry !== undefined) {
+    const v = overrides.volumeMinTrendForEntry;
+    _config.momentum.volumeMinTrendForEntry = Number.isFinite(v)
+      ? Math.max(0, Math.min(10, v))
+      : _config.momentum.volumeMinTrendForEntry;
+  }
   if (overrides.topUpEnabled !== undefined)
     _config.momentum.topUpEnabled = overrides.topUpEnabled;
   if (overrides.topUpMinSpotVsStrikePct !== undefined)
@@ -1131,4 +1138,5 @@ export function resetMomentumEntryGuardsToEnvDefaults(): void {
   _config.momentum.maxDirectionalSpread = envMom.maxDirectionalSpread;
   _config.momentum.minDisplacement = envMom.minDisplacement;
   _config.momentum.minTrendStrength = envMom.minTrendStrength;
+  _config.momentum.volumeMinTrendForEntry = envMom.volumeMinTrendForEntry;
 }

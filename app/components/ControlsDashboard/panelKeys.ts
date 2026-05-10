@@ -22,6 +22,7 @@ export const ENTRY_GUARD_KEYS = [
   "maxDirectionalSpread",
   "minDisplacement",
   "minTrendStrength",
+  "volumeMinTrendForEntry",
 ] as const;
 
 export const ENTRY_PRICE_KEYS = [

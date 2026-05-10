@@ -63,6 +63,14 @@ describe("mergeStrategyConfigsForTicker", () => {
     expect(merged.momentumCfg.minEntryImpliedAsk).toBe(0.5);
     expect(merged.momentumCfg.maxEntryImpliedAsk).toBe(0.91);
   });
+
+  it("merges volumeMinTrendForEntry for asset prefix", () => {
+    resetConfigCacheForTests();
+    const merged = mergeStrategyConfigsForTicker("KXBTC15M-TEST", {
+      KXBTC: { volumeMinTrendForEntry: 0.35 },
+    });
+    expect(merged.momentumCfg.volumeMinTrendForEntry).toBe(0.35);
+  });
 });
 
 describe("custom strategy", () => {

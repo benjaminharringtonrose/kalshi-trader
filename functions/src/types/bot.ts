@@ -55,6 +55,8 @@ export interface RuntimeConfig {
   minDisplacement: number;
   /** Minimum up/down strength (0–1) from implied YES trend to allow entry. */
   minTrendStrength?: number;
+  /** Coinbase volume trend gate for entry (recent/prior 3m); 0 = off. */
+  volumeMinTrendForEntry?: number;
   topUpEnabled: boolean;
   topUpMinSpotVsStrikePct: number;
   topUpCooldownSec: number;

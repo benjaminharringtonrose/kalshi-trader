@@ -55,6 +55,7 @@ interface ControlDef {
     | "maxDirectionalSpread"
     | "minDisplacement"
     | "minTrendStrength"
+    | "volumeMinTrendForEntry"
     | "topUpCooldownSec"
     | "topUpMinCyclesSinceOpen"
     | "topUpMinMinutesSinceFirstOpen"
@@ -321,6 +322,17 @@ const RISK_CONTROLS: ControlDef[] = [
       "Require implied YES up/down strength to be at least this (0–1) before entry.",
     min: 0,
     max: 1,
+    step: 0.05,
+    prefix: "",
+    decimals: 2,
+  },
+  {
+    key: "volumeMinTrendForEntry",
+    label: "Min volume trend (Coinbase)",
+    sublabel:
+      "Recent 3m vs prior 3m spot volume ratio; entries skip when below this. 0 = off.",
+    min: 0,
+    max: 3,
     step: 0.05,
     prefix: "",
     decimals: 2,

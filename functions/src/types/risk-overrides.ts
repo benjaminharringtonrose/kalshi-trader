@@ -72,6 +72,8 @@ export interface ScopedRiskOverrides {
   minDisplacement?: number;
   /** Minimum up/down strength (0–1) from implied YES trend to allow entry. */
   minTrendStrength?: number;
+  /** Skip entries when Coinbase spot volume trend (recent/prior 3m ratio) is below this; 0 = off. */
+  volumeMinTrendForEntry?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;
   /** UI: seconds; engine uses ms */
@@ -112,6 +114,7 @@ export const ENTRY_GUARD_OVERRIDE_FIELD_NAMES = [
   "maxDirectionalSpread",
   "minDisplacement",
   "minTrendStrength",
+  "volumeMinTrendForEntry",
 ] as const satisfies ReadonlyArray<keyof ScopedRiskOverrides>;
 
 export function stripEntryGuardKeysFromGlobalOverrides(
