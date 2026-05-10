@@ -492,12 +492,12 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     0.99,
     Math.max(
       lowerBound + 0.01,
-      optionalNum("AI_MODEL_CONFIDENCE_UPPER_BOUND", 0.6),
+      optionalNum("AI_MODEL_CONFIDENCE_UPPER_BOUND", 0.95),
     ),
   );
   const threshold = Math.min(
     upperBound,
-    Math.max(lowerBound, optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.6)),
+    Math.max(lowerBound, optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.65)),
   );
   return {
     enabled: optionalBool("AI_MODEL_ENABLED", true),

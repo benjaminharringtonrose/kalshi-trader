@@ -174,7 +174,7 @@ LSTM backtest on settled trades
 
 Flags:
   ${OOS_FLAG.padEnd(22)} Validation-style tail only (time split = AI_MODEL_VALIDATION_SPLIT)
-  ${THRESHOLD_PREFIX}0.6`.padEnd(22) +
+  ${THRESHOLD_PREFIX}0.65`.padEnd(22) +
       ` Decision threshold for predicted win
   ${LIMIT_PREFIX}500`.padEnd(22) +
       ` Cap to last N sequences
