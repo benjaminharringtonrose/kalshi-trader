@@ -161,6 +161,29 @@ export interface AiModelStatus {
   lastError?: string | null;
 }
 
+/** Callable `commandHandler` response for `ai_preview_strike`. */
+export type AiStrikePreviewResult =
+  | {
+      ok: true;
+      strikePrice: number;
+      spotPrice: number;
+      entrySpotVsStrikePct: number;
+      spotFetchedAt: string;
+      sequenceTradesUsed: number;
+      sequenceLengthRequired: number;
+      prediction: {
+        aiPredWinProb: number;
+        aiPredConfidence: number;
+        aiPredLabel: "win" | "loss";
+        aiModelVersion: string;
+        aiPredAt: string;
+      };
+      confidenceThreshold: number;
+      confidenceLowerBound: number;
+      confidenceUpperBound: number;
+    }
+  | { ok: false; error: string };
+
 export interface ScannedMarket {
   ticker: string;
   title: string;

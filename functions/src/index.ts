@@ -37,6 +37,8 @@ import { stripEntryGuardKeysFromGlobalOverrides } from "./types/risk-overrides";
 import { isEntryHourBlockedNow } from "./bot/entry-hours";
 // import { trainAndPersistLstmModel } from "./ml/lstm-trainer";
 import { etDayPrefix } from "./utils/pnl";
+import type { Signal } from "./types";
+import { previewAiAtCurrentStrike } from "./ml/ai-strike-preview";
 
 const log = createLogger("index");
 
@@ -133,7 +135,7 @@ export const prunePriceHistoryDaily = onSchedule(
 
 export const commandHandler = onCall(
   {
-    memory: "512MiB",
+    memory: "1GiB",
     timeoutSeconds: 240,
     region: "us-central1",
     cors: true,
@@ -366,6 +368,21 @@ export const commandHandler = onCall(
           tradeCount,
           batchCommits,
         };
+      }
+
+      case "ai_preview_strike": {
+        const { signal, strikePrice } = request.data as {
+          command: string;
+          signal?: Signal;
+          strikePrice?: number;
+        };
+        if (!signal) {
+          throw new HttpsError("invalid-argument", "signal is required");
+        }
+        return previewAiAtCurrentStrike({
+          signal,
+          strikeOverride: strikePrice,
+        });
       }
 
       default:
