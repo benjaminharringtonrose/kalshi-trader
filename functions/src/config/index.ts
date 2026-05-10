@@ -642,7 +642,7 @@ function buildConfig(): Config {
       ),
       minMinutesAfterOpen: optionalNum("MIN_MINUTES_AFTER_OPEN", 0),
       coinFlipMaxMidDeviation: optionalNum("COIN_FLIP_MAX_MID_DEVIATION", 0),
-      minMinutesBeforeClose: optionalNum("MIN_MINUTES_BEFORE_CLOSE", 1),
+      minMinutesBeforeClose: optionalNum("MIN_MINUTES_BEFORE_CLOSE", 0),
       maxMinutesToClose: optionalNum("MAX_MINUTES_TO_CLOSE", 16),
       disabledEntryHoursEt: normalizeHoursEt(
         optionalCommaList("DISABLED_ENTRY_HOURS_ET", []).map((h) => Number(h)),

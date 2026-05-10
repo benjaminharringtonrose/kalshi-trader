@@ -181,14 +181,16 @@ function expandCryptoSeriesTickers(): string[] {
 }
 
 function applyCloseTimeWindowFilter(allMarkets: Market[], nowSec: number): Market[] {
+  const minHorizonMin = config.signal.shortTermMinCloseMinutes;
+  /** When > 0, drop markets that settle sooner than this many minutes from now. */
   const minCloseSec =
-    nowSec + config.signal.shortTermMinCloseMinutes * 60;
+    minHorizonMin > 0 ? nowSec + minHorizonMin * 60 : null;
   const maxCloseSec =
     nowSec + config.signal.shortTermMaxCloseHours * 3600;
 
   return allMarkets.filter((m) => {
     const t = marketCloseUnixSec(m);
-    if (t < minCloseSec) return false;
+    if (minCloseSec !== null && t < minCloseSec) return false;
     if (maxCloseSec !== undefined && t > maxCloseSec) return false;
     return true;
   });

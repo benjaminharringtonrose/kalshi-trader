@@ -17,7 +17,7 @@ export function createDefaultLocal() {
     totalCapitalLimit: 250,
     ...FIFTEEN_MINUTE_SCANNER_DEFAULTS,
     minMinutesAfterOpen: 0,
-    minMinutesBeforeClose: 2,
+    minMinutesBeforeClose: 0,
     maxMinutesToClose: 15,
     disabledEntryHoursEt: [] as number[],
     entryHoursStrictModeEnabled: false,
@@ -87,7 +87,7 @@ export function localFromRuntimeConfig(scopedCfg: RuntimeConfig): ControlsFormSt
     totalCapitalLimit: scopedCfg.totalCapitalLimit,
     ...FIFTEEN_MINUTE_SCANNER_DEFAULTS,
     minMinutesAfterOpen: scopedCfg.minMinutesAfterOpen ?? 0,
-    minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 2,
+    minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 0,
     maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
     disabledEntryHoursEt: normalizeEntryHoursEt(scopedCfg.disabledEntryHoursEt),
     entryHoursStrictModeEnabled:

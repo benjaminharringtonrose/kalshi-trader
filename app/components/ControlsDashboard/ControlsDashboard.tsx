@@ -230,7 +230,8 @@ const RISK_CONTROLS: ControlDef[] = [
   {
     key: "minMinutesBeforeClose",
     label: "Min minutes before close",
-    sublabel: "Skip entry when fewer than this many minutes remain.",
+    sublabel:
+      "Skip entry when fewer than this many minutes remain. Use 0 to allow entries until close.",
     min: 0,
     max: 14,
     step: 1,

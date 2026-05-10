@@ -3,5 +3,6 @@
  */
 export const FIFTEEN_MINUTE_SCANNER_DEFAULTS = {
   shortTermMaxCloseHours: 2,
-  shortTermMinCloseMinutes: 1,
+  /** 0 = scan markets until Kalshi drops them (no “minutes until close” floor). */
+  shortTermMinCloseMinutes: 0,
 } as const;
