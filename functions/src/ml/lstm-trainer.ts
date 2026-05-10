@@ -385,8 +385,18 @@ export async function trainAndPersistLstmModel(
       });
       const recurrent =
         aiCfg.recurrentType === "gru"
-          ? tf.layers.gru({ units: aiCfg.lstmUnits, returnSequences: false })
-          : tf.layers.lstm({ units: aiCfg.lstmUnits, returnSequences: false });
+          ? tf.layers.gru({
+              units: aiCfg.lstmUnits,
+              returnSequences: false,
+              kernelInitializer: "glorotUniform",
+              recurrentInitializer: "glorotUniform",
+            })
+          : tf.layers.lstm({
+              units: aiCfg.lstmUnits,
+              returnSequences: false,
+              kernelInitializer: "glorotUniform",
+              recurrentInitializer: "glorotUniform",
+            });
       let trunk = recurrent.apply(input) as tfTypes.SymbolicTensor;
       if (aiCfg.useLayerNorm) {
         trunk = tf.layers
@@ -439,6 +449,8 @@ export async function trainAndPersistLstmModel(
             units: aiCfg.lstmUnits,
             inputShape: [dataset.sequenceLength, featureCount],
             returnSequences: false,
+            kernelInitializer: "glorotUniform",
+            recurrentInitializer: "glorotUniform",
           }),
         );
       } else {
@@ -447,6 +459,8 @@ export async function trainAndPersistLstmModel(
             units: aiCfg.lstmUnits,
             inputShape: [dataset.sequenceLength, featureCount],
             returnSequences: false,
+            kernelInitializer: "glorotUniform",
+            recurrentInitializer: "glorotUniform",
           }),
         );
       }
