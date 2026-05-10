@@ -206,9 +206,6 @@ function PriceCard({
           <Text style={styles.predictBtnText}>Predict</Text>
         )}
       </HapticPressable>
-      {!hasDirectionalSignal && ticker ? (
-        <Text style={styles.predictHint}>Need a YES/NO signal for this series</Text>
-      ) : null}
       {predictState.error ? (
         <Text style={styles.predictErr}>{predictState.error}</Text>
       ) : null}
@@ -584,12 +581,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     fontFamily: "monospace",
     fontSize: 10,
-  },
-  predictHint: {
-    marginTop: 4,
-    color: "#6b7280",
-    fontSize: 8,
-    fontFamily: "monospace",
   },
   predictErr: {
     marginTop: 6,
