@@ -95,8 +95,14 @@ function focalBinaryCrossEntropy(args: {
       const one = tf.scalar(1);
       const clipped = tf.clipByValue(yPred, 1e-7, 1 - 1e-7);
       const y = yTrue;
-      const pT = tf.add(tf.mul(y, clipped), tf.mul(tf.sub(one, y), tf.sub(one, clipped)));
-      const alphaT = tf.add(tf.mul(y, alpha), tf.mul(tf.sub(one, y), 1 - alpha));
+      const pT = tf.add(
+        tf.mul(y, clipped),
+        tf.mul(tf.sub(one, y), tf.sub(one, clipped)),
+      );
+      const alphaT = tf.add(
+        tf.mul(y, alpha),
+        tf.mul(tf.sub(one, y), 1 - alpha),
+      );
       const modulating = tf.pow(tf.sub(one, pT), gamma);
       const ce = tf.neg(tf.log(pT));
       return tf.mean(tf.mul(alphaT, tf.mul(modulating, ce)));
@@ -264,7 +270,8 @@ export async function trainAndPersistLstmModel(
   const aiCfg = buildAiModelConfigFromEnv();
   const persistModelToStorage = options.persistModelToStorage ?? true;
   const prevMathRandom = Math.random;
-  const seeded = typeof options.seed === "number" && Number.isFinite(options.seed);
+  const seeded =
+    typeof options.seed === "number" && Number.isFinite(options.seed);
   const seedInt = seeded
     ? Math.max(1, Math.floor(Math.abs(options.seed!)) % 2_147_483_647)
     : null;
@@ -471,7 +478,9 @@ export async function trainAndPersistLstmModel(
       seq.add(tf.layers.dropout({ rate: aiCfg.dropoutRate }));
       seq.add(tf.layers.dense({ units: aiCfg.denseUnits, activation: "relu" }));
       if (aiCfg.denseUnits2 > 0) {
-        seq.add(tf.layers.dense({ units: aiCfg.denseUnits2, activation: "relu" }));
+        seq.add(
+          tf.layers.dense({ units: aiCfg.denseUnits2, activation: "relu" }),
+        );
       }
       seq.add(tf.layers.dense({ units: 1, activation: "sigmoid" }));
       seq.compile({
@@ -508,8 +517,9 @@ export async function trainAndPersistLstmModel(
 
     let bestObjective: LossObjectiveScores | null = null;
     /** Holder so post-`fit()` reads see composite scores (closure assignments to locals are not typed through `await`). */
-    const bestCompositeObjectiveRef: { current: LossObjectiveScores | null } =
-      { current: null };
+    const bestCompositeObjectiveRef: { current: LossObjectiveScores | null } = {
+      current: null,
+    };
     let bestCompositeEpoch = 0;
     let bestCompositeWeights: tfTypes.Tensor[] | null = null;
 
@@ -545,9 +555,7 @@ export async function trainAndPersistLstmModel(
           const every = aiCfg.objectiveCheckpointEveryNEpochs;
           const runObjective =
             valLen >= 2 &&
-            (every <= 1 ||
-              epochNum === aiCfg.epochs ||
-              epochNum % every === 0);
+            (every <= 1 || epochNum === aiCfg.epochs || epochNum % every === 0);
           if (runObjective) {
             const predRaw = model.predict(valXs);
             const valPred = Array.isArray(predRaw)
@@ -595,7 +603,17 @@ export async function trainAndPersistLstmModel(
                   }),
                 );
               }
-              log.info("LSTM best checkpoint (loss objective)", logPayload);
+              console.log(
+                `[lstm-trainer] LSTM best checkpoint (loss objective)\n${inspect(
+                  logPayload,
+                  {
+                    colors: false,
+                    compact: false,
+                    depth: null,
+                    breakLength: 100,
+                  },
+                )}`,
+              );
             }
           }
 
@@ -629,14 +647,16 @@ export async function trainAndPersistLstmModel(
     const valRiskYs = aiCfg.twoHeadEnabled
       ? (tf.sub(tf.scalar(1), valYs) as tfTypes.Tensor)
       : null;
-    const trainTargets = aiCfg.twoHeadEnabled ? [trainYs, trainRiskYs!] : trainYs;
+    const trainTargets = aiCfg.twoHeadEnabled
+      ? [trainYs, trainRiskYs!]
+      : trainYs;
     const valTargets = aiCfg.twoHeadEnabled ? [valYs, valRiskYs!] : valYs;
     const fitClassWeight = aiCfg.twoHeadEnabled ? undefined : classWeight;
     const history = await model.fit(trainXs, trainTargets as never, {
       epochs: aiCfg.epochs,
       batchSize: aiCfg.batchSize,
       validationData: [valXs, valTargets as never],
-      verbose: 0,
+      verbose: 1,
       callbacks,
       classWeight: fitClassWeight,
     });
@@ -707,10 +727,7 @@ export async function trainAndPersistLstmModel(
     const inBoundsIdx: number[] = [];
     for (let i = 0; i < probsMetrics.length; i++) {
       const p = probsMetrics[i]!;
-      if (
-        p >= aiCfg.confidenceLowerBound &&
-        p <= aiCfg.confidenceUpperBound
-      ) {
+      if (p >= aiCfg.confidenceLowerBound && p <= aiCfg.confidenceUpperBound) {
         inBoundsIdx.push(i);
       }
     }
@@ -832,7 +849,9 @@ export async function trainAndPersistLstmModel(
       classBalanceWinRate: dataset.classBalanceWinRate,
       valLoss:
         bestCompositeObjectiveRef.current?.valLoss ??
-        (bestValLossEpoch > 0 ? bestValLoss : lastValue(history.history["val_loss"])),
+        (bestValLossEpoch > 0
+          ? bestValLoss
+          : lastValue(history.history["val_loss"])),
       valAccuracy: metrics.accuracy,
       valAuc: metrics.auc,
       valPrecision: metrics.precision,

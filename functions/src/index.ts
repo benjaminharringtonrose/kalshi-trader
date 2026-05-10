@@ -35,13 +35,13 @@ import {
 } from "./config";
 import { stripEntryGuardKeysFromGlobalOverrides } from "./types/risk-overrides";
 import { isEntryHourBlockedNow } from "./bot/entry-hours";
-import { trainAndPersistLstmModel } from "./ml/lstm-trainer";
+// import { trainAndPersistLstmModel } from "./ml/lstm-trainer";
 import { etDayPrefix } from "./utils/pnl";
 
 const log = createLogger("index");
 
 const iterationsPerRun = 5;
-const aiModelConfig = buildAiModelConfigFromEnv();
+// const aiModelConfig = buildAiModelConfigFromEnv();
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
