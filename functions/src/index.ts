@@ -302,6 +302,7 @@ export const commandHandler = onCall(
             aiModelConfidenceThreshold: _ignoredAiModelConfidenceThreshold,
             aiModelConfidenceLowerBound: _ignoredAiModelConfidenceLowerBound,
             aiModelConfidenceUpperBound: _ignoredAiModelConfidenceUpperBound,
+            aiDecisionMultiplier: _ignoredAiDecisionMultiplier,
             ...marketOverrides
           } = overrides;
           await saveConfigOverridesForMarket(scope, marketOverrides);

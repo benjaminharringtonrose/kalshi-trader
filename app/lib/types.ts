@@ -81,6 +81,7 @@ export interface RuntimeConfig {
   aiModelConfidenceThreshold?: number;
   aiModelConfidenceLowerBound?: number;
   aiModelConfidenceUpperBound?: number;
+  aiDecisionMultiplier?: number;
   perMarketOverrides?: Record<string, Partial<RuntimeConfig>>;
 }
 

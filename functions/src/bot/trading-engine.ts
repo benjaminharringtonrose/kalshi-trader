@@ -1400,6 +1400,7 @@ async function writeStatusDocs(
     aiModelConfidenceThreshold: config.aiModel.confidenceThreshold,
     aiModelConfidenceLowerBound: config.aiModel.confidenceLowerBound,
     aiModelConfidenceUpperBound: config.aiModel.confidenceUpperBound,
+    aiDecisionMultiplier: config.aiModel.aiDecisionMultiplier,
     perMarketOverrides: riskOverridesByMarket,
   };
   const configJson = stableJson(runtimeConfig);

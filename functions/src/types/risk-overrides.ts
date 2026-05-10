@@ -54,6 +54,8 @@ export interface GlobalRiskOverrides {
   aiModelConfidenceLowerBound?: number;
   /** Global-only upper confidence bound (>= upper => predicted win). */
   aiModelConfidenceUpperBound?: number;
+  /** Global-only: scales contracts on in-band predicted wins (1 = no scaling). */
+  aiDecisionMultiplier?: number;
 }
 
 /**

@@ -66,6 +66,7 @@ export function createDefaultLocal() {
     aiModelConfidenceThreshold: 0.68,
     aiModelConfidenceLowerBound: 0.45,
     aiModelConfidenceUpperBound: 0.95,
+    aiDecisionMultiplier: 1,
     minEntryImpliedAsk: 0.55,
     maxEntryImpliedAsk: 0.88,
     cheapEntryMaxImpliedAsk: 0.65,
@@ -148,6 +149,7 @@ export function localFromRuntimeConfig(scopedCfg: RuntimeConfig): ControlsFormSt
     aiModelConfidenceThreshold: scopedCfg.aiModelConfidenceThreshold ?? 0.68,
     aiModelConfidenceLowerBound: scopedCfg.aiModelConfidenceLowerBound ?? 0.45,
     aiModelConfidenceUpperBound: scopedCfg.aiModelConfidenceUpperBound ?? 0.95,
+    aiDecisionMultiplier: scopedCfg.aiDecisionMultiplier ?? 1,
     minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
     maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
     cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
@@ -178,5 +180,6 @@ export function applyGlobalOnlyEarlyExitFromRoot(
     aiModelConfidenceThreshold: rootCfg.aiModelConfidenceThreshold ?? 0.68,
     aiModelConfidenceLowerBound: rootCfg.aiModelConfidenceLowerBound ?? 0.45,
     aiModelConfidenceUpperBound: rootCfg.aiModelConfidenceUpperBound ?? 0.95,
+    aiDecisionMultiplier: rootCfg.aiDecisionMultiplier ?? 1,
   };
 }

@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import { getOrdersApi, getPortfolioApi } from "../services/kalshi-client";
-import { config } from "../config";
+import { clampAiDecisionMultiplier, config } from "../config";
 import type { RiskManager } from "./risk";
 import type { Signal, TradeRecord, OpenPosition, Alert, TradeSide } from "../types";
 import { savePosition, saveTrade } from "../persistence/firestore-persistence";
@@ -127,7 +127,7 @@ async function executeDirectional(
     log.warn("Contract count is 0 after sizing — skipping", { ticker: signal.ticker, posSize, buyPrice });
     return { trade: null, position: null, alerts, shouldPause: false };
   }
-  const totalCost = contracts * buyPrice + contracts * fee;
+  let totalCost = contracts * buyPrice + contracts * fee;
   const estimatedPnl = totalCost * (signal.edgePct / 100);
   if (estimatedPnl < MIN_ESTIMATED_PNL_DOLLARS) {
     const now = new Date().toISOString();
@@ -209,6 +209,75 @@ async function executeDirectional(
       log.warn("AI decision gate enabled but prediction unavailable", {
         ticker: signal.ticker,
       });
+    }
+  }
+
+  const mult = clampAiDecisionMultiplier(config.aiModel.aiDecisionMultiplier);
+  const canApplyAiSizeMult =
+    aiPrediction &&
+    aiDecisionInRange &&
+    aiPrediction.aiPredLabel === "win" &&
+    Math.abs(mult - 1) > 1e-6;
+  if (canApplyAiSizeMult) {
+    const maxContractsByRisk = Math.max(1, Math.floor(rc.maxPositionSize / buyPrice));
+    let scaled = Math.max(1, Math.floor(contracts * mult));
+    scaled = Math.min(scaled, maxContractsByRisk);
+    if (restingDepth > 0) {
+      scaled = Math.min(scaled, Math.floor(restingDepth));
+    }
+    if (scaled !== contracts) {
+      const scaledCost = scaled * buyPrice + scaled * fee;
+      const scaledEstimated = scaledCost * (signal.edgePct / 100);
+      const increasesSize = mult > 1;
+      if (scaledEstimated < MIN_ESTIMATED_PNL_DOLLARS) {
+        if (!increasesSize) {
+          alerts.push({
+            id: uuidv4(),
+            severity: "info",
+            message: `Skipped ${formatTickerShort(signal.ticker)} (${side.toUpperCase()}) — AI size multiplier ${mult.toFixed(2)}× yields estimated P&L below $${MIN_ESTIMATED_PNL_DOLLARS}`,
+            timestamp: nowIso,
+          });
+          return { trade: null, position: null, alerts, shouldPause: false };
+        }
+        log.info("AI decision multiplier skipped (scaled below min P&L)", {
+          ticker: signal.ticker,
+          baseContracts: contracts,
+          scaled,
+          mult,
+        });
+      } else {
+        const scaledRisk = riskManager.canTrade(scaledCost, {
+          ticker: signal.ticker,
+          riskCfg: rc,
+        });
+        if (!scaledRisk.allowed) {
+          if (!increasesSize) {
+            alerts.push({
+              id: uuidv4(),
+              severity: "warning",
+              message: `Risk check failed for ${signal.ticker} after AI multiplier: ${scaledRisk.reason}`,
+              timestamp: new Date().toISOString(),
+            });
+            return { trade: null, position: null, alerts, shouldPause: false };
+          }
+          log.info("AI decision multiplier skipped (scaled failed risk)", {
+            ticker: signal.ticker,
+            reason: scaledRisk.reason,
+            baseContracts: contracts,
+            scaled,
+            mult,
+          });
+        } else {
+          log.info("Applied AI decision multiplier", {
+            ticker: signal.ticker,
+            baseContracts: contracts,
+            contracts: scaled,
+            mult,
+          });
+          contracts = scaled;
+          totalCost = scaledCost;
+        }
+      }
     }
   }
 

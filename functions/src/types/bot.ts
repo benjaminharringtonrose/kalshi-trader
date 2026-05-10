@@ -93,6 +93,8 @@ export interface RuntimeConfig {
   aiModelConfidenceLowerBound?: number;
   /** Global-only upper confidence bound (>= upper => predicted win). */
   aiModelConfidenceUpperBound?: number;
+  /** Global-only: multiplies size when the model predicts an in-band win. */
+  aiDecisionMultiplier?: number;
   /** Market-specific dashboard overrides keyed by market prefix. */
   perMarketOverrides?: Record<string, Partial<RuntimeConfig>>;
 }

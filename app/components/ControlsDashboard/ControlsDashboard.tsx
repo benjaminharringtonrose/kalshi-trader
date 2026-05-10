@@ -88,7 +88,8 @@ interface ControlDef {
     | "lossStreakAutoResumeAfterHours"
     | "aiModelConfidenceThreshold"
     | "aiModelConfidenceLowerBound"
-    | "aiModelConfidenceUpperBound";
+    | "aiModelConfidenceUpperBound"
+    | "aiDecisionMultiplier";
   label: string;
   sublabel?: string;
   min: number;
@@ -201,6 +202,18 @@ const RISK_CONTROLS: ControlDef[] = [
     max: 0.99,
     step: 0.01,
     prefix: "",
+    decimals: 2,
+  },
+  {
+    key: "aiDecisionMultiplier",
+    label: "Decision size multiplier",
+    sublabel:
+      "Scales contracts when the model predicts an in-band win (1× = off). Respects depth, max size, and risk.",
+    min: 0.25,
+    max: 3,
+    step: 0.05,
+    prefix: "",
+    suffix: "×",
     decimals: 2,
   },
   {
@@ -1609,7 +1622,10 @@ export default function ControlsDashboard() {
                           const thresholdDef = RISK_CONTROL_MAP.get(
                             "aiModelConfidenceThreshold",
                           );
-                          if (!thresholdDef) return null;
+                          const multDef = RISK_CONTROL_MAP.get(
+                            "aiDecisionMultiplier",
+                          );
+                          if (!thresholdDef || !multDef) return null;
                           return (
                             <>
                               <ControlRow
@@ -1637,6 +1653,13 @@ export default function ControlsDashboard() {
                                   savedValues.aiModelConfidenceUpperBound
                                 }
                                 onChange={update(upperDef.key)}
+                                disabled={locked}
+                              />
+                              <ControlRow
+                                def={multDef}
+                                value={local.aiDecisionMultiplier}
+                                savedValue={savedValues.aiDecisionMultiplier}
+                                onChange={update(multDef.key)}
                                 disabled={locked}
                               />
                             </>

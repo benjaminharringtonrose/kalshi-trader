@@ -355,6 +355,11 @@ type Config = {
     confidenceLowerBound: number;
     /** Win label when predicted win prob is >= this bound. */
     confidenceUpperBound: number;
+    /**
+     * Multiplies contract count when the model predicts an in-band win (1 = off).
+     * Capped by max position size, resting depth, risk checks, and min estimated P&L.
+     */
+    aiDecisionMultiplier: number;
   };
 };
 
@@ -570,6 +575,9 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     confidenceThreshold: threshold,
     confidenceLowerBound: lowerBound,
     confidenceUpperBound: upperBound,
+    aiDecisionMultiplier: clampAiDecisionMultiplier(
+      optionalNum("AI_MODEL_DECISION_MULTIPLIER", 1),
+    ),
   };
 }
 
@@ -798,6 +806,12 @@ export function clampCheapEntryMaxAsk(n: number): number {
   return Math.min(0.99, Math.max(0.01, n));
 }
 
+/** Clamp dashboard/env AI entry size multiplier (applied on in-band predicted wins). */
+export function clampAiDecisionMultiplier(n: number): number {
+  if (!Number.isFinite(n)) return 1;
+  return Math.min(3, Math.max(0.25, n));
+}
+
 function clampAiBound(n: number, fallback: number): number {
   if (!Number.isFinite(n)) return fallback;
   return Math.min(0.99, Math.max(0.01, n));
@@ -887,6 +901,7 @@ export function applyRiskOverrides(overrides: {
   aiModelConfidenceThreshold?: number;
   aiModelConfidenceLowerBound?: number;
   aiModelConfidenceUpperBound?: number;
+  aiDecisionMultiplier?: number;
 }): void {
   if (!_config) _config = buildConfig();
   if (overrides.maxPositionSize !== undefined)
@@ -1085,6 +1100,11 @@ export function applyRiskOverrides(overrides: {
       overrides.aiModelConfidenceThreshold,
       _config.aiModel.confidenceLowerBound,
       _config.aiModel.confidenceUpperBound,
+    );
+  }
+  if (overrides.aiDecisionMultiplier !== undefined) {
+    _config.aiModel.aiDecisionMultiplier = clampAiDecisionMultiplier(
+      overrides.aiDecisionMultiplier,
     );
   }
 }
