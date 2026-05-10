@@ -3,6 +3,7 @@
   "private": true,
   "main": "lib/index.js",
   "scripts": {
+    "postinstall": "node scripts/ensure-tfjs-node.cjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "clean": "rm -rf lib",
@@ -28,7 +29,8 @@
     "train:lstm:tune": "bash scripts/run-lstm-tuning-iterations.sh",
     "train:lstm:ablate-conviction": "bash scripts/run-lstm-conviction-ablation.sh",
     "backtest": "npm run build && node lib/scripts/backtest-lstm.js",
-    "backtest:fp-eval": "bash scripts/run-fp-focus-backtest-pair.sh"
+    "backtest:fp-eval": "bash scripts/run-fp-focus-backtest-pair.sh",
+    "install:tfjs-node-native": "bash scripts/install-tfjs-node-native.sh"
   },
   "engines": {
     "node": "22"
