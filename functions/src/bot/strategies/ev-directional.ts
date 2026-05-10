@@ -20,6 +20,10 @@ import type {
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { takerFeePerContract } from "./types";
 import { impliedYesTrendStrength } from "./momentum-trend";
+import {
+  BuyDeferralCode,
+  BUY_DEFERRAL_CODE_COUNT,
+} from "./buy-deferral-codes";
 import { createLogger } from "../../utils/logger";
 import type {
   MarketScope,
@@ -714,10 +718,14 @@ export const custom: Strategy = {
     };
     const logBuyDeferral = (
       ticker: string,
+      code: BuyDeferralCode,
       reason: string,
       fields?: Record<string, unknown>,
     ): void => {
-      log.warn(`[BUY-DEFERRAL-REASON] ${ticker} ${reason}`, fields);
+      log.warn(
+        `[BUY-DEFERRAL-REASON] ${ticker} (${code}/${BUY_DEFERRAL_CODE_COUNT}) ${reason}`,
+        fields,
+      );
     };
     let evaluated = 0;
 
@@ -732,7 +740,11 @@ export const custom: Strategy = {
       const { bestYesBid, bestNoBid } = orderbook;
       if (!bestYesBid || !bestNoBid) {
         skipped.noBook++;
-        logBuyDeferral(ticker, "missing best bid(s)");
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.MissingBestBids,
+          "missing best bid(s)",
+        );
         continue;
       }
 
@@ -744,16 +756,25 @@ export const custom: Strategy = {
       if (existingPos) {
         if (!mc.topUpEnabled) {
           skipped.open++;
-          logBuyDeferral(ticker, "position already open and top-up disabled");
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.PositionOpenTopUpDisabled,
+            "position already open and top-up disabled",
+          );
           continue;
         }
         const topUps = existingPos.topUpCount ?? 0;
         if (topUps >= mc.topUpMaxCount) {
           skipped.open++;
-          logBuyDeferral(ticker, "top-up max count reached", {
-            topUps,
-            max: mc.topUpMaxCount,
-          });
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.TopUpMaxCountReached,
+            "top-up max count reached",
+            {
+              topUps,
+              max: mc.topUpMaxCount,
+            },
+          );
           continue;
         }
         const msSinceFirstOpen =
@@ -766,7 +787,7 @@ export const custom: Strategy = {
           msSinceFirstOpen >= mc.topUpMinMsSinceFirstOpen;
         if (!cyclesOk && !timeSinceFirstOk) {
           skipped.topUpTooSoon++;
-          logBuyDeferral(ticker, "top-up too soon", {
+          logBuyDeferral(ticker, BuyDeferralCode.TopUpTooSoon, "top-up too soon", {
             cyclesSinceOpen,
             minCycles: mc.topUpMinCyclesSinceOpen,
             msSinceFirstOpen,
@@ -780,18 +801,28 @@ export const custom: Strategy = {
           minsUntil > mc.topUpMaxMinutesToClose
         ) {
           skipped.topUpCloseWindow++;
-          logBuyDeferral(ticker, "top-up outside close window", {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.TopUpOutsideCloseWindow,
+            "top-up outside close window",
+            {
             minsUntil,
             maxMinutesToClose: mc.topUpMaxMinutesToClose,
-          });
+            },
+          );
           continue;
         }
         const lastEntry = existingPos.lastEntryAt ?? existingPos.openedAt;
         if (Date.now() - new Date(lastEntry).getTime() < mc.topUpCooldownMs) {
           skipped.cooldown++;
-          logBuyDeferral(ticker, "top-up cooldown active", {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.TopUpCooldownActive,
+            "top-up cooldown active",
+            {
             topUpCooldownMs: mc.topUpCooldownMs,
-          });
+            },
+          );
           continue;
         }
         const holdingSide: "yes" | "no" =
@@ -800,10 +831,15 @@ export const custom: Strategy = {
           1.0 - bestNoBid.price >= 1.0 - bestYesBid.price ? "yes" : "no";
         if (holdingSide !== candidateSide) {
           skipped.open++;
-          logBuyDeferral(ticker, "top-up side mismatch", {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.TopUpSideMismatch,
+            "top-up side mismatch",
+            {
             holdingSide,
             candidateSide,
-          });
+            },
+          );
           continue;
         }
         isTopUp = true;
@@ -816,32 +852,51 @@ export const custom: Strategy = {
         )
       ) {
         skipped.ineligible++;
-        logBuyDeferral(ticker, "market not eligible for trading window");
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.MarketNotEligibleTradingWindow,
+          "market not eligible for trading window",
+        );
         continue;
       }
 
       {
         if (!Number.isFinite(minsUntil) || minsUntil <= 0) {
           skipped.ttc++;
-          logBuyDeferral(ticker, "invalid minutes-to-close", { minsUntil });
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.InvalidMinutesToClose,
+            "invalid minutes-to-close",
+            { minsUntil },
+          );
           continue;
         }
         const minB = signalCfg.minMinutesBeforeClose;
         if (minB > 0 && minsUntil < minB) {
           skipped.ttc++;
-          logBuyDeferral(ticker, "too close to market close", {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.TooCloseToMarketClose,
+            "too close to market close",
+            {
             minsUntil,
             minMinutesBeforeClose: minB,
-          });
+            },
+          );
           continue;
         }
         const maxC = signalCfg.maxMinutesToClose;
         if (maxC > 0 && minsUntil > maxC) {
           skipped.ttc++;
-          logBuyDeferral(ticker, "too far from market close", {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.TooFarFromMarketClose,
+            "too far from market close",
+            {
             minsUntil,
             maxMinutesToClose: maxC,
-          });
+            },
+          );
           continue;
         }
       }
@@ -853,10 +908,15 @@ export const custom: Strategy = {
         toggledHourEt && signalCfg.entryHoursStrictModeEnabled;
       if (toggledHourEt && !strictHoursActive) {
         skipped.hourDisabled++;
-        logBuyDeferral(ticker, "entry hour disabled (ET)", {
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.EntryHourDisabledEt,
+          "entry hour disabled (ET)",
+          {
           hourEt,
           disabledEntryHoursEt: signalCfg.disabledEntryHoursEt,
-        });
+          },
+        );
         continue;
       }
 
@@ -873,6 +933,7 @@ export const custom: Strategy = {
           skipped.spread++;
           logBuyDeferral(
             ticker,
+            BuyDeferralCode.DirectionalSpreadTooWideBothLegs,
             `directional spread too wide on both legs (yesLeg=${legY.toFixed(4)} noLeg=${legN.toFixed(4)} max=${mc.maxDirectionalSpread.toFixed(4)})`,
             {
               legSpreadYes: legY.toFixed(4),
@@ -890,6 +951,7 @@ export const custom: Strategy = {
         skipped.spread++;
         logBuyDeferral(
           ticker,
+          BuyDeferralCode.CombinedSpreadTooWide,
           `spread too wide (spread=${spreadVal.toFixed(4)} max=${mc.maxSpread.toFixed(4)})`,
           {
             spread: spreadVal.toFixed(4),
@@ -908,11 +970,16 @@ export const custom: Strategy = {
           mc.polymarketMaxDisagreement
         ) {
           skipped.polyDisagree++;
-          logBuyDeferral(ticker, "polymarket disagreement too high", {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.PolymarketDisagreementTooHigh,
+            "polymarket disagreement too high",
+            {
             polyYesMid: poly.impliedYesMid.toFixed(4),
             kalshiYesMid: kalshiYesMid.toFixed(4),
             maxDisagreement: mc.polymarketMaxDisagreement,
-          });
+            },
+          );
           continue;
         }
       }
@@ -940,7 +1007,7 @@ export const custom: Strategy = {
           spot.atr / spot.spotPrice > mc.atrMaxSkipMultiple * buyEst
         ) {
           skipped.atrSkip++;
-          logBuyDeferral(ticker, "atr skip gate", {
+          logBuyDeferral(ticker, BuyDeferralCode.AtrSkipGate, "atr skip gate", {
             atrOverSpot: (spot.atr / spot.spotPrice).toFixed(4),
             maxMultiple: mc.atrMaxSkipMultiple,
             buyEst: buyEst.toFixed(4),
@@ -954,10 +1021,15 @@ export const custom: Strategy = {
         fromOpeningSnipe: boolean,
       ): boolean => {
         if (dominance < mc.openingMinDominance) {
-          logBuyDeferral(ticker, `${reason}: dominance too low`, {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.OpeningDominanceTooLow,
+            `${reason}: dominance too low`,
+            {
             dominance: dominance.toFixed(4),
             minDominance: mc.openingMinDominance,
-          });
+            },
+          );
           return false;
         }
         const side: "yes" | "no" = impliedYesAsk >= impliedNoAsk ? "yes" : "no";
@@ -974,7 +1046,11 @@ export const custom: Strategy = {
             side === "yes" ? strikeThresholdEff : -strikeThresholdEff;
           if (side === "yes" ? distPct < required : distPct > required) {
             skipped.strikeDistance++;
-            logBuyDeferral(ticker, `${reason}: min strike distance not met`, {
+            logBuyDeferral(
+              ticker,
+              BuyDeferralCode.OpeningMinStrikeDistanceNotMet,
+              `${reason}: min strike distance not met`,
+              {
               side,
               distPct: distPct.toFixed(4),
               required,
@@ -993,7 +1069,8 @@ export const custom: Strategy = {
                   ? strikeDist.atrPct.toFixed(6)
                   : undefined,
               autoStrikeDistanceAtrMultiple: mc.autoStrikeDistanceAtrMultiple,
-            });
+              },
+            );
             return false;
           }
         }
@@ -1011,41 +1088,61 @@ export const custom: Strategy = {
             spot && strikePrice != null && strikePrice > 0
               ? ((spot.spotPrice - strikePrice) / strikePrice) * 100
               : null;
-          logBuyDeferral(ticker, `${reason}: top-up spot vs strike gate`, {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.OpeningTopUpSpotVsStrikeGate,
+            `${reason}: top-up spot vs strike gate`,
+            {
             side,
             isTopUp,
             distPct: distPctTop !== null ? distPctTop.toFixed(4) : undefined,
             minSpotVsStrikePct: mc.topUpMinSpotVsStrikePct,
-          });
+            },
+          );
           return false;
         }
         if (
           lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)
         ) {
           skipped.cooldown++;
-          logBuyDeferral(ticker, `${reason}: loss cooldown after prior loss`, {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.OpeningLossCooldown,
+            `${reason}: loss cooldown after prior loss`,
+            {
             side,
             lossCooldownMs: mc.lossCooldownMs,
-          });
+            },
+          );
           return false;
         }
         if (spot && mc.rsiExhaustionMaxEntry > 0) {
           if (side === "yes" && spot.rsi > mc.rsiExhaustionMaxEntry) {
             skipped.rsiExhaustion++;
-            logBuyDeferral(ticker, `${reason}: RSI exhaustion (YES side)`, {
+            logBuyDeferral(
+              ticker,
+              BuyDeferralCode.OpeningRsiExhaustionYes,
+              `${reason}: RSI exhaustion (YES side)`,
+              {
               rsi: spot.rsi.toFixed(2),
               rsiExhaustionMaxEntry: mc.rsiExhaustionMaxEntry,
               side,
-            });
+              },
+            );
             return false;
           }
           if (side === "no" && spot.rsi < 100 - mc.rsiExhaustionMaxEntry) {
             skipped.rsiExhaustion++;
-            logBuyDeferral(ticker, `${reason}: RSI exhaustion (NO side)`, {
+            logBuyDeferral(
+              ticker,
+              BuyDeferralCode.OpeningRsiExhaustionNo,
+              `${reason}: RSI exhaustion (NO side)`,
+              {
               rsi: spot.rsi.toFixed(2),
               rsiExhaustionMinForNo: 100 - mc.rsiExhaustionMaxEntry,
               side,
-            });
+              },
+            );
             return false;
           }
         }
@@ -1055,11 +1152,16 @@ export const custom: Strategy = {
           spot.volumeTrend < mc.volumeMinTrendForEntry
         ) {
           skipped.volumeDecline++;
-          logBuyDeferral(ticker, `${reason}: volume trend below minimum`, {
-            volumeTrend: spot.volumeTrend.toFixed(4),
-            volumeMinTrendForEntry: mc.volumeMinTrendForEntry,
-            side,
-          });
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.OpeningVolumeTrendBelowMinimum,
+            `${reason}: volume trend below minimum`,
+            {
+              volumeTrend: spot.volumeTrend.toFixed(4),
+              volumeMinTrendForEntry: mc.volumeMinTrendForEntry,
+              side,
+            },
+          );
           return false;
         }
         if (mc.polymarketConfirmationRequired && poly) {
@@ -1067,6 +1169,7 @@ export const custom: Strategy = {
             skipped.polyConfirm++;
             logBuyDeferral(
               ticker,
+              BuyDeferralCode.OpeningPolymarketConfirmFailedYes,
               `${reason}: polymarket confirmation failed (YES)`,
               {
                 polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
@@ -1080,6 +1183,7 @@ export const custom: Strategy = {
             skipped.polyConfirm++;
             logBuyDeferral(
               ticker,
+              BuyDeferralCode.OpeningPolymarketConfirmFailedNo,
               `${reason}: polymarket confirmation failed (NO)`,
               {
                 polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
@@ -1113,11 +1217,16 @@ export const custom: Strategy = {
           minEdgeSnipe *= mc.cheapEntryMinEdgeMultiplier;
         }
         if (edgePct < minEdgeSnipe) {
-          logBuyDeferral(ticker, `${reason}: edge too low`, {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.OpeningEdgeTooLow,
+            `${reason}: edge too low`,
+            {
             edgePct: edgePct.toFixed(2),
             minEdge: minEdgeSnipe.toFixed(2),
             side,
-          });
+            },
+          );
           return false;
         }
         const nowMsSnipe = Date.now();
@@ -1132,12 +1241,17 @@ export const custom: Strategy = {
           })
         ) {
           skipped.highEdgeEarlyDefer++;
-          logBuyDeferral(ticker, `${reason}: high-edge early-market defer`, {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.OpeningHighEdgeEarlyDefer,
+            `${reason}: high-edge early-market defer`,
+            {
             edgePct: edgePct.toFixed(2),
             spread: spreadVal.toFixed(4),
             historyLen: history.length,
             openingSnipePath: fromOpeningSnipe,
-          });
+            },
+          );
           return false;
         }
         const atrFactor = spot ? spot.atr / spot.spotPrice : undefined;
@@ -1172,9 +1286,14 @@ export const custom: Strategy = {
           signals.push(sig);
           return true;
         }
-        logBuyDeferral(ticker, `${reason}: buildDirectionalSignal failed`, {
-          side,
-        });
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.OpeningBuildDirectionalSignalFailed,
+          `${reason}: buildDirectionalSignal failed`,
+          {
+            side,
+          },
+        );
         return false;
       };
 
@@ -1201,10 +1320,15 @@ export const custom: Strategy = {
       );
       if (!trend) {
         skipped.noTrend++;
-        logBuyDeferral(ticker, "insufficient trend history", {
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.InsufficientTrendHistory,
+          "insufficient trend history",
+          {
           historyLen: history.length,
           minSnapshots: mc.minSnapshots,
-        });
+          },
+        );
         continue;
       }
 
@@ -1213,10 +1337,15 @@ export const custom: Strategy = {
         Math.abs(trend.displacement) < mc.minDisplacement
       ) {
         skipped.lowDisp++;
-        logBuyDeferral(ticker, "displacement too low", {
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.DisplacementTooLow,
+          "displacement too low",
+          {
           displacement: trend.displacement.toFixed(4),
           minDisplacement: mc.minDisplacement,
-        });
+          },
+        );
         continue;
       }
 
@@ -1236,11 +1365,16 @@ export const custom: Strategy = {
       }
       if (!side) {
         skipped.noDirection++;
-        logBuyDeferral(ticker, "trend strength below threshold", {
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.TrendStrengthBelowThreshold,
+          "trend strength below threshold",
+          {
           upStrength: trend.upStrength.toFixed(3),
           downStrength: trend.downStrength.toFixed(3),
           minTrend,
-        });
+          },
+        );
         continue;
       }
 
@@ -1249,14 +1383,19 @@ export const custom: Strategy = {
         (side === "no" && trend.displacement > 0)
       ) {
         skipped.dirDispMismatch++;
-        logBuyDeferral(ticker, "direction vs displacement mismatch", {
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.DirectionVsDisplacementMismatch,
+          "direction vs displacement mismatch",
+          {
           side,
           displacement: trend.displacement.toFixed(4),
           upStrength: trend.upStrength.toFixed(4),
           downStrength: trend.downStrength.toFixed(4),
           minTrend,
           note: "Step-count trend picked this side, but net implied-YES move over the window disagrees (displacement = last − first impliedYesAsk).",
-        });
+          },
+        );
         continue;
       }
 
@@ -1273,7 +1412,11 @@ export const custom: Strategy = {
           side === "yes" ? strikeThresholdMainEff : -strikeThresholdMainEff;
         if (side === "yes" ? distPct < required : distPct > required) {
           skipped.strikeDistance++;
-          logBuyDeferral(ticker, "min strike distance not met", {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.MinStrikeDistanceNotMet,
+            "min strike distance not met",
+            {
             side,
             distPct: distPct.toFixed(4),
             required,
@@ -1291,7 +1434,8 @@ export const custom: Strategy = {
                 ? strikeDistMain.atrPct.toFixed(6)
                 : undefined,
             autoStrikeDistanceAtrMultiple: mc.autoStrikeDistanceAtrMultiple,
-          });
+            },
+          );
           continue;
         }
       }
@@ -1310,12 +1454,17 @@ export const custom: Strategy = {
           spot && strikePrice != null && strikePrice > 0
             ? ((spot.spotPrice - strikePrice) / strikePrice) * 100
             : null;
-        logBuyDeferral(ticker, "top-up spot vs strike gate", {
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.TopUpSpotVsStrikeGate,
+          "top-up spot vs strike gate",
+          {
           side,
           isTopUp,
           distPct: distPctMain !== null ? distPctMain.toFixed(4) : undefined,
           minSpotVsStrikePct: mc.topUpMinSpotVsStrikePct,
-        });
+          },
+        );
         continue;
       }
 
@@ -1323,10 +1472,15 @@ export const custom: Strategy = {
         lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)
       ) {
         skipped.cooldown++;
-        logBuyDeferral(ticker, "loss cooldown after prior loss", {
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.LossCooldownAfterPriorLoss,
+          "loss cooldown after prior loss",
+          {
           side,
           lossCooldownMs: mc.lossCooldownMs,
-        });
+          },
+        );
         continue;
       }
 
@@ -1339,11 +1493,16 @@ export const custom: Strategy = {
               : null;
         if (spotDir !== null && spotDir !== side) {
           skipped.spotConfirm++;
-          logBuyDeferral(ticker, "spot momentum confirmation failed", {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.SpotMomentumConfirmationFailed,
+            "spot momentum confirmation failed",
+            {
             kalshiSide: side,
             spotSide: spotDir,
             spotMomentumPct: spot.spotMomentumPct.toFixed(4),
-          });
+            },
+          );
           continue;
         }
       }
@@ -1351,20 +1510,30 @@ export const custom: Strategy = {
       if (spot && mc.rsiExhaustionMaxEntry > 0) {
         if (side === "yes" && spot.rsi > mc.rsiExhaustionMaxEntry) {
           skipped.rsiExhaustion++;
-          logBuyDeferral(ticker, "RSI exhaustion (YES side)", {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.RsiExhaustionYes,
+            "RSI exhaustion (YES side)",
+            {
             rsi: spot.rsi.toFixed(2),
             rsiExhaustionMaxEntry: mc.rsiExhaustionMaxEntry,
             side,
-          });
+            },
+          );
           continue;
         }
         if (side === "no" && spot.rsi < 100 - mc.rsiExhaustionMaxEntry) {
           skipped.rsiExhaustion++;
-          logBuyDeferral(ticker, "RSI exhaustion (NO side)", {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.RsiExhaustionNo,
+            "RSI exhaustion (NO side)",
+            {
             rsi: spot.rsi.toFixed(2),
             rsiExhaustionMinForNo: 100 - mc.rsiExhaustionMaxEntry,
             side,
-          });
+            },
+          );
           continue;
         }
       }
@@ -1375,11 +1544,16 @@ export const custom: Strategy = {
         spot.volumeTrend < mc.volumeMinTrendForEntry
       ) {
         skipped.volumeDecline++;
-        logBuyDeferral(ticker, "volume trend below minimum", {
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.VolumeTrendBelowMinimum,
+          "volume trend below minimum",
+          {
           volumeTrend: spot.volumeTrend.toFixed(4),
           volumeMinTrendForEntry: mc.volumeMinTrendForEntry,
           side,
-        });
+          },
+        );
         continue;
       }
 
@@ -1389,10 +1563,15 @@ export const custom: Strategy = {
           (side === "no" && spot.emaCrossUp)
         ) {
           skipped.emaCrossFail++;
-          logBuyDeferral(ticker, "EMA cross confirmation failed", {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.EmaCrossConfirmationFailed,
+            "EMA cross confirmation failed",
+            {
             side,
             emaCrossUp: spot.emaCrossUp,
-          });
+            },
+          );
           continue;
         }
       }
@@ -1400,30 +1579,45 @@ export const custom: Strategy = {
       if (mc.polymarketConfirmationRequired && poly) {
         if (side === "yes" && poly.impliedYesMid < kalshiYesMid) {
           skipped.polyConfirm++;
-          logBuyDeferral(ticker, "polymarket confirmation failed (YES)", {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.PolymarketConfirmFailedYes,
+            "polymarket confirmation failed (YES)",
+            {
             polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
             kalshiYesMid: kalshiYesMid.toFixed(4),
             side,
-          });
+            },
+          );
           continue;
         }
         if (side === "no" && poly.impliedYesMid > kalshiYesMid) {
           skipped.polyConfirm++;
-          logBuyDeferral(ticker, "polymarket confirmation failed (NO)", {
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.PolymarketConfirmFailedNo,
+            "polymarket confirmation failed (NO)",
+            {
             polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
             kalshiYesMid: kalshiYesMid.toFixed(4),
             side,
-          });
+            },
+          );
           continue;
         }
       }
 
       if (impliedYesAsk <= 0 || impliedNoAsk <= 0) {
         skipped.invalidImplied++;
-        logBuyDeferral(ticker, "invalid implied ask (non-positive)", {
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.InvalidImpliedAskNonPositive,
+          "invalid implied ask (non-positive)",
+          {
           impliedYesAsk,
           impliedNoAsk,
-        });
+          },
+        );
         continue;
       }
 
@@ -1441,6 +1635,7 @@ export const custom: Strategy = {
           skipped.cheapEntryWeakTrend++;
           logBuyDeferral(
             ticker,
+            BuyDeferralCode.CheapEntryTrendStrengthTooWeak,
             "cheap entry: trend strength too weak vs multiplier",
             {
               side,
@@ -1481,7 +1676,7 @@ export const custom: Strategy = {
       }
       if (edgePct < minEdge) {
         skipped.lowEdge++;
-        logBuyDeferral(ticker, "edge too low", {
+        logBuyDeferral(ticker, BuyDeferralCode.EdgeTooLow, "edge too low", {
           edgePct: edgePct.toFixed(2),
           minEdge: minEdge.toFixed(2),
           side,
@@ -1506,13 +1701,18 @@ export const custom: Strategy = {
         })
       ) {
         skipped.highEdgeEarlyDefer++;
-        logBuyDeferral(ticker, "high-edge early-market defer", {
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.HighEdgeEarlyMarketDefer,
+          "high-edge early-market defer",
+          {
           edgePct: edgePct.toFixed(2),
           spread: spreadVal.toFixed(4),
           historyLen: history.length,
           minEdgePct: mc.highEdgeDeferMinEdgePct,
           maxMarketAgeMinutes: mc.highEdgeDeferMaxMarketAgeMinutes,
-        });
+          },
+        );
         continue;
       }
 
@@ -1559,11 +1759,16 @@ export const custom: Strategy = {
         signals.push(sig);
       } else {
         skipped.buildFail++;
-        logBuyDeferral(ticker, "buildDirectionalSignal failed", {
-          side,
-          edgePct: edgePct.toFixed(2),
-          trendLabel,
-        });
+        logBuyDeferral(
+          ticker,
+          BuyDeferralCode.BuildDirectionalSignalFailed,
+          "buildDirectionalSignal failed",
+          {
+            side,
+            edgePct: edgePct.toFixed(2),
+            trendLabel,
+          },
+        );
       }
     }
 
