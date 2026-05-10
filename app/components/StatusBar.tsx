@@ -130,13 +130,21 @@ export default function StatusBar({
               )}
             </HapticPressable>
           </View>
-          <Text style={styles.scanInfoText}>
-            Scans: {status?.scanCount ?? 0}
-            {"  "}Last:{" "}
-            {status?.lastScanAt
-              ? new Date(status.lastScanAt).toLocaleTimeString()
-              : "--"}
-          </Text>
+          <View
+            style={{
+              flex: 1,
+              justifyContent: "flex-end",
+              minHeight: 28,
+            }}
+          >
+            <Text style={styles.scanInfoText}>
+              Scans: {status?.scanCount ?? 0}
+              {"  "}Last:{" "}
+              {status?.lastScanAt
+                ? new Date(status.lastScanAt).toLocaleTimeString()
+                : "--"}
+            </Text>
+          </View>
         </View>
         {showActionButtons ? (
           <View style={styles.actions}>
