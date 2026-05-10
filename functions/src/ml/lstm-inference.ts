@@ -238,36 +238,62 @@ export async function predictTradeOutcome(args: {
     });
     return null;
   }
-  if (!loaded) return null;
+  if (!loaded) {
+    log.warn("AI prediction skipped: no loadable model (check bot/aiModel and storage prefix)", {
+      ticker: args.signal.ticker,
+    });
+    return null;
+  }
   const seq = buildInferenceSequence({
     ...args,
     sequenceLength: loaded.sequenceLength,
     featureCount: loaded.featureCount,
     normalization: loaded.normalization,
   });
-  if (!seq) return null;
+  if (!seq) {
+    const withCreatedAt = args.recentTrades.filter((t) => !!t.createdAt).length;
+    const needPrior = Math.max(0, loaded.sequenceLength - 1);
+    log.warn("AI prediction skipped: LSTM sequence shorter than required", {
+      ticker: args.signal.ticker,
+      priorTimestepsAfterSort: withCreatedAt,
+      priorTimestepsNeeded: needPrior,
+      sequenceLength: loaded.sequenceLength,
+      modelVersion: loaded.modelVersion,
+    });
+    return null;
+  }
 
   const xs = loaded.tf.tensor3d([seq], [1, loaded.sequenceLength, seq[0]!.length]);
-  const predRaw = loaded.model.predict(xs);
-  // Two-head checkpoints still only expose the win head here; the second head
-  // is not combined into the live gate until a dedicated risk path exists.
-  const pred = Array.isArray(predRaw)
-    ? (predRaw[0] as import("@tensorflow/tfjs").Tensor)
-    : (predRaw as import("@tensorflow/tfjs").Tensor);
-  const predArray = await pred.data();
-  const pRaw = Math.max(0, Math.min(1, predArray[0] ?? 0.5));
-  const p = applyTemperatureToProb(pRaw, loaded.calibrationTemperature);
-  const aiPredLabel = p >= config.aiModel.confidenceThreshold ? "win" : "loss";
-  if (Array.isArray(predRaw)) {
-    loaded.tf.dispose([xs, ...predRaw]);
-  } else {
-    loaded.tf.dispose([xs, pred]);
+  try {
+    const predRaw = loaded.model.predict(xs);
+    // Two-head checkpoints still only expose the win head here; the second head
+    // is not combined into the live gate until a dedicated risk path exists.
+    const pred = Array.isArray(predRaw)
+      ? (predRaw[0] as import("@tensorflow/tfjs").Tensor)
+      : (predRaw as import("@tensorflow/tfjs").Tensor);
+    const predArray = await pred.data();
+    const pRaw = Math.max(0, Math.min(1, predArray[0] ?? 0.5));
+    const p = applyTemperatureToProb(pRaw, loaded.calibrationTemperature);
+    const aiPredLabel = p >= config.aiModel.confidenceThreshold ? "win" : "loss";
+    if (Array.isArray(predRaw)) {
+      loaded.tf.dispose([xs, ...predRaw]);
+    } else {
+      loaded.tf.dispose([xs, pred]);
+    }
+    return {
+      aiPredWinProb: p,
+      aiPredConfidence: Math.max(p, 1 - p),
+      aiPredLabel,
+      aiModelVersion: loaded.modelVersion,
+      aiPredAt: args.createdAtIso,
+    };
+  } catch (error) {
+    log.warn("AI prediction failed during model.predict", {
+      ticker: args.signal.ticker,
+      modelVersion: loaded.modelVersion,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    loaded.tf.dispose(xs);
+    return null;
   }
-  return {
-    aiPredWinProb: p,
-    aiPredConfidence: Math.max(p, 1 - p),
-    aiPredLabel,
-    aiModelVersion: loaded.modelVersion,
-    aiPredAt: args.createdAtIso,
-  };
 }

@@ -182,6 +182,18 @@ async function executeDirectional(
   const aiDecisionUsed =
     config.aiModel.enabled && aiPrediction !== null && aiDecisionInRange;
 
+  if (!aiPrediction) {
+    const needPrior = Math.max(0, config.aiModel.sequenceLength - 1);
+    log.warn("AI prediction unavailable for trade entry", {
+      ticker: signal.ticker,
+      side,
+      priorTradesLoaded: aiPriorTrades.length,
+      priorTradesNeededForSequence: needPrior,
+      shortTradeHistory: needPrior > 0 && aiPriorTrades.length < needPrior,
+      aiGateEnabled: config.aiModel.enabled,
+    });
+  }
+
   // Decision gating is optional and controlled by dashboard flag.
   if (config.aiModel.enabled) {
     if (
@@ -208,11 +220,6 @@ async function executeDirectional(
         timestamp: nowIso,
       });
       return { trade: null, position: null, alerts, shouldPause: false };
-    }
-    if (!aiPrediction) {
-      log.warn("AI decision gate enabled but prediction unavailable", {
-        ticker: signal.ticker,
-      });
     }
   }
 
