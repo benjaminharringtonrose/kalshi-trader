@@ -57,7 +57,11 @@ import {
 import { CoinbaseService } from "../services/coinbase-service";
 import { PolymarketService } from "../services/polymarket-service";
 import { createLogger } from "../utils/logger";
-import { sumSettledPnlForUtcDay } from "../utils/pnl";
+import {
+  etDayPrefix,
+  sumSettledPnlForEtDay,
+  ymdInEastern,
+} from "../utils/pnl";
 import { formatTickerShort } from "../utils/ticker-display";
 import { evaluateLossStreakPause } from "./loss-streak-pause";
 import { syncKalshiAppTradesFromApi } from "../services/kalshi-external-trade-sync";
@@ -92,12 +96,11 @@ function riskCfgForTicker(): {
 }
 
 function dailyRealizedPnlByPrefix(trades: TradeRecord[]): Map<string, number> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = etDayPrefix();
   const out = new Map<string, number>();
   for (const t of trades) {
     if (t.status !== "settled" || t.pnl === null || !t.settledAt) continue;
-    const settledDay = new Date(t.settledAt).toISOString().slice(0, 10);
-    if (settledDay !== today) continue;
+    if (ymdInEastern(t.settledAt) !== today) continue;
     const p = assetPrefixFromTicker(t.ticker);
     out.set(p, (out.get(p) ?? 0) + t.pnl);
   }
@@ -814,7 +817,7 @@ export async function reconcileSettlementPnl(): Promise<{
 
   const state = await loadState();
   const tradesAfter = await loadTrades();
-  state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(tradesAfter);
+  state.dailyNetRealizedPnl = sumSettledPnlForEtDay(tradesAfter);
   await saveState(state);
   const openPositions = await loadPositions();
   await saveRisk(new RiskManager(state, openPositions).getStatus());
@@ -826,7 +829,7 @@ function syncDailyNetRealizedPnlFromTrades(
   state: PersistedState,
   trades: TradeRecord[],
 ): void {
-  state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(trades);
+  state.dailyNetRealizedPnl = sumSettledPnlForEtDay(trades);
 }
 
 /** Clears loss-streak pause after configured delay (same entry-hour guard as manual resume). */

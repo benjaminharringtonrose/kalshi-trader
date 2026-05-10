@@ -1,6 +1,6 @@
 import { config } from "../config";
 import { saveState } from "../persistence/firestore-persistence";
-import { sumSettledPnlForUtcDay } from "../utils/pnl";
+import { etDayPrefix, sumSettledPnlForEtDay } from "../utils/pnl";
 import type {
   PersistedState,
   RiskStatus,
@@ -54,7 +54,7 @@ export class RiskManager {
   }
 
   private maybeResetDailyLoss(): void {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = etDayPrefix();
     if (this.state.lastResetDate !== today) {
       log.info("Resetting daily P&L counter", {
         previousDate: this.state.lastResetDate,
@@ -156,7 +156,7 @@ export class RiskManager {
     trades: TradeRecord[],
   ): Promise<void> {
     this.maybeResetDailyLoss();
-    this.state.dailyNetRealizedPnl = sumSettledPnlForUtcDay(trades);
+    this.state.dailyNetRealizedPnl = sumSettledPnlForEtDay(trades);
 
     const used = lossBudgetUsed(this.state.dailyNetRealizedPnl);
     if (used >= config.risk.dailyLossLimit) {
@@ -214,7 +214,7 @@ export class RiskManager {
     this.state.paused = false;
     this.state.pausedByEntryHours = false;
     this.state.lossStreakPausedAtMs = null;
-    this.state.lastResetDate = new Date().toISOString().slice(0, 10);
+    this.state.lastResetDate = etDayPrefix();
     await saveState(this.state);
   }
 

@@ -17,6 +17,7 @@ import type {
   RiskOverridesByMarket,
 } from "../types";
 import { ENTRY_GUARD_OVERRIDE_FIELD_NAMES } from "../types/risk-overrides";
+import { etDayPrefix } from "../utils/pnl";
 
 export type { RiskOverrides, MarketScope, RiskOverridesByMarket };
 
@@ -47,7 +48,7 @@ const priceHistoryCol = () => db.collection("priceHistory");
 const DEFAULT_STATE: PersistedState = {
   paused: false,
   dailyNetRealizedPnl: 0,
-  lastResetDate: new Date().toISOString().slice(0, 10),
+  lastResetDate: "",
   paperBalance: null,
   enabledStrategies: ["custom"],
   scanCount: 0,
@@ -61,8 +62,9 @@ const DEFAULT_STATE: PersistedState = {
 export async function loadState(): Promise<PersistedState> {
   const snap = await botStateRef().get();
   if (!snap.exists) {
-    await botStateRef().set(DEFAULT_STATE);
-    return { ...DEFAULT_STATE };
+    const initial = { ...DEFAULT_STATE, lastResetDate: etDayPrefix() };
+    await botStateRef().set(initial);
+    return { ...initial };
   }
   return snap.data() as PersistedState;
 }

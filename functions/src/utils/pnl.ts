@@ -1,5 +1,26 @@
 import type { TradeRecord } from "../types";
 
+/** US Eastern — daily risk / "net today" use this calendar (handles DST). */
+export const ET_TIMEZONE = "America/New_York";
+
+const ymdFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: ET_TIMEZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** YYYY-MM-DD in Eastern for the given instant. */
+export function ymdInEastern(isoOrMs: string | number | Date): string {
+  const d = typeof isoOrMs === "string" ? new Date(isoOrMs) : new Date(isoOrMs);
+  return ymdFormatter.format(d);
+}
+
+/** YYYY-MM-DD for "today" in Eastern (risk reset at midnight ET). */
+export function etDayPrefix(now: Date = new Date()): string {
+  return ymdFormatter.format(now);
+}
+
 /** YYYY-MM-DD in UTC for `iso` (default: now). */
 export function utcDayPrefix(iso = new Date().toISOString()): string {
   return iso.slice(0, 10);
@@ -14,6 +35,20 @@ export function sumSettledPnlForUtcDay(
   for (const t of trades) {
     if (t.status !== "settled" || t.pnl === null || !t.settledAt) continue;
     if (t.settledAt.slice(0, 10) !== dayYmd) continue;
+    s += t.pnl;
+  }
+  return Math.round(s * 100) / 100;
+}
+
+/** Sum `pnl` for trades whose `settledAt` falls on `dayYmd` in Eastern time. */
+export function sumSettledPnlForEtDay(
+  trades: TradeRecord[],
+  dayYmd = etDayPrefix(),
+): number {
+  let s = 0;
+  for (const t of trades) {
+    if (t.status !== "settled" || t.pnl === null || !t.settledAt) continue;
+    if (ymdInEastern(t.settledAt) !== dayYmd) continue;
     s += t.pnl;
   }
   return Math.round(s * 100) / 100;

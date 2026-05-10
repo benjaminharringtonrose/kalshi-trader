@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { sumSettledPnlForUtcDay, utcDayPrefix } from "../utils/pnl";
+import {
+  sumSettledPnlForEtDay,
+  sumSettledPnlForUtcDay,
+  utcDayPrefix,
+  ymdInEastern,
+} from "../utils/pnl";
 import type { TradeRecord } from "../types";
 
 function trade(partial: Partial<TradeRecord> & Pick<TradeRecord, "id">): TradeRecord {
@@ -27,6 +32,41 @@ function trade(partial: Partial<TradeRecord> & Pick<TradeRecord, "id">): TradeRe
 describe("utcDayPrefix", () => {
   it("returns YYYY-MM-DD in UTC", () => {
     expect(utcDayPrefix("2026-04-11T15:30:00.000Z")).toBe("2026-04-11");
+  });
+});
+
+describe("ymdInEastern", () => {
+  it("maps UTC instants to Eastern calendar date (EDT)", () => {
+    // 2026-04-11 04:00 UTC = 2026-04-11 00:00 US/Eastern (EDT)
+    expect(ymdInEastern("2026-04-11T04:00:00.000Z")).toBe("2026-04-11");
+    // 2026-04-11 03:00 UTC = still 2026-04-10 evening Eastern
+    expect(ymdInEastern("2026-04-11T03:00:00.000Z")).toBe("2026-04-10");
+  });
+});
+
+describe("sumSettledPnlForEtDay", () => {
+  it("sums settled trades for the given Eastern calendar day", () => {
+    const trades: TradeRecord[] = [
+      trade({
+        id: "1",
+        pnl: 1,
+        settledAt: "2026-04-11T04:00:00.000Z",
+        status: "settled",
+      }),
+      trade({
+        id: "2",
+        pnl: 2,
+        settledAt: "2026-04-11T12:00:00.000Z",
+        status: "settled",
+      }),
+      trade({
+        id: "3",
+        pnl: 99,
+        settledAt: "2026-04-11T03:00:00.000Z",
+        status: "settled",
+      }),
+    ];
+    expect(sumSettledPnlForEtDay(trades, "2026-04-11")).toBe(3);
   });
 });
 

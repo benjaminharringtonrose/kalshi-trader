@@ -36,6 +36,7 @@ import {
 import { stripEntryGuardKeysFromGlobalOverrides } from "./types/risk-overrides";
 import { isEntryHourBlockedNow } from "./bot/entry-hours";
 import { trainAndPersistLstmModel } from "./ml/lstm-trainer";
+import { etDayPrefix } from "./utils/pnl";
 
 const log = createLogger("index");
 
@@ -183,7 +184,7 @@ export const commandHandler = onCall(
         state.pausedByEntryHours = false;
         state.scanCount = 0;
         state.lastScanAt = null;
-        state.lastResetDate = new Date().toISOString().slice(0, 10);
+        state.lastResetDate = etDayPrefix();
         state.lossStreakResumeAfterMs = 0;
         state.lossStreakPausedAtMs = null;
         await saveState(state);

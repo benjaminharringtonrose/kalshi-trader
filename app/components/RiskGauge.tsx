@@ -68,7 +68,7 @@ export default function RiskGauge() {
         </Text>
       )}
       <Text style={[styles.netPnl, { color: netColor }]}>
-        Net today (UTC): ${risk.dailyNetRealizedPnl.toFixed(2)}
+        Net today (ET): ${risk.dailyNetRealizedPnl.toFixed(2)}
       </Text>
       <GaugeBar
         label="Loss"

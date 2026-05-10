@@ -5,7 +5,9 @@ export interface PersistedState {
    * (cleared when the clock leaves that window or on manual pause/resume).
    */
   pausedByEntryHours?: boolean;
+  /** Sum of settled `pnl` for the current US/Eastern calendar day (`settledAt`). */
   dailyNetRealizedPnl: number;
+  /** `YYYY-MM-DD` in `America/New_York` for the last daily risk reset. */
   lastResetDate: string;
   paperBalance: number | null;
   enabledStrategies?: string[];

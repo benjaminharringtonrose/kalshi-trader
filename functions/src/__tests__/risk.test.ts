@@ -2,13 +2,14 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { applyRiskOverrides, config, resetConfigCacheForTests } from "../config";
 import { RiskManager } from "../bot/risk";
 import type { OpenPosition, PersistedState } from "../types";
+import { etDayPrefix } from "../utils/pnl";
 
 vi.mock("../persistence/firestore-persistence", () => ({
   saveState: vi.fn().mockResolvedValue(undefined),
 }));
 
 function baseState(overrides: Partial<PersistedState> = {}): PersistedState {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = etDayPrefix();
   return {
     paused: false,
     dailyNetRealizedPnl: 0,

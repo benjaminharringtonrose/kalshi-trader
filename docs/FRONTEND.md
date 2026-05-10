@@ -100,6 +100,10 @@ Rendered on dashboard (in order):
 - `SignalFeed`
 - `AlertFeed`
 
+### `RiskGauge`
+
+- **Net today** is realized P&L from trades settled on the current **US/Eastern** calendar day (`America/New_York`, including DST). The daily loss budget and midnight reset follow the same boundary.
+
 ### `StatusBar`
 
 - Shows connectivity, paused/running state, paper/live badge, scan stats.
