@@ -19,7 +19,12 @@ function GaugeBar({
     <View style={styles.gaugeRow}>
       <Text style={styles.gaugeLabel}>{label}</Text>
       <View style={styles.barBg}>
-        <View style={[styles.barFill, { width: `${pct * 100}%`, backgroundColor: color }]} />
+        <View
+          style={[
+            styles.barFill,
+            { width: `${pct * 100}%`, backgroundColor: color },
+          ]}
+        />
       </View>
       <Text style={styles.gaugeValue}>
         {typeof value === "number" ? value.toFixed(0) : value}/{max}
@@ -56,8 +61,7 @@ export default function RiskGauge() {
     );
   }
 
-  const netColor =
-    risk.dailyNetRealizedPnl >= 0 ? "#10b981" : "#ef4444";
+  const netColor = risk.dailyNetRealizedPnl >= 0 ? "#10b981" : "#ef4444";
 
   return (
     <View style={styles.container}>
@@ -68,7 +72,7 @@ export default function RiskGauge() {
         </Text>
       )}
       <Text style={[styles.netPnl, { color: netColor }]}>
-        Net today (ET): ${risk.dailyNetRealizedPnl.toFixed(2)}
+        Net today: ${risk.dailyNetRealizedPnl.toFixed(2)}
       </Text>
       <GaugeBar
         label="Loss"
