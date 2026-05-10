@@ -1241,7 +1241,6 @@ export async function runTradingCycle(
       const result = await executeTrade(
         signal,
         riskManager,
-        trades,
         state.scanCount ?? 0,
         riskCfgForTicker(),
       );

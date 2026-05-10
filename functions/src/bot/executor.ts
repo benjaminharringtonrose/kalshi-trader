@@ -3,7 +3,11 @@ import { getOrdersApi, getPortfolioApi } from "../services/kalshi-client";
 import { clampAiDecisionMultiplier, config } from "../config";
 import type { RiskManager } from "./risk";
 import type { Signal, TradeRecord, OpenPosition, Alert, TradeSide } from "../types";
-import { savePosition, saveTrade } from "../persistence/firestore-persistence";
+import {
+  loadTradeTailForAiSequence,
+  savePosition,
+  saveTrade,
+} from "../persistence/firestore-persistence";
 import { createLogger } from "../utils/logger";
 import { retry, RetryPredicateRejectedError } from "../utils/retry";
 import { apiErrorLogFields, formatApiError } from "../services/kalshi-api-error";
@@ -61,7 +65,6 @@ export interface ExecutionResult {
 export async function executeTrade(
   signal: Signal,
   riskManager: RiskManager,
-  recentTrades: TradeRecord[],
   /** Persisted `scanCount` at cycle start; stored on new positions for top-up timing. */
   scanCountAtCycleStart?: number,
   riskCfgOverride?: {
@@ -86,7 +89,6 @@ export async function executeTrade(
   return executeDirectional(
     signal,
     riskManager,
-    recentTrades,
     side,
     scanCountAtCycleStart,
     riskCfgOverride,
@@ -96,7 +98,6 @@ export async function executeTrade(
 async function executeDirectional(
   signal: Signal,
   riskManager: RiskManager,
-  recentTrades: TradeRecord[],
   side: "yes" | "no",
   scanCountAtCycleStart?: number,
   riskCfgOverride?: {
@@ -164,9 +165,12 @@ async function executeDirectional(
   }
 
   const nowIso = new Date().toISOString();
+  const aiPriorTrades = await loadTradeTailForAiSequence(
+    Math.max(0, config.aiModel.sequenceLength - 1),
+  );
   const aiPrediction = await predictTradeOutcome({
     signal,
-    recentTrades,
+    recentTrades: aiPriorTrades,
     totalCost,
     contracts,
     createdAtIso: nowIso,

@@ -1,6 +1,9 @@
 import type { Signal, TradeRecord } from "../types";
 import { config, applyRiskOverrides } from "../config";
-import { loadConfigOverrides, loadTrades } from "../persistence/firestore-persistence";
+import {
+  loadConfigOverrides,
+  loadTradeTailForAiSequence,
+} from "../persistence/firestore-persistence";
 import { CoinbaseService } from "../services/coinbase-service";
 import { predictTradeOutcome, type TradeAiPrediction } from "./lstm-inference";
 
@@ -108,7 +111,9 @@ export async function previewAiAtCurrentStrike(args: {
     side === "yes" ? signal.takerFeeYes : signal.takerFeeNo;
   const totalCost = contracts * buyPrice + contracts * feePer;
 
-  const recentTrades = await loadTrades();
+  const recentTrades = await loadTradeTailForAiSequence(
+    Math.max(0, config.aiModel.sequenceLength - 1),
+  );
   const createdAtIso = hydrated.detectedAt;
 
   const prediction = await predictTradeOutcome({

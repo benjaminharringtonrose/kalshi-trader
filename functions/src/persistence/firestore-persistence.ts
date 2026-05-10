@@ -206,6 +206,22 @@ export async function loadTrades(): Promise<TradeRecord[]> {
 }
 
 /**
+ * Most recent `maxPrior` trades in chronological order (`createdAt` ascending among them).
+ * Used for LSTM prior timesteps. Prefer this over `loadTradesForTradingCycle`, which only loads
+ * a risk-window slice and is usually far shorter than `sequenceLength - 1`.
+ */
+export async function loadTradeTailForAiSequence(
+  maxPrior: number,
+): Promise<TradeRecord[]> {
+  const n = Math.max(0, Math.floor(maxPrior));
+  if (n === 0) return [];
+  const snap = await tradesCol().orderBy("createdAt", "desc").limit(n).get();
+  const rows = snap.docs.map((d) => tradeFromDoc(d));
+  rows.reverse();
+  return rows;
+}
+
+/**
  * Kalshi app import dedup: `syncKalshiAppTradesFromApi` only needs trades on one ticker
  * for fingerprint checks (same logic as scanning all trades — other tickers never match).
  */
