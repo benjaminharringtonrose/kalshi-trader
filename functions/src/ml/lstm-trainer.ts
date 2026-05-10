@@ -342,6 +342,7 @@ export async function trainAndPersistLstmModel(
       twoHeadEnabled: aiCfg.twoHeadEnabled,
       labelDeadzonePnl: aiCfg.labelDeadzonePnl,
       deadzoneExcludedCount: dataset.deadzoneExcludedCount,
+      objectiveCheckpointEveryNEpochs: aiCfg.objectiveCheckpointEveryNEpochs,
     });
     const trainPos = dataset.trainYs.reduce(
       (sum, y) => sum + (y > 0 ? 1 : 0),
@@ -540,7 +541,14 @@ export async function trainAndPersistLstmModel(
           }
 
           const valLen = dataset.valYs.length;
-          if (valLen >= 2) {
+          const epochNum = epoch + 1;
+          const every = aiCfg.objectiveCheckpointEveryNEpochs;
+          const runObjective =
+            valLen >= 2 &&
+            (every <= 1 ||
+              epochNum === aiCfg.epochs ||
+              epochNum % every === 0);
+          if (runObjective) {
             const predRaw = model.predict(valXs);
             const valPred = Array.isArray(predRaw)
               ? (predRaw[0] as tfTypes.Tensor)

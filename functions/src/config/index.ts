@@ -325,6 +325,11 @@ type Config = {
      * Persisted run metrics stay unweighted economic cost.
      */
     lossObjectiveFpWeight: number;
+    /**
+     * Run PR-AUC / PnL-weighted objective (extra full-val predict) every N epochs.
+     * 1 = every epoch (default). Larger values skip work between checks; last epoch always runs.
+     */
+    objectiveCheckpointEveryNEpochs: number;
     /** Recurrent core choice for experiments. */
     recurrentType: "lstm" | "gru";
     /** Enable layer norm after recurrent output. */
@@ -533,6 +538,12 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     lossObjectiveFpWeight: Math.max(
       0.1,
       optionalNum("AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT", 1),
+    ),
+    objectiveCheckpointEveryNEpochs: Math.max(
+      1,
+      Math.floor(
+        optionalNum("AI_MODEL_OBJECTIVE_CHECKPOINT_EVERY_N_EPOCHS", 1),
+      ),
     ),
     recurrentType:
       optionalEnv("AI_MODEL_RECURRENT_TYPE", "gru").toLowerCase() === "gru"
