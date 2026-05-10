@@ -1,16 +1,56 @@
-import React, { useMemo } from "react";
-import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
+import React, { useCallback, useMemo, useState } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  useWindowDimensions,
+  ActivityIndicator,
+} from "react-native";
 import { useSelector } from "react-redux";
+import { httpsCallable, type HttpsCallableResult } from "firebase/functions";
 import type { RootState } from "../store/store";
 import type { TickerData } from "../store/cryptoPricesSlice";
 import { LIVE_PRICE_PRODUCTS } from "../lib/liveCryptoAssets";
 import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../lib/scanMarkets";
 import { formatPrice, parseStrike } from "./utils/cryptoPrices";
 import { isOpenSectionTrade } from "./utils/tradeBlotter";
-import type { ScannedMarket, Signal, TradeRecord } from "../lib/types";
+import type {
+  ScannedMarket,
+  Signal,
+  TradeRecord,
+  AiStrikePreviewResult,
+} from "../lib/types";
+import { functions } from "../lib/firebase";
 import RollingNumber from "./RollingNumber";
+import HapticPressable from "./HapticPressable";
 
 const PRODUCTS = LIVE_PRICE_PRODUCTS;
+
+type PreviewPayload = {
+  command: "ai_preview_strike";
+  signal: Signal;
+  strikePrice?: number;
+};
+
+function latestDirectionalSignalForPrefix(
+  kalshiPrefix: string,
+  signals: Signal[],
+): (Signal & { side: "yes" | "no" }) | null {
+  const matches = signals.filter(
+    (s) =>
+      s.ticker.startsWith(kalshiPrefix) &&
+      (s.side === "yes" || s.side === "no"),
+  );
+  if (matches.length === 0) return null;
+  const sorted = [...matches].sort(
+    (a, b) =>
+      new Date(b.detectedAt).getTime() - new Date(a.detectedAt).getTime(),
+  );
+  const top = sorted[0];
+  return top.side === "yes" || top.side === "no"
+    ? (top as Signal & { side: "yes" | "no" })
+    : null;
+}
 
 /** Best-effort strike from scan/signals when there is no open/partial trade (for inactive cards). */
 function referenceStrikeFromScan(
@@ -66,17 +106,29 @@ function referenceStrikeForDistance(
   return referenceStrikeFromRecentTrades(prefix, trades);
 }
 
+type CardPredictState = {
+  loading: boolean;
+  error: string | null;
+  result: AiStrikePreviewResult | null;
+};
+
 function PriceCard({
   symbol,
   ticker,
   distanceStrike,
   isActive,
+  hasDirectionalSignal,
+  predictState,
+  onPredict,
 }: {
   symbol: string;
   ticker: TickerData | undefined;
   /** Strike for % distance (open trade, scan/signals, or recent trades). */
   distanceStrike: number | null;
   isActive: boolean;
+  hasDirectionalSignal: boolean;
+  predictState: CardPredictState;
+  onPredict: () => void;
 }) {
   const hasDistanceStrike = ticker != null && distanceStrike !== null;
   const distPct = hasDistanceStrike
@@ -89,6 +141,9 @@ function PriceCard({
         ? ticker.changePct >= 0
         : true;
   const changeColor = up ? "#10b981" : "#ef4444";
+
+  const predictDisabled =
+    predictState.loading || !hasDirectionalSignal || ticker == null;
 
   return (
     <View style={[styles.card, isActive && styles.cardActive]}>
@@ -139,6 +194,41 @@ function PriceCard({
       ) : (
         <Text style={styles.waiting}>--</Text>
       )}
+
+      <HapticPressable
+        style={[styles.predictBtn, predictDisabled && styles.predictBtnDisabled]}
+        onPress={onPredict}
+        disabled={predictDisabled}
+      >
+        {predictState.loading ? (
+          <ActivityIndicator color="#e5e7eb" size="small" />
+        ) : (
+          <Text style={styles.predictBtnText}>Predict</Text>
+        )}
+      </HapticPressable>
+      {!hasDirectionalSignal && ticker ? (
+        <Text style={styles.predictHint}>Need a YES/NO signal for this series</Text>
+      ) : null}
+      {predictState.error ? (
+        <Text style={styles.predictErr}>{predictState.error}</Text>
+      ) : null}
+      {predictState.result && predictState.result.ok ? (
+        <View style={styles.predictOut}>
+          <Text style={styles.predictOutLine}>
+            p(win) {(predictState.result.prediction.aiPredWinProb * 100).toFixed(1)}% ·
+            conf {(predictState.result.prediction.aiPredConfidence * 100).toFixed(1)}% ·{" "}
+            {predictState.result.prediction.aiPredLabel.toUpperCase()}
+          </Text>
+          <Text style={styles.predictOutLine}>
+            Δ% {predictState.result.entrySpotVsStrikePct >= 0 ? "+" : ""}
+            {predictState.result.entrySpotVsStrikePct.toFixed(2)} · spot{" "}
+            {predictState.result.spotPrice.toFixed(4)}
+          </Text>
+          <Text style={styles.predictOutMeta} numberOfLines={1}>
+            {predictState.result.prediction.aiModelVersion}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -210,6 +300,83 @@ export default function CryptoPrices() {
       };
     }, [trades, positions, scannedMarkets, signals, visibleProducts]);
 
+  const [predictBySymbol, setPredictBySymbol] = useState<
+    Record<string, CardPredictState>
+  >({});
+
+  const runPredict = useCallback(
+    async (symbol: string) => {
+      const prefix = `KX${symbol}`;
+      const sig = latestDirectionalSignalForPrefix(prefix, signals);
+      if (!sig) {
+        setPredictBySymbol((prev) => ({
+          ...prev,
+          [symbol]: {
+            loading: false,
+            error: "No directional signal for this asset yet.",
+            result: null,
+          },
+        }));
+        return;
+      }
+      const strikeFromCard = distanceStrikeBySymbol[symbol];
+      setPredictBySymbol((prev) => ({
+        ...prev,
+        [symbol]: { loading: true, error: null, result: null },
+      }));
+      try {
+        const fn = httpsCallable<PreviewPayload, AiStrikePreviewResult>(
+          functions,
+          "commandHandler",
+        );
+        const res: HttpsCallableResult<AiStrikePreviewResult> = await fn({
+          command: "ai_preview_strike",
+          signal: sig,
+          ...(strikeFromCard != null && Number.isFinite(strikeFromCard)
+            ? { strikePrice: strikeFromCard }
+            : {}),
+        });
+        const data = res.data;
+        if (!data || typeof data !== "object") {
+          setPredictBySymbol((prev) => ({
+            ...prev,
+            [symbol]: {
+              loading: false,
+              error: "Empty response from server.",
+              result: null,
+            },
+          }));
+          return;
+        }
+        if ("ok" in data && data.ok === false) {
+          setPredictBySymbol((prev) => ({
+            ...prev,
+            [symbol]: {
+              loading: false,
+              error: data.error,
+              result: data,
+            },
+          }));
+          return;
+        }
+        setPredictBySymbol((prev) => ({
+          ...prev,
+          [symbol]: { loading: false, error: null, result: data },
+        }));
+      } catch (e) {
+        const msg =
+          e && typeof e === "object" && "message" in e
+            ? String((e as { message: unknown }).message)
+            : String(e);
+        setPredictBySymbol((prev) => ({
+          ...prev,
+          [symbol]: { loading: false, error: msg, result: null },
+        }));
+      }
+    },
+    [signals, distanceStrikeBySymbol],
+  );
+
   const rows: (typeof PRODUCTS)[] = [];
   for (let i = 0; i < visibleProducts.length; i += columns) {
     rows.push(visibleProducts.slice(i, i + columns));
@@ -234,18 +401,30 @@ export default function CryptoPrices() {
 
       {rows.map((row, ri) => (
         <View key={ri} style={styles.row}>
-          {row.map((p) => (
-            <View key={p.id} style={styles.cell}>
-              <PriceCard
-                symbol={p.symbol}
-                ticker={tickers[p.id]}
-                distanceStrike={
-                  distanceStrikeBySymbol[p.symbol] ?? null
-                }
-                isActive={activeBySymbol[p.symbol] ?? false}
-              />
-            </View>
-          ))}
+          {row.map((p) => {
+            const prefix = `KX${p.symbol}`;
+            const hasSig = latestDirectionalSignalForPrefix(prefix, signals) != null;
+            const st = predictBySymbol[p.symbol] ?? {
+              loading: false,
+              error: null,
+              result: null,
+            };
+            return (
+              <View key={p.id} style={styles.cell}>
+                <PriceCard
+                  symbol={p.symbol}
+                  ticker={tickers[p.id]}
+                  distanceStrike={
+                    distanceStrikeBySymbol[p.symbol] ?? null
+                  }
+                  isActive={activeBySymbol[p.symbol] ?? false}
+                  hasDirectionalSignal={hasSig}
+                  predictState={st}
+                  onPredict={() => runPredict(p.symbol)}
+                />
+              </View>
+            );
+          })}
           {row.length < columns &&
             Array.from({ length: columns - row.length }).map((_, j) => (
               <View key={`pad-${j}`} style={styles.cell} />
@@ -388,6 +567,54 @@ const styles = StyleSheet.create({
     color: "#4b5563",
     fontSize: 16,
     fontWeight: "700",
+    fontFamily: "monospace",
+  },
+  predictBtn: {
+    marginTop: 8,
+    backgroundColor: "#2563eb",
+    paddingVertical: 6,
+    borderRadius: 4,
+    alignItems: "center",
+  },
+  predictBtnDisabled: {
+    opacity: 0.45,
+  },
+  predictBtnText: {
+    color: "#fff",
+    fontWeight: "700",
+    fontFamily: "monospace",
+    fontSize: 10,
+  },
+  predictHint: {
+    marginTop: 4,
+    color: "#6b7280",
+    fontSize: 8,
+    fontFamily: "monospace",
+  },
+  predictErr: {
+    marginTop: 6,
+    color: "#f87171",
+    fontSize: 9,
+    fontFamily: "monospace",
+  },
+  predictOut: {
+    marginTop: 8,
+    padding: 8,
+    backgroundColor: "#0f172a",
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: "#1e293b",
+  },
+  predictOutLine: {
+    color: "#d1d5db",
+    fontSize: 9,
+    fontFamily: "monospace",
+    lineHeight: 14,
+  },
+  predictOutMeta: {
+    marginTop: 4,
+    color: "#6b7280",
+    fontSize: 8,
     fontFamily: "monospace",
   },
 });

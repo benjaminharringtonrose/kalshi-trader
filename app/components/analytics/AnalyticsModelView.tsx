@@ -14,7 +14,6 @@ import type {
 } from "@kalshi/cli-trade-analysis";
 import HapticPressable from "../HapticPressable";
 import CollapsibleSection from "./CollapsibleSection";
-import AiStrikePreviewSection from "./AiStrikePreviewSection";
 import ActionButton from "../ActionButton";
 import type { AiModelStatus, TradeRecord } from "../../lib/types";
 import {
@@ -1413,7 +1412,6 @@ export default function AnalyticsModelView({
         aiModelConfidenceUpperBound={aiModelConfidenceUpperBound}
         onRefreshTrades={onRefreshDataset}
       />
-      <AiStrikePreviewSection />
       <AiDrivenTradesSection trades={trades} />
 
       {s ? (
