@@ -304,6 +304,8 @@ export interface LstmBacktestResult {
   confusion: { tp: number; fp: number; tn: number; fn: number };
   meanProbActualWins: number;
   meanProbActualLosses: number;
+  /** Sum of `pnl` over evaluated rows (actual settlement P&L in the backtest slice). */
+  totalSettlementPnl: number;
   /** Histogram / deciles for raw sigmoid vs temperature-scaled p; null if no rows. */
   probDiagnostics: LstmProbDiagnostics | null;
 }
@@ -330,6 +332,7 @@ export async function runLstmBacktestOnSequences(args: {
   const probs: number[] = [];
   const probsRaw: number[] = [];
   const labels = rows.map((r) => r.actualWin);
+  const totalSettlementPnl = rows.reduce((s, r) => s + r.pnl, 0);
 
   if (rows.length === 0) {
     const metrics = evaluateBinaryMetrics([], [], confidenceThreshold);
@@ -344,6 +347,7 @@ export async function runLstmBacktestOnSequences(args: {
       confusion: { tp: 0, fp: 0, tn: 0, fn: 0 },
       meanProbActualWins: 0,
       meanProbActualLosses: 0,
+      totalSettlementPnl: 0,
       probDiagnostics: null,
     };
   }
@@ -415,6 +419,7 @@ export async function runLstmBacktestOnSequences(args: {
     confusion: { tp, fp, tn, fn },
     meanProbActualWins,
     meanProbActualLosses,
+    totalSettlementPnl,
     probDiagnostics,
   };
 }

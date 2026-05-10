@@ -71,6 +71,7 @@ Use full history for **overall** fit; use **`--oos`** for a **held-out-style** s
 3. **Heuristic interpretation** — shallow automated hints (collapsed logits, separation, etc.).
 4. **Metrics block** — accuracy, balanced accuracy, precision/recall (win class), specificity, AUC, Brier, `prAucLoss`.
 5. **Confusion matrix** — TP / FP / FN / TN with **predicted win = calibrated p ≥ threshold** and **actual win = P&L > 0**.
+6. **Total settlement P&L** — sum of each evaluated trade’s `pnl` (actual outcomes in the slice, not a strategy simulation).
 
 ## Related automation
 

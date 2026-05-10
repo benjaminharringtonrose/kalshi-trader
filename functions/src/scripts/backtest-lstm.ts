@@ -289,6 +289,10 @@ async function main(): Promise<void> {
   console.log(`  auc:                ${m.auc.toFixed(4)}`);
   console.log(`  brier:              ${m.brier.toFixed(4)}`);
   console.log(`  prAucLoss:          ${m.prAucLoss.toFixed(4)}`);
+  const pnl = result.totalSettlementPnl;
+  console.log(
+    `  total settlement P&L: ${pnl >= 0 ? "" : "−"}$${Math.abs(pnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (sum over evaluated trades)`,
+  );
   console.log("");
   console.log("Confusion (pred rows vs actual)");
   console.log(`  TP  FP     ${result.confusion.tp}  ${result.confusion.fp}`);

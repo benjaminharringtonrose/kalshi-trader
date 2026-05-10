@@ -516,13 +516,13 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
   );
   return {
     enabled: optionalBool("AI_MODEL_ENABLED", true),
-    sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 24)),
+    sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 64)),
     validationSplit: Math.min(
       0.5,
       Math.max(0.1, optionalNum("AI_MODEL_VALIDATION_SPLIT", 0.25)),
     ),
     epochs: Math.max(1, optionalNum("AI_MODEL_EPOCHS", 30)),
-    batchSize: Math.max(4, optionalNum("AI_MODEL_BATCH_SIZE", 8)),
+    batchSize: Math.max(4, optionalNum("AI_MODEL_BATCH_SIZE", 64)),
     learningRate: Math.max(1e-5, optionalNum("AI_MODEL_LEARNING_RATE", 0.0012)),
     lstmUnits: Math.max(8, optionalNum("AI_MODEL_LSTM_UNITS", 32)),
     denseUnits: Math.max(4, optionalNum("AI_MODEL_DENSE_UNITS", 24)),
