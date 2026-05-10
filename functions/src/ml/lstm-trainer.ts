@@ -367,6 +367,7 @@ export async function trainAndPersistLstmModel(
       classWeightNeg: classWeight?.[0] ?? 1,
       focalLossGamma: aiCfg.focalLossGamma,
       focalLossAlpha: aiCfg.focalLossAlpha,
+      lossObjectiveFpWeight: aiCfg.lossObjectiveFpWeight,
     });
     const featureCount = dataset.featureNames.length;
     const lossFn =
@@ -534,15 +535,16 @@ export async function trainAndPersistLstmModel(
             disposePredictOutput(predRaw);
 
             const pr = prAucLoss(rawProbs, dataset.valYs);
-            const fpFnLoss = fpFnWeightedLoss({
+            const fpFnLossObjective = fpFnWeightedLoss({
               probs: rawProbs,
               labels: dataset.valYs,
               pnls: dataset.valPnls,
               threshold: aiCfg.confidenceThreshold,
+              fpWeight: aiCfg.lossObjectiveFpWeight,
             });
             const cand: LossObjectiveScores = {
               valPrAucLoss: pr,
-              valFnPnlWeightedLoss: fpFnLoss,
+              valFnPnlWeightedLoss: fpFnLossObjective,
               valLoss: valLossNum,
             };
             if (
@@ -554,12 +556,24 @@ export async function trainAndPersistLstmModel(
               bestObjective = cand;
               bestCompositeObjectiveRef.current = cand;
               bestCompositeEpoch = epoch + 1;
-              log.info("LSTM best checkpoint (loss objective)", {
+              const logPayload: Record<string, string | number> = {
                 epoch: bestCompositeEpoch,
                 valPrAucLoss: fmtMetric(pr),
-                valFnPnlWeightedLoss: fmtMetric(fpFnLoss),
+                valFnPnlWeightedLossObjective: fmtMetric(fpFnLossObjective),
                 valLoss: fmtMetric(valLossNum),
-              });
+                lossObjectiveFpWeight: aiCfg.lossObjectiveFpWeight,
+              };
+              if (aiCfg.lossObjectiveFpWeight !== 1) {
+                logPayload.valFnPnlWeightedLossUnweighted = fmtMetric(
+                  fpFnWeightedLoss({
+                    probs: rawProbs,
+                    labels: dataset.valYs,
+                    pnls: dataset.valPnls,
+                    threshold: aiCfg.confidenceThreshold,
+                  }),
+                );
+              }
+              log.info("LSTM best checkpoint (loss objective)", logPayload);
             }
           }
 
@@ -618,9 +632,10 @@ export async function trainAndPersistLstmModel(
         valPrAucLoss: bestCompositeObjectiveRef.current
           ? fmtMetric(bestCompositeObjectiveRef.current.valPrAucLoss)
           : "n/a",
-        valFnPnlWeightedLoss: bestCompositeObjectiveRef.current
+        valFnPnlWeightedLossObjective: bestCompositeObjectiveRef.current
           ? fmtMetric(bestCompositeObjectiveRef.current.valFnPnlWeightedLoss)
           : "n/a",
+        lossObjectiveFpWeight: aiCfg.lossObjectiveFpWeight,
       });
     } else if (bestValLossWeights && bestValLossEpoch > 0) {
       if (bestCompositeWeights) {

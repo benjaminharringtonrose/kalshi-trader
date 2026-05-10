@@ -119,8 +119,17 @@ export function fpFnWeightedLoss(args: {
   labels: number[];
   pnls: number[];
   threshold: number;
+  /**
+   * Multiplier on false-positive PnL cost only (`max(0, -pnl)` when pred win, actual loss).
+   * Default 1. Values above 1 in checkpoint selection prefer fewer costly FPs.
+   */
+  fpWeight?: number;
 }): number {
-  const { probs, labels, pnls, threshold } = args;
+  const { probs, labels, pnls, threshold, fpWeight: fpWeightRaw } = args;
+  const fpWeight =
+    typeof fpWeightRaw === "number" && Number.isFinite(fpWeightRaw) && fpWeightRaw > 0
+      ? fpWeightRaw
+      : 1;
   if (probs.length === 0 || probs.length !== labels.length || probs.length !== pnls.length) {
     return 0;
   }
@@ -132,7 +141,7 @@ export function fpFnWeightedLoss(args: {
     if (!predWin && isWin) {
       totalLoss += Math.max(0, pnl);
     } else if (predWin && !isWin) {
-      totalLoss += Math.max(0, -pnl);
+      totalLoss += fpWeight * Math.max(0, -pnl);
     }
   }
   return totalLoss;

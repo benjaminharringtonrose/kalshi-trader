@@ -23,10 +23,12 @@
     "build:synthetic-dataset": "npm run build && node lib/scripts/build-synthetic-settled-dataset.js",
     "reconcile:trade:pnl": "npm run build && node lib/scripts/reconcile-trade-pnl.js",
     "train:lstm": "npm run build && node lib/scripts/train-lstm.js",
+    "train:lstm:fp-grid": "bash scripts/run-fp-focus-lstm-grid.sh",
     "train:ablation": "npm run build && node lib/scripts/train-ablation.js",
     "train:lstm:tune": "bash scripts/run-lstm-tuning-iterations.sh",
     "train:lstm:ablate-conviction": "bash scripts/run-lstm-conviction-ablation.sh",
-    "backtest": "npm run build && node lib/scripts/backtest-lstm.js"
+    "backtest": "npm run build && node lib/scripts/backtest-lstm.js",
+    "backtest:fp-eval": "bash scripts/run-fp-focus-backtest-pair.sh"
   },
   "engines": {
     "node": "22"

@@ -61,7 +61,7 @@ function fmtDateTime(dateText: string) {
 /** Matches backend defaults when runtime config is unavailable. */
 const DEFAULT_AI_LOWER_BOUND = 0.45;
 const DEFAULT_AI_UPPER_BOUND = 0.95;
-const DEFAULT_AI_DECISION_THRESHOLD = 0.65;
+const DEFAULT_AI_DECISION_THRESHOLD = 0.68;
 
 /** True if the model would have suggested taking this trade (same idea as the live gate). */
 function aiWouldTakeTrade(

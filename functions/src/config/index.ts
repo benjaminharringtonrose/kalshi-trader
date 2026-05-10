@@ -320,6 +320,11 @@ type Config = {
     focalLossGamma: number;
     /** Focal loss alpha for positive class weighting. */
     focalLossAlpha: number;
+    /**
+     * Multiplier on false-positive PnL in epoch checkpoint objective only (not training loss).
+     * Persisted run metrics stay unweighted economic cost.
+     */
+    lossObjectiveFpWeight: number;
     /** Recurrent core choice for experiments. */
     recurrentType: "lstm" | "gru";
     /** Enable layer norm after recurrent output. */
@@ -497,7 +502,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
   );
   const threshold = Math.min(
     upperBound,
-    Math.max(lowerBound, optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.65)),
+    Math.max(lowerBound, optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.68)),
   );
   return {
     enabled: optionalBool("AI_MODEL_ENABLED", true),
@@ -524,6 +529,10 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     focalLossAlpha: Math.min(
       0.99,
       Math.max(0.01, optionalNum("AI_MODEL_FOCAL_ALPHA", 0.25)),
+    ),
+    lossObjectiveFpWeight: Math.max(
+      0.1,
+      optionalNum("AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT", 1),
     ),
     recurrentType:
       optionalEnv("AI_MODEL_RECURRENT_TYPE", "gru").toLowerCase() === "gru"

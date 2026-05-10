@@ -330,7 +330,7 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `AI_MODEL_SCHEDULE_CRON`             | `0 */6 * * *`|
 | `AI_MODEL_CONFIDENCE_LOWER_BOUND`    | `0.45`       |
 | `AI_MODEL_CONFIDENCE_UPPER_BOUND`    | `0.95`       |
-| `AI_MODEL_CONFIDENCE_THRESHOLD`      | `0.65`       |
+| `AI_MODEL_CONFIDENCE_THRESHOLD`      | `0.68`       |
 
 ---
 
