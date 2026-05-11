@@ -1,6 +1,5 @@
 import React, { useMemo } from "react";
-import { ScrollView, Text, View, StyleSheet } from "react-native";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { Text, View, StyleSheet } from "react-native";
 import {
   buildCliPrintModel,
   type TradeRecord as CliTradeRecord,
@@ -11,6 +10,9 @@ import AnalyticsModelView from "./analytics/AnalyticsModelView";
 import RecentLossesDiagnosticsSection from "./analytics/RecentLossesDiagnosticsSection";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
+import TabScreenWithStickyHeader, {
+  tabScreenLargeHeaderStyle,
+} from "./TabScreenWithStickyHeader";
 
 export default function TradeAnalysisScreen() {
   const {
@@ -41,19 +43,12 @@ export default function TradeAnalysisScreen() {
     (s: RootState) => s.bot.config?.aiModelConfidenceUpperBound,
   );
 
-  const tabBarHeight = useBottomTabBarHeight();
-
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={[
-        styles.content,
-        { paddingBottom: tabBarHeight + 28 },
-      ]}
-      nestedScrollEnabled
-      showsVerticalScrollIndicator={false}
+    <TabScreenWithStickyHeader
+      stickyTitle="ANALYTICS"
+      contentContainerStyle={{ flexGrow: 1 }}
     >
-      <Text style={styles.header}>ANALYTICS</Text>
+      <Text style={tabScreenLargeHeaderStyle}>ANALYTICS</Text>
 
       <AnalyticsModelView
         model={model}
@@ -75,30 +70,11 @@ export default function TradeAnalysisScreen() {
           isPartialDataset={isPartialDataset}
         />
       </View>
-    </ScrollView>
+    </TabScreenWithStickyHeader>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-    backgroundColor: "#030712",
-  },
-  content: {
-    padding: 16,
-    maxWidth: 1200,
-    alignSelf: "center",
-    width: "100%",
-    flexGrow: 1,
-  },
-  header: {
-    color: "#e5e7eb",
-    fontSize: 20,
-    fontWeight: "700",
-    fontFamily: "monospace",
-    marginBottom: 12,
-    letterSpacing: 2,
-  },
   lossesSection: {
     marginTop: 8,
   },
