@@ -20,6 +20,22 @@ const Tab = createBottomTabNavigator<RootTabParamList>();
 
 const ACCENT = "#a5b4fc";
 
+const isWeb = Platform.OS === "web";
+
+function iconFocusBubbleStyle(focused: boolean) {
+  const ph = isWeb ? 16 : 10;
+  const pv = isWeb ? 8 : 5;
+  return {
+    backgroundColor: focused
+      ? "rgba(165, 180, 252, 0.2)"
+      : "transparent",
+    paddingHorizontal: ph,
+    paddingTop: pv,
+    paddingBottom: pv,
+    borderRadius: 999,
+  };
+}
+
 /** Stable instance so the tab bar does not remount BlurView on every navigator render. */
 const TabBarBackground = memo(function TabBarBackground() {
   return <TabBarBlurBackground />;
@@ -40,17 +56,7 @@ function renderDashboardTabIcon({
   size: number;
 }) {
   return (
-    <View
-      style={{
-        backgroundColor: focused
-          ? "rgba(165, 180, 252, 0.2)"
-          : "transparent",
-        paddingHorizontal: 16,
-        paddingTop: 8,
-        paddingBottom: 8,
-        borderRadius: 999,
-      }}
-    >
+    <View style={iconFocusBubbleStyle(focused)}>
       <Ionicons
         name={focused ? "pulse" : "pulse-outline"}
         size={23}
@@ -70,17 +76,7 @@ function renderControlsTabIcon({
   size: number;
 }) {
   return (
-    <View
-      style={{
-        backgroundColor: focused
-          ? "rgba(165, 180, 252, 0.2)"
-          : "transparent",
-        paddingHorizontal: 16,
-        paddingTop: 8,
-        paddingBottom: 8,
-        borderRadius: 999,
-      }}
-    >
+    <View style={iconFocusBubbleStyle(focused)}>
       <Ionicons
         name={focused ? "options" : "options-outline"}
         size={23}
@@ -100,17 +96,7 @@ function renderAnalysisTabIcon({
   size: number;
 }) {
   return (
-    <View
-      style={{
-        backgroundColor: focused
-          ? "rgba(165, 180, 252, 0.2)"
-          : "transparent",
-        paddingHorizontal: 16,
-        paddingTop: 8,
-        paddingBottom: 8,
-        borderRadius: 999,
-      }}
-    >
+    <View style={iconFocusBubbleStyle(focused)}>
       <Ionicons
         name={focused ? "bar-chart" : "bar-chart-outline"}
         size={23}
@@ -120,23 +106,33 @@ function renderAnalysisTabIcon({
   );
 }
 
-const tabScreenOptions: BottomTabNavigationOptions = {
+const tabBarIconStyleWeb = {
+  alignSelf: "center" as const,
+  alignItems: "center" as const,
+  justifyContent: "center" as const,
+  width: 56,
+  minHeight: 48,
+};
+
+const tabBarIconStyleMobile = {
+  alignSelf: "center" as const,
+  alignItems: "center" as const,
+  justifyContent: "center" as const,
+  width: 48,
+  minHeight: 42,
+};
+
+const tabBarItemStyleWeb = { paddingTop: 6, paddingBottom: 6 };
+const tabBarItemStyleMobile = { paddingTop: 2, paddingBottom: 2 };
+
+const tabScreenOptionsBase: BottomTabNavigationOptions = {
   headerShown: false,
   tabBarActiveTintColor: ACCENT,
   tabBarInactiveTintColor: "#94a3b8",
   tabBarShowLabel: false,
   tabBarHideOnKeyboard: true,
-  tabBarIconStyle: {
-    alignSelf: "center",
-    alignItems: "center",
-    justifyContent: "center",
-    width: 56,
-    minHeight: 48,
-  },
-  tabBarItemStyle: {
-    paddingTop: 6,
-    paddingBottom: 6,
-  },
+  tabBarIconStyle: isWeb ? tabBarIconStyleWeb : tabBarIconStyleMobile,
+  tabBarItemStyle: isWeb ? tabBarItemStyleWeb : tabBarItemStyleMobile,
   tabBarBackground: renderTabBarBackground,
   tabBarButton: (props) => <AnimatedTabBarButton {...props} />,
   sceneStyle: {
@@ -149,30 +145,48 @@ export default function RootTabs() {
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, Platform.OS === "web" ? 12 : 8);
 
-  const tabBarStyle = React.useMemo(
-    () => ({
+  const tabBarStyle = React.useMemo(() => {
+    if (isWeb) {
+      return {
+        position: "absolute" as const,
+        left: 14,
+        right: 14,
+        bottom: bottomInset,
+        minHeight: 72,
+        paddingTop: 8,
+        paddingBottom: 10,
+        borderTopWidth: 0,
+        borderRadius: 28,
+        backgroundColor: "transparent",
+        elevation: 24,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 12 },
+        shadowOpacity: 0.45,
+        shadowRadius: 24,
+      };
+    }
+    return {
       position: "absolute" as const,
-      left: 14,
-      right: 14,
+      left: 8,
+      right: 8,
       bottom: bottomInset,
-      minHeight: 72,
-      paddingTop: 8,
-      paddingBottom: 10,
+      minHeight: 56,
+      paddingTop: 4,
+      paddingBottom: 6,
       borderTopWidth: 0,
-      borderRadius: 28,
+      borderRadius: 24,
       backgroundColor: "transparent",
       elevation: 24,
       shadowColor: "#000",
-      shadowOffset: { width: 0, height: 12 },
-      shadowOpacity: 0.45,
-      shadowRadius: 24,
-    }),
-    [bottomInset],
-  );
+      shadowOffset: { width: 0, height: 10 },
+      shadowOpacity: 0.4,
+      shadowRadius: 18,
+    };
+  }, [bottomInset]);
 
   const screenOptions = useCallback(
     (): BottomTabNavigationOptions => ({
-      ...tabScreenOptions,
+      ...tabScreenOptionsBase,
       tabBarStyle,
     }),
     [tabBarStyle],

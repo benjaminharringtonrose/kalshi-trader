@@ -1,5 +1,5 @@
 import React, { useRef } from "react";
-import { Animated } from "react-native";
+import { Animated, Platform } from "react-native";
 import { PlatformPressable } from "@react-navigation/elements";
 import type { BottomTabBarButtonProps } from "@react-navigation/bottom-tabs";
 import { hapticSelection } from "../lib/haptics";
@@ -16,6 +16,7 @@ export default function AnimatedTabBarButton({
   ...rest
 }: BottomTabBarButtonProps) {
   const scale = useRef(new Animated.Value(1)).current;
+  const compactChrome = Platform.OS !== "web";
 
   return (
     <PlatformPressable
@@ -48,7 +49,7 @@ export default function AnimatedTabBarButton({
         style={{
           flex: 1,
           width: "100%",
-          minHeight: 48,
+          minHeight: compactChrome ? 42 : 48,
           alignItems: "center",
           justifyContent: "center",
           transform: [{ scale }],

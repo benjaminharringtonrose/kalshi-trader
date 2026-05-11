@@ -8,12 +8,18 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 export const STICKY_HEADER_SCROLL_RANGE = 56;
 export const STICKY_HEADER_EDGE_PADDING = 10;
-/** Extra space below safe-area before scroll body (matches dashboard). */
+/** Fade drawn *below* the scrim row (`top: '100%'`) so it never stretches the overlay height. */
+const STICKY_HEADER_BOTTOM_FADE_HEIGHT = 16;
+/** Pull the fade slightly into the scrim so the edge softens instead of a hard line. */
+const STICKY_HEADER_FADE_OVERLAP = 10;
+const STICKY_HEADER_SCRIM = "rgba(3, 7, 18, 0.92)";
+/** Space below safe-area: keep in sync with sticky `paddingTop` so the bar lines up with scroll content. */
 export const TAB_SCREEN_CONTENT_TOP_EXTRA = 8;
 
 export const tabScreenLargeHeaderStyle = StyleSheet.create({
@@ -89,7 +95,6 @@ export default function TabScreenWithStickyHeader({
         style={[
           styles.stickyHeaderOuter,
           {
-            paddingTop: insets.top + STICKY_HEADER_EDGE_PADDING,
             opacity: stickyOpacity,
             transform: [{ translateY: stickyTranslateY }],
           },
@@ -97,11 +102,25 @@ export default function TabScreenWithStickyHeader({
       >
         <View
           style={[
-            styles.stickyHeaderInner,
-            Platform.OS === "web" && styles.stickyHeaderInnerWeb,
+            styles.stickyHeaderScrimRow,
+            { paddingTop: insets.top + TAB_SCREEN_CONTENT_TOP_EXTRA },
           ]}
         >
-          <Text style={styles.stickyTitle}>{stickyTitle}</Text>
+          <View
+            style={[
+              styles.stickyHeaderInner,
+              Platform.OS === "web" && styles.stickyHeaderInnerWeb,
+            ]}
+          >
+            <Text style={styles.stickyTitle}>{stickyTitle}</Text>
+          </View>
+          <LinearGradient
+            pointerEvents="none"
+            colors={[STICKY_HEADER_SCRIM, "rgba(3, 7, 18, 0)"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={styles.stickyHeaderBottomFade}
+          />
         </View>
       </Animated.View>
     </View>
@@ -128,10 +147,22 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     top: 0,
+    /** Do not use flex or full-bleed bg here — keeps height = scrim row only. */
+  },
+  stickyHeaderScrimRow: {
+    position: "relative",
+    width: "100%",
     paddingBottom: STICKY_HEADER_EDGE_PADDING,
-    backgroundColor: "rgba(3, 7, 18, 0.92)",
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(148, 163, 184, 0.25)",
+    backgroundColor: STICKY_HEADER_SCRIM,
+  },
+  stickyHeaderBottomFade: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: "100%",
+    marginTop: -STICKY_HEADER_FADE_OVERLAP,
+    height: STICKY_HEADER_BOTTOM_FADE_HEIGHT,
+    zIndex: 1,
   },
   stickyHeaderInner: {
     width: "100%",
