@@ -13,16 +13,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
 export const STICKY_HEADER_SCROLL_RANGE = 56;
-export const STICKY_HEADER_EDGE_PADDING = 10;
-/** Fade drawn *below* the scrim row (`top: '100%'`) so it never stretches the overlay height. */
-const STICKY_HEADER_BOTTOM_FADE_HEIGHT = 16;
-/** Pull the fade slightly into the scrim so the edge softens instead of a hard line. */
-const STICKY_HEADER_FADE_OVERLAP = 10;
-/**
- * Opaque app chrome — do not use translucent rgba here: `Animated.View` already applies
- * `opacity` for the scroll reveal, and stacking rgba + that opacity + the gradient reads as “double glass.”
- */
-const STICKY_HEADER_BG = "#030712";
+export const STICKY_HEADER_EDGE_PADDING = 6;
+/** Fade only *below* the scrim row — do not overlap the row (overlap stacks alpha and reads darker). */
+const STICKY_HEADER_BOTTOM_FADE_HEIGHT = 22;
+/** Translucent sticky bar; gradient below uses the same first stop at the seam only (no overlap). */
+const STICKY_HEADER_SCRIM = "rgba(3, 7, 18, 0.68)";
 /** Space below safe-area: keep in sync with sticky `paddingTop` so the bar lines up with scroll content. */
 export const TAB_SCREEN_CONTENT_TOP_EXTRA = 8;
 
@@ -120,7 +115,12 @@ export default function TabScreenWithStickyHeader({
           </View>
           <LinearGradient
             pointerEvents="none"
-            colors={[STICKY_HEADER_BG, "rgba(3, 7, 18, 0)"]}
+            colors={[
+              STICKY_HEADER_SCRIM,
+              "rgba(3, 7, 18, 0.25)",
+              "rgba(3, 7, 18, 0)",
+            ]}
+            locations={[0, 0.42, 1]}
             start={{ x: 0, y: 0 }}
             end={{ x: 0, y: 1 }}
             style={styles.stickyHeaderBottomFade}
@@ -157,14 +157,13 @@ const styles = StyleSheet.create({
     position: "relative",
     width: "100%",
     paddingBottom: STICKY_HEADER_EDGE_PADDING,
-    backgroundColor: STICKY_HEADER_BG,
+    backgroundColor: STICKY_HEADER_SCRIM,
   },
   stickyHeaderBottomFade: {
     position: "absolute",
     left: 0,
     right: 0,
     top: "100%",
-    marginTop: -STICKY_HEADER_FADE_OVERLAP,
     height: STICKY_HEADER_BOTTOM_FADE_HEIGHT,
     zIndex: 1,
   },
