@@ -1,6 +1,10 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { runTradingCycle, reconcileSettlementPnl } from "./bot/trading-engine";
+import {
+  runTradingCycle,
+  reconcileSettlementPnl,
+  refreshLiveKalshiBalanceInRiskStatus,
+} from "./bot/trading-engine";
 import {
   KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS,
   syncKalshiAppTradesFromApi,
@@ -338,6 +342,7 @@ export const commandHandler = onCall(
           ignoreConfig: true,
           lookbackHours: KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS,
         });
+        await refreshLiveKalshiBalanceInRiskStatus();
         return {
           success: true,
           message: `Kalshi app sync: imported ${result.imported}, reconciled fills ${result.reconciledBuyFills}, market refresh ${result.reconciledFromMarkets}, settled ${result.settledFromSells}, partial ${result.partialFromSells}, skipped tracked ${result.skippedAlreadyTracked}, skipped duplicate ${result.skippedLikelyDuplicate}, skipped non-buy ${result.skippedNoBuyFills}, errors ${result.errors}`,

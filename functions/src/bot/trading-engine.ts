@@ -462,6 +462,19 @@ async function refreshKalshiBalanceIfLive(riskManager: RiskManager): Promise<voi
 }
 
 /**
+ * Refetch Kalshi cash balance and persist `bot/risk` (dashboard gauges).
+ * No-op in paper mode. Used after manual Kalshi app sync from the app.
+ */
+export async function refreshLiveKalshiBalanceInRiskStatus(): Promise<void> {
+  if (config.paperTrade) return;
+  const state = await loadState();
+  const positions = await loadPositions();
+  const riskManager = new RiskManager(state, positions);
+  await refreshKalshiBalanceIfLive(riskManager);
+  await saveRisk(riskManager.getStatus());
+}
+
+/**
  * Query Kalshi's settlements API for the real revenue/cost on a settled position.
  * Returns { pnl, revenue, cost } or null if the data isn't available yet.
  */
