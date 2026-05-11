@@ -31,6 +31,15 @@ import {
   SCAN_MARKET_ROWS,
   normalizeCryptoPrefixes,
 } from "../../lib/scanMarkets";
+
+/** Align with tab chrome / dashboard accents — single palette for controls UI. */
+const C_ACCENT = "#a5b4fc";
+const C_ACCENT_DIM = "#818cf8";
+const C_SURFACE = "#0a0f1a";
+const C_SURFACE_ELEVATED = "#111b2e";
+const C_BORDER = "rgba(148, 163, 184, 0.14)";
+const C_BORDER_STRONG = "rgba(148, 163, 184, 0.28)";
+const C_ACCENT_MUTED = "rgba(165, 180, 252, 0.14)";
 import {
   MAX_LOSS_STREAK_AUTO_RESUME_HOURS,
   normalizeEntryHoursEt,
@@ -676,7 +685,7 @@ function CustomSlider({
           style={{
             width: "100%",
             height: 6,
-            backgroundColor: "#374151",
+            backgroundColor: "#334155",
             borderRadius: 3,
             position: "relative",
           }}
@@ -685,7 +694,7 @@ function CustomSlider({
             style={{
               width: `${fraction * 100}%`,
               height: "100%",
-              backgroundColor: "#3b82f6",
+              backgroundColor: "#818cf8",
               borderRadius: 3,
             }}
           />
@@ -698,8 +707,8 @@ function CustomSlider({
               width: 18,
               height: 18,
               borderRadius: 999,
-              backgroundColor: "#e5e7eb",
-              borderStyle: "solid",
+              backgroundColor: "#f1f5f9",
+              border: "2px solid #818cf8",
             }}
           />
         </div>
@@ -853,7 +862,7 @@ function SectionFoldHeader({
       <Ionicons
         name={expanded ? "chevron-down" : "chevron-forward"}
         size={nested ? 12 : 14}
-        color="#9ca3af"
+        color={nested ? "#64748b" : C_ACCENT_DIM}
       />
       <Text
         style={[styles.sectionFoldTitle, nested && styles.sectionFoldTitleNested]}
@@ -923,61 +932,82 @@ export default function ControlsDashboard() {
 
   return (
     <View style={styles.container}>
-      <View
-        style={[
-          styles.titleRow,
-          useMobileHeaderLayout && styles.titleRowMobile,
-        ]}
-      >
-        <View style={[styles.sectionFoldHeader, styles.dashboardTitleFold]}>
-          <Text style={styles.sectionFoldTitle}>CONTROLS</Text>
-        </View>
-        {useMobileHeaderLayout ? (
-          <HapticPressable
+      <View style={styles.heroCard}>
+        <View style={styles.heroAccent} />
+        <View style={styles.heroInner}>
+          <View
             style={[
-              styles.lockBtn,
-              !locked && styles.lockBtnUnlocked,
-              useMobileHeaderLayout && styles.lockBtnMobile,
+              styles.titleRow,
+              useMobileHeaderLayout && styles.titleRowMobile,
             ]}
-            onPress={handleLockPress}
           >
-            <Ionicons
-              name={locked ? "lock-closed" : "lock-open"}
-              size={12}
-              color={locked ? "#6b7280" : "#f59e0b"}
-            />
-            <Text
-              style={[styles.lockLabel, !locked && styles.lockLabelUnlocked]}
-            >
-              {locked ? "Locked" : "Unlocked"}
-            </Text>
-          </HapticPressable>
-        ) : (
-          <View style={styles.titleActions}>
-            {!locked && <View style={styles.scopeRow}>{scopeChips}</View>}
-            <HapticPressable
-              style={[styles.lockBtn, !locked && styles.lockBtnUnlocked]}
-              onPress={handleLockPress}
-            >
-              <Ionicons
-                name={locked ? "lock-closed" : "lock-open"}
-                size={12}
-                color={locked ? "#6b7280" : "#f59e0b"}
-              />
-              <Text
-                style={[styles.lockLabel, !locked && styles.lockLabelUnlocked]}
+            <View style={[styles.sectionFoldHeader, styles.dashboardTitleFold]}>
+              <View style={styles.heroTitleRow}>
+                <View style={styles.heroIconWrap}>
+                  <Ionicons name="options" size={16} color={C_ACCENT} />
+                </View>
+                <View style={styles.heroTitleTextCol}>
+                  <Text style={styles.heroKicker}>RUNTIME</Text>
+                  <Text style={styles.heroTitle}>CONTROLS</Text>
+                </View>
+              </View>
+            </View>
+            {useMobileHeaderLayout ? (
+              <HapticPressable
+                style={[
+                  styles.lockBtn,
+                  !locked && styles.lockBtnUnlocked,
+                  useMobileHeaderLayout && styles.lockBtnMobile,
+                ]}
+                onPress={handleLockPress}
               >
-                {locked ? "Locked" : "Unlocked"}
-              </Text>
-            </HapticPressable>
+                <Ionicons
+                  name={locked ? "lock-closed" : "lock-open"}
+                  size={14}
+                  color={locked ? "#94a3b8" : "#f59e0b"}
+                />
+                <Text
+                  style={[styles.lockLabel, !locked && styles.lockLabelUnlocked]}
+                >
+                  {locked ? "Locked" : "Unlocked"}
+                </Text>
+              </HapticPressable>
+            ) : (
+              <View style={styles.titleActions}>
+                {!locked && <View style={styles.scopeRow}>{scopeChips}</View>}
+                <HapticPressable
+                  style={[styles.lockBtn, !locked && styles.lockBtnUnlocked]}
+                  onPress={handleLockPress}
+                >
+                  <Ionicons
+                    name={locked ? "lock-closed" : "lock-open"}
+                    size={14}
+                    color={locked ? "#94a3b8" : "#f59e0b"}
+                  />
+                  <Text
+                    style={[
+                      styles.lockLabel,
+                      !locked && styles.lockLabelUnlocked,
+                    ]}
+                  >
+                    {locked ? "Locked" : "Unlocked"}
+                  </Text>
+                </HapticPressable>
+              </View>
+            )}
           </View>
-        )}
-      </View>
-      {useMobileHeaderLayout && !locked && (
-        <View style={[styles.scopeRow, styles.scopeRowMobileBelow]}>
-          {scopeChips}
+          {useMobileHeaderLayout && !locked && (
+            <View style={[styles.scopeRow, styles.scopeRowMobileBelow]}>
+              {scopeChips}
+            </View>
+          )}
+          <Text style={styles.heroHint}>
+            {locked
+              ? "Unlock to edit. Changes apply after Save."
+              : "Expand a section, adjust sliders, then Save — or Revert."}
+          </Text>
         </View>
-      )}
+      </View>
 
       <>
           {isGlobalScope && (
@@ -2185,11 +2215,75 @@ export default function ControlsDashboard() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#111827",
-    padding: 12,
-    borderRadius: 8,
+    backgroundColor: "transparent",
+    padding: 0,
+    borderRadius: 0,
+    borderWidth: 0,
+  },
+  heroCard: {
+    position: "relative",
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#1f2937",
+    borderColor: C_BORDER_STRONG,
+    backgroundColor: C_SURFACE_ELEVATED,
+    marginBottom: 14,
+    overflow: "hidden",
+  },
+  heroAccent: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 4,
+    backgroundColor: C_ACCENT_DIM,
+    opacity: 0.95,
+  },
+  heroInner: {
+    paddingLeft: 16,
+    paddingRight: 12,
+    paddingTop: 12,
+    paddingBottom: 12,
+  },
+  heroTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  heroIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: C_ACCENT_MUTED,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(165, 180, 252, 0.35)",
+  },
+  heroTitleTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  heroKicker: {
+    color: "#64748b",
+    fontSize: 9,
+    fontWeight: "700",
+    fontFamily: "monospace",
+    letterSpacing: 1.4,
+    marginBottom: 2,
+  },
+  heroTitle: {
+    color: "#f1f5f9",
+    fontSize: 17,
+    fontWeight: "800",
+    fontFamily: "monospace",
+    letterSpacing: 0.5,
+  },
+  heroHint: {
+    marginTop: 10,
+    color: "#94a3b8",
+    fontSize: 11,
+    fontFamily: "monospace",
+    lineHeight: 16,
   },
   titleRow: {
     flexDirection: "row",
@@ -2231,23 +2325,24 @@ const styles = StyleSheet.create({
   },
   scopeChip: {
     borderWidth: 1,
-    borderColor: "#374151",
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
+    borderColor: C_BORDER_STRONG,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: "rgba(15, 23, 42, 0.6)",
   },
   scopeChipSelected: {
-    borderColor: "#10b981",
-    backgroundColor: "rgba(16, 185, 129, 0.12)",
+    borderColor: C_ACCENT_DIM,
+    backgroundColor: C_ACCENT_MUTED,
   },
   scopeChipLabel: {
-    color: "#9ca3af",
-    fontSize: 9,
+    color: "#94a3b8",
+    fontSize: 10,
     fontFamily: "monospace",
     fontWeight: "700",
   },
   scopeChipLabelSelected: {
-    color: "#10b981",
+    color: C_ACCENT,
   },
   /** Title column in header row (non-collapsible main CONTROLS block). */
   dashboardTitleFold: {
@@ -2275,25 +2370,27 @@ const styles = StyleSheet.create({
   },
   groupCard: {
     borderWidth: 1,
-    borderColor: "#1f2937",
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    marginTop: 10,
+    borderColor: C_BORDER,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginTop: 12,
+    backgroundColor: C_SURFACE,
   },
   groupCardNested: {
     borderWidth: 1,
-    borderColor: "#1f2937",
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    borderColor: C_BORDER,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    backgroundColor: C_SURFACE_ELEVATED,
   },
   positionRulesNested: {
-    marginTop: 6,
-    paddingLeft: 10,
-    borderLeftWidth: 2,
-    borderLeftColor: "#374151",
-    gap: 10,
+    marginTop: 8,
+    paddingLeft: 12,
+    borderLeftWidth: 3,
+    borderLeftColor: "rgba(129, 140, 248, 0.45)",
+    gap: 12,
   },
   scanMarketsFoldRow: {
     flexDirection: "row",
@@ -2306,30 +2403,30 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   scanMarketsHint: {
-    color: "#6b7280",
-    fontSize: 8,
+    color: "#64748b",
+    fontSize: 10,
     fontFamily: "monospace",
-    marginBottom: 8,
-    lineHeight: 12,
+    marginBottom: 10,
+    lineHeight: 15,
   },
   toggleTitleCol: {
     flex: 1,
     minWidth: 0,
   },
   toggleRowSublabel: {
-    color: "#6b7280",
-    fontSize: 7,
+    color: "#64748b",
+    fontSize: 9,
     fontFamily: "monospace",
-    marginTop: 3,
-    lineHeight: 11,
+    marginTop: 4,
+    lineHeight: 13,
   },
   scanMarketRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: "#1f2937",
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C_BORDER_STRONG,
   },
   scanMarketLabelCol: {
     flex: 1,
@@ -2360,15 +2457,16 @@ const styles = StyleSheet.create({
   },
   sectionFoldHeaderExpanded: {},
   sectionFoldTitle: {
-    color: "#6b7280",
-    fontSize: 10,
-    fontWeight: "700",
+    color: "#cbd5e1",
+    fontSize: 11,
+    fontWeight: "800",
     fontFamily: "monospace",
-    letterSpacing: 0.5,
+    letterSpacing: 1,
   },
   sectionFoldTitleNested: {
-    fontSize: 9,
-    fontWeight: "600",
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#94a3b8",
   },
   sectionTitleWithBadge: {
     flex: 1,
@@ -2379,11 +2477,11 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   sectionHeaderInline: {
-    color: "#6b7280",
-    fontSize: 9,
-    fontWeight: "600",
+    color: "#cbd5e1",
+    fontSize: 10,
+    fontWeight: "700",
     fontFamily: "monospace",
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   ruleStatusBadge: {
     paddingHorizontal: 5,
@@ -2411,12 +2509,13 @@ const styles = StyleSheet.create({
   lockBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: "#374151",
+    borderColor: C_BORDER_STRONG,
+    backgroundColor: "rgba(15, 23, 42, 0.85)",
   },
   lockBtnMobile: {
     marginLeft: "auto",
@@ -2427,16 +2526,19 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(245, 158, 11, 0.1)",
   },
   lockLabel: {
-    color: "#6b7280",
-    fontSize: 10,
-    fontWeight: "600",
+    color: "#94a3b8",
+    fontSize: 11,
+    fontWeight: "700",
     fontFamily: "monospace",
   },
   lockLabelUnlocked: {
     color: "#f59e0b",
   },
   controlRow: {
-    marginBottom: 16,
+    paddingVertical: 10,
+    marginBottom: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C_BORDER,
   },
   controlHeader: {
     flexDirection: "row",
@@ -2479,14 +2581,16 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   controlValue: {
-    color: "#e5e7eb",
+    color: "#f1f5f9",
     fontSize: 14,
     fontFamily: "monospace",
     fontWeight: "700",
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    backgroundColor: "#1f2937",
-    borderRadius: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    backgroundColor: C_SURFACE_ELEVATED,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: C_BORDER,
     textAlign: "right",
     overflow: "hidden",
   },
@@ -2498,12 +2602,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: "monospace",
     fontWeight: "700",
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    backgroundColor: "#1f2937",
-    borderRadius: 4,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    backgroundColor: C_SURFACE_ELEVATED,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#3b82f6",
+    borderColor: C_ACCENT_DIM,
     textAlign: "right",
     width: 72,
   },
@@ -2523,45 +2627,52 @@ const styles = StyleSheet.create({
   },
   sliderTrackBg: {
     width: "100%",
-    height: 6,
-    backgroundColor: "#374151",
-    borderRadius: 3,
+    height: 7,
+    backgroundColor: "#334155",
+    borderRadius: 4,
     overflow: "hidden",
   },
   sliderTrackFill: {
     height: "100%",
-    backgroundColor: "#3b82f6",
-    borderRadius: 3,
+    backgroundColor: C_ACCENT_DIM,
+    borderRadius: 4,
   },
   sliderThumb: {
     position: "absolute",
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: "#e5e7eb",
+    backgroundColor: "#f8fafc",
     borderWidth: 2,
-    borderColor: "#3b82f6",
+    borderColor: C_ACCENT_DIM,
     marginLeft: -9,
     top: 5,
   },
   buttonRow: {
     flexDirection: "row",
     justifyContent: "flex-end",
-    gap: 10,
-    marginTop: 4,
+    gap: 12,
+    marginTop: 16,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: C_BORDER_STRONG,
   },
   button: {
-    paddingVertical: 8,
-    paddingHorizontal: 20,
-    borderRadius: 6,
-    minWidth: 80,
+    paddingVertical: 11,
+    paddingHorizontal: 22,
+    borderRadius: 10,
+    minWidth: 96,
     alignItems: "center",
   },
   revertButton: {
-    backgroundColor: "#374151",
+    backgroundColor: "#1e293b",
+    borderWidth: 1,
+    borderColor: C_BORDER_STRONG,
   },
   saveButton: {
-    backgroundColor: "#10b981",
+    backgroundColor: "#059669",
+    borderWidth: 1,
+    borderColor: "rgba(16, 185, 129, 0.5)",
   },
   buttonDisabled: {
     opacity: 0.4,
