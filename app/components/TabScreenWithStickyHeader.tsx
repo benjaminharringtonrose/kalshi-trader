@@ -18,7 +18,11 @@ export const STICKY_HEADER_EDGE_PADDING = 10;
 const STICKY_HEADER_BOTTOM_FADE_HEIGHT = 16;
 /** Pull the fade slightly into the scrim so the edge softens instead of a hard line. */
 const STICKY_HEADER_FADE_OVERLAP = 10;
-const STICKY_HEADER_SCRIM = "rgba(3, 7, 18, 0.92)";
+/**
+ * Opaque app chrome — do not use translucent rgba here: `Animated.View` already applies
+ * `opacity` for the scroll reveal, and stacking rgba + that opacity + the gradient reads as “double glass.”
+ */
+const STICKY_HEADER_BG = "#030712";
 /** Space below safe-area: keep in sync with sticky `paddingTop` so the bar lines up with scroll content. */
 export const TAB_SCREEN_CONTENT_TOP_EXTRA = 8;
 
@@ -41,7 +45,7 @@ export type TabScreenWithStickyHeaderProps = {
 };
 
 /**
- * Scroll + safe-area top padding + condensed sticky header (fade/slide on scroll).
+ * Scroll + safe-area top padding + condensed sticky header (slide + opacity on scroll).
  * Shared by Dashboard, Controls, and Analysis tabs.
  */
 export default function TabScreenWithStickyHeader({
@@ -116,7 +120,7 @@ export default function TabScreenWithStickyHeader({
           </View>
           <LinearGradient
             pointerEvents="none"
-            colors={[STICKY_HEADER_SCRIM, "rgba(3, 7, 18, 0)"]}
+            colors={[STICKY_HEADER_BG, "rgba(3, 7, 18, 0)"]}
             start={{ x: 0, y: 0 }}
             end={{ x: 0, y: 1 }}
             style={styles.stickyHeaderBottomFade}
@@ -153,7 +157,7 @@ const styles = StyleSheet.create({
     position: "relative",
     width: "100%",
     paddingBottom: STICKY_HEADER_EDGE_PADDING,
-    backgroundColor: STICKY_HEADER_SCRIM,
+    backgroundColor: STICKY_HEADER_BG,
   },
   stickyHeaderBottomFade: {
     position: "absolute",
