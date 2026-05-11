@@ -20,6 +20,7 @@ import {
   predictedMaxWinPnl,
 } from "./utils/tradeBlotter";
 import ActionButton from "./ActionButton";
+import { useToast } from "../context/ToastContext";
 
 function StatusBadge({ status }: { status: string }) {
   const color =
@@ -208,37 +209,33 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
 export default function TradeBlotter() {
   const trades = useSelector((s: RootState) => s.trades.recentTrades);
   const [sendCommand] = useSendCommandMutation();
+  const { showToast } = useToast();
   const [reconciling, setReconciling] = useState(false);
   const [syncingKalshi, setSyncingKalshi] = useState(false);
-  const [reconcileMsg, setReconcileMsg] = useState<string | null>(null);
 
   const handleReconcile = async () => {
     setReconciling(true);
-    setReconcileMsg(null);
     try {
       const res = await sendCommand({ command: "reconcile_pnl" }).unwrap();
-      setReconcileMsg(res.message);
+      showToast({ message: res.message, type: "success" });
     } catch {
-      setReconcileMsg("Reconcile failed");
+      showToast({ message: "Reconcile P&L failed", type: "error" });
     } finally {
       setReconciling(false);
-      setTimeout(() => setReconcileMsg(null), 5000);
     }
   };
 
   const handleSyncKalshiApp = async () => {
     setSyncingKalshi(true);
-    setReconcileMsg(null);
     try {
       const res = await sendCommand({
         command: "sync_kalshi_app_trades",
       }).unwrap();
-      setReconcileMsg(res.message);
+      showToast({ message: res.message, type: "success" });
     } catch {
-      setReconcileMsg("Kalshi sync failed");
+      showToast({ message: "Kalshi app sync failed", type: "error" });
     } finally {
       setSyncingKalshi(false);
-      setTimeout(() => setReconcileMsg(null), 5000);
     }
   };
 
@@ -292,16 +289,6 @@ export default function TradeBlotter() {
             slimScreen && styles.reconcileAreaStacked,
           ]}
         >
-          {reconcileMsg && (
-            <Text
-              style={[
-                styles.reconcileMsg,
-                slimScreen && styles.reconcileMsgStacked,
-              ]}
-            >
-              {reconcileMsg}
-            </Text>
-          )}
           <ActionButton
             label="Reconcile P&L"
             onPress={handleReconcile}
@@ -440,14 +427,6 @@ const styles = StyleSheet.create({
     flexDirection: "column",
     alignItems: "flex-end",
     gap: 6,
-  },
-  reconcileMsgStacked: {
-    textAlign: "right",
-  },
-  reconcileMsg: {
-    color: "#9ca3af",
-    fontSize: 9,
-    fontFamily: "monospace",
   },
   openTotalRow: {
     width: "100%",
