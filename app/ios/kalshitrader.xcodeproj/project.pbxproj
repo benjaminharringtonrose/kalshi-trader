@@ -9,10 +9,10 @@
 /* Begin PBXBuildFile section */
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
-		4272E27E3D742D9BAFDB5611 /* libPods-kalshitrader.a in Frameworks */ = {isa = PBXBuildFile; fileRef = CC1EFCFF8A82D39FEB878CF0 /* libPods-kalshitrader.a */; };
+		55DC3258CCB3C0331D2DBD82 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 383EE6DB384462D6F9BE88B8 /* PrivacyInfo.xcprivacy */; };
+		80B9053DDCD843990086F7BE /* libPods-kalshitrader.a in Frameworks */ = {isa = PBXBuildFile; fileRef = C81C26935B7E776073B802BD /* libPods-kalshitrader.a */; };
+		A78B91D3862CF4C13BF814B7 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A667F2378772BCBDFF25BC75 /* ExpoModulesProvider.swift */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
-		C2B6FA9FEEEFAFCBB1CCC417 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9D50EE65BFCC4CCFA11F9DB /* ExpoModulesProvider.swift */; };
-		E83E61D9F4C4F0CBA1DDDB04 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C97B2AF4AC1E977C7B49D631 /* PrivacyInfo.xcprivacy */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
 /* End PBXBuildFile section */
 
@@ -20,13 +20,13 @@
 		13B07F961A680F5B00A75B9A /* kalshitrader.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = kalshitrader.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = kalshitrader/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = kalshitrader/Info.plist; sourceTree = "<group>"; };
+		383EE6DB384462D6F9BE88B8 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = kalshitrader/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		74BC5BBA738CE087DD71C631 /* Pods-kalshitrader.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kalshitrader.release.xcconfig"; path = "Target Support Files/Pods-kalshitrader/Pods-kalshitrader.release.xcconfig"; sourceTree = "<group>"; };
+		A667F2378772BCBDFF25BC75 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-kalshitrader/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = kalshitrader/SplashScreen.storyboard; sourceTree = "<group>"; };
-		B697C5618C0CEA2B3F1ED185 /* Pods-kalshitrader.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kalshitrader.release.xcconfig"; path = "Target Support Files/Pods-kalshitrader/Pods-kalshitrader.release.xcconfig"; sourceTree = "<group>"; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
-		C97B2AF4AC1E977C7B49D631 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = kalshitrader/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		CC1EFCFF8A82D39FEB878CF0 /* libPods-kalshitrader.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-kalshitrader.a"; sourceTree = BUILT_PRODUCTS_DIR; };
-		E9D50EE65BFCC4CCFA11F9DB /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-kalshitrader/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
-		EC90D028F20C8042E189AFF5 /* Pods-kalshitrader.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kalshitrader.debug.xcconfig"; path = "Target Support Files/Pods-kalshitrader/Pods-kalshitrader.debug.xcconfig"; sourceTree = "<group>"; };
+		C7DE684DA5DC35DE029E0D8C /* Pods-kalshitrader.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kalshitrader.debug.xcconfig"; path = "Target Support Files/Pods-kalshitrader/Pods-kalshitrader.debug.xcconfig"; sourceTree = "<group>"; };
+		C81C26935B7E776073B802BD /* libPods-kalshitrader.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-kalshitrader.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = kalshitrader/AppDelegate.swift; sourceTree = "<group>"; };
 		F11748442D0722820044C1D9 /* kalshitrader-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "kalshitrader-Bridging-Header.h"; path = "kalshitrader/kalshitrader-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -37,7 +37,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				4272E27E3D742D9BAFDB5611 /* libPods-kalshitrader.a in Frameworks */,
+				80B9053DDCD843990086F7BE /* libPods-kalshitrader.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -53,26 +53,36 @@
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */,
-				C97B2AF4AC1E977C7B49D631 /* PrivacyInfo.xcprivacy */,
+				383EE6DB384462D6F9BE88B8 /* PrivacyInfo.xcprivacy */,
 			);
 			name = kalshitrader;
+			sourceTree = "<group>";
+		};
+		22E88C6FF3A206F3F7F2718B /* Pods */ = {
+			isa = PBXGroup;
+			children = (
+				C7DE684DA5DC35DE029E0D8C /* Pods-kalshitrader.debug.xcconfig */,
+				74BC5BBA738CE087DD71C631 /* Pods-kalshitrader.release.xcconfig */,
+			);
+			name = Pods;
+			path = Pods;
 			sourceTree = "<group>";
 		};
 		2D16E6871FA4F8E400B85C8A /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
-				CC1EFCFF8A82D39FEB878CF0 /* libPods-kalshitrader.a */,
+				C81C26935B7E776073B802BD /* libPods-kalshitrader.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		74B83F8583C9E8FB531E7CAF /* ExpoModulesProviders */ = {
+		6FFE7440A5014F79FB53E839 /* kalshitrader */ = {
 			isa = PBXGroup;
 			children = (
-				B2A65F08F0663B3D54CE85CD /* kalshitrader */,
+				A667F2378772BCBDFF25BC75 /* ExpoModulesProvider.swift */,
 			);
-			name = ExpoModulesProviders;
+			name = kalshitrader;
 			sourceTree = "<group>";
 		};
 		832341AE1AAA6A7D00B99B32 /* Libraries */ = {
@@ -89,8 +99,8 @@
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
-				DBE74741CA33F6555C897295 /* Pods */,
-				74B83F8583C9E8FB531E7CAF /* ExpoModulesProviders */,
+				22E88C6FF3A206F3F7F2718B /* Pods */,
+				D050C814998371C46F0F0625 /* ExpoModulesProviders */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -105,14 +115,6 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		B2A65F08F0663B3D54CE85CD /* kalshitrader */ = {
-			isa = PBXGroup;
-			children = (
-				E9D50EE65BFCC4CCFA11F9DB /* ExpoModulesProvider.swift */,
-			);
-			name = kalshitrader;
-			sourceTree = "<group>";
-		};
 		BB2F792B24A3F905000567C9 /* Supporting */ = {
 			isa = PBXGroup;
 			children = (
@@ -122,14 +124,12 @@
 			path = kalshitrader/Supporting;
 			sourceTree = "<group>";
 		};
-		DBE74741CA33F6555C897295 /* Pods */ = {
+		D050C814998371C46F0F0625 /* ExpoModulesProviders */ = {
 			isa = PBXGroup;
 			children = (
-				EC90D028F20C8042E189AFF5 /* Pods-kalshitrader.debug.xcconfig */,
-				B697C5618C0CEA2B3F1ED185 /* Pods-kalshitrader.release.xcconfig */,
+				6FFE7440A5014F79FB53E839 /* kalshitrader */,
 			);
-			name = Pods;
-			path = Pods;
+			name = ExpoModulesProviders;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -140,13 +140,13 @@
 			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "kalshitrader" */;
 			buildPhases = (
 				08A4A3CD28434E44B6B9DE2E /* [CP] Check Pods Manifest.lock */,
-				D872A941241111A182F16B00 /* [Expo] Configure project */,
+				A4CA6902E01658B4C1A3EAAB /* [Expo] Configure project */,
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */,
-				4F5D5F7665802AA1641257C1 /* [CP] Embed Pods Frameworks */,
+				1C8E5B03A6397BC8F62C6A5B /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
@@ -198,7 +198,7 @@
 				BB2F792D24A3F905000567C9 /* Expo.plist in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */,
-				E83E61D9F4C4F0CBA1DDDB04 /* PrivacyInfo.xcprivacy in Resources */,
+				55DC3258CCB3C0331D2DBD82 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -244,7 +244,7 @@
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
 		};
-		4F5D5F7665802AA1641257C1 /* [CP] Embed Pods Frameworks */ = {
+		1C8E5B03A6397BC8F62C6A5B /* [CP] Embed Pods Frameworks */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -298,7 +298,7 @@
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-kalshitrader/Pods-kalshitrader-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
-		D872A941241111A182F16B00 /* [Expo] Configure project */ = {
+		A4CA6902E01658B4C1A3EAAB /* [Expo] Configure project */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -330,7 +330,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */,
-				C2B6FA9FEEEFAFCBB1CCC417 /* ExpoModulesProvider.swift in Sources */,
+				A78B91D3862CF4C13BF814B7 /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -339,7 +339,7 @@
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = EC90D028F20C8042E189AFF5 /* Pods-kalshitrader.debug.xcconfig */;
+			baseConfigurationReference = C7DE684DA5DC35DE029E0D8C /* Pods-kalshitrader.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -378,7 +378,7 @@
 		};
 		13B07F951A680F5B00A75B9A /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = B697C5618C0CEA2B3F1ED185 /* Pods-kalshitrader.release.xcconfig */;
+			baseConfigurationReference = 74BC5BBA738CE087DD71C631 /* Pods-kalshitrader.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
