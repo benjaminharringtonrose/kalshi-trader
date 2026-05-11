@@ -1,12 +1,13 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useRef } from "react";
 import {
-  ScrollView,
+  Animated,
   View,
   Text,
   StyleSheet,
   useWindowDimensions,
+  Platform,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
@@ -22,11 +23,17 @@ import SignalFeed from "../components/SignalFeed";
 import AlertFeed from "../components/AlertFeed";
 import TradeBlotter from "../components/TradeBlotter";
 
+const STICKY_HEADER_SCROLL_RANGE = 56;
+/** Vertical padding above and below the condensed title (matches outer `paddingBottom`). */
+const STICKY_HEADER_EDGE_PADDING = 10;
+
 export default function DashboardScreen() {
   useCoinbaseTicker();
   const { width } = useWindowDimensions();
   const isWide = width >= 768;
+  const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
+  const scrollY = useRef(new Animated.Value(0)).current;
 
   const {
     datasetTrades,
@@ -48,7 +55,6 @@ export default function DashboardScreen() {
     () => buildAllTimePnlSeries(datasetTrades, isPaper),
     [datasetTrades, isPaper],
   );
-  /** Firestore-backed home data + chart/history gate (see {@link PnlChart} `hasAnyData`). */
   const homeFirestoreReady =
     connected &&
     status !== null &&
@@ -60,13 +66,35 @@ export default function DashboardScreen() {
     (allTimePnlSeries.length >= 2 || fullHistoryTrades !== null);
   const showStatusBarActions = homeFirestoreReady && chartAndHistoryReady;
 
+  const stickyOpacity = scrollY.interpolate({
+    inputRange: [0, STICKY_HEADER_SCROLL_RANGE * 0.35, STICKY_HEADER_SCROLL_RANGE],
+    outputRange: [0, 0.35, 1],
+    extrapolate: "clamp",
+  });
+
+  const stickyTranslateY = scrollY.interpolate({
+    inputRange: [0, STICKY_HEADER_SCROLL_RANGE],
+    outputRange: [-14, 0],
+    extrapolate: "clamp",
+  });
+
+  const contentTopPad = insets.top + 8;
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView
+    <View style={styles.root}>
+      <Animated.ScrollView
         style={styles.scroll}
+        scrollEventThrottle={16}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: false },
+        )}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: tabBarHeight + 28 },
+          {
+            paddingTop: contentTopPad,
+            paddingBottom: tabBarHeight + 28,
+          },
         ]}
       >
         <Text style={styles.header}>KALSHI TRADER</Text>
@@ -113,13 +141,34 @@ export default function DashboardScreen() {
             <AlertFeed />
           </View>
         </View>
-      </ScrollView>
-    </SafeAreaView>
+      </Animated.ScrollView>
+
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.stickyHeaderOuter,
+          {
+            paddingTop: insets.top + STICKY_HEADER_EDGE_PADDING,
+            opacity: stickyOpacity,
+            transform: [{ translateY: stickyTranslateY }],
+          },
+        ]}
+      >
+        <View
+          style={[
+            styles.stickyHeaderInner,
+            Platform.OS === "web" && styles.stickyHeaderInnerWeb,
+          ]}
+        >
+          <Text style={styles.stickyTitle}>KALSHI TRADER</Text>
+        </View>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
+  root: {
     flex: 1,
     backgroundColor: "#030712",
   },
@@ -128,7 +177,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#030712",
   },
   content: {
-    padding: 16,
+    paddingHorizontal: 16,
     maxWidth: 1200,
     alignSelf: "center",
     width: "100%",
@@ -140,6 +189,32 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     marginBottom: 12,
     letterSpacing: 2,
+  },
+  stickyHeaderOuter: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    paddingBottom: STICKY_HEADER_EDGE_PADDING,
+    backgroundColor: "rgba(3, 7, 18, 0.92)",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(148, 163, 184, 0.25)",
+  },
+  /** Matches `content` horizontal rails; web uses same max width as the scroll body. */
+  stickyHeaderInner: {
+    width: "100%",
+    paddingHorizontal: 16,
+  },
+  stickyHeaderInnerWeb: {
+    maxWidth: 1200,
+    alignSelf: "center",
+  },
+  stickyTitle: {
+    color: "#e5e7eb",
+    fontSize: 13,
+    fontWeight: "700",
+    fontFamily: "monospace",
+    letterSpacing: 1.5,
   },
   gap: {
     height: 12,

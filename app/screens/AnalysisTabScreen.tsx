@@ -1,18 +1,19 @@
 import React from "react";
-import { StyleSheet } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import TradeAnalysisScreen from "../components/TradeAnalysisScreen";
 
 export default function AnalysisTabScreen() {
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView style={styles.safe}>
+    <View style={[styles.root, { paddingTop: insets.top }]}>
       <TradeAnalysisScreen />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
+  root: {
     flex: 1,
     backgroundColor: "#030712",
   },
