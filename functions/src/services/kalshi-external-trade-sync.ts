@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
-import type { Fill } from "kalshi-typescript";
+import type { Fill, Market } from "kalshi-typescript";
 import { getPortfolioApi } from "./kalshi-client";
 import { getMarketLiveOrHistorical } from "./kalshi-market-lookup";
 import type { TradeRecord } from "../types";
@@ -9,6 +9,7 @@ import {
   loadTradesForTicker,
   saveTradeIfOrderIdUnused,
   updateTrade,
+  updateTradesBatch,
 } from "../persistence/firestore-persistence";
 import { createLogger } from "../utils/logger";
 import { config } from "../config";
@@ -17,6 +18,29 @@ const log = createLogger("kalshi-external-sync");
 
 const PAGE_LIMIT = 100;
 const STRATEGY = "kalshi-app";
+
+/** Parallel Kalshi market fetches during manual dashboard reconcile (distinct tickers). */
+const KALSHI_SYNC_MARKET_RECONCILE_CONCURRENCY = 6;
+
+type KalshiMarketFetcher = (ticker: string) => Promise<Market>;
+
+async function mapWithConcurrency<T>(
+  items: T[],
+  concurrency: number,
+  fn: (item: T) => Promise<void>,
+): Promise<void> {
+  if (items.length === 0) return;
+  let nextIndex = 0;
+  async function worker(): Promise<void> {
+    for (;;) {
+      const i = nextIndex++;
+      if (i >= items.length) return;
+      await fn(items[i]!);
+    }
+  }
+  const n = Math.max(1, Math.min(concurrency, items.length));
+  await Promise.all(Array.from({ length: n }, () => worker()));
+}
 
 /** Lookback for one-shot `sync_kalshi_app_trades` (HTTPS / app button). Engine sync uses env default. */
 export const KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS = 24;
@@ -151,10 +175,7 @@ export function hasPlaceholderMarketTitle(
   return false;
 }
 
-function titleFromMarket(
-  market: Awaited<ReturnType<typeof getMarketLiveOrHistorical>>,
-  ticker: string,
-): string {
+function titleFromMarket(market: Market, ticker: string): string {
   const ys = (market.yes_sub_title ?? "").trim();
   const ns = (market.no_sub_title ?? "").trim();
   if (ys && ns) return `${market.yes_sub_title} / ${market.no_sub_title}`;
@@ -180,8 +201,9 @@ function findTradeByKalshiOrderId(
 async function reconcileKnownBuyOrderWithFills(
   existing: TradeRecord,
   agg: NonNullable<ReturnType<typeof aggregateBuyFillsForOrder>>,
+  getMarket: KalshiMarketFetcher,
 ): Promise<Partial<TradeRecord> | null> {
-  const market = await getMarketLiveOrHistorical(agg.ticker);
+  const market = await getMarket(agg.ticker);
   const nextTitle = titleFromMarket(market, agg.ticker);
   const price = agg.gross / agg.contracts;
   const totalCost = Math.round((agg.gross + agg.fees) * 100) / 100;
@@ -243,7 +265,7 @@ async function reconcileKnownBuyOrderWithFills(
  */
 function reconcileTradeFieldsFromMarket(
   trade: TradeRecord,
-  market: Awaited<ReturnType<typeof getMarketLiveOrHistorical>>,
+  market: Market,
 ): Partial<TradeRecord> | null {
   const nextTitle = titleFromMarket(market, trade.ticker);
   const patch: Partial<TradeRecord> = {};
@@ -297,6 +319,7 @@ function reconcileTradeFieldsFromMarket(
 
 async function reconcileTradesAgainstMarketsForManualSync(
   out: SyncKalshiAppTradesResult,
+  getMarket: KalshiMarketFetcher,
 ): Promise<void> {
   const trades = await loadTrades();
   const candidates = trades.filter(
@@ -314,37 +337,49 @@ async function reconcileTradesAgainstMarketsForManualSync(
     byTicker.set(t.ticker, arr);
   }
 
-  for (const [ticker, list] of byTicker) {
-    try {
-      const market = await getMarketLiveOrHistorical(ticker);
-      for (const trade of list) {
-        const patch = reconcileTradeFieldsFromMarket(trade, market);
-        if (!patch || Object.keys(patch).length === 0) continue;
-        const marketSyncNote = "refreshed via Kalshi market sync";
-        const alreadyNoted =
-          trade.entryReason?.includes(marketSyncNote) === true;
-        const nextReason = alreadyNoted
-          ? trade.entryReason
-          : `${trade.entryReason ?? ""}${trade.entryReason ? " | " : ""}${marketSyncNote}`;
-        await updateTrade(trade.id, {
-          ...patch,
-          entryReason: nextReason,
-        });
-        out.reconciledFromMarkets++;
-        log.info("Reconciled trade from Kalshi market", {
-          tradeId: trade.id,
+  const tickerEntries = Array.from(byTicker.entries());
+  await mapWithConcurrency(
+    tickerEntries,
+    KALSHI_SYNC_MARKET_RECONCILE_CONCURRENCY,
+    async ([ticker, list]) => {
+      try {
+        const market = await getMarket(ticker);
+        const batchUpdates: Array<{
+          id: string;
+          patch: Partial<TradeRecord>;
+        }> = [];
+        for (const trade of list) {
+          const patch = reconcileTradeFieldsFromMarket(trade, market);
+          if (!patch || Object.keys(patch).length === 0) continue;
+          const marketSyncNote = "refreshed via Kalshi market sync";
+          const alreadyNoted =
+            trade.entryReason?.includes(marketSyncNote) === true;
+          const nextReason = alreadyNoted
+            ? trade.entryReason
+            : `${trade.entryReason ?? ""}${trade.entryReason ? " | " : ""}${marketSyncNote}`;
+          batchUpdates.push({
+            id: trade.id,
+            patch: { ...patch, entryReason: nextReason },
+          });
+          out.reconciledFromMarkets++;
+          log.info("Reconciled trade from Kalshi market", {
+            tradeId: trade.id,
+            ticker,
+            keys: Object.keys(patch),
+          });
+        }
+        if (batchUpdates.length > 0) {
+          await updateTradesBatch(batchUpdates);
+        }
+      } catch (err) {
+        out.errors++;
+        log.warn("Market reconcile failed for ticker", {
           ticker,
-          keys: Object.keys(patch),
+          error: err instanceof Error ? err.message : String(err),
         });
       }
-    } catch (err) {
-      out.errors++;
-      log.warn("Market reconcile failed for ticker", {
-        ticker,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
+    },
+  );
 }
 
 /**
@@ -392,8 +427,9 @@ export function aggregateBuyFillsForOrder(fills: Fill[]): {
 async function buildTradeRecordFromOrder(
   orderId: string,
   agg: NonNullable<ReturnType<typeof aggregateBuyFillsForOrder>>,
+  getMarket: KalshiMarketFetcher,
 ): Promise<TradeRecord> {
-  const market = await getMarketLiveOrHistorical(agg.ticker);
+  const market = await getMarket(agg.ticker);
   const title = market.yes_sub_title
     ? `${market.yes_sub_title} / ${market.no_sub_title}`
     : (market.title ?? agg.ticker);
@@ -500,6 +536,16 @@ export async function syncKalshiAppTradesFromApi(
   if (!options?.ignoreConfig && !config.syncKalshiAppTrades) {
     return out;
   }
+
+  const marketCache = new Map<string, Promise<Market>>();
+  const getMarketCached: KalshiMarketFetcher = (ticker: string) => {
+    let p = marketCache.get(ticker);
+    if (!p) {
+      p = getMarketLiveOrHistorical(ticker);
+      marketCache.set(ticker, p);
+    }
+    return p;
+  };
 
   const known = await loadKnownKalshiOrderIdsForSync();
   const tickerTradesCache = new Map<string, TradeRecord[]>();
@@ -649,7 +695,11 @@ export async function syncKalshiAppTradesFromApi(
           out.skippedAlreadyTracked++;
           continue;
         }
-        const patch = await reconcileKnownBuyOrderWithFills(existing, aggForOrder);
+        const patch = await reconcileKnownBuyOrderWithFills(
+          existing,
+          aggForOrder,
+          getMarketCached,
+        );
         if (patch && Object.keys(patch).length > 0) {
           await updateTrade(existing.id, patch);
           out.reconciledBuyFills++;
@@ -692,7 +742,7 @@ export async function syncKalshiAppTradesFromApi(
     }
 
     try {
-      const record = await buildTradeRecordFromOrder(oid, agg);
+      const record = await buildTradeRecordFromOrder(oid, agg, getMarketCached);
       const saved = await saveTradeIfOrderIdUnused(record);
       if (saved === "skipped") {
         out.skippedAlreadyTracked++;
@@ -717,7 +767,7 @@ export async function syncKalshiAppTradesFromApi(
   }
 
   if (options?.ignoreConfig) {
-    await reconcileTradesAgainstMarketsForManualSync(out);
+    await reconcileTradesAgainstMarketsForManualSync(out, getMarketCached);
   }
 
   return out;

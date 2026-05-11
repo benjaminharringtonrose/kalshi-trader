@@ -337,6 +337,22 @@ export async function updateTrade(
   await tradesCol().doc(id).update(updates);
 }
 
+const TRADE_BATCH_UPDATE_LIMIT = 450;
+
+/** Batch trade doc updates (chunked under Firestore batch limits). */
+export async function updateTradesBatch(
+  updates: Array<{ id: string; patch: Partial<TradeRecord> }>,
+): Promise<void> {
+  if (updates.length === 0) return;
+  for (let i = 0; i < updates.length; i += TRADE_BATCH_UPDATE_LIMIT) {
+    const batch = db.batch();
+    for (const { id, patch } of updates.slice(i, i + TRADE_BATCH_UPDATE_LIMIT)) {
+      batch.update(tradesCol().doc(id), patch);
+    }
+    await batch.commit();
+  }
+}
+
 export async function deleteAllTrades(): Promise<void> {
   const snap = await tradesCol().get();
   const docs = snap.docs;
