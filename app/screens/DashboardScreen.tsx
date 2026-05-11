@@ -9,20 +9,20 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useSelector } from "react-redux";
-import type { RootState } from "../../store/store";
-import { useCoinbaseTicker } from "../../hooks/useCoinbaseTicker";
-import { useFullHistoryTrades } from "../../hooks/useFullHistoryTrades";
-import { buildAllTimePnlSeries } from "../../components/utils/pnlChart";
-import StatusBar from "../../components/StatusBar";
-import CryptoPrices from "../../components/CryptoPrices";
-import StrategyPanel from "../../components/StrategyPanel";
-import PnlChart from "../../components/PnlChart";
-import RiskGauge from "../../components/RiskGauge";
-import SignalFeed from "../../components/SignalFeed";
-import AlertFeed from "../../components/AlertFeed";
-import TradeBlotter from "../../components/TradeBlotter";
+import type { RootState } from "../store/store";
+import { useCoinbaseTicker } from "../hooks/useCoinbaseTicker";
+import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
+import { buildAllTimePnlSeries } from "../components/utils/pnlChart";
+import StatusBar from "../components/StatusBar";
+import CryptoPrices from "../components/CryptoPrices";
+import StrategyPanel from "../components/StrategyPanel";
+import PnlChart from "../components/PnlChart";
+import RiskGauge from "../components/RiskGauge";
+import SignalFeed from "../components/SignalFeed";
+import AlertFeed from "../components/AlertFeed";
+import TradeBlotter from "../components/TradeBlotter";
 
-export default function Dashboard() {
+export default function DashboardScreen() {
   useCoinbaseTicker();
   const { width } = useWindowDimensions();
   const isWide = width >= 768;

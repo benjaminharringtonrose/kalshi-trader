@@ -20,12 +20,15 @@ RTK Query command API
   -> Firebase callable function (commandHandler)
 ```
 
-### Screens (Expo Router)
+### Screens (React Navigation)
 
-| Route | File | Role |
-| ----- | ---- | ---- |
-| Dashboard (default tab) | `app/app/(tabs)/index.tsx` | Main ops dashboard (status, chart, controls, blotter, signals, alerts) |
-| Analysis | `app/app/(tabs)/analysis.tsx` | `app/components/TradeAnalysisScreen.tsx` — trade analytics |
+Entry: `app/App.tsx` → `NavigationContainer` → `app/navigation/RootTabs.tsx` (bottom tabs).
+
+| Tab | File | Role |
+| --- | ---- | ---- |
+| Dashboard (initial) | `app/screens/DashboardScreen.tsx` | Main ops dashboard (status, chart, blotter, signals, alerts) |
+| Controls | `app/screens/ControlsTabScreen.tsx` | `app/components/ControlsScreen.tsx` — bot controls |
+| Analysis | `app/screens/AnalysisTabScreen.tsx` | `app/components/TradeAnalysisScreen.tsx` — trade analytics |
 
 ---
 

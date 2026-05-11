@@ -1,19 +1,30 @@
 import React from "react";
 import { Platform, View } from "react-native";
-import { Tabs } from "expo-router";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import AnimatedTabBarButton from "../../components/AnimatedTabBarButton";
-import TabBarBlurBackground from "../../components/TabBarBlurBackground";
+import AnimatedTabBarButton from "../components/AnimatedTabBarButton";
+import TabBarBlurBackground from "../components/TabBarBlurBackground";
+import DashboardScreen from "../screens/DashboardScreen";
+import ControlsTabScreen from "../screens/ControlsTabScreen";
+import AnalysisTabScreen from "../screens/AnalysisTabScreen";
+
+export type RootTabParamList = {
+  Dashboard: undefined;
+  Controls: undefined;
+  Analysis: undefined;
+};
+
+const Tab = createBottomTabNavigator<RootTabParamList>();
 
 const ACCENT = "#a5b4fc";
 
-export default function TabLayout() {
+export default function RootTabs() {
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, Platform.OS === "web" ? 12 : 8);
 
   return (
-    <Tabs
+    <Tab.Navigator
       detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
@@ -26,7 +37,6 @@ export default function TabLayout() {
           alignItems: "center",
           justifyContent: "center",
           width: 56,
-          /** RN can collapse icon slot without this → icons clipped under the pill background. */
           minHeight: 48,
         },
         tabBarItemStyle: {
@@ -38,7 +48,6 @@ export default function TabLayout() {
           left: 14,
           right: 14,
           bottom: bottomInset,
-          /** Icon 23 + bubble padding 16 + item padding + safe layout slack (was clipping on iOS). */
           minHeight: 72,
           paddingTop: 8,
           paddingBottom: 10,
@@ -56,15 +65,12 @@ export default function TabLayout() {
         sceneStyle: {
           backgroundColor: "#030712",
         },
-        /**
-         * Avoid `shift` / `fade` tab transitions: they drive scene opacity via
-         * `SceneStyleInterpolators` and can rarely stick at 0 → black screen after switching tabs.
-         */
         animation: "none",
       }}
     >
-      <Tabs.Screen
-        name="index"
+      <Tab.Screen
+        name="Dashboard"
+        component={DashboardScreen}
         options={{
           title: "Dashboard",
           tabBarIcon: ({ color, focused }) => (
@@ -88,8 +94,9 @@ export default function TabLayout() {
           ),
         }}
       />
-      <Tabs.Screen
-        name="controls"
+      <Tab.Screen
+        name="Controls"
+        component={ControlsTabScreen}
         options={{
           title: "Controls",
           tabBarIcon: ({ color, focused }) => (
@@ -113,8 +120,9 @@ export default function TabLayout() {
           ),
         }}
       />
-      <Tabs.Screen
-        name="analysis"
+      <Tab.Screen
+        name="Analysis"
+        component={AnalysisTabScreen}
         options={{
           title: "Analysis",
           tabBarIcon: ({ color, focused }) => (
@@ -138,6 +146,6 @@ export default function TabLayout() {
           ),
         }}
       />
-    </Tabs>
+    </Tab.Navigator>
   );
 }

@@ -1,19 +1,21 @@
+import "react-native-gesture-handler";
 import React from "react";
-import { Stack } from "expo-router";
+import { NavigationContainer } from "@react-navigation/native";
 import { Provider } from "react-redux";
 import { PersistGate } from "redux-persist/integration/react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { store, persistor } from "../store/store";
 import { StatusBar } from "expo-status-bar";
-import { useFirestoreSync } from "../hooks/useFirestoreSync";
-import { ToastProvider } from "../context/ToastContext";
+import { store, persistor } from "./store/store";
+import { useFirestoreSync } from "./hooks/useFirestoreSync";
+import { ToastProvider } from "./context/ToastContext";
+import RootTabs from "./navigation/RootTabs";
 
 function FirestoreSync() {
   useFirestoreSync();
   return null;
 }
 
-export default function RootLayout() {
+export default function App() {
   return (
     <SafeAreaProvider>
       <Provider store={store}>
@@ -21,12 +23,9 @@ export default function RootLayout() {
           <ToastProvider>
             <FirestoreSync />
             <StatusBar style="light" />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: "#030712" },
-              }}
-            />
+            <NavigationContainer>
+              <RootTabs />
+            </NavigationContainer>
           </ToastProvider>
         </PersistGate>
       </Provider>
