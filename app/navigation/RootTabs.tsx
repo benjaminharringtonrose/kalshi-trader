@@ -25,12 +25,19 @@ const TabBarBackground = memo(function TabBarBackground() {
   return <TabBarBlurBackground />;
 });
 
-const DashboardTabIcon = memo(function DashboardTabIcon({
+function renderTabBarBackground() {
+  return <TabBarBackground />;
+}
+
+/** `tabBarIcon` must be a function — TabBarIcon calls it as `renderIcon({ focused, color, size })` (see @react-navigation/bottom-tabs TabBarIcon). */
+function renderDashboardTabIcon({
   color,
   focused,
+  size: _size,
 }: {
   color: string;
   focused: boolean;
+  size: number;
 }) {
   return (
     <View
@@ -51,14 +58,16 @@ const DashboardTabIcon = memo(function DashboardTabIcon({
       />
     </View>
   );
-});
+}
 
-const ControlsTabIcon = memo(function ControlsTabIcon({
+function renderControlsTabIcon({
   color,
   focused,
+  size: _size,
 }: {
   color: string;
   focused: boolean;
+  size: number;
 }) {
   return (
     <View
@@ -79,14 +88,16 @@ const ControlsTabIcon = memo(function ControlsTabIcon({
       />
     </View>
   );
-});
+}
 
-const AnalysisTabIcon = memo(function AnalysisTabIcon({
+function renderAnalysisTabIcon({
   color,
   focused,
+  size: _size,
 }: {
   color: string;
   focused: boolean;
+  size: number;
 }) {
   return (
     <View
@@ -107,10 +118,6 @@ const AnalysisTabIcon = memo(function AnalysisTabIcon({
       />
     </View>
   );
-});
-
-function renderTabBarBackground() {
-  return <TabBarBackground />;
 }
 
 const tabScreenOptions: BottomTabNavigationOptions = {
@@ -178,7 +185,7 @@ export default function RootTabs() {
         component={DashboardScreen}
         options={{
           title: "Dashboard",
-          tabBarIcon: DashboardTabIcon,
+          tabBarIcon: renderDashboardTabIcon,
         }}
       />
       <Tab.Screen
@@ -186,7 +193,7 @@ export default function RootTabs() {
         component={ControlsTabScreen}
         options={{
           title: "Controls",
-          tabBarIcon: ControlsTabIcon,
+          tabBarIcon: renderControlsTabIcon,
         }}
       />
       <Tab.Screen
@@ -194,7 +201,7 @@ export default function RootTabs() {
         component={AnalysisTabScreen}
         options={{
           title: "Analysis",
-          tabBarIcon: AnalysisTabIcon,
+          tabBarIcon: renderAnalysisTabIcon,
         }}
       />
     </Tab.Navigator>
