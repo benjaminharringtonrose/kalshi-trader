@@ -29,6 +29,27 @@ export interface ConfusionPnlStats {
   fnAvgPnl: number;
 }
 
+/**
+ * 0.05-spaced thresholds from max(0.5, snap-up(lower)) through 0.95 for in-bounds
+ * threshold sweeps. Rows are filtered to prob >= lower; thresholds below that snap
+ * are vacuously identical.
+ */
+export function confidenceThresholdSweepGrid(
+  confidenceLowerBound: number,
+): number[] {
+  const max = 0.95;
+  const lb = Math.max(0, confidenceLowerBound);
+  const first = Math.max(0.5, Math.ceil(lb * 20 - 1e-9) / 20);
+  if (first > max + 1e-9) {
+    return [Number(max.toFixed(2))];
+  }
+  const thresholds: number[] = [];
+  for (let t = first; t <= max + 1e-9; t += 0.05) {
+    thresholds.push(Number(t.toFixed(2)));
+  }
+  return thresholds;
+}
+
 export function toAiScoredTrades(rows: TradeRecord[]): AiScoredTrade[] {
   return rows
     .filter(

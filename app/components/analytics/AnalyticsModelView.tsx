@@ -21,6 +21,7 @@ import {
   computeConfusion,
   computeConfusionPnl,
   prAucLoss,
+  confidenceThresholdSweepGrid,
   thresholdSweep,
   toAiScoredTrades,
   type ThresholdSweepRow,
@@ -898,11 +899,10 @@ function AiModelSection({
     [settledWithinDecisionBounds],
   );
   const thresholdRows: ThresholdSweepRow[] = useMemo(() => {
-    const thresholds: number[] = [];
-    for (let t = 0.5; t <= 0.95 + 1e-9; t += 0.05) {
-      thresholds.push(Number(t.toFixed(2)));
-    }
-    return thresholdSweep(settledWithinDecisionBounds, thresholds);
+    return thresholdSweep(
+      settledWithinDecisionBounds,
+      confidenceThresholdSweepGrid(activeLowerBound),
+    );
   }, [settledWithinDecisionBounds]);
   const settledWithPredTrades = useMemo(
     () =>

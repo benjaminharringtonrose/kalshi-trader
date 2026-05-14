@@ -149,7 +149,7 @@ export interface AiModelRunSummary {
   checkpointSelectionEpoch?: number;
   /** Brier score on the metrics holdout slice after calib-split temperature fit. */
   valMetricsHoldoutBrier?: number;
-  /** Best threshold by Trust P&L on in-bounds val metrics holdout (sweep 0.50–0.95). */
+  /** Best threshold by Trust P&L on in-bounds val metrics holdout (0.05-spaced sweep from lower bound through 0.95). */
   recommendedValThreshold?: number;
   recommendedValTrustPnl?: number;
   /** JSON array of `ThresholdSweepRowVal` from val metrics holdout (in-bounds). */

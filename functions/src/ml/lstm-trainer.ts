@@ -33,6 +33,7 @@ import {
   prAucLoss,
   reliabilityByConfidenceBuckets,
   specificity,
+  confidenceThresholdSweepGrid,
   thresholdSweepFromArrays,
   tpTnAmount,
   type LossObjectiveScores,
@@ -735,10 +736,9 @@ export async function trainAndPersistLstmModel(
     const labelsIn = inBoundsIdx.map((i) => labelsMetrics[i]!);
     const pnlsIn = inBoundsIdx.map((i) => pnlsMetrics[i]!);
 
-    const sweepThresholds: number[] = [];
-    for (let t = 0.5; t <= 0.95 + 1e-9; t += 0.05) {
-      sweepThresholds.push(Number(t.toFixed(2)));
-    }
+    const sweepThresholds = confidenceThresholdSweepGrid(
+      aiCfg.confidenceLowerBound,
+    );
     const sweepRows =
       probsIn.length > 0
         ? thresholdSweepFromArrays(probsIn, labelsIn, pnlsIn, sweepThresholds)

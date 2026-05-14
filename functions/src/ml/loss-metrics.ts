@@ -234,6 +234,28 @@ export interface ThresholdSweepRowVal {
   trustPnl: number;
 }
 
+/**
+ * 0.05-spaced thresholds from max(0.5, snap-up(lower)) through 0.95.
+ * When metrics are restricted to in-bounds rows (prob >= lower), every row
+ * already satisfies any sweep threshold T < min(prob), so lower T values are
+ * identical noise; starting at the snapped lower bound removes those vacuous rows.
+ */
+export function confidenceThresholdSweepGrid(
+  confidenceLowerBound: number,
+): number[] {
+  const max = 0.95;
+  const lb = Math.max(0, confidenceLowerBound);
+  const first = Math.max(0.5, Math.ceil(lb * 20 - 1e-9) / 20);
+  if (first > max + 1e-9) {
+    return [Number(max.toFixed(2))];
+  }
+  const thresholds: number[] = [];
+  for (let t = first; t <= max + 1e-9; t += 0.05) {
+    thresholds.push(Number(t.toFixed(2)));
+  }
+  return thresholds;
+}
+
 /** Threshold sweep on parallel arrays (settled val rows). */
 export function thresholdSweepFromArrays(
   probs: number[],
