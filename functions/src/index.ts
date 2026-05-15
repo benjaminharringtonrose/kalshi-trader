@@ -39,7 +39,7 @@ import {
 } from "./config";
 import { stripEntryGuardKeysFromGlobalOverrides } from "./types/risk-overrides";
 import { isEntryHourBlockedNow } from "./bot/entry-hours";
-// import { trainAndPersistLstmModel } from "./ml/lstm-trainer";
+import { trainAndPersistLstmModel } from "./ml/lstm-trainer";
 import { etDayPrefix } from "./utils/pnl";
 import type { Signal } from "./types";
 import { previewAiAtCurrentStrike } from "./ml/ai-strike-preview";
@@ -47,7 +47,7 @@ import { previewAiAtCurrentStrike } from "./ml/ai-strike-preview";
 const log = createLogger("index");
 
 const iterationsPerRun = 5;
-// const aiModelConfig = buildAiModelConfigFromEnv();
+const aiModelConfig = buildAiModelConfigFromEnv();
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -110,32 +110,32 @@ export const prunePriceHistoryDaily = onSchedule(
 );
 
 /** Twice-daily AI model retraining (ET) for offline prediction analysis. */
-// export const trainLstmModel = onSchedule(
-//   {
-//     schedule: aiModelConfig.scheduleCron,
-//     timeZone: "America/New_York",
-//     timeoutSeconds: 1200,
-//     memory: "1GiB",
-//     maxInstances: 1,
-//   },
-//   async () => {
-//     if (!aiModelConfig.scheduledTrainingEnabled) {
-//       log.info("AI model training schedule disabled; skipping");
-//       return;
-//     }
-//     const result = await trainAndPersistLstmModel({ source: "scheduled" });
-//     if (result.status === "failed") {
-//       throw new Error(result.reason ?? "Unknown LSTM training failure");
-//     }
-//     log.info("AI model training finished", {
-//       status: result.status,
-//       reason: result.reason,
-//       modelVersion: result.run?.modelVersion,
-//       valAccuracy: result.run?.valAccuracy,
-//       valAuc: result.run?.valAuc,
-//     });
-//   },
-// );
+export const trainLstmModel = onSchedule(
+  {
+    schedule: aiModelConfig.scheduleCron,
+    timeZone: "America/New_York",
+    timeoutSeconds: 1200,
+    memory: "1GiB",
+    maxInstances: 1,
+  },
+  async () => {
+    if (!aiModelConfig.scheduledTrainingEnabled) {
+      log.info("AI model training schedule disabled; skipping");
+      return;
+    }
+    const result = await trainAndPersistLstmModel({ source: "scheduled" });
+    if (result.status === "failed") {
+      throw new Error(result.reason ?? "Unknown LSTM training failure");
+    }
+    log.info("AI model training finished", {
+      status: result.status,
+      reason: result.reason,
+      modelVersion: result.run?.modelVersion,
+      valAccuracy: result.run?.valAccuracy,
+      valAuc: result.run?.valAuc,
+    });
+  },
+);
 
 export const commandHandler = onCall(
   {
