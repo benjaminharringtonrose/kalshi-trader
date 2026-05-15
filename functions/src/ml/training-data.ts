@@ -1,41 +1,31 @@
 import { promises as fs } from "fs";
 import * as path from "path";
 import type { TradeRecord } from "../types";
+import { buildAiModelConfigFromEnv } from "../config";
 import { loadTrades } from "../persistence/firestore-persistence";
 import { createLogger } from "../utils/logger";
 
 const log = createLogger("training-data");
 
-/** When `AI_TRAINING_SYNTHETIC_JSONL` is unset, training loads this file if it exists (`functions/` cwd). */
+/** Default synthetic JSONL path (`buildAiModelConfigFromEnv().trainingSyntheticJsonl`). */
 export const DEFAULT_SYNTHETIC_SETTLED_JSONL = "ml-datasets/synthetic-settled.jsonl";
 
-function syntheticJsonlExplicitlyDisabled(raw: string): boolean {
+export function isTrainingSyntheticJsonlDisabled(raw: string): boolean {
   return /^(none|off|0)$/i.test(raw.trim());
 }
 
 /**
- * Resolve path to synthetic JSONL: explicit env path, or default file if present, or no synthetic.
- * Set `AI_TRAINING_SYNTHETIC_JSONL=none` (or `off` / `0`) to skip even when the default file exists.
+ * Resolve synthetic JSONL path from `AiModelConfig.trainingSyntheticJsonl`.
+ * Disabled when `none` / `off` / `0`; otherwise treats the value as a filesystem path.
  */
-async function resolveSyntheticJsonlPathForTraining(): Promise<string | undefined> {
-  const raw = process.env.AI_TRAINING_SYNTHETIC_JSONL?.trim() ?? "";
-  if (syntheticJsonlExplicitlyDisabled(raw)) {
+export function resolveSyntheticJsonlPath(
+  trainingSyntheticJsonl: string,
+): string | undefined {
+  const raw = trainingSyntheticJsonl.trim();
+  if (isTrainingSyntheticJsonlDisabled(raw) || raw.length === 0) {
     return undefined;
   }
-  if (raw.length > 0) {
-    return path.isAbsolute(raw) ? raw : path.resolve(process.cwd(), raw);
-  }
-  const defaultAbs = path.resolve(process.cwd(), DEFAULT_SYNTHETIC_SETTLED_JSONL);
-  try {
-    await fs.stat(defaultAbs);
-    log.info("Using default synthetic JSONL for training", { path: defaultAbs });
-    return defaultAbs;
-  } catch {
-    log.info("Default synthetic JSONL not found; training without synthetic rows", {
-      path: defaultAbs,
-    });
-    return undefined;
-  }
+  return path.isAbsolute(raw) ? raw : path.resolve(process.cwd(), raw);
 }
 
 function optionalPositiveInt(key: string): number | undefined {
@@ -83,21 +73,49 @@ export interface LstmTrainingDataLoadResult {
   syntheticCapped: boolean;
 }
 
+export interface LoadSettledTradesForLstmTrainingOptions {
+  /** From `buildAiModelConfigFromEnv().trainingSyntheticJsonl` when omitted. */
+  trainingSyntheticJsonl?: string;
+}
+
 /**
  * Firestore settled trades + optional synthetic JSONL.
- * By default, merges `ml-datasets/synthetic-settled.jsonl` when that file exists (from `functions/` cwd).
- * Override path with `AI_TRAINING_SYNTHETIC_JSONL`, or set it to `none` / `off` / `0` to skip synthetic rows.
+ * Merges `ml-datasets/synthetic-settled.jsonl` by default when that file exists.
+ * Set `trainingSyntheticJsonl` to `none` / `off` / `0` to skip synthetic rows.
  * Synthetic rows are **training only** — not used by live executor or default backtest.
  */
-export async function loadSettledTradesForLstmTraining(): Promise<LstmTrainingDataLoadResult> {
+export async function loadSettledTradesForLstmTraining(
+  options: LoadSettledTradesForLstmTrainingOptions = {},
+): Promise<LstmTrainingDataLoadResult> {
+  const trainingSyntheticJsonl =
+    options.trainingSyntheticJsonl ??
+    buildAiModelConfigFromEnv().trainingSyntheticJsonl;
+
   const all = await loadTrades();
   const realSettled = all.filter(
     (t) => t.status === "settled" && t.pnl !== null && t.synthetic !== true,
   );
 
-  const synPath = await resolveSyntheticJsonlPathForTraining();
+  let synPath = resolveSyntheticJsonlPath(trainingSyntheticJsonl);
   let synthetic: TradeRecord[] = [];
   let syntheticCapped = false;
+
+  if (synPath) {
+    try {
+      await fs.access(synPath);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === "ENOENT") {
+        log.info("Synthetic training JSONL not found; training without synthetic rows", {
+          path: synPath,
+          trainingSyntheticJsonl,
+        });
+        synPath = undefined;
+      } else {
+        throw err;
+      }
+    }
+  }
 
   if (synPath) {
     try {
@@ -105,6 +123,7 @@ export async function loadSettledTradesForLstmTraining(): Promise<LstmTrainingDa
     } catch (err) {
       log.error("Failed to read synthetic training JSONL", {
         synPath,
+        trainingSyntheticJsonl,
         error: err instanceof Error ? err.message : String(err),
       });
       throw err;
@@ -132,6 +151,7 @@ export async function loadSettledTradesForLstmTraining(): Promise<LstmTrainingDa
     merged: merged.length,
     winRate: merged.length > 0 ? wins / merged.length : 0,
     syntheticPath: synPath ?? null,
+    trainingSyntheticJsonl,
   });
 
   return {

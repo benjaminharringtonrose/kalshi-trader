@@ -360,6 +360,11 @@ type Config = {
      * Capped by max position size, resting depth, risk checks, and min estimated P&L.
      */
     aiDecisionMultiplier: number;
+    /**
+     * Synthetic JSONL path for training merge (`AI_TRAINING_SYNTHETIC_JSONL`).
+     * `none` / `off` / `0` disables; any other value is a path (relative to `functions/` cwd).
+     */
+    trainingSyntheticJsonl: string;
   };
 };
 
@@ -577,6 +582,10 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     confidenceUpperBound: upperBound,
     aiDecisionMultiplier: clampAiDecisionMultiplier(
       optionalNum("AI_MODEL_DECISION_MULTIPLIER", 1),
+    ),
+    trainingSyntheticJsonl: optionalEnv(
+      "AI_TRAINING_SYNTHETIC_JSONL",
+      "ml-datasets/synthetic-settled.jsonl",
     ),
   };
 }

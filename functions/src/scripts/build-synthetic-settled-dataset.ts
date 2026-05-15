@@ -2,7 +2,8 @@
  * Harvest settled crypto markets from Kalshi (live + optional historical pages),
  * build hypothetical YES trades from 1m candlesticks near entry, write JSONL for LSTM training.
  *
- * Does **not** write to Firestore. `train:lstm` loads the default output path when the file exists; override with `AI_TRAINING_SYNTHETIC_JSONL` or skip with `AI_TRAINING_SYNTHETIC_JSONL=none`.
+ * Does **not** write to Firestore. `train:lstm` merges this file only when
+ * `AI_TRAINING_SYNTHETIC_JSONL` points at it (default path in config).
  *
  *   cd functions && npm run build:synthetic-dataset -- --out ml-datasets/synthetic.jsonl
  *
@@ -21,6 +22,7 @@ import {
   harvestHistoricalCryptoMarkets,
   harvestLiveSettledCryptoMarkets,
 } from "../services/kalshi-settled-markets-harvest";
+import { DEFAULT_SYNTHETIC_SETTLED_JSONL } from "../ml/training-data";
 import { buildSyntheticTradeRecordsFromMarkets } from "../ml/synthetic-trade-dataset";
 import type { Market } from "kalshi-typescript";
 
@@ -158,7 +160,7 @@ async function main(): Promise<void> {
 
   console.log(`Wrote ${trades.length} rows to ${abs} (skipped ${skipped})`);
   console.log(
-    `train:lstm will merge this file by default when cwd is functions/. To skip: AI_TRAINING_SYNTHETIC_JSONL=none. Other path: AI_TRAINING_SYNTHETIC_JSONL=${abs}`,
+    `train:lstm merges this file by default (AI_TRAINING_SYNTHETIC_JSONL=${DEFAULT_SYNTHETIC_SETTLED_JSONL}) when it exists.`,
   );
 }
 

@@ -285,7 +285,9 @@ export async function trainAndPersistLstmModel(
       Math.random = createSeededRng(seedInt);
       log.info("LSTM seed applied", { seed: seedInt });
     }
-    const trainingLoad = await loadSettledTradesForLstmTraining();
+    const trainingLoad = await loadSettledTradesForLstmTraining({
+      trainingSyntheticJsonl: aiCfg.trainingSyntheticJsonl,
+    });
     const settledTrades = trainingLoad.trades.filter(
       (t) => t.status === "settled" && t.pnl !== null,
     );
