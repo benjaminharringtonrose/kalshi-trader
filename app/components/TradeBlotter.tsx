@@ -15,10 +15,13 @@ import { theme } from "../lib/theme";
 import {
   isOpenSectionTrade,
   isPendingTrade,
+  formatBlotterLeg,
+  formatBlotterMoney,
   formatShortTime,
   formatClose,
   tradeBlotterColLayout,
   predictedMaxWinPnl,
+  roundToDecimals,
 } from "./utils/tradeBlotter";
 import ActionButton from "./ActionButton";
 import { useToast } from "../context/ToastContext";
@@ -120,11 +123,11 @@ function ColumnHeaders() {
 function TradeRow({ trade }: { trade: TradeRecord }) {
   const yesLeg =
     trade.yesContracts > 0
-      ? `${trade.yesContracts}@${trade.yesPrice.toFixed(2)}`
+      ? formatBlotterLeg(trade.yesContracts, trade.yesPrice)
       : "—";
   const noLeg =
     trade.noContracts > 0
-      ? `${trade.noContracts}@${trade.noPrice.toFixed(2)}`
+      ? formatBlotterLeg(trade.noContracts, trade.noPrice)
       : "—";
   const maxWin = predictedMaxWinPnl(trade);
 
@@ -174,13 +177,13 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
         ]}
       >
         {trade.edgePct >= 0 ? "+" : ""}
-        {trade.edgePct.toFixed(1)}%
+        {roundToDecimals(trade.edgePct, 1).toFixed(1)}%
       </Text>
       <Text style={[styles.cellNum, tradeBlotterColLayout("cost")]}>
-        ${trade.totalCost.toFixed(2)}
+        ${formatBlotterMoney(trade.totalCost)}
       </Text>
       <Text style={[styles.cellNum, tradeBlotterColLayout("fees")]}>
-        ${trade.totalFees.toFixed(2)}
+        ${formatBlotterMoney(trade.totalFees)}
       </Text>
       <Text
         style={[
@@ -195,9 +198,9 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
         ]}
       >
         {trade.pnl !== null
-          ? `$${trade.pnl.toFixed(2)}`
+          ? `$${formatBlotterMoney(trade.pnl)}`
           : maxWin !== null
-            ? `${maxWin >= 0 ? "+" : ""}$${maxWin.toFixed(2)}`
+            ? `${maxWin >= 0 ? "+" : ""}$${formatBlotterMoney(maxWin)}`
             : "—"}
       </Text>
       <View style={[tradeBlotterColLayout("status"), styles.statusCol]}>

@@ -49,31 +49,41 @@ export default function StrategyPanel() {
       <Text style={styles.title}>STATS</Text>
       <View style={[styles.card, compactStats && styles.cardCompact]}>
         {stats && (
-          <View style={[styles.statsRow, compactStats && styles.statsRowCompact]}>
+          <View
+            style={[styles.statsRow, compactStats && styles.statsRowCompact]}
+          >
             <View style={styles.stat}>
               <Text
-                style={[styles.statValue, compactStats && styles.statValueCompact]}
-                numberOfLines={1}
+                style={[
+                  styles.statValue,
+                  compactStats && styles.statValueCompact,
+                ]}
               >
                 {(stats.winRate * 100).toFixed(1)}%
               </Text>
               <Text
-                style={[styles.statLabel, compactStats && styles.statLabelCompact]}
-                numberOfLines={1}
+                style={[
+                  styles.statLabel,
+                  compactStats && styles.statLabelCompact,
+                ]}
               >
                 Win Rate
               </Text>
             </View>
             <View style={styles.stat}>
               <Text
-                style={[styles.statValue, compactStats && styles.statValueCompact]}
-                numberOfLines={1}
+                style={[
+                  styles.statValue,
+                  compactStats && styles.statValueCompact,
+                ]}
               >
                 {stats.wins}W / {stats.losses}L
               </Text>
               <Text
-                style={[styles.statLabel, compactStats && styles.statLabelCompact]}
-                numberOfLines={1}
+                style={[
+                  styles.statLabel,
+                  compactStats && styles.statLabelCompact,
+                ]}
               >
                 {stats.total} Settled
               </Text>
@@ -85,13 +95,14 @@ export default function StrategyPanel() {
                   compactStats && styles.statValueCompact,
                   { color: stats.totalPnl >= 0 ? "#10b981" : "#ef4444" },
                 ]}
-                numberOfLines={1}
               >
                 {stats.totalPnl >= 0 ? "+" : ""}${stats.totalPnl.toFixed(2)}
               </Text>
               <Text
-                style={[styles.statLabel, compactStats && styles.statLabelCompact]}
-                numberOfLines={1}
+                style={[
+                  styles.statLabel,
+                  compactStats && styles.statLabelCompact,
+                ]}
               >
                 Total P&L
               </Text>
@@ -103,13 +114,14 @@ export default function StrategyPanel() {
                   compactStats && styles.statValueCompact,
                   { color: stats.avgPnl >= 0 ? "#10b981" : "#ef4444" },
                 ]}
-                numberOfLines={1}
               >
                 {stats.avgPnl >= 0 ? "+" : ""}${stats.avgPnl.toFixed(2)}
               </Text>
               <Text
-                style={[styles.statLabel, compactStats && styles.statLabelCompact]}
-                numberOfLines={1}
+                style={[
+                  styles.statLabel,
+                  compactStats && styles.statLabelCompact,
+                ]}
               >
                 Avg P&L
               </Text>
@@ -168,7 +180,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   statsRowCompact: {
-    gap: 4,
+    gap: 2,
     paddingTop: 4,
   },
   stat: {

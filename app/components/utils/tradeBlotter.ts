@@ -1,5 +1,32 @@
 import type { TradeRecord } from "../../lib/types";
 
+/** Round away IEEE float noise before formatting (e.g. 534.3199999999999 → 534.32). */
+export function roundToDecimals(n: number, decimals: number): number {
+  const factor = 10 ** decimals;
+  return Math.round((n + Number.EPSILON) * factor) / factor;
+}
+
+/** Contract count for YES/NO leg display (integers when whole, else 2 dp). */
+export function formatBlotterContracts(contracts: number): string {
+  const rounded = roundToDecimals(contracts, 2);
+  if (Math.abs(rounded - Math.round(rounded)) < 1e-6) {
+    return String(Math.round(rounded));
+  }
+  return rounded.toFixed(2);
+}
+
+export function formatBlotterPrice(price: number): string {
+  return roundToDecimals(price, 2).toFixed(2);
+}
+
+export function formatBlotterLeg(contracts: number, price: number): string {
+  return `${formatBlotterContracts(contracts)}@${formatBlotterPrice(price)}`;
+}
+
+export function formatBlotterMoney(amount: number): string {
+  return roundToDecimals(amount, 2).toFixed(2);
+}
+
 /** Open / partial only — used for the OPEN section of the blotter. */
 export function isOpenSectionTrade(t: TradeRecord): boolean {
   return t.status === "open" || t.status === "partial";

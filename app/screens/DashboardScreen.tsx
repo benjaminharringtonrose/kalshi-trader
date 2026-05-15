@@ -54,8 +54,8 @@ export default function DashboardScreen() {
   const showStatusBarActions = homeFirestoreReady && chartAndHistoryReady;
 
   return (
-    <TabScreenWithStickyHeader stickyTitle="KALSHI TRADER">
-      <Text style={tabScreenLargeHeaderStyle}>KALSHI TRADER</Text>
+    <TabScreenWithStickyHeader stickyTitle="DASHBOARD">
+      <Text style={tabScreenLargeHeaderStyle}>DASHBOARD</Text>
 
       <StatusBar showActionButtons={showStatusBarActions} />
 
