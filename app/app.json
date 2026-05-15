@@ -5,13 +5,17 @@
     "version": "1.0.0",
     "scheme": "kalshi-trader",
     "backgroundColor": "#000000",
-    "icon": "./assets/favicon.png",
+    "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "com.kalshitrader.app",
       "supportsTablet": true
     },
     "android": {
-      "package": "com.kalshitrader.app"
+      "package": "com.kalshitrader.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#000000"
+      }
     },
     "splash": {
       "backgroundColor": "#000000"
@@ -19,7 +23,7 @@
     "web": {
       "bundler": "metro",
       "output": "single",
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/icon.png"
     },
     "plugins": []
   }

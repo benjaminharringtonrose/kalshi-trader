@@ -9,6 +9,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { useScrollToTop } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { theme } from "../lib/theme";
@@ -51,7 +52,10 @@ export default function TabScreenWithStickyHeader({
 }: TabScreenWithStickyHeaderProps) {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
+  const scrollRef = useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
   const scrollY = useRef(new Animated.Value(0)).current;
+
+  useScrollToTop(scrollRef);
 
   const stickyOpacity = scrollY.interpolate({
     inputRange: [0, STICKY_HEADER_SCROLL_RANGE * 0.35, STICKY_HEADER_SCROLL_RANGE],
@@ -70,6 +74,7 @@ export default function TabScreenWithStickyHeader({
   return (
     <View style={styles.root}>
       <Animated.ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         scrollEventThrottle={16}
         nestedScrollEnabled
