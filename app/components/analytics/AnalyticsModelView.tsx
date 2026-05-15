@@ -28,6 +28,7 @@ import {
 } from "../../lib/aiMetrics";
 import { useSendCommandMutation } from "../../store/commandsApi";
 import AiLossAnalysisSection from "./AiLossAnalysisSection";
+import { theme } from "../../lib/theme";
 
 function fmtMoney(n: number) {
   const sign = n >= 0 ? "+" : "";
@@ -1463,11 +1464,11 @@ export default function AnalyticsModelView({
 
 const styles = StyleSheet.create({
   settledCard: {
-    backgroundColor: "#111827",
+    backgroundColor: theme.panel,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: theme.radiusPanel,
     borderWidth: 1,
-    borderColor: "#1f2937",
+    borderColor: theme.border,
     marginBottom: 12,
   },
   settledHeaderRow: {
@@ -1499,15 +1500,15 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   aiSubSection: {
-    backgroundColor: "#0b1020",
-    borderRadius: 8,
+    backgroundColor: theme.cardSubtle,
+    borderRadius: theme.radiusCard,
     borderWidth: 1,
-    borderColor: "#273449",
+    borderColor: theme.border,
     padding: 12,
     marginBottom: 10,
   },
   aiSubSectionTitle: {
-    color: "#a5b4fc",
+    color: theme.accent,
     fontSize: 10,
     fontWeight: "700",
     fontFamily: "monospace",
@@ -1588,7 +1589,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     width: "100%",
     borderBottomWidth: 1,
-    borderBottomColor: "#374151",
+    borderBottomColor: theme.borderStrong,
     paddingVertical: 6,
     gap: 6,
   },
@@ -1599,7 +1600,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     gap: 6,
     borderBottomWidth: 1,
-    borderBottomColor: "#1f2937",
+    borderBottomColor: theme.border,
   },
   th: {
     color: "#6b7280",
@@ -1659,12 +1660,12 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: "#374151",
-    backgroundColor: "#1f2937",
+    borderColor: theme.borderStrong,
+    backgroundColor: theme.card,
   },
   rankChipActive: {
-    borderColor: "#a5b4fc",
-    backgroundColor: "rgba(165, 180, 252, 0.12)",
+    borderColor: theme.accent,
+    backgroundColor: theme.accentMutedBgAlt,
   },
   rankChipText: {
     color: "#9ca3af",
@@ -1700,12 +1701,12 @@ const styles = StyleSheet.create({
   settledKpi: {
     flex: 1,
     minWidth: 0,
-    backgroundColor: "#1f2937",
+    backgroundColor: theme.card,
     paddingVertical: 6,
     paddingHorizontal: 6,
-    borderRadius: 6,
+    borderRadius: theme.radiusCard,
     borderWidth: 1,
-    borderColor: "#374151",
+    borderColor: theme.border,
   },
   settledKpiLabel: {
     color: "#6b7280",
@@ -1722,7 +1723,7 @@ const styles = StyleSheet.create({
   },
   settledDivider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: "#374151",
+    backgroundColor: theme.borderStrong,
     marginVertical: 8,
   },
   settledGroupLabel: {
@@ -1749,19 +1750,19 @@ const styles = StyleSheet.create({
   },
   confusionTable: {
     borderWidth: 1,
-    borderColor: "#374151",
-    borderRadius: 6,
+    borderColor: theme.borderStrong,
+    borderRadius: theme.radiusCard,
     overflow: "hidden",
     marginBottom: 8,
   },
   confusionHeaderRow: {
     flexDirection: "row",
-    backgroundColor: "#1f2937",
+    backgroundColor: theme.card,
   },
   confusionRow: {
     flexDirection: "row",
     borderTopWidth: 1,
-    borderTopColor: "#374151",
+    borderTopColor: theme.borderStrong,
   },
   confusionCell: {
     flex: 1,
@@ -1772,7 +1773,7 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     textAlign: "center",
     borderLeftWidth: 1,
-    borderLeftColor: "#374151",
+    borderLeftColor: theme.borderStrong,
   },
   confusionCornerCell: {
     borderLeftWidth: 0,

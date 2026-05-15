@@ -1,6 +1,7 @@
 import React from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { BlurView } from "expo-blur";
+import { theme } from "../lib/theme";
 
 /**
  * Glass-style tab bar background. Web uses a solid translucent panel (blur is limited on RN Web).
@@ -12,10 +13,10 @@ export default function TabBarBlurBackground() {
         style={[
           StyleSheet.absoluteFill,
           {
-            backgroundColor: "rgba(15, 23, 42, 0.88)",
+            backgroundColor: theme.tabBarWeb,
             borderRadius: 28,
             borderWidth: StyleSheet.hairlineWidth,
-            borderColor: "rgba(255, 255, 255, 0.08)",
+            borderColor: theme.borderDivider,
           },
         ]}
       />

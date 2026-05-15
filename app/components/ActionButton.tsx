@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { hapticLight } from "../lib/haptics";
+import { theme } from "../lib/theme";
 
 export default function ActionButton({
   label,
@@ -55,9 +56,16 @@ export default function ActionButton({
       disabled={inactive}
     >
       {loading ? (
-        <ActivityIndicator size={iconName ? "small" : 16} color="#60a5fa" />
+        <ActivityIndicator
+          size={iconName ? "small" : 16}
+          color={theme.accentBright}
+        />
       ) : iconName ? (
-        <MaterialIcons name={iconName} size={iconSize} color="#60a5fa" />
+        <MaterialIcons
+          name={iconName}
+          size={iconSize}
+          color={theme.accentBright}
+        />
       ) : (
         <Text style={[styles.btnText, textStyle]}>{label}</Text>
       )}
@@ -67,7 +75,7 @@ export default function ActionButton({
 
 const styles = StyleSheet.create({
   btn: {
-    backgroundColor: "#1e3a5f",
+    backgroundColor: theme.accentMutedBg,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 4,
@@ -82,7 +90,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   btnText: {
-    color: "#60a5fa",
+    color: theme.accentBright,
     fontSize: 9,
     fontWeight: "600",
     fontFamily: "monospace",

@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import HapticPressable from "./HapticPressable";
 import ActionButton from "./ActionButton";
+import { theme } from "../lib/theme";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import { useSendCommandMutation } from "../store/commandsApi";
@@ -183,11 +184,11 @@ export default function StatusBar({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#111827",
+    backgroundColor: theme.panel,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: theme.radiusPanel,
     borderWidth: 1,
-    borderColor: "#1f2937",
+    borderColor: theme.border,
   },
   topRow: {
     flexDirection: "row",
@@ -223,14 +224,14 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
   },
   paperBadge: {
-    backgroundColor: "#1e3a5f",
+    backgroundColor: theme.accentMutedBg,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
     marginLeft: 8,
   },
   paperText: {
-    color: "#60a5fa",
+    color: theme.accent,
     fontSize: 11,
     fontWeight: "600",
     fontFamily: "monospace",

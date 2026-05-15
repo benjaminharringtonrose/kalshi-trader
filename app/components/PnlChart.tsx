@@ -11,6 +11,7 @@ import {
   formatEpochLocal,
   formatEpochPointerLabel,
 } from "./utils/pnlChart";
+import { theme } from "../lib/theme";
 import ActionButton from "./ActionButton";
 import HapticPressable from "./HapticPressable";
 
@@ -295,8 +296,8 @@ export default function PnlChart() {
               stepValue={chartConfig.step}
               noOfSections={chartConfig.sections}
               noOfSectionsBelowXAxis={chartConfig.sectionsBelow}
-              yAxisColor="#374151"
-              xAxisColor="#374151"
+              yAxisColor={theme.chartAxis}
+              xAxisColor={theme.chartAxis}
               yAxisTextStyle={{
                 color: LABEL_COLOR,
                 fontSize: 9,
@@ -309,7 +310,7 @@ export default function PnlChart() {
                 const sign = n >= 0 ? "+" : "-";
                 return `${sign}$${Math.abs(n).toFixed(n % 1 === 0 ? 0 : 2)}`;
               }}
-              rulesColor="#1f2937"
+              rulesColor={theme.chartRule}
               rulesType="solid"
               backgroundColor="transparent"
               xAxisLabelTextStyle={{
@@ -337,11 +338,11 @@ export default function PnlChart() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#111827",
+    backgroundColor: theme.panel,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: theme.radiusPanel,
     borderWidth: 1,
-    borderColor: "#1f2937",
+    borderColor: theme.border,
   },
   headerRow: {
     flexDirection: "row",
@@ -397,11 +398,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: "#374151",
+    borderColor: theme.borderStrong,
     backgroundColor: "transparent",
   },
   rangeBtnActive: {
-    backgroundColor: "#374151",
+    backgroundColor: theme.progressTrack,
     borderColor: "#6b7280",
   },
   rangeBtnText: {
@@ -420,8 +421,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: "#1f2937",
-    borderRadius: 6,
+    backgroundColor: theme.card,
+    borderRadius: theme.radiusCard,
+    borderWidth: 1,
+    borderColor: theme.border,
     paddingHorizontal: 12,
     paddingVertical: 6,
     marginBottom: 6,

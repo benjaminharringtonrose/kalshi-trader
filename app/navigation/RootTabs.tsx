@@ -9,6 +9,7 @@ import TabBarBlurBackground from "../components/TabBarBlurBackground";
 import DashboardScreen from "../screens/DashboardScreen";
 import ControlsTabScreen from "../screens/ControlsTabScreen";
 import AnalysisTabScreen from "../screens/AnalysisTabScreen";
+import { theme } from "../lib/theme";
 
 export type RootTabParamList = {
   Dashboard: undefined;
@@ -18,7 +19,7 @@ export type RootTabParamList = {
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
-const ACCENT = "#a5b4fc";
+const ACCENT = theme.accent;
 
 const isWeb = Platform.OS === "web";
 
@@ -136,7 +137,7 @@ const tabScreenOptionsBase: BottomTabNavigationOptions = {
   tabBarBackground: renderTabBarBackground,
   tabBarButton: (props) => <AnimatedTabBarButton {...props} />,
   sceneStyle: {
-    backgroundColor: "#030712",
+    backgroundColor: theme.screen,
   },
   animation: "none",
 };

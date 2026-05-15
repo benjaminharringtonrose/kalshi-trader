@@ -11,13 +11,14 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { theme } from "../lib/theme";
 
 export const STICKY_HEADER_SCROLL_RANGE = 56;
 export const STICKY_HEADER_EDGE_PADDING = 6;
 /** Fade only *below* the scrim row — do not overlap the row (overlap stacks alpha and reads darker). */
 const STICKY_HEADER_BOTTOM_FADE_HEIGHT = 22;
 /** Translucent sticky bar; gradient below uses the same first stop at the seam only (no overlap). */
-const STICKY_HEADER_SCRIM = "rgba(3, 7, 18, 0.68)";
+const STICKY_HEADER_SCRIM = theme.stickyScrim;
 /** Space below safe-area: keep in sync with sticky `paddingTop` so the bar lines up with scroll content. */
 export const TAB_SCREEN_CONTENT_TOP_EXTRA = 8;
 
@@ -117,8 +118,8 @@ export default function TabScreenWithStickyHeader({
             pointerEvents="none"
             colors={[
               STICKY_HEADER_SCRIM,
-              "rgba(3, 7, 18, 0.25)",
-              "rgba(3, 7, 18, 0)",
+              theme.stickyFadeMid,
+              theme.stickyFadeEnd,
             ]}
             locations={[0, 0.42, 1]}
             start={{ x: 0, y: 0 }}
@@ -134,11 +135,11 @@ export default function TabScreenWithStickyHeader({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#030712",
+    backgroundColor: theme.screen,
   },
   scroll: {
     flex: 1,
-    backgroundColor: "#030712",
+    backgroundColor: theme.screen,
   },
   content: {
     paddingHorizontal: 16,

@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
+import { theme } from "../lib/theme";
 
 function GaugeBar({
   label,
@@ -95,11 +96,11 @@ export default function RiskGauge() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#111827",
+    backgroundColor: theme.panel,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: theme.radiusPanel,
     borderWidth: 1,
-    borderColor: "#1f2937",
+    borderColor: theme.border,
   },
   title: {
     color: "#9ca3af",
@@ -141,7 +142,7 @@ const styles = StyleSheet.create({
   barBg: {
     flex: 1,
     height: 8,
-    backgroundColor: "#374151",
+    backgroundColor: theme.progressTrack,
     borderRadius: 4,
     overflow: "hidden",
   },

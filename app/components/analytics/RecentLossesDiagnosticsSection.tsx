@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView } from "react-native";
 import CollapsibleSection from "./CollapsibleSection";
 import type { TradeRecord } from "../../lib/types";
 import { LIVE_CRYPTO_ASSETS } from "../../lib/liveCryptoAssets";
+import { theme } from "../../lib/theme";
 
 /** True when `prefix` is a Kalshi series/event root for this ticker (not a longer ticker’s prefix). */
 function kalshiPrefixMatchesTicker(ticker: string, prefix: string): boolean {
@@ -249,22 +250,22 @@ const styles = StyleSheet.create({
   },
   table: {
     borderWidth: 1,
-    borderColor: "#374151",
-    borderRadius: 6,
+    borderColor: theme.borderStrong,
+    borderRadius: theme.radiusCard,
     overflow: "hidden",
     minWidth: 900,
   },
   headerRow: {
     flexDirection: "row",
-    backgroundColor: "#111827",
+    backgroundColor: theme.card,
     borderBottomWidth: 1,
-    borderBottomColor: "#374151",
+    borderBottomColor: theme.borderStrong,
   },
   dataRow: {
     flexDirection: "row",
     borderBottomWidth: 1,
-    borderBottomColor: "#1f2937",
-    backgroundColor: "#030712",
+    borderBottomColor: theme.border,
+    backgroundColor: theme.cardInset,
   },
   th: {
     color: "#9ca3af",

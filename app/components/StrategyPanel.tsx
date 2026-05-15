@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
+import { theme } from "../lib/theme";
 
 export default function StrategyPanel() {
   const recentTrades = useSelector((s: RootState) => s.trades.recentTrades);
@@ -87,11 +88,11 @@ export default function StrategyPanel() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#111827",
+    backgroundColor: theme.panel,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: theme.radiusPanel,
     borderWidth: 1,
-    borderColor: "#1f2937",
+    borderColor: theme.border,
   },
   title: {
     color: "#9ca3af",
@@ -101,9 +102,11 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
   },
   card: {
-    backgroundColor: "#1f2937",
+    backgroundColor: theme.card,
     padding: 10,
-    borderRadius: 6,
+    borderRadius: theme.radiusCard,
+    borderWidth: 1,
+    borderColor: theme.border,
   },
   strategyName: {
     color: "#e5e7eb",

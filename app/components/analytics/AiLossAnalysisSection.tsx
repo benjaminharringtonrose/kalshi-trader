@@ -6,6 +6,7 @@ import {
   analyzeAiLosses,
   assetLabelFromTicker,
 } from "../../lib/aiLossAnalysis";
+import { theme } from "../../lib/theme";
 
 const DEFAULT_LOWER = 0.45;
 const DEFAULT_UPPER = 0.95;
@@ -359,29 +360,29 @@ const styles = StyleSheet.create({
   hScroll: { marginHorizontal: -4 },
   table: {
     borderWidth: 1,
-    borderColor: "#374151",
-    borderRadius: 6,
+    borderColor: theme.borderStrong,
+    borderRadius: theme.radiusCard,
     overflow: "hidden",
     minWidth: 720,
   },
   compactTable: {
     borderWidth: 1,
-    borderColor: "#374151",
-    borderRadius: 6,
+    borderColor: theme.borderStrong,
+    borderRadius: theme.radiusCard,
     overflow: "hidden",
     minWidth: 360,
   },
   headerRow: {
     flexDirection: "row",
-    backgroundColor: "#111827",
+    backgroundColor: theme.card,
     borderBottomWidth: 1,
-    borderBottomColor: "#374151",
+    borderBottomColor: theme.borderStrong,
   },
   dataRow: {
     flexDirection: "row",
     borderBottomWidth: 1,
-    borderBottomColor: "#1f2937",
-    backgroundColor: "#030712",
+    borderBottomColor: theme.border,
+    backgroundColor: theme.cardInset,
   },
   th: {
     color: "#9ca3af",

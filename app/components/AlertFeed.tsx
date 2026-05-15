@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, ScrollView, StyleSheet } from "react-native";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
+import { theme } from "../lib/theme";
 
 const SEVERITY_COLOR: Record<string, string> = {
   info: "#3b82f6",
@@ -43,11 +44,11 @@ export default function AlertFeed() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#111827",
+    backgroundColor: theme.panel,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: theme.radiusPanel,
     borderWidth: 1,
-    borderColor: "#1f2937",
+    borderColor: theme.border,
     maxHeight: 320,
   },
   title: {
@@ -66,7 +67,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     gap: 6,
     borderBottomWidth: 1,
-    borderBottomColor: "#1f2937",
+    borderBottomColor: theme.border,
   },
   dot: {
     width: 6,

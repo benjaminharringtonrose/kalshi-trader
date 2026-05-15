@@ -31,15 +31,7 @@ import {
   SCAN_MARKET_ROWS,
   normalizeCryptoPrefixes,
 } from "../../lib/scanMarkets";
-
-/** Align with tab chrome / dashboard accents — single palette for controls UI. */
-const C_ACCENT = "#a5b4fc";
-const C_ACCENT_DIM = "#818cf8";
-const C_SURFACE = "#0a0f1a";
-const C_SURFACE_ELEVATED = "#111b2e";
-const C_BORDER = "rgba(148, 163, 184, 0.14)";
-const C_BORDER_STRONG = "rgba(148, 163, 184, 0.28)";
-const C_ACCENT_MUTED = "rgba(165, 180, 252, 0.14)";
+import { theme } from "../../lib/theme";
 import {
   MAX_LOSS_STREAK_AUTO_RESUME_HOURS,
   normalizeEntryHoursEt,
@@ -48,6 +40,17 @@ import {
   clamp,
   snapToStep,
 } from "../utils/controlsDashboard";
+
+/** Align with app theme — single palette for controls UI. */
+const C_ACCENT = theme.accent;
+const C_ACCENT_DIM = theme.accentDim;
+const C_SURFACE = theme.panel;
+const C_SURFACE_ELEVATED = theme.card;
+const C_BORDER = theme.border;
+const C_BORDER_STRONG = theme.borderStrong;
+const C_ACCENT_MUTED = theme.accentMutedBgAlt;
+const C_TRACK = theme.progressTrack;
+const C_OVERLAY = "rgba(0, 0, 0, 0.55)";
 
 interface ControlDef {
   key:
@@ -2343,7 +2346,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    backgroundColor: "rgba(15, 23, 42, 0.6)",
+    backgroundColor: C_OVERLAY,
   },
   scopeChipSelected: {
     borderColor: C_ACCENT_DIM,
@@ -2506,7 +2509,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#14532d",
   },
   ruleStatusBadgeOff: {
-    backgroundColor: "#374151",
+    backgroundColor: C_TRACK,
   },
   ruleStatusBadgeText: {
     fontSize: 7,
@@ -2529,7 +2532,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: C_BORDER_STRONG,
-    backgroundColor: "rgba(15, 23, 42, 0.85)",
+    backgroundColor: "rgba(0, 0, 0, 0.85)",
   },
   lockBtnMobile: {
     marginLeft: "auto",
@@ -2713,7 +2716,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 24,
     borderRadius: 12,
-    backgroundColor: "#374151",
+    backgroundColor: C_TRACK,
     justifyContent: "center",
     paddingHorizontal: 2,
   },

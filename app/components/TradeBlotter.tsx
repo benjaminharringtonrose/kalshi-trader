@@ -11,6 +11,7 @@ import type { RootState } from "../store/store";
 import type { TradeRecord } from "../lib/types";
 import { useSendCommandMutation } from "../store/commandsApi";
 import { RECENT_TRADES_LISTENER_LIMIT } from "../store/tradesSlice";
+import { theme } from "../lib/theme";
 import {
   isOpenSectionTrade,
   isPendingTrade,
@@ -394,11 +395,11 @@ export default function TradeBlotter() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#111827",
+    backgroundColor: theme.panel,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: theme.radiusPanel,
     borderWidth: 1,
-    borderColor: "#1f2937",
+    borderColor: theme.border,
   },
   titleRow: {
     flexDirection: "row",
@@ -453,7 +454,7 @@ const styles = StyleSheet.create({
     maxHeight: 320,
   },
   headerRow: {
-    borderBottomColor: "#374151",
+    borderBottomColor: theme.borderStrong,
     paddingVertical: 6,
   },
   headerLabel: {
@@ -474,12 +475,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 5,
     borderBottomWidth: 1,
-    borderBottomColor: "#1f2937",
+    borderBottomColor: theme.border,
     gap: 6,
     width: "100%",
   },
   stratBadge: {
-    backgroundColor: "#1e3a5f",
+    backgroundColor: theme.accentMutedBg,
     paddingHorizontal: 3,
     paddingVertical: 1,
     borderRadius: 3,
@@ -487,7 +488,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   stratText: {
-    color: "#60a5fa",
+    color: theme.accent,
     fontSize: 8,
     fontWeight: "600",
     fontFamily: "monospace",

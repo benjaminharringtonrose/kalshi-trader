@@ -8,6 +8,7 @@ import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../lib/scanMarkets";
 import { formatPrice, parseStrike } from "./utils/cryptoPrices";
 import { isOpenSectionTrade } from "./utils/tradeBlotter";
 import type { ScannedMarket, Signal, TradeRecord } from "../lib/types";
+import { theme } from "../lib/theme";
 import RollingNumber from "./RollingNumber";
 
 const PRODUCTS = LIVE_PRICE_PRODUCTS;
@@ -311,11 +312,11 @@ export default function CryptoPrices() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#111827",
+    backgroundColor: theme.panel,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: theme.radiusPanel,
     borderWidth: 1,
-    borderColor: "#1f2937",
+    borderColor: theme.border,
   },
   header: {
     flexDirection: "row",
@@ -354,14 +355,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   card: {
-    backgroundColor: "#1f2937",
+    backgroundColor: theme.card,
     padding: 10,
-    borderRadius: 6,
+    borderRadius: theme.radiusCard,
     borderWidth: 1,
-    borderColor: "transparent",
+    borderColor: theme.border,
   },
   cardActive: {
-    borderColor: "#60a5fa",
+    backgroundColor: theme.cardActive,
+    borderColor: theme.borderActive,
   },
   symbolRow: {
     flexDirection: "row",
@@ -378,13 +380,13 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   activeBadge: {
-    backgroundColor: "#1e3a5f",
+    backgroundColor: theme.accentMutedBg,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
   },
   activeBadgeText: {
-    color: "#60a5fa",
+    color: theme.accent,
     fontSize: 8,
     fontWeight: "800",
     fontFamily: "monospace",

@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, ScrollView, StyleSheet } from "react-native";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
+import { theme } from "../lib/theme";
 import { legLabel } from "./utils/signalFeed";
 
 export default function SignalFeed() {
@@ -63,11 +64,11 @@ export default function SignalFeed() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#111827",
+    backgroundColor: theme.panel,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: theme.radiusPanel,
     borderWidth: 1,
-    borderColor: "#1f2937",
+    borderColor: theme.border,
     maxHeight: 320,
   },
   title: {
@@ -93,7 +94,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 3,
     borderBottomWidth: 1,
-    borderBottomColor: "#1f2937",
+    borderBottomColor: theme.border,
   },
   signalLeft: {
     flexDirection: "row",
@@ -102,13 +103,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   badge: {
-    backgroundColor: "#1e3a5f",
+    backgroundColor: theme.accentMutedBg,
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 3,
   },
   badgeText: {
-    color: "#60a5fa",
+    color: theme.accent,
     fontSize: 9,
     fontWeight: "600",
     fontFamily: "monospace",
