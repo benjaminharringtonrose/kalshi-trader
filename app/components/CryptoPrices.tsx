@@ -76,12 +76,6 @@ function rsiZone(rsi: number): RsiZone {
   return "neutral";
 }
 
-function rsiZoneColor(zone: RsiZone): string {
-  if (zone === "overbought") return "#f59e0b";
-  if (zone === "oversold") return "#34d399";
-  return "#6b7280";
-}
-
 function formatMomentum5m(pct: number): string {
   return `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
 }
@@ -149,12 +143,9 @@ function PriceCard({
               <View style={styles.rangeRow}>
                 <Text style={styles.rangeLabel}>RSI:</Text>
                 <Text
-                  style={[
-                    styles.rangeValue,
-                    rsi != null
-                      ? { color: rsiZoneColor(rsiZone(rsi)) }
-                      : styles.rangeValueMuted,
-                  ]}
+                  style={
+                    rsi != null ? styles.rangeValue : styles.rangeValueMuted
+                  }
                 >
                   {" "}
                   {rsi != null ? rsiZone(rsi) : "—"}
