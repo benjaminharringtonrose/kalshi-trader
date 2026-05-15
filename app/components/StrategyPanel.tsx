@@ -1,10 +1,15 @@
 import React, { useMemo } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useSelector } from "react-redux";
 import type { RootState } from "../store/store";
 import { theme } from "../lib/theme";
 
+const COMPACT_STATS_MAX_WIDTH = 480;
+
 export default function StrategyPanel() {
+  const { width } = useWindowDimensions();
+  const compactStats = width < COMPACT_STATS_MAX_WIDTH;
+
   const recentTrades = useSelector((s: RootState) => s.trades.recentTrades);
   const fullHistoryTrades = useSelector(
     (s: RootState) => s.trades.fullHistoryTrades,
@@ -42,42 +47,72 @@ export default function StrategyPanel() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>STATS</Text>
-      <View style={styles.card}>
+      <View style={[styles.card, compactStats && styles.cardCompact]}>
         {stats && (
-          <View style={styles.statsRow}>
+          <View style={[styles.statsRow, compactStats && styles.statsRowCompact]}>
             <View style={styles.stat}>
-              <Text style={styles.statValue}>
+              <Text
+                style={[styles.statValue, compactStats && styles.statValueCompact]}
+                numberOfLines={1}
+              >
                 {(stats.winRate * 100).toFixed(1)}%
               </Text>
-              <Text style={styles.statLabel}>Win Rate</Text>
+              <Text
+                style={[styles.statLabel, compactStats && styles.statLabelCompact]}
+                numberOfLines={1}
+              >
+                Win Rate
+              </Text>
             </View>
             <View style={styles.stat}>
-              <Text style={styles.statValue}>
+              <Text
+                style={[styles.statValue, compactStats && styles.statValueCompact]}
+                numberOfLines={1}
+              >
                 {stats.wins}W / {stats.losses}L
               </Text>
-              <Text style={styles.statLabel}>{stats.total} Settled</Text>
+              <Text
+                style={[styles.statLabel, compactStats && styles.statLabelCompact]}
+                numberOfLines={1}
+              >
+                {stats.total} Settled
+              </Text>
             </View>
             <View style={styles.stat}>
               <Text
                 style={[
                   styles.statValue,
+                  compactStats && styles.statValueCompact,
                   { color: stats.totalPnl >= 0 ? "#10b981" : "#ef4444" },
                 ]}
+                numberOfLines={1}
               >
                 {stats.totalPnl >= 0 ? "+" : ""}${stats.totalPnl.toFixed(2)}
               </Text>
-              <Text style={styles.statLabel}>Total P&L</Text>
+              <Text
+                style={[styles.statLabel, compactStats && styles.statLabelCompact]}
+                numberOfLines={1}
+              >
+                Total P&L
+              </Text>
             </View>
             <View style={styles.stat}>
               <Text
                 style={[
                   styles.statValue,
+                  compactStats && styles.statValueCompact,
                   { color: stats.avgPnl >= 0 ? "#10b981" : "#ef4444" },
                 ]}
+                numberOfLines={1}
               >
                 {stats.avgPnl >= 0 ? "+" : ""}${stats.avgPnl.toFixed(2)}
               </Text>
-              <Text style={styles.statLabel}>Avg P&L</Text>
+              <Text
+                style={[styles.statLabel, compactStats && styles.statLabelCompact]}
+                numberOfLines={1}
+              >
+                Avg P&L
+              </Text>
             </View>
           </View>
         )}
@@ -108,6 +143,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.border,
   },
+  cardCompact: {
+    paddingHorizontal: 6,
+    paddingVertical: 8,
+  },
   strategyName: {
     color: "#e5e7eb",
     fontSize: 13,
@@ -125,11 +164,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     paddingTop: 6,
     gap: 16,
-    flexWrap: "wrap",
+    flexWrap: "nowrap",
+    justifyContent: "space-between",
+  },
+  statsRowCompact: {
+    gap: 4,
+    paddingTop: 4,
   },
   stat: {
+    flex: 1,
     alignItems: "center",
-    minWidth: 60,
+    minWidth: 0,
   },
   statValue: {
     color: "#e5e7eb",
@@ -137,10 +182,18 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     fontFamily: "monospace",
   },
+  statValueCompact: {
+    fontSize: 11,
+  },
   statLabel: {
     color: "#6b7280",
     fontSize: 9,
     marginTop: 2,
     fontFamily: "monospace",
+    textAlign: "center",
+  },
+  statLabelCompact: {
+    fontSize: 8,
+    marginTop: 1,
   },
 });
