@@ -104,7 +104,6 @@ function PriceCard({
             <Text style={styles.priceDollar}>$</Text>
             <RollingNumber
               value={formatPrice(ticker.price, symbol)}
-              direction="auto"
               rowHeight={20}
               durationMs={340}
               textStyle={styles.price}

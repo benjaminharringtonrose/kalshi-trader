@@ -19,8 +19,6 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-type RollDirection = "auto" | "up" | "down";
-
 /** Three 0–9 cycles so we can always roll up or down without jumping. */
 const DIGIT_STRIP = Array.from({ length: 30 }, (_, i) => String(i % 10));
 const MIN_DURATION_MS = 160;
@@ -49,11 +47,6 @@ function alignStrings(
   };
 }
 
-function parseFiniteNumber(value: string): number | null {
-  const n = Number(value.replace(/,/g, ""));
-  return Number.isFinite(n) ? n : null;
-}
-
 function usePrevious<T>(value: T): T | undefined {
   const ref = useRef<T | undefined>(undefined);
   useEffect(() => {
@@ -64,10 +57,6 @@ function usePrevious<T>(value: T): T | undefined {
 
 function stripIndexForDigit(digit: number): number {
   return digit + 10;
-}
-
-function digitAtStripIndex(stripIndex: number): number {
-  return ((stripIndex % 10) + 10) % 10;
 }
 
 function resolveStripIndex(
@@ -82,27 +71,15 @@ function resolveStripIndex(
   return baseTo >= currentIdx ? baseTo - 10 : baseTo;
 }
 
-function preferRollUp(
-  currentDigit: number,
-  targetDigit: number,
-  globalDirection: "up" | "down",
-): boolean {
-  if (targetDigit > currentDigit) return true;
-  if (targetDigit < currentDigit) return false;
-  return globalDirection === "up";
-}
-
 const DigitRoll = memo(function DigitRoll({
   digit,
   rowHeight,
   durationRef,
-  globalDirection,
   textStyle,
 }: {
   digit: number;
   rowHeight: number;
   durationRef: React.RefObject<number>;
-  globalDirection: "up" | "down";
   textStyle?: StyleProp<TextStyle>;
 }) {
   const translateY = useSharedValue(-stripIndexForDigit(digit) * rowHeight);
@@ -115,18 +92,15 @@ const DigitRoll = memo(function DigitRoll({
   }, []);
 
   useEffect(() => {
-    const currentIdx = Math.round(-translateY.value / rowHeight);
-    const currentDigit = digitAtStripIndex(currentIdx);
-    const rollUp = preferRollUp(currentDigit, digit, globalDirection);
-    const toIdx = resolveStripIndex(currentIdx, digit, rollUp);
-    const targetY = -toIdx * rowHeight;
-
-    if (
-      lastDigitRef.current === digit &&
-      Math.abs(translateY.value - targetY) < 0.5
-    ) {
+    if (lastDigitRef.current === digit) {
       return;
     }
+
+    const fromDigit = lastDigitRef.current;
+    const currentIdx = Math.round(-translateY.value / rowHeight);
+    const rollUp = digit >= fromDigit;
+    const toIdx = resolveStripIndex(currentIdx, digit, rollUp);
+    const targetY = -toIdx * rowHeight;
     lastDigitRef.current = digit;
 
     const duration = Math.max(
@@ -138,7 +112,7 @@ const DigitRoll = memo(function DigitRoll({
       duration,
       easing: Easing.out(Easing.cubic),
     });
-  }, [digit, rowHeight, globalDirection, translateY, durationRef]);
+  }, [digit, rowHeight, translateY, durationRef]);
 
   const stripStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
@@ -180,14 +154,12 @@ const StaticCharMemo = memo(StaticChar);
 
 export default function RollingNumber({
   value,
-  direction = "auto",
   rowHeight = 24,
   durationMs = 340,
   style,
   textStyle,
 }: {
   value: number | string;
-  direction?: RollDirection;
   rowHeight?: number;
   durationMs?: number;
   style?: StyleProp<ViewStyle>;
@@ -195,20 +167,6 @@ export default function RollingNumber({
 }) {
   const nextValue = coerceStringValue(value);
   const prevValue = usePrevious(nextValue);
-  const prevNumeric = usePrevious(parseFiniteNumber(nextValue));
-  const nextNumeric = parseFiniteNumber(nextValue);
-
-  const globalDirection: "up" | "down" =
-    direction === "auto"
-      ? prevNumeric == null ||
-        nextNumeric == null ||
-        (prevNumeric != null &&
-          nextNumeric != null &&
-          nextNumeric >= prevNumeric)
-        ? "up"
-        : "down"
-      : direction;
-
   const { nextChars } = alignStrings(prevValue ?? nextValue, nextValue);
 
   const durationRef = useRef(
@@ -252,7 +210,6 @@ export default function RollingNumber({
               digit={Number(nextChar)}
               rowHeight={rowHeight}
               durationRef={durationRef}
-              globalDirection={globalDirection}
               textStyle={textStyle}
             />
           );
