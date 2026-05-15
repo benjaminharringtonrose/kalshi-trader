@@ -2,7 +2,10 @@ import React, { useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import CollapsibleSection from "./CollapsibleSection";
 import type { TradeRecord } from "../../lib/types";
-import { analyzeAiLosses, assetLabelFromTicker } from "../../lib/aiLossAnalysis";
+import {
+  analyzeAiLosses,
+  assetLabelFromTicker,
+} from "../../lib/aiLossAnalysis";
 
 const DEFAULT_LOWER = 0.45;
 const DEFAULT_UPPER = 0.95;
@@ -170,7 +173,7 @@ export default function AiLossAnalysisSection({
 
   return (
     <CollapsibleSection
-      title="Loss analysis"
+      title="AI model loss analysis"
       headerRight={
         isPartialDataset ? (
           <Text style={styles.partialHint}>partial</Text>
@@ -193,10 +196,7 @@ export default function AiLossAnalysisSection({
           label="Losses with AI score"
           value={`${summary.withAiPredCount} (${fmtMoney(summary.withAiPredPnl)})`}
         />
-        <MetricPnlRow
-          label="In-band losses"
-          amount={summary.inBoundsLossPnl}
-        />
+        <MetricPnlRow label="In-band losses" amount={summary.inBoundsLossPnl} />
         <MetricRow
           label="In-band false positives"
           value={`${summary.falsePositiveCount} (${fmtMoney(summary.falsePositivePnl)}) · ${fmtPct(fpShare)} of in-band losses`}
@@ -236,7 +236,12 @@ export default function AiLossAnalysisSection({
                 <View key={r.label} style={styles.dataRow}>
                   <Text style={[styles.td, styles.colBucket]}>{r.label}</Text>
                   <Text style={styles.td}>{r.count}</Text>
-                  <Text style={[styles.td, r.falsePositiveCount > 0 && styles.fpHighlight]}>
+                  <Text
+                    style={[
+                      styles.td,
+                      r.falsePositiveCount > 0 && styles.fpHighlight,
+                    ]}
+                  >
                     {r.falsePositiveCount}
                   </Text>
                   <Text style={[styles.td, styles.colPnlWide, styles.negative]}>
@@ -271,7 +276,12 @@ export default function AiLossAnalysisSection({
                 <View key={r.asset} style={styles.dataRow}>
                   <Text style={[styles.td, styles.colAsset]}>{r.asset}</Text>
                   <Text style={styles.td}>{r.lossCount}</Text>
-                  <Text style={[styles.td, r.falsePositiveCount > 0 && styles.fpHighlight]}>
+                  <Text
+                    style={[
+                      styles.td,
+                      r.falsePositiveCount > 0 && styles.fpHighlight,
+                    ]}
+                  >
                     {r.falsePositiveCount}
                   </Text>
                   <Text style={[styles.td, styles.colPnlWide, styles.negative]}>
