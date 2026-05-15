@@ -24,6 +24,25 @@ export function seedCandleBuffer(candles: CandleClose[]): CandleClose[] {
   return candles.slice(-MAX_CANDLE_BUFFER);
 }
 
+/** Unix seconds at the start of the current 1m bar (Coinbase candle `time`). */
+export function current1mCandleStartSec(
+  nowSec = Math.floor(Date.now() / 1000),
+): number {
+  return Math.floor(nowSec / 60) * 60;
+}
+
+/** Refresh the in-progress minute with the live ticker price before recomputing RSI. */
+export function upsertLiveMinuteClose(
+  buffer: CandleClose[],
+  price: number,
+): CandleClose[] {
+  if (!Number.isFinite(price) || price <= 0) return buffer;
+  return upsertCandleBuffer(buffer, {
+    start: current1mCandleStartSec(),
+    close: price,
+  });
+}
+
 export function computeRsiFromCloses(
   candles: CandleClose[],
   period: number = 14,

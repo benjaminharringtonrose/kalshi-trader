@@ -8,11 +8,16 @@ import {
   fetchCoinbase1mCandles,
   seedCandleBuffer,
   upsertCandleBuffer,
+  upsertLiveMinuteClose,
 } from "../lib/coinbaseRsi";
 
 const WS_URL = "wss://ws-feed.exchange.coinbase.com";
 
 const MAX_RECONNECT_MS = 30_000;
+/** Min ms between RSI Redux updates per product (live ticker can be very fast). */
+const RSI_PUBLISH_MIN_MS = 250;
+/** Re-sync 1m history from REST in case WS candles lag (web CORS may skip REST). */
+const REST_CANDLE_REFRESH_MS = 120_000;
 
 export function useCoinbaseTicker() {
   const dispatch = useDispatch();
@@ -20,6 +25,7 @@ export function useCoinbaseTicker() {
   const reconnectDelay = useRef(1_000);
   const unmounted = useRef(false);
   const candleBuffers = useRef<Record<string, CandleClose[]>>({});
+  const lastRsiPublishMs = useRef<Record<string, number>>({});
 
   useEffect(() => {
     unmounted.current = false;
@@ -32,6 +38,21 @@ export function useCoinbaseTicker() {
       dispatch(setTickerRsi({ productId, rsi }));
     }
 
+    function publishRsiThrottled(productId: string, force = false) {
+      const now = Date.now();
+      const last = lastRsiPublishMs.current[productId] ?? 0;
+      if (!force && now - last < RSI_PUBLISH_MIN_MS) return;
+      lastRsiPublishMs.current[productId] = now;
+      publishRsi(productId);
+    }
+
+    function applyLivePriceToRsi(productId: string, price: number) {
+      const buffer = candleBuffers.current[productId];
+      if (!buffer || buffer.length < 2) return;
+      candleBuffers.current[productId] = upsertLiveMinuteClose(buffer, price);
+      publishRsiThrottled(productId);
+    }
+
     async function bootstrapCandlesFromRest() {
       await Promise.all(
         LIVE_COINBASE_PRODUCT_IDS.map(async (productId) => {
@@ -39,7 +60,7 @@ export function useCoinbaseTicker() {
             const candles = await fetchCoinbase1mCandles(productId, 20);
             if (unmounted.current || candles.length < 2) return;
             candleBuffers.current[productId] = seedCandleBuffer(candles);
-            publishRsi(productId);
+            publishRsiThrottled(productId, true);
           } catch {
             // REST may fail on web (CORS); WS candles backfill over time.
           }
@@ -87,19 +108,20 @@ export function useCoinbaseTicker() {
               start: time,
               close,
             });
-            publishRsi(productId);
+            publishRsiThrottled(productId, true);
             return;
           }
 
           if (msg.type !== "ticker" || !msg.product_id) return;
 
+          const productId = msg.product_id as string;
           const price = parseFloat(msg.price);
           const open24h = parseFloat(msg.open_24h);
           if (!Number.isFinite(price) || price <= 0) return;
 
           dispatch(
             updateTicker({
-              productId: msg.product_id as string,
+              productId,
               data: {
                 price,
                 open24h,
@@ -112,6 +134,7 @@ export function useCoinbaseTicker() {
               },
             }),
           );
+          applyLivePriceToRsi(productId, price);
         } catch {
           // ignore malformed messages
         }
@@ -132,8 +155,13 @@ export function useCoinbaseTicker() {
 
     connect();
 
+    const restRefreshId = setInterval(() => {
+      void bootstrapCandlesFromRest();
+    }, REST_CANDLE_REFRESH_MS);
+
     return () => {
       unmounted.current = true;
+      clearInterval(restRefreshId);
       wsRef.current?.close();
       wsRef.current = null;
     };
