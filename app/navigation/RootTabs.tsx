@@ -27,9 +27,7 @@ function iconFocusBubbleStyle(focused: boolean) {
   const ph = isWeb ? 16 : 10;
   const pv = isWeb ? 8 : 5;
   return {
-    backgroundColor: focused
-      ? "rgba(165, 180, 252, 0.2)"
-      : "transparent",
+    backgroundColor: focused ? "rgba(165, 180, 252, 0.2)" : "transparent",
     paddingHorizontal: ph,
     paddingTop: pv,
     paddingBottom: pv,
@@ -143,16 +141,13 @@ const tabScreenOptionsBase: BottomTabNavigationOptions = {
 };
 
 export default function RootTabs() {
-  const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, Platform.OS === "web" ? 12 : 8);
-
   const tabBarStyle = React.useMemo(() => {
     if (isWeb) {
       return {
         position: "absolute" as const,
-        left: 14,
-        right: 14,
-        bottom: bottomInset,
+        left: 12,
+        right: 12,
+        bottom: 12,
         minHeight: 72,
         paddingTop: 8,
         paddingBottom: 10,
@@ -168,9 +163,9 @@ export default function RootTabs() {
     }
     return {
       position: "absolute" as const,
-      left: 8,
-      right: 8,
-      bottom: bottomInset,
+      left: 12,
+      right: 12,
+      bottom: 12,
       minHeight: 56,
       paddingTop: 4,
       paddingBottom: 6,
@@ -183,7 +178,7 @@ export default function RootTabs() {
       shadowOpacity: 0.4,
       shadowRadius: 18,
     };
-  }, [bottomInset]);
+  }, []);
 
   const screenOptions = useCallback(
     (): BottomTabNavigationOptions => ({
