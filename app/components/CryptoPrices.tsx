@@ -122,7 +122,7 @@ function PriceCard({
             <RollingNumber
               value={formatPrice(ticker.price, symbol)}
               rowHeight={20}
-              durationMs={340}
+              durationMs={250}
               textStyle={styles.price}
             />
           </View>
