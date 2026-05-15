@@ -10,18 +10,23 @@ export interface TickerData {
   lastUpdated: number;
   /** 14-period RSI from Coinbase 1m candles (refreshed ~1/min). */
   rsi?: number;
+  /** 5m spot % change from 1m closes (same feed as RSI). */
+  momentum5mPct?: number;
 }
 
 interface CryptoPricesState {
   tickers: Record<string, TickerData>;
   /** RSI keyed by Coinbase product id (e.g. BTC-USD); survives ticker WS race. */
   rsiByProductId: Record<string, number>;
+  /** 5m momentum % keyed by Coinbase product id. */
+  momentum5mByProductId: Record<string, number>;
   connected: boolean;
 }
 
 const initialState: CryptoPricesState = {
   tickers: {},
   rsiByProductId: {},
+  momentum5mByProductId: {},
   connected: false,
 };
 
@@ -41,6 +46,10 @@ const cryptoPricesSlice = createSlice({
           data.rsi ??
           prev?.rsi ??
           state.rsiByProductId[productId],
+        momentum5mPct:
+          data.momentum5mPct ??
+          prev?.momentum5mPct ??
+          state.momentum5mByProductId[productId],
       };
     },
     setTickerRsi(
@@ -54,12 +63,23 @@ const cryptoPricesSlice = createSlice({
         state.tickers[productId] = { ...prev, rsi };
       }
     },
+    setTickerMomentum5m(
+      state,
+      action: PayloadAction<{ productId: string; momentum5mPct: number }>,
+    ) {
+      const { productId, momentum5mPct } = action.payload;
+      state.momentum5mByProductId[productId] = momentum5mPct;
+      const prev = state.tickers[productId];
+      if (prev) {
+        state.tickers[productId] = { ...prev, momentum5mPct };
+      }
+    },
     setConnected(state, action: PayloadAction<boolean>) {
       state.connected = action.payload;
     },
   },
 });
 
-export const { updateTicker, setTickerRsi, setConnected } =
+export const { updateTicker, setTickerRsi, setTickerMomentum5m, setConnected } =
   cryptoPricesSlice.actions;
 export default cryptoPricesSlice.reducer;

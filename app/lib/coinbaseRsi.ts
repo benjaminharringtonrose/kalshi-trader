@@ -43,6 +43,23 @@ export function upsertLiveMinuteClose(
   });
 }
 
+/** Minutes of 1m closes for dashboard spot momentum (close → close). */
+export const SPOT_MOMENTUM_5M_LOOKBACK = 5;
+
+/** % change from close `lookback` minutes ago to latest close (includes live minute). */
+export function computeSpotMomentum5mPct(
+  candles: CandleClose[],
+  lookback: number = SPOT_MOMENTUM_5M_LOOKBACK,
+): number | null {
+  if (candles.length < lookback + 1) return null;
+  const past = candles[candles.length - 1 - lookback]!.close;
+  const current = candles[candles.length - 1]!.close;
+  if (!Number.isFinite(past) || past <= 0 || !Number.isFinite(current)) {
+    return null;
+  }
+  return ((current - past) / past) * 100;
+}
+
 export function computeRsiFromCloses(
   candles: CandleClose[],
   period: number = 14,

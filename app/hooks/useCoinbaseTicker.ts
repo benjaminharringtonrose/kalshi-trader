@@ -1,10 +1,16 @@
 import { useEffect, useRef } from "react";
 import { useDispatch } from "react-redux";
-import { updateTicker, setConnected, setTickerRsi } from "../store/cryptoPricesSlice";
+import {
+  updateTicker,
+  setConnected,
+  setTickerRsi,
+  setTickerMomentum5m,
+} from "../store/cryptoPricesSlice";
 import { LIVE_COINBASE_PRODUCT_IDS } from "../lib/liveCryptoAssets";
 import {
   type CandleClose,
   computeRsiFromCloses,
+  computeSpotMomentum5mPct,
   fetchCoinbase1mCandles,
   seedCandleBuffer,
   upsertCandleBuffer,
@@ -14,8 +20,8 @@ import {
 const WS_URL = "wss://ws-feed.exchange.coinbase.com";
 
 const MAX_RECONNECT_MS = 30_000;
-/** Min ms between RSI Redux updates per product (live ticker can be very fast). */
-const RSI_PUBLISH_MIN_MS = 250;
+/** Min ms between spot-metric Redux updates per product (live ticker can be very fast). */
+const SPOT_METRICS_PUBLISH_MIN_MS = 250;
 /** Re-sync 1m history from REST in case WS candles lag (web CORS may skip REST). */
 const REST_CANDLE_REFRESH_MS = 120_000;
 
@@ -25,32 +31,37 @@ export function useCoinbaseTicker() {
   const reconnectDelay = useRef(1_000);
   const unmounted = useRef(false);
   const candleBuffers = useRef<Record<string, CandleClose[]>>({});
-  const lastRsiPublishMs = useRef<Record<string, number>>({});
+  const lastSpotMetricsPublishMs = useRef<Record<string, number>>({});
 
   useEffect(() => {
     unmounted.current = false;
 
-    function publishRsi(productId: string) {
+    function publishSpotMetrics(productId: string) {
       const buffer = candleBuffers.current[productId];
       if (!buffer || buffer.length < 2) return;
       const rsi = computeRsiFromCloses(buffer);
-      if (!Number.isFinite(rsi)) return;
-      dispatch(setTickerRsi({ productId, rsi }));
+      if (Number.isFinite(rsi)) {
+        dispatch(setTickerRsi({ productId, rsi }));
+      }
+      const momentum5mPct = computeSpotMomentum5mPct(buffer);
+      if (momentum5mPct != null && Number.isFinite(momentum5mPct)) {
+        dispatch(setTickerMomentum5m({ productId, momentum5mPct }));
+      }
     }
 
-    function publishRsiThrottled(productId: string, force = false) {
+    function publishSpotMetricsThrottled(productId: string, force = false) {
       const now = Date.now();
-      const last = lastRsiPublishMs.current[productId] ?? 0;
-      if (!force && now - last < RSI_PUBLISH_MIN_MS) return;
-      lastRsiPublishMs.current[productId] = now;
-      publishRsi(productId);
+      const last = lastSpotMetricsPublishMs.current[productId] ?? 0;
+      if (!force && now - last < SPOT_METRICS_PUBLISH_MIN_MS) return;
+      lastSpotMetricsPublishMs.current[productId] = now;
+      publishSpotMetrics(productId);
     }
 
-    function applyLivePriceToRsi(productId: string, price: number) {
+    function applyLivePriceToSpotMetrics(productId: string, price: number) {
       const buffer = candleBuffers.current[productId];
       if (!buffer || buffer.length < 2) return;
       candleBuffers.current[productId] = upsertLiveMinuteClose(buffer, price);
-      publishRsiThrottled(productId);
+      publishSpotMetricsThrottled(productId);
     }
 
     async function bootstrapCandlesFromRest() {
@@ -60,7 +71,7 @@ export function useCoinbaseTicker() {
             const candles = await fetchCoinbase1mCandles(productId, 20);
             if (unmounted.current || candles.length < 2) return;
             candleBuffers.current[productId] = seedCandleBuffer(candles);
-            publishRsiThrottled(productId, true);
+            publishSpotMetricsThrottled(productId, true);
           } catch {
             // REST may fail on web (CORS); WS candles backfill over time.
           }
@@ -108,7 +119,7 @@ export function useCoinbaseTicker() {
               start: time,
               close,
             });
-            publishRsiThrottled(productId, true);
+            publishSpotMetricsThrottled(productId, true);
             return;
           }
 
@@ -134,7 +145,7 @@ export function useCoinbaseTicker() {
               },
             }),
           );
-          applyLivePriceToRsi(productId, price);
+          applyLivePriceToSpotMetrics(productId, price);
         } catch {
           // ignore malformed messages
         }

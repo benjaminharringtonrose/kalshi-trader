@@ -82,16 +82,22 @@ function rsiZoneColor(zone: RsiZone): string {
   return "#6b7280";
 }
 
+function formatMomentum5m(pct: number): string {
+  return `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
+}
+
 function PriceCard({
   symbol,
   ticker,
   rsi,
+  momentum5mPct,
   distanceStrike,
   isActive,
 }: {
   symbol: string;
   ticker: TickerData | undefined;
   rsi: number | null;
+  momentum5mPct: number | null;
   /** Strike for % distance (open trade, scan/signals, or recent trades). */
   distanceStrike: number | null;
   isActive: boolean;
@@ -154,6 +160,24 @@ function PriceCard({
                   {rsi != null ? rsiZone(rsi) : "—"}
                 </Text>
               </View>
+              <View style={styles.rangeRow}>
+                <Text style={styles.rangeLabel}>5m:</Text>
+                <Text
+                  style={[
+                    styles.rangeValue,
+                    momentum5mPct != null
+                      ? {
+                          color: momentum5mPct >= 0 ? "#10b981" : "#ef4444",
+                        }
+                      : styles.rangeValueMuted,
+                  ]}
+                >
+                  {" "}
+                  {momentum5mPct != null
+                    ? formatMomentum5m(momentum5mPct)
+                    : "—"}
+                </Text>
+              </View>
             </>
           ) : (
             <View style={styles.rangeRow}>
@@ -177,9 +201,8 @@ function PriceCard({
 }
 
 export default function CryptoPrices() {
-  const { tickers, rsiByProductId, connected } = useSelector(
-    (s: RootState) => s.cryptoPrices,
-  );
+  const { tickers, rsiByProductId, momentum5mByProductId, connected } =
+    useSelector((s: RootState) => s.cryptoPrices);
   const cfg = useSelector((s: RootState) => s.bot.config);
   const trades = useSelector((s: RootState) => s.trades.recentTrades);
   const positions = useSelector((s: RootState) => s.positions.positions);
@@ -269,6 +292,11 @@ export default function CryptoPrices() {
                 symbol={p.symbol}
                 ticker={tickers[p.id]}
                 rsi={rsiByProductId[p.id] ?? tickers[p.id]?.rsi ?? null}
+                momentum5mPct={
+                  momentum5mByProductId[p.id] ??
+                  tickers[p.id]?.momentum5mPct ??
+                  null
+                }
                 distanceStrike={distanceStrikeBySymbol[p.symbol] ?? null}
                 isActive={activeBySymbol[p.symbol] ?? false}
               />
