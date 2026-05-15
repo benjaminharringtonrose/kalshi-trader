@@ -23,8 +23,10 @@ type RollDirection = "auto" | "up" | "down";
 
 /** Three 0–9 cycles so we can always roll up or down without jumping. */
 const DIGIT_STRIP = Array.from({ length: 30 }, (_, i) => String(i % 10));
-const MIN_DURATION_MS = 80;
-const MAX_DURATION_MS = 400;
+const MIN_DURATION_MS = 160;
+const MAX_DURATION_MS = 520;
+/** Tick intervals below this use a shortened (but not rushed) roll. */
+const FULL_DURATION_TICK_MS = 320;
 
 function isDigit(char: string): boolean {
   return /^[0-9]$/.test(char);
@@ -180,7 +182,7 @@ export default function RollingNumber({
   value,
   direction = "auto",
   rowHeight = 24,
-  durationMs = 260,
+  durationMs = 340,
   style,
   textStyle,
 }: {
@@ -222,9 +224,10 @@ export default function RollingNumber({
       MIN_DURATION_MS,
       Math.min(MAX_DURATION_MS, durationMs),
     );
+    const tickRatio = Math.min(1, elapsed / FULL_DURATION_TICK_MS);
     durationRef.current = Math.max(
       MIN_DURATION_MS,
-      Math.min(base, Math.round(elapsed * 0.88)),
+      Math.round(base * (0.58 + 0.42 * tickRatio)),
     );
   }
 

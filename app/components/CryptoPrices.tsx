@@ -106,7 +106,7 @@ function PriceCard({
               value={formatPrice(ticker.price, symbol)}
               direction="auto"
               rowHeight={20}
-              durationMs={260}
+              durationMs={340}
               textStyle={styles.price}
             />
           </View>
