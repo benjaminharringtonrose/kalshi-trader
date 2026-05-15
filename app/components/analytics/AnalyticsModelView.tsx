@@ -27,6 +27,7 @@ import {
   type ThresholdSweepRow,
 } from "../../lib/aiMetrics";
 import { useSendCommandMutation } from "../../store/commandsApi";
+import AiLossAnalysisSection from "./AiLossAnalysisSection";
 
 function fmtMoney(n: number) {
   const sign = n >= 0 ? "+" : "";
@@ -1411,6 +1412,13 @@ export default function AnalyticsModelView({
         aiModelConfidenceLowerBound={aiModelConfidenceLowerBound}
         aiModelConfidenceUpperBound={aiModelConfidenceUpperBound}
         onRefreshTrades={onRefreshDataset}
+      />
+      <AiLossAnalysisSection
+        trades={trades}
+        aiModelConfidenceThreshold={aiModelConfidenceThreshold}
+        aiModelConfidenceLowerBound={aiModelConfidenceLowerBound}
+        aiModelConfidenceUpperBound={aiModelConfidenceUpperBound}
+        isPartialDataset={isPartialDataset}
       />
       <AiDrivenTradesSection trades={trades} />
 
