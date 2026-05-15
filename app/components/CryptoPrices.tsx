@@ -65,6 +65,23 @@ function referenceStrikeForDistance(
   return referenceStrikeFromRecentTrades(prefix, trades);
 }
 
+const RSI_OVERBOUGHT = 70;
+const RSI_OVERSOLD = 30;
+
+type RsiZone = "overbought" | "oversold" | "neutral";
+
+function rsiZone(rsi: number): RsiZone {
+  if (rsi >= RSI_OVERBOUGHT) return "overbought";
+  if (rsi <= RSI_OVERSOLD) return "oversold";
+  return "neutral";
+}
+
+function rsiZoneColor(zone: RsiZone): string {
+  if (zone === "overbought") return "#f59e0b";
+  if (zone === "oversold") return "#34d399";
+  return "#6b7280";
+}
+
 function PriceCard({
   symbol,
   ticker,
@@ -128,11 +145,13 @@ function PriceCard({
                 <Text
                   style={[
                     styles.rangeValue,
-                    rsi != null ? { color: "#6b7280" } : styles.rangeValueMuted,
+                    rsi != null
+                      ? { color: rsiZoneColor(rsiZone(rsi)) }
+                      : styles.rangeValueMuted,
                   ]}
                 >
                   {" "}
-                  {rsi != null ? rsi.toFixed(0) : "—"}
+                  {rsi != null ? rsiZone(rsi) : "—"}
                 </Text>
               </View>
             </>
