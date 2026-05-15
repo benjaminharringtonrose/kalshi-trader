@@ -1,7 +1,12 @@
-const SIX_DECIMAL_SYMBOLS = new Set(["XRP", "DOGE"]);
+const SYMBOL_DECIMALS: Record<string, number> = {
+  XRP: 4,
+  DOGE: 6,
+};
 
 export function formatPrice(price: number, symbol?: string): string {
-  if (symbol && SIX_DECIMAL_SYMBOLS.has(symbol)) return price.toFixed(6);
+  if (symbol && symbol in SYMBOL_DECIMALS) {
+    return price.toFixed(SYMBOL_DECIMALS[symbol]);
+  }
   if (price >= 100)
     return price.toLocaleString(undefined, {
       minimumFractionDigits: 2,
