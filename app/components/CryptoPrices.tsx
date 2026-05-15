@@ -45,8 +45,7 @@ function referenceStrikeFromRecentTrades(
 ): number | null {
   const matching = trades.filter((t) => t.ticker.startsWith(kalshiPrefix));
   const sorted = [...matching].sort(
-    (a, b) =>
-      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
   for (const t of sorted) {
     const k = parseStrike(t.title);
@@ -69,11 +68,13 @@ function referenceStrikeForDistance(
 function PriceCard({
   symbol,
   ticker,
+  rsi,
   distanceStrike,
   isActive,
 }: {
   symbol: string;
   ticker: TickerData | undefined;
+  rsi: number | null;
   /** Strike for % distance (open trade, scan/signals, or recent trades). */
   distanceStrike: number | null;
   isActive: boolean;
@@ -83,11 +84,7 @@ function PriceCard({
     ? ((ticker.price - distanceStrike) / distanceStrike) * 100
     : null;
   const up =
-    distPct !== null
-      ? distPct >= 0
-      : ticker
-        ? ticker.changePct >= 0
-        : true;
+    distPct !== null ? distPct >= 0 : ticker ? ticker.changePct >= 0 : true;
   const changeColor = up ? "#10b981" : "#ef4444";
 
   return (
@@ -119,20 +116,38 @@ function PriceCard({
               : `${ticker.changePct >= 0 ? "+" : ""}${ticker.changePct.toFixed(2)}% 24h`}
           </Text>
           {distanceStrike !== null ? (
-            <View style={styles.rangeRow}>
-              <Text style={styles.rangeLabel}>STRIKE</Text>
-              <Text style={styles.rangeValue}>
-                {" "}
-                ${formatPrice(distanceStrike, symbol)}
-              </Text>
-            </View>
+            <>
+              <View style={styles.rangeRow}>
+                <Text style={styles.rangeLabel}>STRIKE:</Text>
+                <Text style={styles.rangeValue}>
+                  {" "}
+                  ${formatPrice(distanceStrike, symbol)}
+                </Text>
+              </View>
+              <View style={styles.rangeRow}>
+                <Text style={styles.rangeLabel}>RSI:</Text>
+                <Text
+                  style={[
+                    styles.rangeValue,
+                    rsi != null ? { color: "#6b7280" } : styles.rangeValueMuted,
+                  ]}
+                >
+                  {" "}
+                  {rsi != null ? rsi.toFixed(0) : "—"}
+                </Text>
+              </View>
+            </>
           ) : (
             <View style={styles.rangeRow}>
               <Text style={styles.rangeLabel}>L</Text>
-              <Text style={styles.rangeValue}>${formatPrice(ticker.low24h, symbol)}</Text>
+              <Text style={styles.rangeValue}>
+                ${formatPrice(ticker.low24h, symbol)}
+              </Text>
               <Text style={styles.rangeSep}>/</Text>
               <Text style={styles.rangeLabel}>H</Text>
-              <Text style={styles.rangeValue}>${formatPrice(ticker.high24h, symbol)}</Text>
+              <Text style={styles.rangeValue}>
+                ${formatPrice(ticker.high24h, symbol)}
+              </Text>
             </View>
           )}
         </>
@@ -144,13 +159,15 @@ function PriceCard({
 }
 
 export default function CryptoPrices() {
-  const { tickers, connected } = useSelector(
+  const { tickers, rsiByProductId, connected } = useSelector(
     (s: RootState) => s.cryptoPrices,
   );
   const cfg = useSelector((s: RootState) => s.bot.config);
   const trades = useSelector((s: RootState) => s.trades.recentTrades);
   const positions = useSelector((s: RootState) => s.positions.positions);
-  const scannedMarkets = useSelector((s: RootState) => s.signals.scannedMarkets);
+  const scannedMarkets = useSelector(
+    (s: RootState) => s.signals.scannedMarkets,
+  );
   const signals = useSelector((s: RootState) => s.signals.signals);
   const { width } = useWindowDimensions();
   const columns = width >= 900 ? 3 : 2;
@@ -160,55 +177,49 @@ export default function CryptoPrices() {
       : DEFAULT_CRYPTO_EVENT_PREFIXES,
   );
   const visibleProducts = useMemo(
-    () =>
-      PRODUCTS.filter((p) => enabledScanPrefixes.has(`KX${p.symbol}`)),
+    () => PRODUCTS.filter((p) => enabledScanPrefixes.has(`KX${p.symbol}`)),
     [enabledScanPrefixes],
   );
 
   const { distanceStrikeBySymbol, activeBySymbol } = useMemo(() => {
-      const distanceStrikes: Record<string, number> = {};
-      const active: Record<string, boolean> = {};
-      /** Match blotter OPEN: filled live legs only — not `pending` (orders not yet live). */
-      const openTrades = trades
-        .filter(isOpenSectionTrade)
-        .sort(
-          (a, b) =>
-            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-        );
-      for (const p of visibleProducts) {
-        const prefix = `KX${p.symbol}`;
-        const hasOpenTrade = openTrades.some((t) => t.ticker.startsWith(prefix));
-        const hasPosition = positions.some(
-          (pos) =>
-            pos.ticker.startsWith(prefix) &&
-            (pos.yesContracts > 0 || pos.noContracts > 0),
-        );
-        active[p.symbol] = hasOpenTrade || hasPosition;
-        const trade = openTrades.find((t) => t.ticker.startsWith(prefix));
-        let tradeStrike: number | null = null;
-        if (trade) {
-          const s = parseStrike(trade.title);
-          if (s !== null) {
-            tradeStrike = s;
-          }
+    const distanceStrikes: Record<string, number> = {};
+    const active: Record<string, boolean> = {};
+    /** Match blotter OPEN: filled live legs only — not `pending` (orders not yet live). */
+    const openTrades = trades
+      .filter(isOpenSectionTrade)
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+    for (const p of visibleProducts) {
+      const prefix = `KX${p.symbol}`;
+      const hasOpenTrade = openTrades.some((t) => t.ticker.startsWith(prefix));
+      const hasPosition = positions.some(
+        (pos) =>
+          pos.ticker.startsWith(prefix) &&
+          (pos.yesContracts > 0 || pos.noContracts > 0),
+      );
+      active[p.symbol] = hasOpenTrade || hasPosition;
+      const trade = openTrades.find((t) => t.ticker.startsWith(prefix));
+      let tradeStrike: number | null = null;
+      if (trade) {
+        const s = parseStrike(trade.title);
+        if (s !== null) {
+          tradeStrike = s;
         }
-        const ref =
-          tradeStrike === null
-            ? referenceStrikeForDistance(
-                prefix,
-                scannedMarkets,
-                signals,
-                trades,
-              )
-            : null;
-        const dist = tradeStrike ?? ref;
-        if (dist !== null) distanceStrikes[p.symbol] = dist;
       }
-      return {
-        distanceStrikeBySymbol: distanceStrikes,
-        activeBySymbol: active,
-      };
-    }, [trades, positions, scannedMarkets, signals, visibleProducts]);
+      const ref =
+        tradeStrike === null
+          ? referenceStrikeForDistance(prefix, scannedMarkets, signals, trades)
+          : null;
+      const dist = tradeStrike ?? ref;
+      if (dist !== null) distanceStrikes[p.symbol] = dist;
+    }
+    return {
+      distanceStrikeBySymbol: distanceStrikes,
+      activeBySymbol: active,
+    };
+  }, [trades, positions, scannedMarkets, signals, visibleProducts]);
 
   const rows: (typeof PRODUCTS)[] = [];
   for (let i = 0; i < visibleProducts.length; i += columns) {
@@ -239,9 +250,8 @@ export default function CryptoPrices() {
               <PriceCard
                 symbol={p.symbol}
                 ticker={tickers[p.id]}
-                distanceStrike={
-                  distanceStrikeBySymbol[p.symbol] ?? null
-                }
+                rsi={rsiByProductId[p.id] ?? tickers[p.id]?.rsi ?? null}
+                distanceStrike={distanceStrikeBySymbol[p.symbol] ?? null}
                 isActive={activeBySymbol[p.symbol] ?? false}
               />
             </View>
@@ -375,6 +385,11 @@ const styles = StyleSheet.create({
   },
   rangeValue: {
     color: "#6b7280",
+    fontSize: 9,
+    fontFamily: "monospace",
+  },
+  rangeValueMuted: {
+    color: "#4b5563",
     fontSize: 9,
     fontFamily: "monospace",
   },

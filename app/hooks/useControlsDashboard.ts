@@ -158,7 +158,9 @@ function computeDirtyAndHasChanges(
         local.minDisplacement !== savedValues.minDisplacement ||
         local.minTrendStrength !== savedValues.minTrendStrength ||
         local.volumeMinTrendForEntry !==
-          savedValues.volumeMinTrendForEntry)) ||
+          savedValues.volumeMinTrendForEntry ||
+        local.rsiExhaustionMaxEntry15mYes !==
+          savedValues.rsiExhaustionMaxEntry15mYes)) ||
     local.minEntryImpliedAsk !== savedValues.minEntryImpliedAsk ||
     local.maxEntryImpliedAsk !== savedValues.maxEntryImpliedAsk ||
     local.cheapEntryMaxImpliedAsk !== savedValues.cheapEntryMaxImpliedAsk ||

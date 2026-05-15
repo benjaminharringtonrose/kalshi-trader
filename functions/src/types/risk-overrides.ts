@@ -74,6 +74,11 @@ export interface ScopedRiskOverrides {
   minTrendStrength?: number;
   /** Skip entries when Coinbase spot volume trend (recent/prior 3m ratio) is below this; 0 = off. */
   volumeMinTrendForEntry?: number;
+  /**
+   * YES RSI exhaustion cap on 15m crypto tickers only (`MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY_15M_YES`).
+   * Per-market override; 0 = off. Falls back to env default when unset.
+   */
+  rsiExhaustionMaxEntry15mYes?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;
   /** UI: seconds; engine uses ms */
@@ -115,6 +120,7 @@ export const ENTRY_GUARD_OVERRIDE_FIELD_NAMES = [
   "minDisplacement",
   "minTrendStrength",
   "volumeMinTrendForEntry",
+  "rsiExhaustionMaxEntry15mYes",
 ] as const satisfies ReadonlyArray<keyof ScopedRiskOverrides>;
 
 export function stripEntryGuardKeysFromGlobalOverrides(

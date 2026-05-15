@@ -1,7 +1,14 @@
 import { useEffect, useRef } from "react";
 import { useDispatch } from "react-redux";
-import { updateTicker, setConnected } from "../store/cryptoPricesSlice";
+import { updateTicker, setConnected, setTickerRsi } from "../store/cryptoPricesSlice";
 import { LIVE_COINBASE_PRODUCT_IDS } from "../lib/liveCryptoAssets";
+import {
+  type CandleClose,
+  computeRsiFromCloses,
+  fetchCoinbase1mCandles,
+  seedCandleBuffer,
+  upsertCandleBuffer,
+} from "../lib/coinbaseRsi";
 
 const WS_URL = "wss://ws-feed.exchange.coinbase.com";
 
@@ -12,9 +19,33 @@ export function useCoinbaseTicker() {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectDelay = useRef(1_000);
   const unmounted = useRef(false);
+  const candleBuffers = useRef<Record<string, CandleClose[]>>({});
 
   useEffect(() => {
     unmounted.current = false;
+
+    function publishRsi(productId: string) {
+      const buffer = candleBuffers.current[productId];
+      if (!buffer || buffer.length < 2) return;
+      const rsi = computeRsiFromCloses(buffer);
+      if (!Number.isFinite(rsi)) return;
+      dispatch(setTickerRsi({ productId, rsi }));
+    }
+
+    async function bootstrapCandlesFromRest() {
+      await Promise.all(
+        LIVE_COINBASE_PRODUCT_IDS.map(async (productId) => {
+          try {
+            const candles = await fetchCoinbase1mCandles(productId, 20);
+            if (unmounted.current || candles.length < 2) return;
+            candleBuffers.current[productId] = seedCandleBuffer(candles);
+            publishRsi(productId);
+          } catch {
+            // REST may fail on web (CORS); WS candles backfill over time.
+          }
+        }),
+      );
+    }
 
     function connect() {
       if (unmounted.current) return;
@@ -30,9 +61,12 @@ export function useCoinbaseTicker() {
           JSON.stringify({
             type: "subscribe",
             product_ids: LIVE_COINBASE_PRODUCT_IDS,
-            channels: ["ticker"],
+            channels: ["ticker", "candles"],
+            granularity: 60,
           }),
         );
+
+        void bootstrapCandlesFromRest();
       };
 
       ws.onmessage = (event) => {
@@ -40,6 +74,23 @@ export function useCoinbaseTicker() {
           const msg = JSON.parse(
             typeof event.data === "string" ? event.data : "",
           );
+
+          if (msg.type === "candle" && msg.product_id) {
+            const close = parseFloat(msg.close);
+            const time = parseInt(String(msg.time), 10);
+            if (!Number.isFinite(close) || close <= 0 || !Number.isFinite(time)) {
+              return;
+            }
+            const productId = msg.product_id as string;
+            const prev = candleBuffers.current[productId] ?? [];
+            candleBuffers.current[productId] = upsertCandleBuffer(prev, {
+              start: time,
+              close,
+            });
+            publishRsi(productId);
+            return;
+          }
+
           if (msg.type !== "ticker" || !msg.product_id) return;
 
           const price = parseFloat(msg.price);

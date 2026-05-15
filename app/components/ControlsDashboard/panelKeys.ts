@@ -23,6 +23,7 @@ export const ENTRY_GUARD_KEYS = [
   "minDisplacement",
   "minTrendStrength",
   "volumeMinTrendForEntry",
+  "rsiExhaustionMaxEntry15mYes",
 ] as const;
 
 export const ENTRY_PRICE_KEYS = [

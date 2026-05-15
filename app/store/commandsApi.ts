@@ -53,6 +53,7 @@ interface CommandPayload {
     minDisplacement?: number;
     minTrendStrength?: number;
     volumeMinTrendForEntry?: number;
+    rsiExhaustionMaxEntry15mYes?: number;
     topUpEnabled?: boolean;
     topUpMinSpotVsStrikePct?: number;
     topUpCooldownSec?: number;

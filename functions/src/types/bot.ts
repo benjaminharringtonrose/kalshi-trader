@@ -57,6 +57,8 @@ export interface RuntimeConfig {
   minTrendStrength?: number;
   /** Coinbase volume trend gate for entry (recent/prior 3m); 0 = off. */
   volumeMinTrendForEntry?: number;
+  /** YES RSI cap on 15m crypto; per-market override only. */
+  rsiExhaustionMaxEntry15mYes?: number;
   topUpEnabled: boolean;
   topUpMinSpotVsStrikePct: number;
   topUpCooldownSec: number;

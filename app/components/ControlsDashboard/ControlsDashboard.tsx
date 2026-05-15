@@ -65,6 +65,7 @@ interface ControlDef {
     | "minDisplacement"
     | "minTrendStrength"
     | "volumeMinTrendForEntry"
+    | "rsiExhaustionMaxEntry15mYes"
     | "topUpCooldownSec"
     | "topUpMinCyclesSinceOpen"
     | "topUpMinMinutesSinceFirstOpen"
@@ -346,6 +347,17 @@ const RISK_CONTROLS: ControlDef[] = [
     step: 0.05,
     prefix: "",
     decimals: 2,
+  },
+  {
+    key: "rsiExhaustionMaxEntry15mYes",
+    label: "15m YES RSI cap",
+    sublabel:
+      "Blocks YES entries on 15m crypto when Coinbase RSI is above this (overbought). Non-15m YES still uses global cap (78). 0 = off.",
+    min: 0,
+    max: 95,
+    step: 1,
+    prefix: "",
+    decimals: 0,
   },
   {
     key: "minEntryImpliedAsk",
@@ -1237,7 +1249,9 @@ export default function ControlsDashboard() {
                   <Text style={styles.scanMarketsHint}>
                     Auto strike distance uses Coinbase 1m ATR as % of spot (recent
                     volatility). Effective min distance = max(Min Strike Distance,
-                    ATR multiple × ATR%). Requires Coinbase enabled.
+                    ATR multiple × ATR%). Requires Coinbase enabled. Per-asset
+                    overrides below apply to this market prefix (including 15m
+                    series).
                   </Text>
                   <View style={styles.sectionToggleRow}>
                     <View style={styles.sectionTitleWithBadge}>
