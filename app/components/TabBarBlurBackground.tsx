@@ -30,10 +30,11 @@ export default function TabBarBlurBackground() {
       style={[
         StyleSheet.absoluteFill,
         {
-          borderRadius: 24,
+          borderRadius: 999,
           overflow: "hidden",
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: "rgba(255, 255, 255, 0.1)",
+          marginHorizontal: 10,
         },
       ]}
     />

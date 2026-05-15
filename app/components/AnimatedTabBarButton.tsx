@@ -16,7 +16,6 @@ export default function AnimatedTabBarButton({
   ...rest
 }: BottomTabBarButtonProps) {
   const scale = useRef(new Animated.Value(1)).current;
-  const compactChrome = Platform.OS !== "web";
 
   return (
     <PlatformPressable
@@ -49,7 +48,7 @@ export default function AnimatedTabBarButton({
         style={{
           flex: 1,
           width: "100%",
-          minHeight: compactChrome ? 42 : 48,
+          minHeight: 32,
           alignItems: "center",
           justifyContent: "center",
           transform: [{ scale }],

@@ -118,7 +118,7 @@ const tabBarIconStyleMobile = {
   alignItems: "center" as const,
   justifyContent: "center" as const,
   width: 48,
-  minHeight: 42,
+  minHeight: 32,
 };
 
 const tabBarItemStyleWeb = { paddingTop: 6, paddingBottom: 6 };
@@ -145,9 +145,9 @@ export default function RootTabs() {
     if (isWeb) {
       return {
         position: "absolute" as const,
-        left: 12,
-        right: 12,
-        bottom: 12,
+        left: 20,
+        right: 20,
+        bottom: 20,
         minHeight: 72,
         paddingTop: 8,
         paddingBottom: 10,
@@ -163,14 +163,13 @@ export default function RootTabs() {
     }
     return {
       position: "absolute" as const,
-      left: 12,
-      right: 12,
-      bottom: 12,
-      minHeight: 56,
-      paddingTop: 4,
-      paddingBottom: 6,
+      left: 10,
+      right: 10,
+      bottom: 20,
+      paddingTop: 2,
+      paddingBottom: 4,
       borderTopWidth: 0,
-      borderRadius: 24,
+      borderRadius: 999,
       backgroundColor: "transparent",
       elevation: 24,
       shadowColor: "#000",
