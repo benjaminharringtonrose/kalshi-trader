@@ -1,4 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import {
   View,
   Text,
@@ -16,7 +21,10 @@ import Animated, {
 
 type RollDirection = "auto" | "up" | "down";
 
+/** Three 0–9 cycles so we can always roll up or down without jumping. */
 const DIGIT_STRIP = Array.from({ length: 30 }, (_, i) => String(i % 10));
+const MIN_DURATION_MS = 80;
+const MAX_DURATION_MS = 400;
 
 function isDigit(char: string): boolean {
   return /^[0-9]$/.test(char);
@@ -39,53 +47,96 @@ function alignStrings(
   };
 }
 
-function toDirection(
-  direction: RollDirection,
-  prevNumeric: number | null,
-  nextNumeric: number | null,
-): "up" | "down" {
-  if (direction !== "auto") return direction;
-  if (prevNumeric === null || nextNumeric === null) return "up";
-  return nextNumeric >= prevNumeric ? "up" : "down";
-}
-
 function parseFiniteNumber(value: string): number | null {
   const n = Number(value.replace(/,/g, ""));
   return Number.isFinite(n) ? n : null;
 }
 
-function DigitRoll({
-  from,
-  to,
+function usePrevious<T>(value: T): T | undefined {
+  const ref = useRef<T | undefined>(undefined);
+  useEffect(() => {
+    ref.current = value;
+  }, [value]);
+  return ref.current;
+}
+
+function stripIndexForDigit(digit: number): number {
+  return digit + 10;
+}
+
+function digitAtStripIndex(stripIndex: number): number {
+  return ((stripIndex % 10) + 10) % 10;
+}
+
+function resolveStripIndex(
+  currentIdx: number,
+  targetDigit: number,
+  preferUp: boolean,
+): number {
+  const baseTo = stripIndexForDigit(targetDigit);
+  if (preferUp) {
+    return baseTo <= currentIdx ? baseTo + 10 : baseTo;
+  }
+  return baseTo >= currentIdx ? baseTo - 10 : baseTo;
+}
+
+function preferRollUp(
+  currentDigit: number,
+  targetDigit: number,
+  globalDirection: "up" | "down",
+): boolean {
+  if (targetDigit > currentDigit) return true;
+  if (targetDigit < currentDigit) return false;
+  return globalDirection === "up";
+}
+
+const DigitRoll = memo(function DigitRoll({
+  digit,
   rowHeight,
-  duration,
-  rollDirection,
+  durationRef,
+  globalDirection,
   textStyle,
 }: {
-  from: number;
-  to: number;
+  digit: number;
   rowHeight: number;
-  duration: number;
-  rollDirection: "up" | "down";
+  durationRef: React.RefObject<number>;
+  globalDirection: "up" | "down";
   textStyle?: StyleProp<TextStyle>;
 }) {
-  const fromIdx = from + 10;
-  const toIdx = useMemo(() => {
-    const baseTo = to + 10;
-    if (rollDirection === "up") {
-      return baseTo <= fromIdx ? baseTo + 10 : baseTo;
-    }
-    return baseTo >= fromIdx ? baseTo - 10 : baseTo;
-  }, [fromIdx, to, rollDirection]);
-  const translateY = useSharedValue(-fromIdx * rowHeight);
+  const translateY = useSharedValue(-stripIndexForDigit(digit) * rowHeight);
+  const lastDigitRef = useRef(digit);
+
+  useLayoutEffect(() => {
+    translateY.value = -stripIndexForDigit(digit) * rowHeight;
+    lastDigitRef.current = digit;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount snap only
+  }, []);
 
   useEffect(() => {
-    translateY.value = -fromIdx * rowHeight;
-    translateY.value = withTiming(-toIdx * rowHeight, {
+    const currentIdx = Math.round(-translateY.value / rowHeight);
+    const currentDigit = digitAtStripIndex(currentIdx);
+    const rollUp = preferRollUp(currentDigit, digit, globalDirection);
+    const toIdx = resolveStripIndex(currentIdx, digit, rollUp);
+    const targetY = -toIdx * rowHeight;
+
+    if (
+      lastDigitRef.current === digit &&
+      Math.abs(translateY.value - targetY) < 0.5
+    ) {
+      return;
+    }
+    lastDigitRef.current = digit;
+
+    const duration = Math.max(
+      MIN_DURATION_MS,
+      Math.min(MAX_DURATION_MS, durationRef.current ?? MIN_DURATION_MS),
+    );
+
+    translateY.value = withTiming(targetY, {
       duration,
       easing: Easing.out(Easing.cubic),
     });
-  }, [duration, fromIdx, rowHeight, toIdx, translateY]);
+  }, [digit, rowHeight, globalDirection, translateY, durationRef]);
 
   const stripStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: translateY.value }],
@@ -94,18 +145,36 @@ function DigitRoll({
   return (
     <View style={[styles.slot, { height: rowHeight }]}>
       <Animated.View style={stripStyle}>
-        {DIGIT_STRIP.map((digit, idx) => (
+        {DIGIT_STRIP.map((d, idx) => (
           <Text
-            key={`${digit}-${idx}`}
+            key={idx}
             style={[styles.digitText, { lineHeight: rowHeight }, textStyle]}
           >
-            {digit}
+            {d}
           </Text>
         ))}
       </Animated.View>
     </View>
   );
+});
+
+function StaticChar({
+  char,
+  rowHeight,
+  textStyle,
+}: {
+  char: string;
+  rowHeight: number;
+  textStyle?: StyleProp<TextStyle>;
+}) {
+  return (
+    <Text style={[styles.digitText, { lineHeight: rowHeight }, textStyle]}>
+      {char}
+    </Text>
+  );
 }
+
+const StaticCharMemo = memo(StaticChar);
 
 export default function RollingNumber({
   value,
@@ -123,59 +192,64 @@ export default function RollingNumber({
   textStyle?: StyleProp<TextStyle>;
 }) {
   const nextValue = coerceStringValue(value);
-  const prevValueRef = useRef(nextValue);
-  const prevNumericRef = useRef<number | null>(parseFiniteNumber(nextValue));
-  const prevValue = prevValueRef.current;
+  const prevValue = usePrevious(nextValue);
+  const prevNumeric = usePrevious(parseFiniteNumber(nextValue));
   const nextNumeric = parseFiniteNumber(nextValue);
-  const rollDirection = toDirection(
-    direction,
-    prevNumericRef.current,
-    nextNumeric,
-  );
-  const { prevChars, nextChars } = alignStrings(prevValue, nextValue);
 
-  useEffect(() => {
-    prevValueRef.current = nextValue;
-    prevNumericRef.current = nextNumeric;
-  }, [nextNumeric, nextValue]);
+  const globalDirection: "up" | "down" =
+    direction === "auto"
+      ? prevNumeric == null ||
+        nextNumeric == null ||
+        (prevNumeric != null &&
+          nextNumeric != null &&
+          nextNumeric >= prevNumeric)
+        ? "up"
+        : "down"
+      : direction;
+
+  const { nextChars } = alignStrings(prevValue ?? nextValue, nextValue);
+
+  const durationRef = useRef(
+    Math.max(MIN_DURATION_MS, Math.min(MAX_DURATION_MS, durationMs)),
+  );
+  const timingRef = useRef({ lastMs: Date.now() });
+
+  if (prevValue !== nextValue) {
+    const now = Date.now();
+    const elapsed = Math.max(1, now - timingRef.current.lastMs);
+    timingRef.current.lastMs = now;
+    const base = Math.max(
+      MIN_DURATION_MS,
+      Math.min(MAX_DURATION_MS, durationMs),
+    );
+    durationRef.current = Math.max(
+      MIN_DURATION_MS,
+      Math.min(base, Math.round(elapsed * 0.88)),
+    );
+  }
 
   return (
     <View style={[styles.container, style]}>
       <View style={styles.row}>
         {nextChars.map((nextChar, idx) => {
-          const prevChar = prevChars[idx] ?? " ";
           if (!isDigit(nextChar)) {
             return (
-              <Text
-                key={`static-${idx}-${nextChar}`}
-                style={[styles.digitText, { lineHeight: rowHeight }, textStyle]}
-              >
-                {nextChar}
-              </Text>
+              <StaticCharMemo
+                key={`static-${idx}`}
+                char={nextChar}
+                rowHeight={rowHeight}
+                textStyle={textStyle}
+              />
             );
           }
-          const shouldAnimate = isDigit(prevChar) && prevChar !== nextChar;
-          if (!shouldAnimate) {
-            return (
-              <Text
-                key={`digit-static-${idx}-${nextChar}`}
-                style={[styles.digitText, { lineHeight: rowHeight }, textStyle]}
-              >
-                {nextChar}
-              </Text>
-            );
-          }
-          const fromDigit = isDigit(prevChar)
-            ? Number(prevChar)
-            : Number(nextChar);
+
           return (
             <DigitRoll
-              key={`digit-${idx}-${nextChar}`}
-              from={fromDigit}
-              to={Number(nextChar)}
+              key={`digit-${idx}`}
+              digit={Number(nextChar)}
               rowHeight={rowHeight}
-              duration={durationMs}
-              rollDirection={rollDirection}
+              durationRef={durationRef}
+              globalDirection={globalDirection}
               textStyle={textStyle}
             />
           );
