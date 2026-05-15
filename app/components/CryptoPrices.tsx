@@ -161,16 +161,13 @@ function PriceCard({
                 </Text>
               </View>
               <View style={styles.rangeRow}>
-                <Text style={styles.rangeLabel}>5m:</Text>
+                <Text style={styles.rangeLabel}>MOMENTUM (5M):</Text>
                 <Text
-                  style={[
-                    styles.rangeValue,
+                  style={
                     momentum5mPct != null
-                      ? {
-                          color: momentum5mPct >= 0 ? "#10b981" : "#ef4444",
-                        }
-                      : styles.rangeValueMuted,
-                  ]}
+                      ? styles.rangeValue
+                      : styles.rangeValueMuted
+                  }
                 >
                   {" "}
                   {momentum5mPct != null
