@@ -76,6 +76,12 @@ function rsiZone(rsi: number): RsiZone {
   return "neutral";
 }
 
+function rsiZoneColor(zone: RsiZone): string {
+  if (zone === "overbought") return "#f59e0b";
+  if (zone === "oversold") return "#34d399";
+  return "#6b7280";
+}
+
 function formatMomentum5m(pct: number): string {
   return `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`;
 }
@@ -103,6 +109,8 @@ function PriceCard({
   const up =
     distPct !== null ? distPct >= 0 : ticker ? ticker.changePct >= 0 : true;
   const changeColor = up ? "#10b981" : "#ef4444";
+  const rsiColorStyle =
+    rsi != null ? { color: rsiZoneColor(rsiZone(rsi)) } : undefined;
 
   return (
     <View style={[styles.card, isActive && styles.cardActive]}>
@@ -141,11 +149,12 @@ function PriceCard({
                 </Text>
               </View>
               <View style={styles.rangeRow}>
-                <Text style={styles.rangeLabel}>RSI:</Text>
+                <Text style={[styles.rangeLabel, rsiColorStyle]}>RSI:</Text>
                 <Text
-                  style={
-                    rsi != null ? styles.rangeValue : styles.rangeValueMuted
-                  }
+                  style={[
+                    rsi != null ? styles.rangeValue : styles.rangeValueMuted,
+                    rsiColorStyle,
+                  ]}
                 >
                   {" "}
                   {rsi != null ? rsiZone(rsi) : "—"}
