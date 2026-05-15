@@ -56,6 +56,12 @@ export const AI_FEATURE_NAMES = [
   "trendDownStrength",
   /** Fees divided by total entry notional (cost); comparable train vs inference. */
   "feeToNotionalRatio",
+  /** Coinbase RSI (0–100) at entry. */
+  "entryRsi",
+  /** Side-aligned Coinbase spot momentum % (recent 1m window). */
+  "entrySpotMomentumPct",
+  /** 1 when |entrySpotVsStrikePct| ≤ 0.25 (% points). */
+  "nearStrikeFlag",
 ] as const;
 
 export type AiFeatureName = (typeof AI_FEATURE_NAMES)[number];
@@ -89,7 +95,9 @@ type AblationGroup =
   /** Time-normalized distance-to-target feature (`targetMoveZ`). */
   | "targetmovez"
   /** Trend leg strengths, chosen-leg score, fee/notional (see `AI_FEATURE_NAMES` tail). */
-  | "conviction";
+  | "conviction"
+  /** Coinbase RSI, spot momentum, near-strike flag at entry. */
+  | "spotentry";
 
 type FeatureToggleGroup = AblationGroup | "core";
 
@@ -109,6 +117,7 @@ const ABLATION_GROUP_IDS: readonly AblationGroup[] = [
   "topup",
   "targetmovez",
   "conviction",
+  "spotentry",
 ];
 
 const AI_FEATURE_GROUP_BY_INDEX: readonly FeatureToggleGroup[] = [
@@ -156,7 +165,13 @@ const AI_FEATURE_GROUP_BY_INDEX: readonly FeatureToggleGroup[] = [
   "conviction", // trendUpStrength
   "conviction", // trendDownStrength
   "conviction", // feeToNotionalRatio
+  "spotentry", // entryRsi
+  "spotentry", // entrySpotMomentumPct
+  "spotentry", // nearStrikeFlag
 ];
+
+/** |entrySpotVsStrikePct| at or below this (% points) sets `nearStrikeFlag`. */
+export const NEAR_STRIKE_PCT_THRESHOLD = 0.25;
 
 export const AI_FEATURE_GROUPS: Record<AiFeatureName, FeatureToggleGroup> =
   AI_FEATURE_NAMES.reduce(
@@ -287,6 +302,19 @@ function isTopUp(entryReason: string | undefined): number {
 }
 
 function directionalSpotVsStrikePct(
+  raw: number | undefined,
+  isYesSide: number,
+): number {
+  if (!Number.isFinite(raw)) return 0;
+  return isYesSide ? (raw as number) : -(raw as number);
+}
+
+function nearStrikeFlag(raw: number | undefined): number {
+  if (!Number.isFinite(raw)) return 0;
+  return Math.abs(raw as number) <= NEAR_STRIKE_PCT_THRESHOLD ? 1 : 0;
+}
+
+function directionalEntrySpotMomentumPct(
   raw: number | undefined,
   isYesSide: number,
 ): number {
@@ -468,6 +496,7 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
   const topupEnabled = groupEnabled("topup");
   const targetMoveZEnabled = groupEnabled("targetmovez");
   const convictionEnabled = groupEnabled("conviction");
+  const spotEntryEnabled = groupEnabled("spotentry");
   const vector = [
     clampFinite(trade.edgePct, 0),
     clampFinite(trade.totalCost, 0),
@@ -517,6 +546,11 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     convictionEnabled
       ? feeToNotionalRatio(trade.totalFees, trade.totalCost)
       : 0,
+    spotEntryEnabled ? clampFinite(trade.entryRsi ?? 0, 0) : 0,
+    spotEntryEnabled
+      ? directionalEntrySpotMomentumPct(trade.entrySpotMomentumPct, side.isYes)
+      : 0,
+    spotEntryEnabled ? nearStrikeFlag(trade.entrySpotVsStrikePct) : 0,
   ];
   const disabledFeatures = getDisabledFeatures();
   if (disabledFeatures.size === 0) return vector;
@@ -582,6 +616,7 @@ export function buildSignalFeatureVector(args: {
   const topupEnabled = groupEnabled("topup");
   const targetMoveZEnabled = groupEnabled("targetmovez");
   const convictionEnabled = groupEnabled("conviction");
+  const spotEntryEnabled = groupEnabled("spotentry");
   const vector = [
     clampFinite(signal.edgePct, 0),
     clampFinite(totalCost, 0),
@@ -629,6 +664,11 @@ export function buildSignalFeatureVector(args: {
     convictionEnabled ? clampFinite(signal.entryTrendUpStrength ?? 0, 0) : 0,
     convictionEnabled ? clampFinite(signal.entryTrendDownStrength ?? 0, 0) : 0,
     convictionEnabled ? feeToNotionalRatio(feeEstimate, totalCost) : 0,
+    spotEntryEnabled ? clampFinite(signal.entryRsi ?? 0, 0) : 0,
+    spotEntryEnabled
+      ? directionalEntrySpotMomentumPct(signal.entrySpotMomentumPct, side.isYes)
+      : 0,
+    spotEntryEnabled ? nearStrikeFlag(signal.entrySpotVsStrikePct) : 0,
   ];
   const disabledFeatures = getDisabledFeatures();
   if (disabledFeatures.size === 0) return vector;

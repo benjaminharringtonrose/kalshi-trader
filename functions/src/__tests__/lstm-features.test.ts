@@ -171,6 +171,36 @@ describe("lstm-features", () => {
     expect(normalized.every((n) => Number.isFinite(n))).toBe(true);
   });
 
+  test("spotentry group toggles entryRsi, entrySpotMomentumPct, nearStrikeFlag", () => {
+    const prev = process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"];
+    const trade = {
+      ...makeTrade(0, 1),
+      entrySpotVsStrikePct: 0.2,
+      entryRsi: 72,
+      entrySpotMomentumPct: -0.4,
+    };
+    const rsiIdx = AI_FEATURE_NAMES.indexOf("entryRsi");
+    const momIdx = AI_FEATURE_NAMES.indexOf("entrySpotMomentumPct");
+    const nearIdx = AI_FEATURE_NAMES.indexOf("nearStrikeFlag");
+    expect(rsiIdx).toBeGreaterThan(-1);
+    expect(momIdx).toBeGreaterThan(-1);
+    expect(nearIdx).toBeGreaterThan(-1);
+
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "strategy,time,topup";
+    const enabled = buildTradeFeatureVector(trade);
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] =
+      "strategy,time,topup,spotentry";
+    const disabled = buildTradeFeatureVector(trade);
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = prev;
+
+    expect(enabled[rsiIdx]).toBe(72);
+    expect(enabled[momIdx]).toBe(-0.4);
+    expect(enabled[nearIdx]).toBe(1);
+    expect(disabled[rsiIdx]).toBe(0);
+    expect(disabled[momIdx]).toBe(0);
+    expect(disabled[nearIdx]).toBe(0);
+  });
+
   test("evaluateBinaryMetrics computes expected values", () => {
     const metrics = evaluateBinaryMetrics([0.9, 0.7, 0.4, 0.1], [1, 1, 0, 0], 0.5);
     expect(metrics.accuracy).toBe(1);

@@ -15,6 +15,7 @@
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
     "analyze:trades": "npm run build && node lib/scripts/analyze-trades.js",
+    "measure:rsi-15m-yes": "npm run build && node lib/scripts/measure-rsi-15m-yes-blocks.js",
     "get:configs": "npm run build && node lib/scripts/get-configs.js",
     "reset:paper:trades": "npm run build && node lib/scripts/reset-paper-trades.js",
     "backfill:paper:flag": "npm run build && node lib/scripts/backfill-paper-flag.js",

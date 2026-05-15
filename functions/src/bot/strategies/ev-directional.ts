@@ -25,6 +25,10 @@ import {
   BUY_DEFERRAL_CODE_COUNT,
 } from "./buy-deferral-codes";
 import { createLogger } from "../../utils/logger";
+import {
+  directionalSpotMomentumPct,
+  yesRsiExhaustionMaxForTicker,
+} from "../../utils/rsi-entry";
 import type {
   MarketScope,
   RiskOverrides,
@@ -582,6 +586,8 @@ function buildDirectionalSignal(
     spotVsStrikePct?: number;
     trendUpStrength?: number;
     trendDownStrength?: number;
+    entryRsi?: number;
+    entrySpotMomentumPct?: number;
   },
 ): StrategySignal | null {
   const { bestYesBid, bestNoBid } = orderbook;
@@ -666,6 +672,8 @@ function buildDirectionalSignal(
     entrySpotVsStrikePct: entryFeatures?.spotVsStrikePct,
     entryTrendUpStrength: entryFeatures?.trendUpStrength,
     entryTrendDownStrength: entryFeatures?.trendDownStrength,
+    entryRsi: entryFeatures?.entryRsi,
+    entrySpotMomentumPct: entryFeatures?.entrySpotMomentumPct,
   };
 }
 
@@ -1117,7 +1125,12 @@ export const custom: Strategy = {
           return false;
         }
         if (spot && mc.rsiExhaustionMaxEntry > 0) {
-          if (side === "yes" && spot.rsi > mc.rsiExhaustionMaxEntry) {
+          const yesRsiCap = yesRsiExhaustionMaxForTicker(
+            ticker,
+            mc.rsiExhaustionMaxEntry,
+            mc.rsiExhaustionMaxEntry15mYes,
+          );
+          if (side === "yes" && spot.rsi > yesRsiCap) {
             skipped.rsiExhaustion++;
             logBuyDeferral(
               ticker,
@@ -1125,7 +1138,7 @@ export const custom: Strategy = {
               `${reason}: RSI exhaustion (YES side)`,
               {
               rsi: spot.rsi.toFixed(2),
-              rsiExhaustionMaxEntry: mc.rsiExhaustionMaxEntry,
+              rsiExhaustionMaxEntry: yesRsiCap,
               side,
               },
             );
@@ -1280,6 +1293,15 @@ export const custom: Strategy = {
             spotVsStrikePct,
             trendUpStrength: side === "yes" ? strength : 0,
             trendDownStrength: side === "no" ? strength : 0,
+            ...(spot
+              ? {
+                  entryRsi: spot.rsi,
+                  entrySpotMomentumPct: directionalSpotMomentumPct(
+                    spot.spotMomentumPct,
+                    side,
+                  ),
+                }
+              : {}),
           },
         );
         if (sig) {
@@ -1508,7 +1530,12 @@ export const custom: Strategy = {
       }
 
       if (spot && mc.rsiExhaustionMaxEntry > 0) {
-        if (side === "yes" && spot.rsi > mc.rsiExhaustionMaxEntry) {
+        const yesRsiCap = yesRsiExhaustionMaxForTicker(
+          ticker,
+          mc.rsiExhaustionMaxEntry,
+          mc.rsiExhaustionMaxEntry15mYes,
+        );
+        if (side === "yes" && spot.rsi > yesRsiCap) {
           skipped.rsiExhaustion++;
           logBuyDeferral(
             ticker,
@@ -1516,7 +1543,7 @@ export const custom: Strategy = {
             "RSI exhaustion (YES side)",
             {
             rsi: spot.rsi.toFixed(2),
-            rsiExhaustionMaxEntry: mc.rsiExhaustionMaxEntry,
+            rsiExhaustionMaxEntry: yesRsiCap,
             side,
             },
           );
@@ -1753,6 +1780,15 @@ export const custom: Strategy = {
           spotVsStrikePct,
           trendUpStrength: trend.upStrength,
           trendDownStrength: trend.downStrength,
+          ...(spot
+            ? {
+                entryRsi: spot.rsi,
+                entrySpotMomentumPct: directionalSpotMomentumPct(
+                  spot.spotMomentumPct,
+                  side,
+                ),
+              }
+            : {}),
         },
       );
       if (sig) {

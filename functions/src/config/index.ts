@@ -213,6 +213,11 @@ type Config = {
     spotConfirmationRequired: boolean;
     /** Skip entries when RSI is past this extreme on the entry side (0 = off). YES blocked when RSI > this; NO blocked when RSI < 100−this. */
     rsiExhaustionMaxEntry: number;
+    /**
+     * YES-only RSI cap on 15m crypto tickers (`*15M*` event prefix). When > 0, overrides
+     * `rsiExhaustionMaxEntry` for YES on those markets only.
+     */
+    rsiExhaustionMaxEntry15mYes: number;
     /** Skip entries when volume trend (recent/prior ratio) is below this (0 = off). */
     volumeMinTrendForEntry: number;
     /** When true, require EMA5/EMA9 cross to agree with trade direction. */
@@ -444,6 +449,10 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
       false,
     ),
     rsiExhaustionMaxEntry: optionalNum("MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY", 78),
+    rsiExhaustionMaxEntry15mYes: optionalNum(
+      "MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY_15M_YES",
+      72,
+    ),
     volumeMinTrendForEntry: optionalNum(
       "MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY",
       0.2,
@@ -547,7 +556,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     ),
     lossObjectiveFpWeight: Math.max(
       0.1,
-      optionalNum("AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT", 1),
+      optionalNum("AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT", 2),
     ),
     objectiveCheckpointEveryNEpochs: Math.max(
       1,

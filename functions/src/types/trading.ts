@@ -37,6 +37,10 @@ export interface Signal {
   entryTrendVolatility?: number;
   /** Raw spot-vs-strike pct: ((spot-strike)/strike)*100 at entry when available. */
   entrySpotVsStrikePct?: number;
+  /** Coinbase 14-period RSI (0–100) at entry when spot data was available. */
+  entryRsi?: number;
+  /** Side-aligned Coinbase spot momentum (% over recent 1m candles) at entry. */
+  entrySpotMomentumPct?: number;
   /** AI model-predicted win probability for the contemplated trade. */
   aiPredWinProb?: number;
   /** AI model confidence for predicted class (`max(p, 1-p)`). */
@@ -97,6 +101,10 @@ export interface TradeRecord {
   entryTrendVolatility?: number;
   /** Raw spot-vs-strike pct: ((spot-strike)/strike)*100 at entry when available. */
   entrySpotVsStrikePct?: number;
+  /** Coinbase RSI (0–100) at entry when recorded. */
+  entryRsi?: number;
+  /** Side-aligned Coinbase spot momentum % at entry when recorded. */
+  entrySpotMomentumPct?: number;
   /** YES resting depth observed at entry signal time. */
   yesDepthAtEntry?: number;
   /** NO resting depth observed at entry signal time. */

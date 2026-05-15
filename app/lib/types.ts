@@ -228,6 +228,8 @@ export interface Signal {
   entryTrendDisplacement?: number;
   entryTrendVolatility?: number;
   entrySpotVsStrikePct?: number;
+  entryRsi?: number;
+  entrySpotMomentumPct?: number;
   aiPredWinProb?: number;
   aiPredConfidence?: number;
   aiPredLabel?: "win" | "loss";
@@ -271,6 +273,8 @@ export interface TradeRecord {
   entryTrendDisplacement?: number;
   entryTrendVolatility?: number;
   entrySpotVsStrikePct?: number;
+  entryRsi?: number;
+  entrySpotMomentumPct?: number;
   yesDepthAtEntry?: number;
   noDepthAtEntry?: number;
   volumeAtEntry?: number;
