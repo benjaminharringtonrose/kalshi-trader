@@ -34,17 +34,23 @@ const PnlChartSkeleton: FC<PnlChartSkeletonProps> = ({ embedded = false }) => {
         ))}
       </View>
       <View style={styles.pointerSlot}>
-        <Skeleton borderRadius={theme.radiusCard} style={styles.pointerPillSkel} />
+        {/* <Skeleton
+          borderRadius={theme.radiusCard}
+          style={styles.pointerPillSkel}
+        /> */}
       </View>
       <View style={styles.chartRow}>
         <Skeleton
           borderRadius={4}
-          style={[styles.yAxisSkel, { width: Y_AXIS_WIDTH, height: PLOT_BAND_HEIGHT }]}
+          style={[
+            styles.yAxisSkel,
+            { width: Y_AXIS_WIDTH, height: PLOT_BAND_HEIGHT },
+          ]}
         />
-        <Skeleton
+        {/* <Skeleton
           borderRadius={6}
           style={[styles.plotSkel, { height: PLOT_BAND_HEIGHT }]}
-        />
+        /> */}
       </View>
     </>
   );
@@ -53,9 +59,7 @@ const PnlChartSkeleton: FC<PnlChartSkeletonProps> = ({ embedded = false }) => {
     return <SkeletonPanelFade>{body}</SkeletonPanelFade>;
   }
 
-  return (
-    <SkeletonPanelFade style={styles.container}>{body}</SkeletonPanelFade>
-  );
+  return <SkeletonPanelFade style={styles.container}>{body}</SkeletonPanelFade>;
 };
 
 export default memo(PnlChartSkeleton);
