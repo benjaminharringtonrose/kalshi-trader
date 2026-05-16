@@ -6,7 +6,7 @@ import { useCoinbaseTicker } from "../hooks/useCoinbaseTicker";
 import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
 import { buildAllTimePnlSeries } from "../components/utils/pnlChart";
 import StatusBar from "../components/StatusBar";
-import CryptoPrices from "../components/CryptoPrices";
+import CryptoPrices from "../components/CryptoPrices/CryptoPrices";
 import StrategyPanel from "../components/StrategyPanel";
 import PnlChart from "../components/PnlChart";
 import RiskGauge from "../components/RiskGauge";
