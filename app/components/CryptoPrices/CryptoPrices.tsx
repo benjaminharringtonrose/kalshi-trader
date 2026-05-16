@@ -9,6 +9,7 @@ import { LIVE_PRICE_PRODUCTS } from "../../utils/liveCryptoAssets";
 import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../../utils/scanMarkets";
 import { theme } from "../../utils/theme";
 import PriceCard from "./PriceCard";
+import CryptoPricesSkeleton from "./CryptoPricesSkeleton";
 import { useCryptoPriceStrikeAndActive } from "./hooks/useCryptoPriceStrikeAndActive";
 import {
   CRYPTO_PRICES_COLUMN_COUNT_DEFAULT,
@@ -55,6 +56,20 @@ const CryptoPrices: FC = () => {
     () => chunkIntoRows(visibleProducts, columns),
     [visibleProducts, columns],
   );
+
+  /** No ticker rows yet — mirror other dashboard panels instead of `--` placeholders. */
+  const awaitingTickerData =
+    visibleProducts.length > 0 &&
+    !visibleProducts.some((p) => tickers[p.id] != null);
+
+  if (awaitingTickerData) {
+    return (
+      <CryptoPricesSkeleton
+        columns={columns}
+        tileCount={visibleProducts.length}
+      />
+    );
+  }
 
   return (
     <View style={styles.container}>
