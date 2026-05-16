@@ -7,7 +7,6 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 4,
-    borderWidth: 1,
     borderColor: theme.accentBorderStrong,
     minWidth: 100,
     alignItems: "center",
@@ -15,9 +14,11 @@ export const styles = StyleSheet.create({
   },
   btnIconOnly: {
     minWidth: 16,
+    borderWidth: 0,
   },
   btnInactive: {
     opacity: 0.5,
+    borderWidth: 0,
   },
   btnText: {
     color: theme.accent,
