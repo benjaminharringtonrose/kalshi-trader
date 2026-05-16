@@ -33,12 +33,7 @@ const PnlChartSkeleton: FC<PnlChartSkeletonProps> = ({ embedded = false }) => {
           <Skeleton key={r.key} borderRadius={4} style={styles.rangeSkel} />
         ))}
       </View>
-      <View style={styles.pointerSlot}>
-        {/* <Skeleton
-          borderRadius={theme.radiusCard}
-          style={styles.pointerPillSkel}
-        /> */}
-      </View>
+      <View style={styles.pointerSlot}></View>
       <View style={styles.chartRow}>
         <Skeleton
           borderRadius={4}
@@ -47,10 +42,6 @@ const PnlChartSkeleton: FC<PnlChartSkeletonProps> = ({ embedded = false }) => {
             { width: Y_AXIS_WIDTH, height: PLOT_BAND_HEIGHT },
           ]}
         />
-        {/* <Skeleton
-          borderRadius={6}
-          style={[styles.plotSkel, { height: PLOT_BAND_HEIGHT }]}
-        /> */}
       </View>
     </>
   );
