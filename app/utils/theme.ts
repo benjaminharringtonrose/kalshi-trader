@@ -50,15 +50,21 @@ export const theme = {
   textIndigo200: "#c7d2fe",
   textOnLight: "#1e293b",
 
-  success: "#10b981",
-  successMuted: "#34d399",
-  successDark: "#059669",
-  successEmphasisBg: "#14532d",
-  successEmphasisText: "#4ade80",
-  successBorderMuted: "rgba(16, 185, 129, 0.5)",
+  /** Muted forest greens — sage with more depth (charts, P&L, badges). */
+  success: "#4fa872",
+  successMuted: "#6a9f86",
+  successDark: "#3d8562",
+  successEmphasisBg: "#122a1f",
+  successEmphasisText: "#7db89a",
+  successBorderMuted: "rgba(79, 168, 114, 0.45)",
+  successMutedBg: "rgba(79, 168, 114, 0.1)",
+  successBorderSoft: "rgba(79, 168, 114, 0.22)",
 
-  error: "#ef4444",
-  errorSoft: "#f87171",
+  /** Reds — between original and pastel. */
+  error: "#f87171",
+  errorSoft: "#fca5a5",
+  errorMutedBg: "rgba(248, 113, 113, 0.1)",
+  errorBorderSoft: "rgba(248, 113, 113, 0.22)",
 
   warning: "#f59e0b",
   warningBright: "#fbbf24",
@@ -68,10 +74,10 @@ export const theme = {
   purple: "#8b5cf6",
 
   /** Toast / banner surfaces */
-  toastSuccessBg: "#064e3b",
-  toastSuccessBorder: "#10b981",
-  toastErrorBg: "#450a0a",
-  toastErrorBorder: "#ef4444",
+  toastSuccessBg: "#0f241c",
+  toastSuccessBorder: "#4fa872",
+  toastErrorBg: "#351818",
+  toastErrorBorder: "#f87171",
 
   overlayMedium: "rgba(0, 0, 0, 0.55)",
   overlayHeavy: "rgba(0, 0, 0, 0.85)",

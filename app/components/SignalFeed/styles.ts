@@ -142,9 +142,9 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
-    backgroundColor: "rgba(16, 185, 129, 0.08)",
+    backgroundColor: theme.successMutedBg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(16, 185, 129, 0.22)",
+    borderColor: theme.successBorderSoft,
   },
   edgeText: {
     color: theme.successDark,
