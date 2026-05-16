@@ -230,19 +230,19 @@ export default function RecentLossesDiagnosticsSection({
 
 const styles = StyleSheet.create({
   partialHint: {
-    color: "#fbbf24",
+    color: theme.warningBright,
     fontSize: 11,
     fontFamily: "monospace",
     marginRight: 4,
   },
   hint: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 12,
     marginBottom: 10,
     lineHeight: 18,
   },
   muted: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 13,
   },
   hScroll: {
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.cardInset,
   },
   th: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 10,
     fontWeight: "600",
     fontFamily: "monospace",
@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   td: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 11,
     fontFamily: "monospace",
     paddingVertical: 8,
@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   lossPnl: {
-    color: "#f87171",
+    color: theme.errorSoft,
   },
   colSettled: { width: 100 },
   colTicker: { width: 56 },
@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
   colWhy: { width: 200, flexGrow: 1 },
   footerNote: {
     marginTop: 10,
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 10,
     lineHeight: 14,
     fontFamily: "monospace",

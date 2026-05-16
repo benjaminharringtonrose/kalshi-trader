@@ -29,9 +29,9 @@ const TIME_RANGES: { key: TimeRange; label: string; ms: number | null }[] = [
   { key: "all", label: "ALL", ms: null },
 ];
 
-const POSITIVE_COLOR = "#10b981";
-const NEGATIVE_COLOR = "#ef4444";
-const LABEL_COLOR = "#6b7280";
+const POSITIVE_COLOR = theme.success;
+const NEGATIVE_COLOR = theme.error;
+const LABEL_COLOR = theme.textSubtle;
 
 const CHART_HEIGHT = 180;
 const Y_AXIS_WIDTH = 50;
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
     minWidth: 0,
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 11,
     fontWeight: "700",
     fontFamily: "monospace",
@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   errorText: {
-    color: "#f87171",
+    color: theme.errorSoft,
     fontSize: 10,
     fontFamily: "monospace",
     marginBottom: 6,
@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   placeholder: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 12,
     fontStyle: "italic",
     fontFamily: "monospace",
@@ -399,20 +399,20 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     borderColor: theme.borderStrong,
-    backgroundColor: "transparent",
+    backgroundColor: theme.transparent,
   },
   rangeBtnActive: {
     backgroundColor: theme.progressTrack,
-    borderColor: "#6b7280",
+    borderColor: theme.textSubtle,
   },
   rangeBtnText: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 10,
     fontWeight: "600",
     fontFamily: "monospace",
   },
   rangeBtnTextActive: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
   },
   chartWrap: {
     overflow: "visible",
@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
   },
   pointerTime: {
     fontSize: 10,
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontFamily: "monospace",
     marginTop: 2,
   },

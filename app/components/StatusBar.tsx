@@ -51,10 +51,10 @@ export default function StatusBar({
 
   const stateColor =
     botState === "RUNNING"
-      ? "#10b981"
+      ? theme.success
       : botState === "PAUSED"
-        ? "#f59e0b"
-        : "#ef4444";
+        ? theme.warning
+        : theme.error;
 
   const handlePauseResume = () => {
     sendCommand({ command: isPaused ? "resume" : "pause" });
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
   },
   scanInfoText: {
     /** Line up with state label (dot 10 + row gap 8). */
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 12,
     fontFamily: "monospace",
   },
@@ -237,14 +237,14 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
   },
   liveBadge: {
-    backgroundColor: "#14532d",
+    backgroundColor: theme.successEmphasisBg,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
     marginLeft: 8,
   },
   liveText: {
-    color: "#4ade80",
+    color: theme.successEmphasisText,
     fontSize: 11,
     fontWeight: "600",
     fontFamily: "monospace",

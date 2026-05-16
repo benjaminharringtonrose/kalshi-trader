@@ -20,6 +20,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { theme } from "../lib/theme";
 
 export type ToastType = "success" | "error";
 
@@ -158,27 +159,27 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     ...Platform.select({
       ios: {
-        shadowColor: "#000",
+        shadowColor: theme.shadow,
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.25,
         shadowRadius: 6,
       },
       android: { elevation: 4 },
       web: {
-        boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
+        boxShadow: theme.toastWebShadow,
       },
     }),
   },
   toastSuccess: {
-    backgroundColor: "#064e3b",
-    borderColor: "#10b981",
+    backgroundColor: theme.toastSuccessBg,
+    borderColor: theme.toastSuccessBorder,
   },
   toastError: {
-    backgroundColor: "#450a0a",
-    borderColor: "#ef4444",
+    backgroundColor: theme.toastErrorBg,
+    borderColor: theme.toastErrorBorder,
   },
   toastText: {
-    color: "#f1f5f9",
+    color: theme.textOnElevated,
     fontSize: 13,
     lineHeight: 18,
     fontFamily: "monospace",

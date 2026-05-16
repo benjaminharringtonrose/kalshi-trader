@@ -78,9 +78,9 @@ function rsiZone(rsi: number): RsiZone {
 }
 
 function rsiZoneColor(zone: RsiZone): string {
-  if (zone === "overbought") return "#f59e0b";
-  if (zone === "oversold") return "#34d399";
-  return "#6b7280";
+  if (zone === "overbought") return theme.warning;
+  if (zone === "oversold") return theme.successMuted;
+  return theme.textSubtle;
 }
 
 function formatMomentum5m(pct: number): string {
@@ -109,7 +109,7 @@ function PriceCard({
     : null;
   const up =
     distPct !== null ? distPct >= 0 : ticker ? ticker.changePct >= 0 : true;
-  const changeColor = up ? "#10b981" : "#ef4444";
+  const changeColor = up ? theme.success : theme.error;
   const rsiColorStyle =
     rsi != null ? { color: rsiZoneColor(rsiZone(rsi)) } : undefined;
 
@@ -273,7 +273,7 @@ export default function CryptoPrices() {
           <View
             style={[
               styles.dot,
-              { backgroundColor: connected ? "#10b981" : "#ef4444" },
+              { backgroundColor: connected ? theme.success : theme.error },
             ]}
           />
           <Text style={styles.statusText}>
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   title: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 11,
     fontWeight: "700",
     fontFamily: "monospace",
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   statusText: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 10,
     fontWeight: "600",
     fontFamily: "monospace",
@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   symbol: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 11,
     fontWeight: "700",
     fontFamily: "monospace",
@@ -393,7 +393,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   price: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 16,
     fontWeight: "700",
     fontFamily: "monospace",
@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
     gap: 0,
   },
   priceDollar: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 16,
     fontWeight: "700",
     fontFamily: "monospace",
@@ -423,29 +423,29 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rangeLabel: {
-    color: "#4b5563",
+    color: theme.textFaint,
     fontSize: 9,
     fontWeight: "600",
     fontFamily: "monospace",
   },
   rangeValue: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 9,
     fontFamily: "monospace",
   },
   rangeValueMuted: {
-    color: "#4b5563",
+    color: theme.textFaint,
     fontSize: 9,
     fontFamily: "monospace",
   },
   rangeSep: {
-    color: "#374151",
+    color: theme.textDark,
     fontSize: 9,
     fontFamily: "monospace",
     marginHorizontal: 2,
   },
   waiting: {
-    color: "#4b5563",
+    color: theme.textFaint,
     fontSize: 16,
     fontWeight: "700",
     fontFamily: "monospace",

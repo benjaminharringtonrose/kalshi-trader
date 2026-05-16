@@ -5,10 +5,10 @@ import type { RootState } from "../store/store";
 import { theme } from "../lib/theme";
 
 const SEVERITY_COLOR: Record<string, string> = {
-  info: "#3b82f6",
-  warning: "#f59e0b",
-  error: "#ef4444",
-  success: "#10b981",
+  info: theme.info,
+  warning: theme.warning,
+  error: theme.error,
+  success: theme.success,
 };
 
 export default function AlertFeed() {
@@ -23,7 +23,7 @@ export default function AlertFeed() {
             <View
               style={[
                 styles.dot,
-                { backgroundColor: SEVERITY_COLOR[a.severity] ?? "#6b7280" },
+                { backgroundColor: SEVERITY_COLOR[a.severity] ?? theme.textSubtle },
               ]}
             />
             <Text style={styles.timestamp}>
@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
     maxHeight: 320,
   },
   title: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 11,
     fontWeight: "700",
     marginBottom: 8,
@@ -76,19 +76,19 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   timestamp: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 10,
     fontFamily: "monospace",
     minWidth: 65,
   },
   message: {
-    color: "#d1d5db",
+    color: theme.textSecondary,
     fontSize: 11,
     flex: 1,
     fontFamily: "monospace",
   },
   empty: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 11,
     fontFamily: "monospace",
   },

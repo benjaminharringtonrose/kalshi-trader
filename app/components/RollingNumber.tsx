@@ -18,6 +18,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { theme } from "../lib/theme";
 
 /** Three 0–9 cycles so we can always roll up or down without jumping. */
 const DIGIT_STRIP = Array.from({ length: 30 }, (_, i) => String(i % 10));
@@ -234,7 +235,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-start",
   },
   digitText: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 20,
     fontWeight: "700",
     fontFamily: "monospace",

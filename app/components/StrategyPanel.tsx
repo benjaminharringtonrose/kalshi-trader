@@ -93,7 +93,7 @@ export default function StrategyPanel() {
                 style={[
                   styles.statValue,
                   compactStats && styles.statValueCompact,
-                  { color: stats.totalPnl >= 0 ? "#10b981" : "#ef4444" },
+                  { color: stats.totalPnl >= 0 ? theme.success : theme.error },
                 ]}
               >
                 {stats.totalPnl >= 0 ? "+" : ""}${stats.totalPnl.toFixed(2)}
@@ -112,7 +112,7 @@ export default function StrategyPanel() {
                 style={[
                   styles.statValue,
                   compactStats && styles.statValueCompact,
-                  { color: stats.avgPnl >= 0 ? "#10b981" : "#ef4444" },
+                  { color: stats.avgPnl >= 0 ? theme.success : theme.error },
                 ]}
               >
                 {stats.avgPnl >= 0 ? "+" : ""}${stats.avgPnl.toFixed(2)}
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     borderColor: theme.border,
   },
   title: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 11,
     fontWeight: "700",
     marginBottom: 8,
@@ -160,13 +160,13 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   strategyName: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 13,
     fontWeight: "600",
     fontFamily: "monospace",
   },
   description: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 11,
     marginTop: 6,
     lineHeight: 16,
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   statValue: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 12,
     fontWeight: "700",
     fontFamily: "monospace",
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   statLabel: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 9,
     marginTop: 2,
     fontFamily: "monospace",

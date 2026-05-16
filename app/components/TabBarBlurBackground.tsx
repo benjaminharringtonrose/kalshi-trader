@@ -33,7 +33,7 @@ export default function TabBarBlurBackground() {
           borderRadius: 999,
           overflow: "hidden",
           borderWidth: StyleSheet.hairlineWidth,
-          borderColor: "rgba(255, 255, 255, 0.1)",
+          borderColor: theme.borderStrong,
           marginHorizontal: 10,
         },
       ]}

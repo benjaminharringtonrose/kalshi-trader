@@ -14,7 +14,7 @@ function GaugeBar({
   max: number;
 }) {
   const pct = max > 0 ? Math.min(value / max, 1) : 0;
-  const color = pct >= 0.8 ? "#ef4444" : pct >= 0.6 ? "#f59e0b" : "#10b981";
+  const color = pct >= 0.8 ? theme.error : pct >= 0.6 ? theme.warning : theme.success;
 
   return (
     <View style={styles.gaugeRow}>
@@ -62,7 +62,7 @@ export default function RiskGauge() {
     );
   }
 
-  const netColor = risk.dailyNetRealizedPnl >= 0 ? "#10b981" : "#ef4444";
+  const netColor = risk.dailyNetRealizedPnl >= 0 ? theme.success : theme.error;
 
   return (
     <View style={styles.container}>
@@ -103,19 +103,19 @@ const styles = StyleSheet.create({
     borderColor: theme.border,
   },
   title: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 11,
     fontWeight: "700",
     marginBottom: 8,
     fontFamily: "monospace",
   },
   placeholder: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 12,
     fontFamily: "monospace",
   },
   balance: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 16,
     fontWeight: "700",
     marginBottom: 4,
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   gaugeLabel: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 11,
     width: 50,
     fontFamily: "monospace",
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   gaugeValue: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 11,
     width: 60,
     textAlign: "right",

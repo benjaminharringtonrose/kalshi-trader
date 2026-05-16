@@ -35,7 +35,7 @@ export default function CollapsibleSection({
           <Ionicons
             name={expanded ? "chevron-down" : "chevron-forward"}
             size={16}
-            color="#9ca3af"
+            color={theme.textMuted}
           />
           <Text style={styles.sectionTitle} numberOfLines={1}>
             {title}
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   sectionTitle: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 11,
     fontWeight: "700",
     fontFamily: "monospace",

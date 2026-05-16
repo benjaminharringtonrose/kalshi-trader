@@ -25,7 +25,7 @@ export const TAB_SCREEN_CONTENT_TOP_EXTRA = 8;
 
 export const tabScreenLargeHeaderStyle = StyleSheet.create({
   text: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 20,
     fontWeight: "700",
     fontFamily: "monospace",
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   stickyTitle: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 13,
     fontWeight: "700",
     fontFamily: "monospace",

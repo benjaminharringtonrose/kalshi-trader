@@ -1479,7 +1479,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   settledSectionTitle: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 11,
     fontWeight: "700",
     fontFamily: "monospace",
@@ -1494,7 +1494,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   settledError: {
-    color: "#f87171",
+    color: theme.errorSoft,
     fontSize: 10,
     fontFamily: "monospace",
     marginBottom: 8,
@@ -1516,14 +1516,14 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   aiSubMeta: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 10,
     fontFamily: "monospace",
     marginBottom: 10,
     lineHeight: 16,
   },
   aiSubHint: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 9,
     fontFamily: "monospace",
     lineHeight: 14,
@@ -1553,13 +1553,13 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   meta: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 9,
     fontFamily: "monospace",
     marginBottom: 8,
   },
   muted: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 12,
     fontFamily: "monospace",
   },
@@ -1573,13 +1573,13 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   metricLabel: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 11,
     fontFamily: "monospace",
     flex: 1,
   },
   metricValue: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 11,
     fontFamily: "monospace",
     fontWeight: "600",
@@ -1603,7 +1603,7 @@ const styles = StyleSheet.create({
     borderBottomColor: theme.border,
   },
   th: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 9,
     fontWeight: "600",
     fontFamily: "monospace",
@@ -1616,7 +1616,7 @@ const styles = StyleSheet.create({
     textAlign: "left",
   },
   td: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 9,
     fontFamily: "monospace",
     width: 56,
@@ -1626,16 +1626,16 @@ const styles = StyleSheet.create({
     flex: 1,
     width: undefined,
     textAlign: "left",
-    color: "#d1d5db",
+    color: theme.textSecondary,
   },
   tableCellPnl: {
     fontWeight: "600",
   },
   negative: {
-    color: "#ef4444",
+    color: theme.error,
   },
   positive: {
-    color: "#10b981",
+    color: theme.success,
   },
   rankByRow: {
     flexDirection: "row",
@@ -1645,7 +1645,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   rankByLabel: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 10,
     fontFamily: "monospace",
     fontWeight: "600",
@@ -1668,19 +1668,19 @@ const styles = StyleSheet.create({
     backgroundColor: theme.accentMutedBgAlt,
   },
   rankChipText: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 10,
     fontFamily: "monospace",
     fontWeight: "600",
   },
   rankChipTextActive: {
-    color: "#c7d2fe",
+    color: theme.textIndigo200,
   },
   settledHero: {
     marginBottom: 6,
   },
   settledHeroLabel: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 10,
     fontFamily: "monospace",
     fontWeight: "600",
@@ -1709,14 +1709,14 @@ const styles = StyleSheet.create({
     borderColor: theme.border,
   },
   settledKpiLabel: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 8,
     fontFamily: "monospace",
     marginBottom: 2,
     fontWeight: "600",
   },
   settledKpiValue: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 11,
     fontFamily: "monospace",
     fontWeight: "700",
@@ -1727,7 +1727,7 @@ const styles = StyleSheet.create({
     marginVertical: 8,
   },
   settledGroupLabel: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 9,
     fontFamily: "monospace",
     fontWeight: "700",
@@ -1736,7 +1736,7 @@ const styles = StyleSheet.create({
     marginTop: 0,
   },
   aiTrustHint: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 9,
     fontFamily: "monospace",
     marginBottom: 10,
@@ -1768,7 +1768,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 6,
     paddingHorizontal: 8,
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 10,
     fontFamily: "monospace",
     textAlign: "center",
@@ -1779,7 +1779,7 @@ const styles = StyleSheet.create({
     borderLeftWidth: 0,
   },
   confusionHeaderCell: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontWeight: "700",
   },
 });

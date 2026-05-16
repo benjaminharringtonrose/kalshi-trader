@@ -27,7 +27,7 @@ function iconFocusBubbleStyle(focused: boolean) {
   const ph = isWeb ? 16 : 10;
   const pv = isWeb ? 8 : 5;
   return {
-    backgroundColor: focused ? "rgba(165, 180, 252, 0.2)" : "transparent",
+    backgroundColor: focused ? theme.tabBarIconBubble : theme.transparent,
     paddingHorizontal: ph,
     paddingTop: pv,
     paddingBottom: pv,
@@ -127,7 +127,7 @@ const tabBarItemStyleMobile = { paddingTop: 2, paddingBottom: 2 };
 const tabScreenOptionsBase: BottomTabNavigationOptions = {
   headerShown: false,
   tabBarActiveTintColor: ACCENT,
-  tabBarInactiveTintColor: "#94a3b8",
+  tabBarInactiveTintColor: theme.tabBarInactive,
   tabBarShowLabel: false,
   tabBarHideOnKeyboard: true,
   tabBarIconStyle: isWeb ? tabBarIconStyleWeb : tabBarIconStyleMobile,
@@ -153,9 +153,9 @@ export default function RootTabs() {
         paddingBottom: 10,
         borderTopWidth: 0,
         borderRadius: 28,
-        backgroundColor: "transparent",
+        backgroundColor: theme.transparent,
         elevation: 24,
-        shadowColor: "#000",
+        shadowColor: theme.shadow,
         shadowOffset: { width: 0, height: 12 },
         shadowOpacity: 0.45,
         shadowRadius: 24,
@@ -170,9 +170,9 @@ export default function RootTabs() {
       paddingBottom: 4,
       borderTopWidth: 0,
       borderRadius: 999,
-      backgroundColor: "transparent",
+      backgroundColor: theme.transparent,
       elevation: 24,
-      shadowColor: "#000",
+      shadowColor: theme.shadow,
       shadowOffset: { width: 0, height: 10 },
       shadowOpacity: 0.4,
       shadowRadius: 18,

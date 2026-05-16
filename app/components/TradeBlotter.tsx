@@ -29,16 +29,16 @@ import { useToast } from "../context/ToastContext";
 function StatusBadge({ status }: { status: string }) {
   const color =
     status === "open"
-      ? "#3b82f6"
+      ? theme.info
       : status === "settled"
-        ? "#10b981"
+        ? theme.success
         : status === "failed"
-          ? "#ef4444"
+          ? theme.error
           : status === "pending"
-            ? "#8b5cf6"
-            : "#f59e0b";
+            ? theme.purple
+            : theme.warning;
   return (
-    <View style={[styles.statusBadge, { backgroundColor: color + "20" }]}>
+    <View style={[styles.statusBadge, { backgroundColor: `${color}20` }]}>
       <Text style={[styles.statusText, { color }]}>{status.toUpperCase()}</Text>
     </View>
   );
@@ -173,7 +173,7 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
         style={[
           styles.cellEdge,
           tradeBlotterColLayout("edge"),
-          trade.edgePct < 0 ? { color: "#f87171" } : {},
+          trade.edgePct < 0 ? { color: theme.errorSoft } : {},
         ]}
       >
         {trade.edgePct >= 0 ? "+" : ""}
@@ -191,9 +191,9 @@ function TradeRow({ trade }: { trade: TradeRecord }) {
           styles.tradePnl,
           tradeBlotterColLayout("pnl"),
           trade.pnl !== null
-            ? { color: trade.pnl >= 0 ? "#10b981" : "#ef4444" }
+            ? { color: trade.pnl >= 0 ? theme.success : theme.error }
             : maxWin !== null
-              ? { color: "#9ca3af" }
+              ? { color: theme.textMuted }
               : {},
         ]}
       >
@@ -411,13 +411,13 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   title: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 11,
     fontWeight: "700",
     fontFamily: "monospace",
   },
   blotterHint: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 9,
     fontFamily: "monospace",
     marginTop: 2,
@@ -441,13 +441,13 @@ const styles = StyleSheet.create({
     minHeight: 18,
   },
   openTotalPossiblePnl: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 8,
     fontWeight: "600",
     fontFamily: "monospace",
   },
   sectionTitle: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 10,
     fontWeight: "600",
     marginBottom: 4,
@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   headerLabel: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 9,
     fontWeight: "600",
     fontFamily: "monospace",
@@ -497,28 +497,28 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
   },
   tradeTicker: {
-    color: "#d1d5db",
+    color: theme.textSecondary,
     fontSize: 9,
     fontFamily: "monospace",
   },
   cellTitle: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 9,
     fontFamily: "monospace",
   },
   cellMuted: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 9,
     fontFamily: "monospace",
   },
   cellNum: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 9,
     textAlign: "right",
     fontFamily: "monospace",
   },
   cellEdge: {
-    color: "#34d399",
+    color: theme.successMuted,
     fontSize: 9,
     textAlign: "right",
     fontFamily: "monospace",
@@ -538,7 +538,7 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
   },
   empty: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 11,
     fontFamily: "monospace",
     paddingVertical: 4,

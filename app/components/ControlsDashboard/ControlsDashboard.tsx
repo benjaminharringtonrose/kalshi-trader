@@ -50,7 +50,7 @@ const C_BORDER = theme.border;
 const C_BORDER_STRONG = theme.borderStrong;
 const C_ACCENT_MUTED = theme.accentMutedBgAlt;
 const C_TRACK = theme.progressTrack;
-const C_OVERLAY = "rgba(0, 0, 0, 0.55)";
+const C_OVERLAY = theme.overlayMedium;
 
 interface ControlDef {
   key:
@@ -700,7 +700,7 @@ function CustomSlider({
           style={{
             width: "100%",
             height: 6,
-            backgroundColor: "#334155",
+            backgroundColor: theme.controlPad,
             borderRadius: 3,
             position: "relative",
           }}
@@ -709,7 +709,7 @@ function CustomSlider({
             style={{
               width: `${fraction * 100}%`,
               height: "100%",
-              backgroundColor: "#818cf8",
+              backgroundColor: theme.accentDim,
               borderRadius: 3,
             }}
           />
@@ -722,8 +722,8 @@ function CustomSlider({
               width: 18,
               height: 18,
               borderRadius: 999,
-              backgroundColor: "#f1f5f9",
-              border: "2px solid #818cf8",
+              backgroundColor: theme.controlLightSurface,
+              border: `2px solid ${theme.accentDim}`,
             }}
           />
         </div>
@@ -877,7 +877,7 @@ function SectionFoldHeader({
       <Ionicons
         name={expanded ? "chevron-down" : "chevron-forward"}
         size={nested ? 12 : 14}
-        color={nested ? "#64748b" : C_ACCENT_DIM}
+        color={nested ? theme.textSlate500 : C_ACCENT_DIM}
       />
       <Text
         style={[styles.sectionFoldTitle, nested && styles.sectionFoldTitleNested]}
@@ -979,7 +979,7 @@ export default function ControlsDashboard() {
                 <Ionicons
                   name={locked ? "lock-closed" : "lock-open"}
                   size={14}
-                  color={locked ? "#94a3b8" : "#f59e0b"}
+                  color={locked ? theme.textSlate400 : theme.warning}
                 />
                 <Text
                   style={[styles.lockLabel, !locked && styles.lockLabelUnlocked]}
@@ -997,7 +997,7 @@ export default function ControlsDashboard() {
                   <Ionicons
                     name={locked ? "lock-closed" : "lock-open"}
                     size={14}
-                    color={locked ? "#94a3b8" : "#f59e0b"}
+                    color={locked ? theme.textSlate400 : theme.warning}
                   />
                   <Text
                     style={[
@@ -2210,7 +2210,7 @@ export default function ControlsDashboard() {
                 disabled={!hasChanges || isLoading}
               >
                 {isLoading ? (
-                  <ActivityIndicator size="small" color="#fff" />
+                  <ActivityIndicator size="small" color={theme.textWhite} />
                 ) : (
                   <Text
                     style={[
@@ -2274,14 +2274,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "rgba(165, 180, 252, 0.35)",
+    borderColor: theme.accentBorderStrong,
   },
   heroTitleTextCol: {
     flex: 1,
     minWidth: 0,
   },
   heroKicker: {
-    color: "#64748b",
+    color: theme.textSlate500,
     fontSize: 9,
     fontWeight: "700",
     fontFamily: "monospace",
@@ -2289,7 +2289,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   heroTitle: {
-    color: "#f1f5f9",
+    color: theme.controlLightSurface,
     fontSize: 17,
     fontWeight: "800",
     fontFamily: "monospace",
@@ -2297,7 +2297,7 @@ const styles = StyleSheet.create({
   },
   heroHint: {
     marginTop: 10,
-    color: "#94a3b8",
+    color: theme.textSlate400,
     fontSize: 11,
     fontFamily: "monospace",
     lineHeight: 16,
@@ -2353,7 +2353,7 @@ const styles = StyleSheet.create({
     backgroundColor: C_ACCENT_MUTED,
   },
   scopeChipLabel: {
-    color: "#94a3b8",
+    color: theme.textSlate400,
     fontSize: 10,
     fontFamily: "monospace",
     fontWeight: "700",
@@ -2368,7 +2368,7 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   sectionHeader: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 9,
     fontWeight: "600",
     fontFamily: "monospace",
@@ -2377,7 +2377,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   riskSubsectionHeader: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 9,
     fontWeight: "700",
     fontFamily: "monospace",
@@ -2406,7 +2406,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingLeft: 12,
     borderLeftWidth: 3,
-    borderLeftColor: "rgba(129, 140, 248, 0.45)",
+    borderLeftColor: theme.accentBorderLeft,
     gap: 12,
   },
   scanMarketsFoldRow: {
@@ -2420,7 +2420,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   scanMarketsHint: {
-    color: "#64748b",
+    color: theme.textSlate500,
     fontSize: 10,
     fontFamily: "monospace",
     marginBottom: 10,
@@ -2431,7 +2431,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   toggleRowSublabel: {
-    color: "#64748b",
+    color: theme.textSlate500,
     fontSize: 9,
     fontFamily: "monospace",
     marginTop: 4,
@@ -2450,13 +2450,13 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   scanMarketLabel: {
-    color: "#d1d5db",
+    color: theme.textSecondary,
     fontSize: 10,
     fontFamily: "monospace",
     fontWeight: "600",
   },
   scanMarketPrefix: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 8,
     fontFamily: "monospace",
     marginTop: 1,
@@ -2474,7 +2474,7 @@ const styles = StyleSheet.create({
   },
   sectionFoldHeaderExpanded: {},
   sectionFoldTitle: {
-    color: "#cbd5e1",
+    color: theme.textSlate300,
     fontSize: 11,
     fontWeight: "800",
     fontFamily: "monospace",
@@ -2483,7 +2483,7 @@ const styles = StyleSheet.create({
   sectionFoldTitleNested: {
     fontSize: 10,
     fontWeight: "700",
-    color: "#94a3b8",
+    color: theme.textSlate400,
   },
   sectionTitleWithBadge: {
     flex: 1,
@@ -2494,7 +2494,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   sectionHeaderInline: {
-    color: "#cbd5e1",
+    color: theme.textSlate300,
     fontSize: 10,
     fontWeight: "700",
     fontFamily: "monospace",
@@ -2506,7 +2506,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   ruleStatusBadgeOn: {
-    backgroundColor: "#14532d",
+    backgroundColor: theme.successEmphasisBg,
   },
   ruleStatusBadgeOff: {
     backgroundColor: C_TRACK,
@@ -2518,10 +2518,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   ruleStatusBadgeTextOn: {
-    color: "#4ade80",
+    color: theme.successEmphasisText,
   },
   ruleStatusBadgeTextOff: {
-    color: "#9ca3af",
+    color: theme.textMuted,
   },
   lockBtn: {
     flexDirection: "row",
@@ -2532,24 +2532,24 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: C_BORDER_STRONG,
-    backgroundColor: "rgba(0, 0, 0, 0.85)",
+    backgroundColor: theme.overlayHeavy,
   },
   lockBtnMobile: {
     marginLeft: "auto",
     alignSelf: "center",
   },
   lockBtnUnlocked: {
-    borderColor: "#f59e0b",
-    backgroundColor: "rgba(245, 158, 11, 0.1)",
+    borderColor: theme.warning,
+    backgroundColor: theme.warningMutedBg,
   },
   lockLabel: {
-    color: "#94a3b8",
+    color: theme.textSlate400,
     fontSize: 11,
     fontWeight: "700",
     fontFamily: "monospace",
   },
   lockLabelUnlocked: {
-    color: "#f59e0b",
+    color: theme.warning,
   },
   controlRow: {
     paddingVertical: 10,
@@ -2562,7 +2562,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   controlLabel: {
-    color: "#d1d5db",
+    color: theme.textSecondary,
     fontSize: 12,
     fontFamily: "monospace",
     fontWeight: "600",
@@ -2573,7 +2573,7 @@ const styles = StyleSheet.create({
   },
   controlSubLabel: {
     marginTop: 2,
-    color: "#94a3b8",
+    color: theme.textSlate400,
     fontSize: 10,
     lineHeight: 14,
   },
@@ -2581,7 +2581,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#f59e0b",
+    backgroundColor: theme.warning,
     marginLeft: 6,
   },
   controlBody: {
@@ -2598,7 +2598,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   controlValue: {
-    color: "#f1f5f9",
+    color: theme.controlLightSurface,
     fontSize: 14,
     fontFamily: "monospace",
     fontWeight: "700",
@@ -2612,10 +2612,10 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   controlValueDirty: {
-    color: "#fbbf24",
+    color: theme.warningBright,
   },
   controlValueInput: {
-    color: "#fbbf24",
+    color: theme.warningBright,
     fontSize: 14,
     fontFamily: "monospace",
     fontWeight: "700",
@@ -2634,7 +2634,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   rangeLabel: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 9,
     fontFamily: "monospace",
   },
@@ -2645,7 +2645,7 @@ const styles = StyleSheet.create({
   sliderTrackBg: {
     width: "100%",
     height: 7,
-    backgroundColor: "#334155",
+    backgroundColor: theme.controlPad,
     borderRadius: 4,
     overflow: "hidden",
   },
@@ -2659,7 +2659,7 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: "#f8fafc",
+    backgroundColor: theme.controlLightSurfaceAlt,
     borderWidth: 2,
     borderColor: C_ACCENT_DIM,
     marginLeft: -9,
@@ -2682,29 +2682,29 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   revertButton: {
-    backgroundColor: "#1e293b",
+    backgroundColor: theme.controlDarkInset,
     borderWidth: 1,
     borderColor: C_BORDER_STRONG,
   },
   saveButton: {
-    backgroundColor: "#059669",
+    backgroundColor: theme.successDark,
     borderWidth: 1,
-    borderColor: "rgba(16, 185, 129, 0.5)",
+    borderColor: theme.successBorderMuted,
   },
   buttonDisabled: {
     opacity: 0.4,
   },
   buttonText: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 13,
     fontWeight: "700",
     fontFamily: "monospace",
   },
   saveButtonText: {
-    color: "#fff",
+    color: theme.textWhite,
   },
   buttonTextDisabled: {
-    color: "#9ca3af",
+    color: theme.textMuted,
   },
   toggleRow: {
     flexDirection: "row",
@@ -2721,17 +2721,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   toggleTrackOn: {
-    backgroundColor: "#10b981",
+    backgroundColor: theme.success,
   },
   toggleThumb: {
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: "#9ca3af",
+    backgroundColor: theme.textMuted,
   },
   toggleThumbOn: {
     alignSelf: "flex-end",
-    backgroundColor: "#fff",
+    backgroundColor: theme.textWhite,
   },
   toggleTrackSmall: {
     width: 34,
@@ -2746,7 +2746,7 @@ const styles = StyleSheet.create({
   },
   toggleThumbSmallOn: {
     alignSelf: "flex-end",
-    backgroundColor: "#fff",
+    backgroundColor: theme.textWhite,
   },
   sectionToggleRow: {
     flexDirection: "row",

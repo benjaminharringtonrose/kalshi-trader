@@ -1,5 +1,6 @@
 /**
- * App-wide sleek dark theme: black screens, layered panels/cards, hairline borders.
+ * App-wide sleek dark theme: black screens, layered panels/cards, hairline borders,
+ * plus semantic text and status colors (avoid scattering hex across components).
  */
 export const theme = {
   screen: "#000000",
@@ -17,13 +18,70 @@ export const theme = {
   accentBright: "#60a5fa",
   accentMutedBg: "rgba(129, 140, 248, 0.16)",
   accentMutedBgAlt: "rgba(165, 180, 252, 0.14)",
+  accentBorderStrong: "rgba(165, 180, 252, 0.35)",
+  accentBorderLeft: "rgba(129, 140, 248, 0.45)",
   stickyScrim: "rgba(0, 0, 0, 0.72)",
   stickyFadeMid: "rgba(0, 0, 0, 0.25)",
   stickyFadeEnd: "rgba(0, 0, 0, 0)",
   tabBarWeb: "rgba(10, 13, 18, 0.92)",
+  tabBarInactive: "#94a3b8",
+  tabBarIconBubble: "rgba(165, 180, 252, 0.2)",
   chartAxis: "#1e2430",
   chartRule: "rgba(255, 255, 255, 0.06)",
   progressTrack: "#1e2430",
   radiusPanel: 10,
   radiusCard: 8,
+
+  transparent: "transparent",
+  shadow: "#000000",
+
+  /** Primary body / headline on dark */
+  textPrimary: "#e5e7eb",
+  textSecondary: "#d1d5db",
+  textMuted: "#9ca3af",
+  textSubtle: "#6b7280",
+  textFaint: "#4b5563",
+  textDark: "#374151",
+  textOnElevated: "#f1f5f9",
+  textWhite: "#ffffff",
+  textSlate500: "#64748b",
+  textSlate400: "#94a3b8",
+  textSlate300: "#cbd5e1",
+  textIndigo200: "#c7d2fe",
+  textOnLight: "#1e293b",
+
+  success: "#10b981",
+  successMuted: "#34d399",
+  successDark: "#059669",
+  successEmphasisBg: "#14532d",
+  successEmphasisText: "#4ade80",
+  successBorderMuted: "rgba(16, 185, 129, 0.5)",
+
+  error: "#ef4444",
+  errorSoft: "#f87171",
+
+  warning: "#f59e0b",
+  warningBright: "#fbbf24",
+  warningMutedBg: "rgba(245, 158, 11, 0.1)",
+
+  info: "#3b82f6",
+  purple: "#8b5cf6",
+
+  /** Toast / banner surfaces */
+  toastSuccessBg: "#064e3b",
+  toastSuccessBorder: "#10b981",
+  toastErrorBg: "#450a0a",
+  toastErrorBorder: "#ef4444",
+
+  overlayMedium: "rgba(0, 0, 0, 0.55)",
+  overlayHeavy: "rgba(0, 0, 0, 0.85)",
+
+  /** Controls dashboard light panels & pads */
+  controlPad: "#334155",
+  controlLightSurface: "#f1f5f9",
+  controlLightSurfaceAlt: "#f8fafc",
+  controlDarkInset: "#1e293b",
+  toastWebShadow: "0 4px 12px rgba(0,0,0,0.35)",
 } as const;
+
+export type AppTheme = typeof theme;

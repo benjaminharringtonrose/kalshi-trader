@@ -306,19 +306,19 @@ export default function AiLossAnalysisSection({
 
 const styles = StyleSheet.create({
   partialHint: {
-    color: "#fbbf24",
+    color: theme.warningBright,
     fontSize: 11,
     fontFamily: "monospace",
     marginRight: 4,
   },
   hint: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 12,
     marginBottom: 12,
     lineHeight: 18,
   },
   blockTitle: {
-    color: "#d1d5db",
+    color: theme.textSecondary,
     fontSize: 12,
     fontWeight: "700",
     fontFamily: "monospace",
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   muted: {
-    color: "#6b7280",
+    color: theme.textSubtle,
     fontSize: 13,
     lineHeight: 18,
   },
@@ -342,21 +342,21 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   metricLabel: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 12,
     fontFamily: "monospace",
     flex: 1,
     paddingRight: 8,
   },
   metricValue: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 12,
     fontFamily: "monospace",
     textAlign: "right",
   },
-  positive: { color: "#4ade80" },
-  negative: { color: "#f87171" },
-  fpHighlight: { color: "#fbbf24", fontWeight: "700" },
+  positive: { color: theme.successEmphasisText },
+  negative: { color: theme.errorSoft },
+  fpHighlight: { color: theme.warningBright, fontWeight: "700" },
   hScroll: { marginHorizontal: -4 },
   table: {
     borderWidth: 1,
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.cardInset,
   },
   th: {
-    color: "#9ca3af",
+    color: theme.textMuted,
     fontSize: 10,
     fontWeight: "600",
     fontFamily: "monospace",
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   td: {
-    color: "#e5e7eb",
+    color: theme.textPrimary,
     fontSize: 11,
     fontFamily: "monospace",
     paddingVertical: 8,
