@@ -13,6 +13,8 @@ import {
   NEGATIVE_COLOR,
   POSITIVE_COLOR,
   PNL_CHART_POINTER_BAR_HIDE_DELAY_MS,
+  PNL_POINTER_SLOT_HEIGHT,
+  PNL_POINTER_SLOT_MARGIN_BOTTOM,
   Y_AXIS_WIDTH,
 } from "./constants";
 import { formatEpochPointerLabel } from "./formatting";
@@ -27,10 +29,6 @@ interface PnlLineChartSectionProps {
   /** LineChart reports pointer position via opaque props blob. */
   onPointerProps: (p: any) => void;
 }
-
-/** Matches `pointerBar` vertical footprint so the chart does not jump when scrubbing starts. */
-const POINTER_SLOT_HEIGHT =
-  StyleSheet.hairlineWidth * 2 + 6 * 2 + Math.ceil(13 * 1.35);
 
 const FADE_IN_MS = 200;
 /** Shorter than gifted-charts hide delay so the pill eases out before the scrub line clears. */
@@ -201,9 +199,9 @@ const styles = StyleSheet.create({
     overflow: "visible",
   },
   pointerSlot: {
-    height: POINTER_SLOT_HEIGHT,
+    height: PNL_POINTER_SLOT_HEIGHT,
     justifyContent: "center",
-    marginBottom: 6,
+    marginBottom: PNL_POINTER_SLOT_MARGIN_BOTTOM,
     overflow: "visible",
   },
   pointerBar: {

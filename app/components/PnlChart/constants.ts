@@ -1,3 +1,4 @@
+import { StyleSheet } from "react-native";
 import { theme } from "../../utils/theme";
 import type { TimeRange } from "./types";
 
@@ -9,6 +10,12 @@ export const PNL_CHART_NOW_TICK_MS = 60_000;
 
 /** Gifted Charts zeros `pointerX` after touch ends — delay before the pointer bar hides. */
 export const PNL_CHART_POINTER_BAR_HIDE_DELAY_MS = 2_000;
+
+/** Vertical space reserved for the scrub tooltip (`PnlLineChartSection` + skeleton). */
+export const PNL_POINTER_SLOT_HEIGHT =
+  StyleSheet.hairlineWidth * 2 + 6 * 2 + Math.ceil(13 * 1.35);
+
+export const PNL_POINTER_SLOT_MARGIN_BOTTOM = 6;
 
 export const CHART_HEIGHT = 180;
 export const Y_AXIS_WIDTH = 50;

@@ -6,6 +6,8 @@ import { theme } from "../../utils/theme";
 import { dashboardPanelContainer } from "../../constants/dashboardChrome";
 import {
   CHART_HEIGHT,
+  PNL_POINTER_SLOT_HEIGHT,
+  PNL_POINTER_SLOT_MARGIN_BOTTOM,
   TIME_RANGES,
   Y_AXIS_WIDTH,
 } from "./constants";
@@ -30,6 +32,9 @@ const PnlChartSkeleton: FC<PnlChartSkeletonProps> = ({ embedded = false }) => {
         {TIME_RANGES.map((r) => (
           <Skeleton key={r.key} borderRadius={4} style={styles.rangeSkel} />
         ))}
+      </View>
+      <View style={styles.pointerSlot}>
+        <Skeleton borderRadius={theme.radiusCard} style={styles.pointerPillSkel} />
       </View>
       <View style={styles.chartRow}>
         <Skeleton
@@ -86,6 +91,18 @@ const styles = StyleSheet.create({
   rangeSkel: {
     width: 38,
     height: 26,
+  },
+  pointerSlot: {
+    height: PNL_POINTER_SLOT_HEIGHT,
+    justifyContent: "center",
+    marginBottom: PNL_POINTER_SLOT_MARGIN_BOTTOM,
+    overflow: "visible",
+  },
+  pointerPillSkel: {
+    alignSelf: "flex-start",
+    width: "72%",
+    maxWidth: 280,
+    height: PNL_POINTER_SLOT_HEIGHT - StyleSheet.hairlineWidth * 2,
   },
   chartRow: {
     flexDirection: "row",
