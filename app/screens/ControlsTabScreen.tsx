@@ -9,19 +9,20 @@ export default function ControlsTabScreen() {
   return (
     <TabScreenWithStickyHeader
       stickyTitle="CONTROLS"
-      contentContainerStyle={{ flexGrow: 1 }}
+      contentContainerStyle={styles.container}
     >
       <Text style={tabScreenLargeHeaderStyle}>CONTROLS</Text>
-      return (
       <View style={styles.shell}>
         <ControlsDashboard />
       </View>
-      );
     </TabScreenWithStickyHeader>
   );
 }
 
 const styles = StyleSheet.create({
+  container: {
+    flexGrow: 1,
+  },
   shell: {
     marginTop: 8,
     flex: 1,
