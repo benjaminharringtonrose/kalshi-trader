@@ -4,28 +4,24 @@ import { useSelector } from "react-redux";
 import type { RootState } from "../../store/store";
 import { LIVE_PRICE_PRODUCTS } from "../../lib/liveCryptoAssets";
 import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../../lib/scanMarkets";
-import { parseStrike } from "../utils/cryptoPrices";
-import { isOpenSectionTrade } from "../TradeBlotter/utils";
 import { theme } from "../../lib/theme";
 import PriceCard from "./PriceCard";
+import { useCryptoPriceStrikeAndActive } from "./hooks/useCryptoPriceStrikeAndActive";
 import {
   CRYPTO_PRICES_COLUMN_COUNT_DEFAULT,
   CRYPTO_PRICES_COLUMN_COUNT_WIDE,
   CRYPTO_PRICES_GRID_WIDE_MIN_PX,
 } from "./constants";
-import { chunkIntoRows, referenceStrikeForDistance } from "./utils";
+import { chunkIntoRows } from "./utils";
 
 const CryptoPrices: FC = () => {
   const { tickers, rsiByProductId, momentum5mByProductId, connected } =
     useSelector((s: RootState) => s.cryptoPrices);
+
   const cfg = useSelector((s: RootState) => s.bot.config);
-  const trades = useSelector((s: RootState) => s.trades.recentTrades);
-  const positions = useSelector((s: RootState) => s.positions.positions);
-  const scannedMarkets = useSelector(
-    (s: RootState) => s.signals.scannedMarkets,
-  );
-  const signals = useSelector((s: RootState) => s.signals.signals);
+
   const { width } = useWindowDimensions();
+
   const columns =
     width >= CRYPTO_PRICES_GRID_WIDE_MIN_PX
       ? CRYPTO_PRICES_COLUMN_COUNT_WIDE
@@ -49,45 +45,8 @@ const CryptoPrices: FC = () => {
     [enabledScanPrefixes],
   );
 
-  const { distanceStrikeBySymbol, activeBySymbol } = useMemo(() => {
-    const distanceStrikes: Record<string, number> = {};
-    const active: Record<string, boolean> = {};
-    /** Match blotter OPEN: filled live legs only — not `pending` (orders not yet live). */
-    const openTrades = trades
-      .filter(isOpenSectionTrade)
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
-    for (const p of visibleProducts) {
-      const prefix = `KX${p.symbol}`;
-      const hasOpenTrade = openTrades.some((t) => t.ticker.startsWith(prefix));
-      const hasPosition = positions.some(
-        (pos) =>
-          pos.ticker.startsWith(prefix) &&
-          (pos.yesContracts > 0 || pos.noContracts > 0),
-      );
-      active[p.symbol] = hasOpenTrade || hasPosition;
-      const trade = openTrades.find((t) => t.ticker.startsWith(prefix));
-      let tradeStrike: number | null = null;
-      if (trade) {
-        const s = parseStrike(trade.title);
-        if (s !== null) {
-          tradeStrike = s;
-        }
-      }
-      const ref =
-        tradeStrike === null
-          ? referenceStrikeForDistance(prefix, scannedMarkets, signals, trades)
-          : null;
-      const dist = tradeStrike ?? ref;
-      if (dist !== null) distanceStrikes[p.symbol] = dist;
-    }
-    return {
-      distanceStrikeBySymbol: distanceStrikes,
-      activeBySymbol: active,
-    };
-  }, [trades, positions, scannedMarkets, signals, visibleProducts]);
+  const { distanceStrikeBySymbol, activeBySymbol } =
+    useCryptoPriceStrikeAndActive(visibleProducts);
 
   const rows = useMemo(
     () => chunkIntoRows(visibleProducts, columns),
