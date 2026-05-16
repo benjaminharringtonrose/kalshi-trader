@@ -15,8 +15,11 @@ const ColumnHeaders: FC = () => {
       <Text style={[styles.headerLabel, tradeBlotterColLayout("opened")]}>
         Opened
       </Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("ticker")]}>
-        Ticker
+      <Text
+        style={[styles.headerLabel, tradeBlotterColLayout("ticker")]}
+        accessibilityLabel="Ticker"
+      >
+        SYM
       </Text>
       <Text style={[styles.headerLabel, tradeBlotterColLayout("title")]}>
         Market
