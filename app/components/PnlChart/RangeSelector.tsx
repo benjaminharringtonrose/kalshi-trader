@@ -1,6 +1,6 @@
 import React, { FC, memo } from "react";
 import { View, Text, StyleSheet } from "react-native";
-import HapticPressable from "../HapticPressable";
+import HapticPressable from "../HapticPressable/HapticPressable";
 import { theme } from "../../lib/theme";
 import { TIME_RANGES } from "./constants";
 import type { TimeRange } from "./types";

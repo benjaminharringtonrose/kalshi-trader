@@ -1,35 +1,32 @@
-import React from "react";
+import React, { memo, type FC } from "react";
 import {
   View,
   Text,
-  StyleSheet,
   Alert as RNAlert,
   Platform,
 } from "react-native";
-import HapticPressable from "./HapticPressable";
-import ActionButton from "./ActionButton";
-import { theme } from "../lib/theme";
+import HapticPressable from "../HapticPressable/HapticPressable";
+import ActionButton from "../ActionButton/ActionButton";
+import { theme } from "../../lib/theme";
 import { useSelector } from "react-redux";
 import {
   selectBotConfig,
   selectBotConnected,
   selectBotRisk,
   selectBotStatus,
-} from "../store/selectors";
-import { useSendCommandMutation } from "../store/commandsApi";
-import { isEntryHourHardBlockedNow } from "../lib/entryHoursBlocked";
-
-/** Shared width for PAUSE / Dry Run / RESET column (fits “Resume (idle)”). */
-const ACTION_BTN_MIN_WIDTH = 132;
+} from "../../store/selectors";
+import { useSendCommandMutation } from "../../store/commandsApi";
+import { isEntryHourHardBlockedNow } from "../../lib/entryHoursBlocked";
+import { styles } from "./styles";
 
 type StatusBarProps = {
   /** When false, hides PAUSE / Dry Run / RESET (e.g. until home P&L chart data is ready). */
   showActionButtons?: boolean;
 };
 
-export default function StatusBar({
+const StatusBar: FC<StatusBarProps> = ({
   showActionButtons = true,
-}: StatusBarProps) {
+}) => {
   const status = useSelector(selectBotStatus);
   const risk = useSelector(selectBotRisk);
   const cfg = useSelector(selectBotConfig);
@@ -186,85 +183,6 @@ export default function StatusBar({
       </View>
     </View>
   );
-}
+};
 
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: theme.panel,
-    padding: 12,
-    borderRadius: theme.radiusPanel,
-    borderWidth: 1,
-    borderColor: theme.border,
-  },
-  topRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    /** Match column height to the action buttons so the left block can space text vertically. */
-    alignItems: "stretch",
-  },
-  statusColumn: {
-    flex: 1,
-    minWidth: 0,
-    justifyContent: "space-between",
-  },
-  statusRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  scanInfoText: {
-    /** Line up with state label (dot 10 + row gap 8). */
-    color: theme.textMuted,
-    fontSize: 12,
-    fontFamily: "monospace",
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  stateText: {
-    fontWeight: "700",
-    fontSize: 14,
-    fontFamily: "monospace",
-  },
-  paperBadge: {
-    backgroundColor: theme.accentMutedBg,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    marginLeft: 8,
-  },
-  paperText: {
-    color: theme.accent,
-    fontSize: 11,
-    fontWeight: "600",
-    fontFamily: "monospace",
-  },
-  liveBadge: {
-    backgroundColor: theme.successEmphasisBg,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    marginLeft: 8,
-  },
-  liveText: {
-    color: theme.successEmphasisText,
-    fontSize: 11,
-    fontWeight: "600",
-    fontFamily: "monospace",
-  },
-  actions: {
-    flexDirection: "column",
-    gap: 6,
-    alignSelf: "flex-end",
-    /** Keep button stack top-aligned; row height still follows this column. */
-    justifyContent: "flex-start",
-    minWidth: ACTION_BTN_MIN_WIDTH,
-  },
-  /** Wider than default `ActionButton` minWidth so “Resume (idle)” fits; same navy + blue label as elsewhere. */
-  statusActionWide: {
-    minWidth: ACTION_BTN_MIN_WIDTH,
-  },
-});
+export default memo(StatusBar);

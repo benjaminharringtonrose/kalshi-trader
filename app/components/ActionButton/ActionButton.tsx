@@ -1,28 +1,18 @@
-import React from "react";
+import React, { memo, type FC } from "react";
 import {
   Pressable,
   Text,
-  StyleSheet,
   ActivityIndicator,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { hapticLight } from "../lib/haptics";
-import { theme } from "../lib/theme";
+import { hapticLight } from "../../lib/haptics";
+import { theme } from "../../lib/theme";
+import { styles } from "./styles";
 
-export default function ActionButton({
-  label,
-  iconName,
-  iconSize = 16,
-  accessibilityLabel,
-  onPress,
-  loading = false,
-  disabled = false,
-  style,
-  textStyle,
-}: {
+export type ActionButtonProps = {
   /** Text label (default control). Omit when using `iconName`. */
   label?: string;
   /** When set, shows this Material icon instead of `label`. */
@@ -36,7 +26,19 @@ export default function ActionButton({
   style?: StyleProp<ViewStyle>;
   /** Override label typography (defaults: blue monospace on navy). */
   textStyle?: StyleProp<TextStyle>;
-}) {
+};
+
+const ActionButtonComponent: FC<ActionButtonProps> = ({
+  label,
+  iconName,
+  iconSize = 16,
+  accessibilityLabel,
+  onPress,
+  loading = false,
+  disabled = false,
+  style,
+  textStyle,
+}) => {
   const inactive = disabled || loading;
   const a11yLabel = accessibilityLabel ?? label ?? "Action";
   return (
@@ -71,28 +73,6 @@ export default function ActionButton({
       )}
     </Pressable>
   );
-}
+};
 
-const styles = StyleSheet.create({
-  btn: {
-    backgroundColor: theme.accentMutedBg,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-    minWidth: 100,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  btnIconOnly: {
-    minWidth: 16,
-  },
-  btnInactive: {
-    opacity: 0.5,
-  },
-  btnText: {
-    color: theme.accentBright,
-    fontSize: 9,
-    fontWeight: "600",
-    fontFamily: "monospace",
-  },
-});
+export default memo(ActionButtonComponent);

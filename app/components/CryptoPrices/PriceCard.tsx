@@ -2,7 +2,7 @@ import React, { FC, memo } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import type { TickerData } from "../../store/cryptoPricesSlice";
 import { theme } from "../../lib/theme";
-import RollingNumber from "../RollingNumber";
+import RollingNumber from "../RollingNumber/RollingNumber";
 import { formatMomentum5m, rsiZone, rsiZoneColor, formatPrice } from "./utils";
 
 interface PriceCardProps {

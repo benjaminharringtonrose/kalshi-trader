@@ -4,7 +4,7 @@ import { useSelector } from "react-redux";
 import { selectBotConfig, selectBotStatus } from "../../store/selectors";
 import { useFullHistoryTrades } from "../../hooks/useFullHistoryTrades";
 import { theme } from "../../lib/theme";
-import ActionButton from "../ActionButton";
+import ActionButton from "../ActionButton/ActionButton";
 import RangeSelector from "./RangeSelector";
 import PnlLineChartSection from "./PnlLineChartSection";
 import {

@@ -1,20 +1,20 @@
-import React, { useRef } from "react";
-import { Animated, Platform } from "react-native";
+import React, { memo, useRef, type FC } from "react";
+import { Animated } from "react-native";
 import { PlatformPressable } from "@react-navigation/elements";
 import type { BottomTabBarButtonProps } from "@react-navigation/bottom-tabs";
-import { hapticSelection } from "../lib/haptics";
+import { hapticSelection } from "../../lib/haptics";
 
 /**
  * Tab bar press target with a light spring scale — matches modern app bar affordances.
  */
-export default function AnimatedTabBarButton({
+const AnimatedTabBarButton: FC<BottomTabBarButtonProps> = ({
   children,
   style,
   onPress,
   onPressIn,
   onPressOut,
   ...rest
-}: BottomTabBarButtonProps) {
+}) => {
   const scale = useRef(new Animated.Value(1)).current;
 
   return (
@@ -58,4 +58,6 @@ export default function AnimatedTabBarButton({
       </Animated.View>
     </PlatformPressable>
   );
-}
+};
+
+export default memo(AnimatedTabBarButton);

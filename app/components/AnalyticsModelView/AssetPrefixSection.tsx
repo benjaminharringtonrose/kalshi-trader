@@ -1,7 +1,7 @@
 import React, { memo, useMemo, useState } from "react";
 import { View, Text } from "react-native";
 import type { CliPrintModel } from "@kalshi/cli-trade-analysis";
-import HapticPressable from "../HapticPressable";
+import HapticPressable from "../HapticPressable/HapticPressable";
 import CollapsibleSection from "../CollapsibleSection/CollapsibleSection";
 import {
   ASSET_PREFIX_SORT_OPTIONS,

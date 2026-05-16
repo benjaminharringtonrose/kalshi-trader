@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from "react-native";
 import RecentLossesDiagnosticsSection from "@/components/RecentLossesDiagnosticsSection/RecentLossesDiagnosticsSection";
 import TabScreenWithStickyHeader, {
   tabScreenLargeHeaderStyle,
-} from "@/components/TabScreenWithStickyHeader";
+} from "@/components/TabScreenWithStickyHeader/TabScreenWithStickyHeader";
 import { useFullHistoryTrades } from "@/hooks/useFullHistoryTrades";
 import {
   buildCliPrintModel,

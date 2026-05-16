@@ -16,7 +16,7 @@ import {
   isPendingTrade,
   predictedMaxWinPnl,
 } from "./utils";
-import ActionButton from "../ActionButton";
+import ActionButton from "../ActionButton/ActionButton";
 import { useToast } from "../../context/ToastContext";
 import ColumnHeaders from "./ColumnHeaders";
 import TradeRow from "./TradeRow";

@@ -1,6 +1,6 @@
 import React, { memo } from "react";
 import { View, Text } from "react-native";
-import ActionButton from "../ActionButton";
+import ActionButton from "../ActionButton/ActionButton";
 import type { SettledSummary } from "./types";
 import { fmtCurrency, fmtMoney, fmtPct } from "./formatting";
 import { MetricRow, MetricPnlRow } from "./MetricRows";

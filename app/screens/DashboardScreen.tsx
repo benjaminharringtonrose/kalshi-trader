@@ -11,17 +11,17 @@ import {
 import { useCoinbaseTicker } from "../hooks/useCoinbaseTicker";
 import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
 import { buildAllTimePnlSeries } from "../components/PnlChart/utils";
-import StatusBar from "../components/StatusBar";
+import StatusBar from "../components/StatusBar/StatusBar";
 import CryptoPrices from "../components/CryptoPrices/CryptoPrices";
-import StrategyPanel from "../components/StrategyPanel";
+import StrategyPanel from "../components/StrategyPanel/StrategyPanel";
 import PnlChart from "../components/PnlChart/PnlChart";
-import RiskGauge from "../components/RiskGauge";
+import RiskGauge from "../components/RiskGauge/RiskGauge";
 import SignalFeed from "../components/SignalFeed/SignalFeed";
-import AlertFeed from "../components/AlertFeed";
+import AlertFeed from "../components/AlertFeed/AlertFeed";
 import TradeBlotter from "../components/TradeBlotter/TradeBlotter";
 import TabScreenWithStickyHeader, {
   tabScreenLargeHeaderStyle,
-} from "../components/TabScreenWithStickyHeader";
+} from "../components/TabScreenWithStickyHeader/TabScreenWithStickyHeader";
 
 export default function DashboardScreen() {
   useCoinbaseTicker();

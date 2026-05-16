@@ -12,7 +12,7 @@ import {
 } from "../../lib/aiMetrics";
 import type { AiModelStatus, TradeRecord } from "../../lib/types";
 import { useSendCommandMutation } from "../../store/commandsApi";
-import ActionButton from "../ActionButton";
+import ActionButton from "../ActionButton/ActionButton";
 import CollapsibleSection from "../CollapsibleSection/CollapsibleSection";
 import { AiSubSection } from "./AiSubSection";
 import {

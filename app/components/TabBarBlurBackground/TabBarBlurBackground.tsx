@@ -1,12 +1,18 @@
-import React from "react";
+import React, { memo, type FC } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { BlurView } from "expo-blur";
-import { theme } from "../lib/theme";
+import { theme } from "../../lib/theme";
+import {
+  TAB_BAR_BLUR_INTENSITY_ANDROID,
+  TAB_BAR_BLUR_INTENSITY_IOS,
+  TAB_BAR_NATIVE_MARGIN_HORIZONTAL,
+  TAB_BAR_WEB_BORDER_RADIUS,
+} from "./constants";
 
 /**
  * Glass-style tab bar background. Web uses a solid translucent panel (blur is limited on RN Web).
  */
-export default function TabBarBlurBackground() {
+const TabBarBlurBackground: FC = () => {
   if (Platform.OS === "web") {
     return (
       <View
@@ -14,7 +20,7 @@ export default function TabBarBlurBackground() {
           StyleSheet.absoluteFill,
           {
             backgroundColor: theme.tabBarWeb,
-            borderRadius: 28,
+            borderRadius: TAB_BAR_WEB_BORDER_RADIUS,
             borderWidth: StyleSheet.hairlineWidth,
             borderColor: theme.borderDivider,
           },
@@ -25,7 +31,11 @@ export default function TabBarBlurBackground() {
 
   return (
     <BlurView
-      intensity={Platform.OS === "ios" ? 72 : 48}
+      intensity={
+        Platform.OS === "ios"
+          ? TAB_BAR_BLUR_INTENSITY_IOS
+          : TAB_BAR_BLUR_INTENSITY_ANDROID
+      }
       tint="dark"
       style={[
         StyleSheet.absoluteFill,
@@ -34,9 +44,11 @@ export default function TabBarBlurBackground() {
           overflow: "hidden",
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: theme.borderStrong,
-          marginHorizontal: 10,
+          marginHorizontal: TAB_BAR_NATIVE_MARGIN_HORIZONTAL,
         },
       ]}
     />
   );
-}
+};
+
+export default memo(TabBarBlurBackground);

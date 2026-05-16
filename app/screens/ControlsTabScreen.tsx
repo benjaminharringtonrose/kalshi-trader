@@ -2,7 +2,7 @@ import React from "react";
 import { Text, View, StyleSheet } from "react-native";
 import TabScreenWithStickyHeader, {
   tabScreenLargeHeaderStyle,
-} from "../components/TabScreenWithStickyHeader";
+} from "../components/TabScreenWithStickyHeader/TabScreenWithStickyHeader";
 import ControlsDashboard from "@/components/ControlsDashboard/ControlsDashboard";
 
 export default function ControlsTabScreen() {

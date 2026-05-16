@@ -1,7 +1,7 @@
 import React, { memo, useState } from "react";
 import { View, Text } from "react-native";
 import type { TradeHighlight } from "@kalshi/cli-trade-analysis";
-import HapticPressable from "../HapticPressable";
+import HapticPressable from "../HapticPressable/HapticPressable";
 import CollapsibleSection from "../CollapsibleSection/CollapsibleSection";
 import { fmtMoney } from "./formatting";
 import { pnlColorStyle } from "./pnlColors";

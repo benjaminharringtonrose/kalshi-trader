@@ -1,9 +1,8 @@
-import React, { useRef } from "react";
+import React, { memo, useRef, type FC } from "react";
 import {
   Animated,
   View,
   Text,
-  StyleSheet,
   Platform,
   type StyleProp,
   type ViewStyle,
@@ -12,27 +11,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useScrollToTop } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
-import { theme } from "../lib/theme";
+import { theme } from "../../lib/theme";
+import {
+  STICKY_HEADER_SCROLL_RANGE,
+  TAB_SCREEN_CONTENT_TOP_EXTRA,
+} from "./constants";
+import { styles, tabScreenLargeHeaderStyle } from "./styles";
 
-export const STICKY_HEADER_SCROLL_RANGE = 56;
-export const STICKY_HEADER_EDGE_PADDING = 6;
-/** Fade only *below* the scrim row — do not overlap the row (overlap stacks alpha and reads darker). */
-const STICKY_HEADER_BOTTOM_FADE_HEIGHT = 22;
-/** Translucent sticky bar; gradient below uses the same first stop at the seam only (no overlap). */
-const STICKY_HEADER_SCRIM = theme.stickyScrim;
-/** Space below safe-area: keep in sync with sticky `paddingTop` so the bar lines up with scroll content. */
-export const TAB_SCREEN_CONTENT_TOP_EXTRA = 8;
-
-export const tabScreenLargeHeaderStyle = StyleSheet.create({
-  text: {
-    color: theme.textPrimary,
-    fontSize: 20,
-    fontWeight: "700",
-    fontFamily: "monospace",
-    marginBottom: 12,
-    letterSpacing: 2,
-  },
-}).text;
+export { tabScreenLargeHeaderStyle };
 
 export type TabScreenWithStickyHeaderProps = {
   stickyTitle: string;
@@ -45,11 +31,11 @@ export type TabScreenWithStickyHeaderProps = {
  * Scroll + safe-area top padding + condensed sticky header (slide + opacity on scroll).
  * Shared by Dashboard, Controls, and Analysis tabs.
  */
-export default function TabScreenWithStickyHeader({
+const TabScreenWithStickyHeader: FC<TabScreenWithStickyHeaderProps> = ({
   stickyTitle,
   children,
   contentContainerStyle,
-}: TabScreenWithStickyHeaderProps) {
+}) => {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
   const scrollRef = useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
@@ -58,7 +44,11 @@ export default function TabScreenWithStickyHeader({
   useScrollToTop(scrollRef);
 
   const stickyOpacity = scrollY.interpolate({
-    inputRange: [0, STICKY_HEADER_SCROLL_RANGE * 0.35, STICKY_HEADER_SCROLL_RANGE],
+    inputRange: [
+      0,
+      STICKY_HEADER_SCROLL_RANGE * 0.35,
+      STICKY_HEADER_SCROLL_RANGE,
+    ],
     outputRange: [0, 0.35, 1],
     extrapolate: "clamp",
   });
@@ -122,7 +112,7 @@ export default function TabScreenWithStickyHeader({
           <LinearGradient
             pointerEvents="none"
             colors={[
-              STICKY_HEADER_SCRIM,
+              theme.stickyScrim,
               theme.stickyFadeMid,
               theme.stickyFadeEnd,
             ]}
@@ -135,57 +125,6 @@ export default function TabScreenWithStickyHeader({
       </Animated.View>
     </View>
   );
-}
+};
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: theme.screen,
-  },
-  scroll: {
-    flex: 1,
-    backgroundColor: theme.screen,
-  },
-  content: {
-    paddingHorizontal: 16,
-    maxWidth: 1200,
-    alignSelf: "center",
-    width: "100%",
-  },
-  stickyHeaderOuter: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: 0,
-    /** Do not use flex or full-bleed bg here — keeps height = scrim row only. */
-  },
-  stickyHeaderScrimRow: {
-    position: "relative",
-    width: "100%",
-    paddingBottom: STICKY_HEADER_EDGE_PADDING,
-    backgroundColor: STICKY_HEADER_SCRIM,
-  },
-  stickyHeaderBottomFade: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: "100%",
-    height: STICKY_HEADER_BOTTOM_FADE_HEIGHT,
-    zIndex: 1,
-  },
-  stickyHeaderInner: {
-    width: "100%",
-    paddingHorizontal: 16,
-  },
-  stickyHeaderInnerWeb: {
-    maxWidth: 1200,
-    alignSelf: "center",
-  },
-  stickyTitle: {
-    color: theme.textPrimary,
-    fontSize: 13,
-    fontWeight: "700",
-    fontFamily: "monospace",
-    letterSpacing: 1.5,
-  },
-});
+export default memo(TabScreenWithStickyHeader);

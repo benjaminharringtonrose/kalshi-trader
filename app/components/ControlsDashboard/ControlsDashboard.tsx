@@ -6,7 +6,7 @@ import {
   ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
-import HapticPressable from "../HapticPressable";
+import HapticPressable from "../HapticPressable/HapticPressable";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSelector } from "react-redux";
 import { selectBotConfig } from "../../store/selectors";
