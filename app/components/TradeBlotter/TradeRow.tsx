@@ -140,9 +140,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: theme.borderDivider,
+    backgroundColor: theme.cardSubtle,
   },
   tradeRowZebra: {
-    backgroundColor: "rgba(255, 255, 255, 0.02)",
+    backgroundColor: theme.cardInset,
   },
   tradeRowLast: {
     borderBottomWidth: 0,
