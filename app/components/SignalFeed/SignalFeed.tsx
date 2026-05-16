@@ -1,165 +1,173 @@
-import React, { FC, memo } from "react";
-import { View, Text, ScrollView, StyleSheet } from "react-native";
+import React, { FC, memo, useMemo } from "react";
+import { View, Text, ScrollView } from "react-native";
 import { useSelector } from "react-redux";
 import { selectScannedMarkets, selectSignals } from "../../store/selectors";
-import { theme } from "../../utils/theme";
 import { legLabel } from "./utils";
+import { styles } from "./styles";
+
+const ACTIVE_LIMIT = 10;
+const SCANNED_LIMIT = 20;
+
+function signalRowKey(s: { ticker: string; detectedAt: string }, i: number) {
+  return `${s.ticker}-${s.detectedAt}-${i}`;
+}
 
 const SignalFeed: FC = () => {
   const signals = useSelector(selectSignals);
   const scanned = useSelector(selectScannedMarkets);
 
-  const sortedScanned = [...scanned].sort((a, b) => {
-    if (a.hasSignal !== b.hasSignal) return a.hasSignal ? -1 : 1;
-    return b.edgePct - a.edgePct;
-  });
+  const sortedScanned = useMemo(
+    () =>
+      [...scanned].sort((a, b) => {
+        if (a.hasSignal !== b.hasSignal) return a.hasSignal ? -1 : 1;
+        return b.edgePct - a.edgePct;
+      }),
+    [scanned],
+  );
+
+  const activeSignals = useMemo(
+    () => [...signals].reverse().slice(0, ACTIVE_LIMIT),
+    [signals],
+  );
+
+  const visibleScanned = useMemo(
+    () => sortedScanned.slice(0, SCANNED_LIMIT),
+    [sortedScanned],
+  );
+
+  const activeCountLabel =
+    signals.length > ACTIVE_LIMIT ? `${ACTIVE_LIMIT}+` : String(signals.length);
+  const scannedCountLabel =
+    sortedScanned.length > SCANNED_LIMIT
+      ? `${SCANNED_LIMIT}+`
+      : String(sortedScanned.length);
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>SIGNAL FEED</Text>
+      <View style={styles.headerRow}>
+        <Text style={styles.title}>Signal feed</Text>
+      </View>
 
-      {signals.length > 0 && (
-        <>
-          <Text style={styles.sectionTitle}>ACTIVE SIGNALS</Text>
-          <ScrollView style={styles.scrollArea}>
-            {[...signals]
-              .reverse()
-              .slice(0, 10)
-              .map((s, i) => (
-                <View key={`${s.ticker}-${i}`} style={styles.signalRow}>
-                  <View style={styles.signalLeft}>
-                    {s.strategy && (
-                      <View style={styles.badge}>
-                        <Text style={styles.badgeText}>{s.strategy}</Text>
+      <View style={styles.sectionBlock}>
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionLabel}>Active</Text>
+          {signals.length > 0 ? (
+            <View style={styles.countPill}>
+              <Text style={styles.countPillText}>{activeCountLabel}</Text>
+            </View>
+          ) : (
+            <Text style={styles.sectionHint}>Idle</Text>
+          )}
+        </View>
+
+        <View style={styles.listShell}>
+          {activeSignals.length > 0 ? (
+            <ScrollView
+              style={styles.listScroll}
+              contentContainerStyle={styles.scrollContent}
+              nestedScrollEnabled
+              showsVerticalScrollIndicator={false}
+            >
+              {activeSignals.map((s, i) => {
+                const isLast = i === activeSignals.length - 1;
+                return (
+                  <View
+                    key={signalRowKey(s, i)}
+                    style={[styles.signalRow, isLast && styles.signalRowLast]}
+                  >
+                    <View style={styles.signalLeft}>
+                      {s.strategy ? (
+                        <View style={styles.badge}>
+                          <Text style={styles.badgeText} numberOfLines={1}>
+                            {s.strategy}
+                          </Text>
+                        </View>
+                      ) : null}
+                      <View style={styles.legPill}>
+                        <Text style={styles.legText}>{legLabel(s.side)}</Text>
                       </View>
-                    )}
-                    <Text style={styles.legText}>{legLabel(s.side)}</Text>
-                    <Text style={styles.tickerText} numberOfLines={1}>
-                      {s.ticker}
+                      <Text style={styles.tickerText} numberOfLines={1}>
+                        {s.ticker}
+                      </Text>
+                    </View>
+                    <View style={styles.edgePill}>
+                      <Text style={styles.edgeText}>
+                        {s.edgePct.toFixed(1)}%
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+            </ScrollView>
+          ) : (
+            <View style={styles.placeholderBlock}>
+              <Text style={styles.placeholderText}>No live signals</Text>
+            </View>
+          )}
+        </View>
+      </View>
+
+      <View style={[styles.sectionBlock, styles.sectionBlockSpaced]}>
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionLabel}>Scanned</Text>
+          <View style={styles.countPill}>
+            <Text style={styles.countPillText}>{scannedCountLabel}</Text>
+          </View>
+        </View>
+
+        <View style={styles.listShell}>
+          {visibleScanned.length > 0 ? (
+            <ScrollView
+              style={styles.listScroll}
+              contentContainerStyle={styles.scrollContent}
+              nestedScrollEnabled
+              showsVerticalScrollIndicator={false}
+            >
+              {visibleScanned.map((m, i) => {
+                const isLast = i === visibleScanned.length - 1;
+                return (
+                  <View
+                    key={m.ticker}
+                    style={[
+                      styles.scannedRow,
+                      isLast && styles.scannedRowLast,
+                    ]}
+                  >
+                    <View style={styles.railSlot}>
+                      {m.hasSignal ? (
+                        <View style={styles.signalRail} />
+                      ) : null}
+                    </View>
+                    <Text
+                      style={[
+                        styles.scannedTicker,
+                        m.hasSignal && styles.scannedTickerActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {m.ticker}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.scannedDetail,
+                        m.hasSignal && styles.scannedDetailActive,
+                      ]}
+                    >
+                      {m.edgePct > 0 ? `${m.edgePct.toFixed(1)}%` : "—"}
                     </Text>
                   </View>
-                  <Text style={styles.edgeText}>{s.edgePct.toFixed(1)}%</Text>
-                </View>
-              ))}
-          </ScrollView>
-        </>
-      )}
-
-      <Text style={[styles.sectionTitle, { marginTop: 8 }]}>
-        SCANNED ({sortedScanned.length})
-      </Text>
-      <ScrollView style={styles.scrollArea}>
-        {sortedScanned.slice(0, 20).map((m) => (
-          <View key={m.ticker} style={styles.scannedRow}>
-            <Text
-              style={[
-                styles.scannedTicker,
-                m.hasSignal && styles.signalHighlight,
-              ]}
-              numberOfLines={1}
-            >
-              {m.ticker}
-            </Text>
-            <Text style={styles.scannedDetail}>
-              {m.edgePct > 0 ? `${m.edgePct.toFixed(1)}%` : "--"}
-            </Text>
-          </View>
-        ))}
-      </ScrollView>
+                );
+              })}
+            </ScrollView>
+          ) : (
+            <View style={styles.placeholderBlock}>
+              <Text style={styles.placeholderText}>Nothing scanned yet</Text>
+            </View>
+          )}
+        </View>
+      </View>
     </View>
   );
 };
 
 export default memo(SignalFeed);
-
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: theme.panel,
-    padding: 12,
-    borderRadius: theme.radiusPanel,
-    borderWidth: 1,
-    borderColor: theme.border,
-    maxHeight: 320,
-  },
-  title: {
-    color: theme.textMuted,
-    fontSize: 11,
-    fontWeight: "700",
-    marginBottom: 8,
-    fontFamily: "monospace",
-  },
-  sectionTitle: {
-    color: theme.textSubtle,
-    fontSize: 10,
-    fontWeight: "600",
-    marginBottom: 4,
-    fontFamily: "monospace",
-  },
-  scrollArea: {
-    maxHeight: 120,
-  },
-  signalRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 3,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.border,
-  },
-  signalLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    flex: 1,
-  },
-  badge: {
-    backgroundColor: theme.accentMutedBg,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 3,
-  },
-  badgeText: {
-    color: theme.accent,
-    fontSize: 9,
-    fontWeight: "600",
-    fontFamily: "monospace",
-  },
-  legText: {
-    color: theme.textSecondary,
-    fontSize: 11,
-    fontWeight: "600",
-    fontFamily: "monospace",
-  },
-  tickerText: {
-    color: theme.textMuted,
-    fontSize: 11,
-    flex: 1,
-    fontFamily: "monospace",
-  },
-  edgeText: {
-    color: theme.success,
-    fontSize: 11,
-    fontWeight: "600",
-    fontFamily: "monospace",
-  },
-  scannedRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 2,
-  },
-  scannedTicker: {
-    color: theme.textSubtle,
-    fontSize: 10,
-    flex: 1,
-    fontFamily: "monospace",
-  },
-  signalHighlight: {
-    color: theme.success,
-    fontWeight: "600",
-  },
-  scannedDetail: {
-    color: theme.textSubtle,
-    fontSize: 10,
-    fontFamily: "monospace",
-  },
-});
