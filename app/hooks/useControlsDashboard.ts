@@ -5,27 +5,27 @@ import { cryptoPrefixesEqual } from "../lib/scanMarkets";
 import { useSendCommandMutation } from "../store/commandsApi";
 import {
   CASH_LIMIT_KEYS,
+  DASHBOARD_SCOPE_OPTIONS,
   ENTRY_GUARD_KEYS,
   ENTRY_PRICE_KEYS,
   HIGH_EDGE_DEFER_SLIDER_KEYS,
+  INITIAL_SECTIONS_OPEN,
   POSITION_LIMIT_KEYS,
   POSITION_SIZING_SLIDER_KEYS,
   TIME_WINDOW_KEYS,
   TOP_UP_KEYS,
-} from "../components/ControlsDashboard/panelKeys";
-import {
-  DASHBOARD_SCOPE_OPTIONS,
-  INITIAL_SECTIONS_OPEN,
-  type DashboardScope,
-  type SectionKey,
-} from "../components/ControlsDashboard/panelTypes";
+} from "../components/ControlsDashboard/constants";
+import type {
+  DashboardScope,
+  SectionKey,
+} from "../components/ControlsDashboard/types";
 import {
   applyGlobalOnlyEarlyExitFromRoot,
   createDefaultLocal,
   localFromRuntimeConfig,
   type ControlsFormState,
-} from "../components/ControlsDashboard/formState";
-import { entryHoursEqual } from "../components/utils/controlsDashboard";
+} from "../components/ControlsDashboard/utils";
+import { entryHoursEqual } from "../components/ControlsDashboard/utils";
 
 export type { DashboardScope, SectionKey };
 export { DASHBOARD_SCOPE_OPTIONS };
@@ -157,8 +157,7 @@ function computeDirtyAndHasChanges(
         local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
         local.minDisplacement !== savedValues.minDisplacement ||
         local.minTrendStrength !== savedValues.minTrendStrength ||
-        local.volumeMinTrendForEntry !==
-          savedValues.volumeMinTrendForEntry ||
+        local.volumeMinTrendForEntry !== savedValues.volumeMinTrendForEntry ||
         local.rsiExhaustionMaxEntry15mYes !==
           savedValues.rsiExhaustionMaxEntry15mYes)) ||
     local.minEntryImpliedAsk !== savedValues.minEntryImpliedAsk ||
@@ -323,8 +322,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
               lossStreakAutoResumeAfterHours:
                 _globalOnlyLossStreakAutoResumeAfterHours,
               aiModelEnabled: _globalOnlyAiModelEnabled,
-              aiModelConfidenceThreshold:
-                _globalOnlyAiModelConfidenceThreshold,
+              aiModelConfidenceThreshold: _globalOnlyAiModelConfidenceThreshold,
               aiModelConfidenceLowerBound:
                 _globalOnlyAiModelConfidenceLowerBound,
               aiModelConfidenceUpperBound:

@@ -1,13 +1,46 @@
-import type { RuntimeConfig } from "../../lib/types";
-import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "../../lib/fifteenMinuteDefaults";
+import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "@/lib/fifteenMinuteDefaults";
 import {
   DEFAULT_CRYPTO_EVENT_PREFIXES,
   normalizeCryptoPrefixes,
-} from "../../lib/scanMarkets";
-import {
-  clampLossStreakAutoResumeHours,
-  normalizeEntryHoursEt,
-} from "../utils/controlsDashboard";
+} from "@/lib/scanMarkets";
+import { RuntimeConfig } from "@/lib/types";
+import { MAX_LOSS_STREAK_AUTO_RESUME_HOURS } from "./constants";
+
+export function clampLossStreakAutoResumeHours(n: number | undefined): number {
+  return Math.min(MAX_LOSS_STREAK_AUTO_RESUME_HOURS, Math.max(0, n ?? 0));
+}
+
+export function normalizeEntryHoursEt(hours: number[] | undefined): number[] {
+  if (!hours) return [];
+  return [...new Set(hours)]
+    .filter((h) => Number.isInteger(h) && h >= 0 && h <= 23)
+    .sort((a, b) => a - b);
+}
+
+export function entryHoursEqual(
+  a: number[] | undefined,
+  b: number[] | undefined,
+): boolean {
+  const na = normalizeEntryHoursEt(a);
+  const nb = normalizeEntryHoursEt(b);
+  if (na.length !== nb.length) return false;
+  return na.every((v, i) => v === nb[i]);
+}
+
+export function formatEtHourLabel(hour24: number): string {
+  const h = ((hour24 % 24) + 24) % 24;
+  const ampm = h < 12 ? "AM" : "PM";
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `ET ${hour12} ${ampm}`;
+}
+
+export function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+export function snapToStep(v: number, step: number, min: number): number {
+  return Math.round((v - min) / step) * step + min;
+}
 
 export function createDefaultLocal() {
   return {
@@ -80,7 +113,9 @@ export function createDefaultLocal() {
 export type ControlsFormState = ReturnType<typeof createDefaultLocal>;
 
 /** Build editable local state from merged runtime config (global or global + per-market). */
-export function localFromRuntimeConfig(scopedCfg: RuntimeConfig): ControlsFormState {
+export function localFromRuntimeConfig(
+  scopedCfg: RuntimeConfig,
+): ControlsFormState {
   return {
     maxPositionSize: scopedCfg.maxPositionSize,
     maxOpenPositions: scopedCfg.maxOpenPositions,
@@ -91,14 +126,12 @@ export function localFromRuntimeConfig(scopedCfg: RuntimeConfig): ControlsFormSt
     minMinutesBeforeClose: scopedCfg.minMinutesBeforeClose ?? 0,
     maxMinutesToClose: scopedCfg.maxMinutesToClose ?? 15,
     disabledEntryHoursEt: normalizeEntryHoursEt(scopedCfg.disabledEntryHoursEt),
-    entryHoursStrictModeEnabled:
-      scopedCfg.entryHoursStrictModeEnabled ?? false,
+    entryHoursStrictModeEnabled: scopedCfg.entryHoursStrictModeEnabled ?? false,
     entryHoursStrictMinStrikeDistancePct:
       scopedCfg.entryHoursStrictMinStrikeDistancePct ?? 0.5,
     minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
     autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
-    autoStrikeDistanceAtrMultiple:
-      scopedCfg.autoStrikeDistanceAtrMultiple ?? 1,
+    autoStrikeDistanceAtrMultiple: scopedCfg.autoStrikeDistanceAtrMultiple ?? 1,
     maxSpread: scopedCfg.maxSpread ?? 0.06,
     maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
     minDisplacement: scopedCfg.minDisplacement ?? 0.005,
@@ -108,8 +141,7 @@ export function localFromRuntimeConfig(scopedCfg: RuntimeConfig): ControlsFormSt
     topUpEnabled: scopedCfg.topUpEnabled ?? false,
     topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
     topUpMinCyclesSinceOpen: scopedCfg.topUpMinCyclesSinceOpen ?? 5,
-    topUpMinMinutesSinceFirstOpen:
-      scopedCfg.topUpMinMinutesSinceFirstOpen ?? 5,
+    topUpMinMinutesSinceFirstOpen: scopedCfg.topUpMinMinutesSinceFirstOpen ?? 5,
     topUpMaxMinutesToClose: scopedCfg.topUpMaxMinutesToClose ?? 8,
     topUpMaxCount: scopedCfg.topUpMaxCount ?? 1,
     topUpEdgeMultiplier: scopedCfg.topUpEdgeMultiplier ?? 1.5,
@@ -117,8 +149,7 @@ export function localFromRuntimeConfig(scopedCfg: RuntimeConfig): ControlsFormSt
     topUpMinSpotVsStrikePct: scopedCfg.topUpMinSpotVsStrikePct ?? 0.2,
     earlyTakeProfitEnabled: scopedCfg.earlyTakeProfitEnabled ?? false,
     earlyTakeProfitPrice: scopedCfg.earlyTakeProfitPrice ?? 0.95,
-    earlyTakeProfitMinMinutesLeft:
-      scopedCfg.earlyTakeProfitMinMinutesLeft ?? 8,
+    earlyTakeProfitMinMinutesLeft: scopedCfg.earlyTakeProfitMinMinutesLeft ?? 8,
     earlyTakeProfitMaxSpotDistancePct:
       scopedCfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
     earlyCutLossEnabled: scopedCfg.earlyCutLossEnabled ?? false,
@@ -157,8 +188,7 @@ export function localFromRuntimeConfig(scopedCfg: RuntimeConfig): ControlsFormSt
     minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
     maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
     cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
-    cheapEntryMinEdgeMultiplier:
-      scopedCfg.cheapEntryMinEdgeMultiplier ?? 1.5,
+    cheapEntryMinEdgeMultiplier: scopedCfg.cheapEntryMinEdgeMultiplier ?? 1.5,
     cheapEntryMinTrendStrengthMultiplier:
       scopedCfg.cheapEntryMinTrendStrengthMultiplier ?? 1.2,
   };
@@ -173,8 +203,7 @@ export function applyGlobalOnlyEarlyExitFromRoot(
     ...state,
     earlyTakeProfitEnabled: rootCfg.earlyTakeProfitEnabled ?? false,
     earlyTakeProfitPrice: rootCfg.earlyTakeProfitPrice ?? 0.95,
-    earlyTakeProfitMinMinutesLeft:
-      rootCfg.earlyTakeProfitMinMinutesLeft ?? 8,
+    earlyTakeProfitMinMinutesLeft: rootCfg.earlyTakeProfitMinMinutesLeft ?? 8,
     earlyTakeProfitMaxSpotDistancePct:
       rootCfg.earlyTakeProfitMaxSpotDistancePct ?? 0.03,
     earlyCutLossEnabled: rootCfg.earlyCutLossEnabled ?? false,
