@@ -3,6 +3,8 @@ import { View, StyleSheet } from "react-native";
 import Skeleton from "../Skeleton/Skeleton";
 import SkeletonPanelFade from "../Skeleton/SkeletonPanelFade";
 import { theme } from "../../utils/theme";
+import { dashboardPanelHeaderRow } from "../../constants/dashboardChrome";
+import { priceTileChrome } from "./styles";
 import { chunkIntoRows } from "./utils";
 
 export type CryptoPricesSkeletonProps = {
@@ -28,35 +30,38 @@ const CryptoPricesSkeleton: FC<CryptoPricesSkeletonProps> = ({
         <Skeleton borderRadius={3} style={styles.headerTitleSkel} />
         <View style={styles.statusPlaceholder}>
           <Skeleton borderRadius={4} style={styles.statusDotSkel} />
-          <Skeleton borderRadius={3} style={styles.statusLabelSkel} />
+          <Skeleton borderRadius={999} style={styles.statusLabelSkel} />
         </View>
       </View>
 
-      {rows.map((row, ri) => (
-        <View key={`sk-row-${ri}`} style={styles.row}>
-          {row.map((k) => (
-            <View key={k} style={styles.cell}>
-              <PriceCardSkeletonBlock />
-            </View>
-          ))}
-          {row.length < columns &&
-            Array.from({ length: columns - row.length }).map((_, j) => (
-              <View key={`pad-${j}`} style={styles.cell} />
+      <View style={styles.grid}>
+        {rows.map((row, ri) => (
+          <View key={`sk-row-${ri}`} style={styles.row}>
+            {row.map((k) => (
+              <View key={k} style={styles.cell}>
+                <PriceCardSkeletonBlock />
+              </View>
             ))}
-        </View>
-      ))}
+            {row.length < columns &&
+              Array.from({ length: columns - row.length }).map((_, j) => (
+                <View key={`pad-${j}`} style={styles.cell} />
+              ))}
+          </View>
+        ))}
+      </View>
     </SkeletonPanelFade>
   );
 };
 
 function PriceCardSkeletonBlock() {
   return (
-    <View style={styles.priceCardChrome}>
+    <View style={priceTileChrome.surface}>
       <View style={styles.symbolRowPlaceholder}>
         <Skeleton borderRadius={3} style={styles.symbolSkel} />
       </View>
       <Skeleton borderRadius={4} style={styles.priceLineSkel} />
       <Skeleton borderRadius={3} style={styles.changeLineSkel} />
+      <View style={styles.metricsDivider} />
       <Skeleton borderRadius={2} style={styles.detailLineSkel} />
       <Skeleton borderRadius={2} style={styles.detailLineSkelShort} />
     </View>
@@ -70,74 +75,74 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
   },
   header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
+    ...dashboardPanelHeaderRow,
+    marginBottom: 8,
+    paddingBottom: 6,
   },
   headerTitleSkel: {
-    width: 96,
-    height: 13,
+    width: 94,
+    height: 10,
   },
   statusPlaceholder: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 5,
   },
   statusDotSkel: {
-    width: 7,
-    height: 7,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
   statusLabelSkel: {
-    width: 72,
-    height: 10,
+    width: 74,
+    height: 17,
+  },
+  grid: {
+    gap: 7,
+    width: "100%",
   },
   row: {
     flexDirection: "row",
-    gap: 8,
-    marginBottom: 8,
+    gap: 7,
   },
   cell: {
     flex: 1,
   },
-  priceCardChrome: {
-    backgroundColor: theme.card,
-    padding: 10,
-    borderRadius: theme.radiusCard,
-    borderWidth: 1,
-    borderColor: theme.border,
-    justifyContent: "flex-start",
-  },
   symbolRowPlaceholder: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 6,
+    marginBottom: 5,
   },
   symbolSkel: {
-    width: 42,
-    height: 13,
+    width: 38,
+    height: 11,
     flexShrink: 0,
   },
   priceLineSkel: {
     width: "92%",
-    maxWidth: 140,
-    height: 17,
-    marginBottom: 4,
+    maxWidth: 138,
+    height: 14,
+    marginBottom: 2,
   },
   changeLineSkel: {
     width: "72%",
-    maxWidth: 120,
-    height: 13,
-    marginBottom: 6,
+    maxWidth: 118,
+    height: 10,
+  },
+  metricsDivider: {
+    marginTop: 6,
+    paddingTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: theme.borderDivider,
+    marginBottom: 4,
   },
   detailLineSkel: {
     width: "100%",
-    height: 10,
-    marginTop: 4,
+    height: 9,
   },
   detailLineSkelShort: {
     width: "88%",
-    height: 10,
+    height: 9,
     marginTop: 4,
   },
 });

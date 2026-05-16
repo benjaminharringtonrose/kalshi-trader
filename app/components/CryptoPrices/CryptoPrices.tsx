@@ -81,43 +81,55 @@ const CryptoPrices: FC = () => {
         <>
           <View style={styles.header}>
             <Text style={styles.title}>Live prices</Text>
-            <View style={styles.statusRow}>
-              <View
-                style={[
-                  styles.dot,
-                  { backgroundColor: connected ? theme.success : theme.error },
-                ]}
-              />
-              <Text style={styles.statusText}>
-                {connected ? "LIVE" : "CONNECTING"}
-              </Text>
+            <View style={styles.statusPill}>
+              <View style={styles.statusPillInner}>
+                <View
+                  style={[
+                    styles.dot,
+                    {
+                      backgroundColor: connected ? theme.success : theme.error,
+                      opacity: connected ? 1 : 0.85,
+                    },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.statusText,
+                    connected ? styles.statusTextLive : styles.statusTextStale,
+                  ]}
+                >
+                  {connected ? "LIVE" : "CONNECTING"}
+                </Text>
+              </View>
             </View>
           </View>
 
-          {rows.map((row, ri) => (
-            <View key={ri} style={styles.row}>
-              {row.map((p) => (
-                <View key={p.id} style={styles.cell}>
-                  <PriceCard
-                    symbol={p.symbol}
-                    ticker={tickers[p.id]}
-                    rsi={rsiByProductId[p.id] ?? tickers[p.id]?.rsi ?? null}
-                    momentum5mPct={
-                      momentum5mByProductId[p.id] ??
-                      tickers[p.id]?.momentum5mPct ??
-                      null
-                    }
-                    distanceStrike={distanceStrikeBySymbol[p.symbol] ?? null}
-                    isActive={activeBySymbol[p.symbol] ?? false}
-                  />
-                </View>
-              ))}
-              {row.length < columns &&
-                Array.from({ length: columns - row.length }).map((_, j) => (
-                  <View key={`pad-${j}`} style={styles.cell} />
+          <View style={styles.grid}>
+            {rows.map((row, ri) => (
+              <View key={ri} style={styles.row}>
+                {row.map((p) => (
+                  <View key={p.id} style={styles.cell}>
+                    <PriceCard
+                      symbol={p.symbol}
+                      ticker={tickers[p.id]}
+                      rsi={rsiByProductId[p.id] ?? tickers[p.id]?.rsi ?? null}
+                      momentum5mPct={
+                        momentum5mByProductId[p.id] ??
+                        tickers[p.id]?.momentum5mPct ??
+                        null
+                      }
+                      distanceStrike={distanceStrikeBySymbol[p.symbol] ?? null}
+                      isActive={activeBySymbol[p.symbol] ?? false}
+                    />
+                  </View>
                 ))}
-            </View>
-          ))}
+                {row.length < columns &&
+                  Array.from({ length: columns - row.length }).map((_, j) => (
+                    <View key={`pad-${j}`} style={styles.cell} />
+                  ))}
+              </View>
+            ))}
+          </View>
         </>
       )}
     </View>
@@ -127,33 +139,55 @@ const CryptoPrices: FC = () => {
 const styles = StyleSheet.create({
   container: {
     ...dashboardPanelContainer,
+    padding: 10,
   },
   header: {
     ...dashboardPanelHeaderRow,
+    marginBottom: 8,
+    paddingBottom: 6,
   },
   title: {
     ...dashboardSectionTitleText,
   },
-  statusRow: {
+  grid: {
+    gap: 7,
+    width: "100%",
+  },
+  statusPill: {
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.border,
+    backgroundColor: theme.cardInset,
+    overflow: "hidden",
+  },
+  statusPillInner: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 5,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
   },
   dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
   },
   statusText: {
-    color: theme.textSubtle,
-    fontSize: 10,
-    fontWeight: "600",
+    fontSize: 8,
+    fontWeight: "700",
     fontFamily: "monospace",
+    letterSpacing: 1,
+    textTransform: "uppercase",
+  },
+  statusTextLive: {
+    color: theme.successMuted,
+  },
+  statusTextStale: {
+    color: theme.textMuted,
   },
   row: {
     flexDirection: "row",
-    gap: 8,
-    marginBottom: 8,
+    gap: 7,
   },
   cell: {
     flex: 1,

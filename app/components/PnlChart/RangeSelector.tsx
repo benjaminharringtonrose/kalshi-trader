@@ -47,11 +47,11 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     borderWidth: 1,
     borderColor: theme.borderStrong,
-    backgroundColor: theme.transparent,
+    backgroundColor: theme.accentMutedBgAlt,
   },
   rangeBtnActive: {
-    backgroundColor: theme.progressTrack,
-    borderColor: theme.textSubtle,
+    backgroundColor: theme.accentMutedBgAlt,
+    borderColor: theme.accentBorderStrong,
   },
   rangeBtnText: {
     color: theme.textSubtle,
@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
   },
   rangeBtnTextActive: {
-    color: theme.textPrimary,
+    color: theme.accent,
   },
 });
 

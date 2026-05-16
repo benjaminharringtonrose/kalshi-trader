@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from "react-native";
 import type { TickerData } from "../../store/cryptoPricesSlice";
 import { theme } from "../../utils/theme";
 import RollingNumber from "../RollingNumber/RollingNumber";
+import { priceTileChrome } from "./styles";
 import { formatMomentum5m, rsiZone, rsiZoneColor, formatPrice } from "./utils";
 
 interface PriceCardProps {
@@ -33,7 +34,12 @@ const PriceCard: FC<PriceCardProps> = ({
     rsi != null ? { color: rsiZoneColor(rsiZone(rsi)) } : undefined;
 
   return (
-    <View style={[styles.card, isActive && styles.cardActive]}>
+    <View
+      style={[
+        priceTileChrome.surface,
+        isActive && priceTileChrome.surfaceActive,
+      ]}
+    >
       <View style={styles.symbolRow}>
         <Text style={styles.symbol}>{symbol}</Text>
         {isActive ? (
@@ -45,120 +51,126 @@ const PriceCard: FC<PriceCardProps> = ({
 
       {ticker ? (
         <>
-          <View style={styles.priceRow}>
-            <Text style={styles.priceDollar}>$</Text>
-            <RollingNumber
-              value={formatPrice(ticker.price, symbol)}
-              rowHeight={20}
-              durationMs={250}
-              textStyle={styles.price}
-            />
-          </View>
-          <Text style={[styles.change, { color: changeColor }]}>
-            {distPct !== null
-              ? `${distPct >= 0 ? "+" : ""}${distPct.toFixed(2)}% from strike`
-              : `${ticker.changePct >= 0 ? "+" : ""}${ticker.changePct.toFixed(2)}% 24h`}
-          </Text>
-          {distanceStrike !== null ? (
-            <>
-              <View style={styles.rangeRow}>
-                <Text style={styles.rangeLabel}>STRIKE:</Text>
-                <Text style={styles.rangeValue}>
-                  {" "}
-                  ${formatPrice(distanceStrike, symbol)}
-                </Text>
-              </View>
-              <View style={styles.rangeRow}>
-                <Text style={[styles.rangeLabel, rsiColorStyle]}>RSI:</Text>
-                <Text
-                  style={[
-                    rsi != null ? styles.rangeValue : styles.rangeValueMuted,
-                    rsiColorStyle,
-                  ]}
-                >
-                  {" "}
-                  {rsi != null ? rsiZone(rsi) : "—"}
-                </Text>
-              </View>
-              <View style={styles.rangeRow}>
-                <Text style={styles.rangeLabel}>MOMENTUM (5M):</Text>
-                <Text
-                  style={
-                    momentum5mPct != null
-                      ? styles.rangeValue
-                      : styles.rangeValueMuted
-                  }
-                >
-                  {" "}
-                  {momentum5mPct != null
-                    ? formatMomentum5m(momentum5mPct)
-                    : "—"}
-                </Text>
-              </View>
-            </>
-          ) : (
-            <View style={styles.rangeRow}>
-              <Text style={styles.rangeLabel}>L</Text>
-              <Text style={styles.rangeValue}>
-                ${formatPrice(ticker.low24h, symbol)}
-              </Text>
-              <Text style={styles.rangeSep}>/</Text>
-              <Text style={styles.rangeLabel}>H</Text>
-              <Text style={styles.rangeValue}>
-                ${formatPrice(ticker.high24h, symbol)}
-              </Text>
+          <View style={styles.headlineBlock}>
+            <View style={styles.priceRow}>
+              <Text style={styles.priceDollar}>$</Text>
+              <RollingNumber
+                value={formatPrice(ticker.price, symbol)}
+                rowHeight={17}
+                durationMs={250}
+                textStyle={styles.price}
+              />
             </View>
-          )}
+            <Text style={[styles.change, { color: changeColor }]}>
+              {distPct !== null
+                ? `${distPct >= 0 ? "+" : ""}${distPct.toFixed(2)}% from strike`
+                : `${ticker.changePct >= 0 ? "+" : ""}${ticker.changePct.toFixed(2)}% 24h`}
+            </Text>
+          </View>
+          <View style={styles.metricsBlock}>
+            {distanceStrike !== null ? (
+              <>
+                <View style={styles.metricRow}>
+                  <Text style={styles.rangeLabel}>STRIKE</Text>
+                  <Text style={styles.rangeValue}>
+                    ${formatPrice(distanceStrike, symbol)}
+                  </Text>
+                </View>
+                <View style={styles.metricRow}>
+                  <Text style={[styles.rangeLabel, rsiColorStyle]}>RSI</Text>
+                  <Text
+                    style={[
+                      rsi != null ? styles.rangeValue : styles.rangeValueMuted,
+                      rsiColorStyle,
+                    ]}
+                  >
+                    {rsi != null ? rsiZone(rsi) : "—"}
+                  </Text>
+                </View>
+                <View style={styles.metricRow}>
+                  <Text style={styles.rangeLabel}>5M mom</Text>
+                  <Text
+                    style={
+                      momentum5mPct != null
+                        ? styles.rangeValue
+                        : styles.rangeValueMuted
+                    }
+                  >
+                    {momentum5mPct != null
+                      ? formatMomentum5m(momentum5mPct)
+                      : "—"}
+                  </Text>
+                </View>
+              </>
+            ) : (
+              <View style={styles.metricRow}>
+                <Text style={styles.rangeLabel}>24h</Text>
+                <Text style={styles.rangeValueMuted} numberOfLines={2}>
+                  L ${formatPrice(ticker.low24h, symbol)} · H $
+                  {formatPrice(ticker.high24h, symbol)}
+                </Text>
+              </View>
+            )}
+          </View>
         </>
       ) : (
-        <Text style={styles.waiting}>--</Text>
+        <Text style={styles.waiting}>—</Text>
       )}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: theme.card,
-    padding: 10,
-    borderRadius: theme.radiusCard,
-    borderWidth: 1,
-    borderColor: theme.border,
-  },
-  cardActive: {
-    backgroundColor: theme.cardActive,
-    borderColor: theme.borderActive,
-  },
   symbolRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 6,
-    marginBottom: 4,
+    gap: 4,
+    marginBottom: 5,
   },
   symbol: {
-    color: theme.textMuted,
-    fontSize: 11,
+    color: theme.textSecondary,
+    fontSize: 10,
     fontWeight: "700",
     fontFamily: "monospace",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
     flexShrink: 0,
   },
   activeBadge: {
     backgroundColor: theme.accentMutedBg,
-    paddingHorizontal: 6,
+    paddingHorizontal: 5,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.accentBorderStrong,
   },
   activeBadgeText: {
     color: theme.accent,
     fontSize: 8,
     fontWeight: "800",
     fontFamily: "monospace",
-    letterSpacing: 0.6,
+    letterSpacing: 0.75,
+  },
+  headlineBlock: {
+    gap: 1,
+  },
+  metricsBlock: {
+    marginTop: 6,
+    paddingTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: theme.borderDivider,
+    gap: 3,
+  },
+  metricRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
   },
   price: {
     color: theme.textPrimary,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "700",
     fontFamily: "monospace",
   },
@@ -169,50 +181,49 @@ const styles = StyleSheet.create({
   },
   priceDollar: {
     color: theme.textPrimary,
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "700",
     fontFamily: "monospace",
-    lineHeight: 20,
+    lineHeight: 17,
   },
   change: {
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: "600",
     fontFamily: "monospace",
-    marginTop: 2,
-  },
-  rangeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 4,
-    gap: 2,
+    letterSpacing: 0.15,
   },
   rangeLabel: {
     color: theme.textFaint,
-    fontSize: 9,
+    fontSize: 8,
     fontWeight: "600",
     fontFamily: "monospace",
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    flexShrink: 0,
   },
   rangeValue: {
+    color: theme.textMuted,
+    fontSize: 9,
+    fontFamily: "monospace",
+    textAlign: "right",
+    flex: 1,
+    minWidth: 0,
+  },
+  rangeValueMuted: {
     color: theme.textSubtle,
     fontSize: 9,
     fontFamily: "monospace",
-  },
-  rangeValueMuted: {
-    color: theme.textFaint,
-    fontSize: 9,
-    fontFamily: "monospace",
-  },
-  rangeSep: {
-    color: theme.textDark,
-    fontSize: 9,
-    fontFamily: "monospace",
-    marginHorizontal: 2,
+    textAlign: "right",
+    flex: 1,
+    flexWrap: "wrap",
+    minWidth: 0,
   },
   waiting: {
     color: theme.textFaint,
-    fontSize: 16,
+    fontSize: 12,
     fontWeight: "700",
     fontFamily: "monospace",
+    marginTop: 2,
   },
 });
 
