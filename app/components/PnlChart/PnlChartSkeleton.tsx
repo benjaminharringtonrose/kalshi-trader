@@ -3,6 +3,7 @@ import { View, StyleSheet } from "react-native";
 import Skeleton from "../Skeleton/Skeleton";
 import SkeletonPanelFade from "../Skeleton/SkeletonPanelFade";
 import { theme } from "../../utils/theme";
+import { dashboardPanelContainer } from "../../constants/dashboardChrome";
 import {
   CHART_HEIGHT,
   TIME_RANGES,
@@ -56,11 +57,7 @@ export default memo(PnlChartSkeleton);
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: theme.panel,
-    padding: 12,
-    borderRadius: theme.radiusPanel,
-    borderWidth: 1,
-    borderColor: theme.border,
+    ...dashboardPanelContainer,
   },
   headerRow: {
     flexDirection: "row",

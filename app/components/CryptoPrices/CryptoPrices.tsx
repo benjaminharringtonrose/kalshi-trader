@@ -16,6 +16,11 @@ import {
   CRYPTO_PRICES_COLUMN_COUNT_WIDE,
   CRYPTO_PRICES_GRID_WIDE_MIN_PX,
 } from "./constants";
+import {
+  dashboardPanelContainer,
+  dashboardPanelHeaderRow,
+  dashboardSectionTitleText,
+} from "../../constants/dashboardChrome";
 import { chunkIntoRows } from "./utils";
 
 const CryptoPrices: FC = () => {
@@ -75,7 +80,7 @@ const CryptoPrices: FC = () => {
       ) : (
         <>
           <View style={styles.header}>
-            <Text style={styles.title}>LIVE PRICES</Text>
+            <Text style={styles.title}>Live prices</Text>
             <View style={styles.statusRow}>
               <View
                 style={[
@@ -121,23 +126,13 @@ const CryptoPrices: FC = () => {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: theme.panel,
-    padding: 12,
-    borderRadius: theme.radiusPanel,
-    borderWidth: 1,
-    borderColor: theme.border,
+    ...dashboardPanelContainer,
   },
   header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
+    ...dashboardPanelHeaderRow,
   },
   title: {
-    color: theme.textMuted,
-    fontSize: 11,
-    fontWeight: "700",
-    fontFamily: "monospace",
+    ...dashboardSectionTitleText,
   },
   statusRow: {
     flexDirection: "row",

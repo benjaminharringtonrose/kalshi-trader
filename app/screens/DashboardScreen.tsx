@@ -21,12 +21,17 @@ import TradeBlotter from "../components/TradeBlotter/TradeBlotter";
 import TabScreenWithStickyHeader, {
   tabScreenLargeHeaderStyle,
 } from "../components/TabScreenWithStickyHeader/TabScreenWithStickyHeader";
+import {
+  DASHBOARD_COLUMN_SPACER,
+  DASHBOARD_SECTION_GAP,
+  DASHBOARD_WIDE_MIN_WIDTH,
+} from "../constants/dashboardChrome";
 
 export default function DashboardScreen() {
   useCoinbaseTicker();
   const { width } = useWindowDimensions();
 
-  const isWide = width >= 768;
+  const isWide = width >= DASHBOARD_WIDE_MIN_WIDTH;
 
   const status = useSelector(selectBotStatus);
   const cfg = useSelector(selectBotConfig);
@@ -91,10 +96,10 @@ export default function DashboardScreen() {
 
 const styles = StyleSheet.create({
   gap: {
-    height: 12,
+    height: DASHBOARD_SECTION_GAP,
   },
   gapTop: {
-    marginTop: 12,
+    marginTop: DASHBOARD_SECTION_GAP,
   },
   row: {
     flexDirection: "row",
@@ -114,7 +119,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   spacer: {
-    width: 12,
+    width: DASHBOARD_COLUMN_SPACER,
   },
   flex1: {
     flex: 1,

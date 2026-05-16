@@ -13,6 +13,7 @@ import { RECENT_TRADES_LISTENER_LIMIT } from "../../store/tradesSlice";
 import { theme } from "../../utils/theme";
 import type { TradeRecord } from "../../utils/types";
 import ActionButton from "../ActionButton/ActionButton";
+import { dashboardPanelContainer } from "../../constants/dashboardChrome";
 import { useToast } from "../../context/ToastContext";
 import ColumnHeaders from "./ColumnHeaders";
 import TradeRow from "./TradeRow";
@@ -223,11 +224,7 @@ export default memo(TradeBlotter);
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: theme.panel,
-    padding: 14,
-    borderRadius: theme.radiusPanel,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.borderDivider,
+    ...dashboardPanelContainer,
   },
   hero: {
     flexDirection: "row",

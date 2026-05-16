@@ -61,7 +61,9 @@ const StatsPanel: FC = () => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>STATS</Text>
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Stats</Text>
+      </View>
       <View style={[styles.card, compactStats && styles.cardCompact]}>
         {stats && (
           <View

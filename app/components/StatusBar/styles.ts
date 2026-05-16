@@ -1,14 +1,11 @@
 import { StyleSheet } from "react-native";
+import { dashboardPanelContainer } from "../../constants/dashboardChrome";
 import { theme } from "../../utils/theme";
 import { STATUS_BAR_ACTION_BTN_MIN_WIDTH } from "./constants";
 
 export const styles = StyleSheet.create({
   container: {
-    backgroundColor: theme.panel,
-    padding: 12,
-    borderRadius: theme.radiusPanel,
-    borderWidth: 1,
-    borderColor: theme.border,
+    ...dashboardPanelContainer,
   },
   topRow: {
     flexDirection: "row",

@@ -21,6 +21,7 @@ import ActionButton from "../ActionButton/ActionButton";
 import RangeSelector from "./RangeSelector";
 import PnlLineChartSection from "./PnlLineChartSection";
 import PnlChartSkeleton from "./PnlChartSkeleton";
+import { dashboardPanelContainer } from "../../constants/dashboardChrome";
 import {
   LABEL_COLOR,
   NEGATIVE_COLOR,
@@ -210,17 +211,13 @@ const PnlChart: FC = () => {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: theme.panel,
-    padding: 12,
-    borderRadius: theme.radiusPanel,
-    borderWidth: 1,
-    borderColor: theme.border,
+    ...dashboardPanelContainer,
   },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: 10,
     gap: 8,
   },
   title: {

@@ -30,7 +30,9 @@ const RiskGauge: FC = () => {
         <RiskGaugeSkeleton embedded />
       ) : (
         <>
-          <Text style={styles.title}>RISK</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Risk</Text>
+          </View>
           {displayKalshiBalance != null && (
             <Text style={styles.balance}>
               Kalshi Balance: ${displayKalshiBalance.toFixed(2)}

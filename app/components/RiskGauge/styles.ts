@@ -1,20 +1,20 @@
 import { StyleSheet } from "react-native";
+import {
+  dashboardPanelContainer,
+  dashboardSectionHeader,
+  dashboardSectionTitleText,
+} from "../../constants/dashboardChrome";
 import { theme } from "../../utils/theme";
 
 export const styles = StyleSheet.create({
   container: {
-    backgroundColor: theme.panel,
-    padding: 12,
-    borderRadius: theme.radiusPanel,
-    borderWidth: 1,
-    borderColor: theme.border,
+    ...dashboardPanelContainer,
   },
-  title: {
-    color: theme.textMuted,
-    fontSize: 11,
-    fontWeight: "700",
-    marginBottom: 8,
-    fontFamily: "monospace",
+  sectionHeader: {
+    ...dashboardSectionHeader,
+  },
+  sectionTitle: {
+    ...dashboardSectionTitleText,
   },
   placeholder: {
     color: theme.textSubtle,
