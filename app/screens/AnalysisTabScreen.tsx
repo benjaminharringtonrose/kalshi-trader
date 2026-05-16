@@ -36,10 +36,9 @@ export default function AnalysisTabScreen() {
   return (
     <TabScreenWithStickyHeader
       stickyTitle="ANALYTICS"
-      contentContainerStyle={{ flexGrow: 1 }}
+      contentContainerStyle={styles.container}
     >
       <Text style={tabScreenLargeHeaderStyle}>ANALYTICS</Text>
-
       <AnalyticsModelView
         model={model}
         trades={datasetTrades}
@@ -65,6 +64,9 @@ export default function AnalysisTabScreen() {
 }
 
 const styles = StyleSheet.create({
+  container: {
+    flexGrow: 1,
+  },
   lossesSection: {
     marginTop: 8,
   },
