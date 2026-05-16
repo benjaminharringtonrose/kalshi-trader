@@ -13,7 +13,10 @@ import { RECENT_TRADES_LISTENER_LIMIT } from "../../store/tradesSlice";
 import { theme } from "../../utils/theme";
 import type { TradeRecord } from "../../utils/types";
 import ActionButton from "../ActionButton/ActionButton";
-import { dashboardPanelContainer } from "../../constants/dashboardChrome";
+import {
+  dashboardPanelContainer,
+  dashboardSectionTitleText,
+} from "../../constants/dashboardChrome";
 import { useToast } from "../../context/ToastContext";
 import ColumnHeaders from "./ColumnHeaders";
 import TradeRow from "./TradeRow";
@@ -48,8 +51,7 @@ const BlotterTableSection = memo(function BlotterTableSection({
   omitCountWhenEmpty = false,
   hidePillCount = false,
 }: BlotterSectionProps) {
-  const showFooter =
-    trades.length > 0 && aggregateMaxWinPnl !== undefined;
+  const showFooter = trades.length > 0 && aggregateMaxWinPnl !== undefined;
   const showCount =
     !hidePillCount && !(omitCountWhenEmpty && trades.length === 0);
 
@@ -65,7 +67,10 @@ const BlotterTableSection = memo(function BlotterTableSection({
       </View>
 
       <View
-        style={[styles.tableCard, trades.length === 0 && styles.tableCardDormant]}
+        style={[
+          styles.tableCard,
+          trades.length === 0 && styles.tableCardDormant,
+        ]}
       >
         {trades.length > 0 ? (
           <ScrollView
@@ -170,14 +175,9 @@ const TradeBlotter: FC = () => {
     <View style={styles.container}>
       <View style={styles.hero}>
         <View style={styles.heroTextBlock}>
-          <Text style={styles.title}>Trade blotter</Text>
-          <Text style={styles.subtitle}>
-            Last {RECENT_TRADES_LISTENER_LIMIT} — live snapshot by created time
-          </Text>
+          <Text style={styles.title}>TRADE BLOTTER</Text>
         </View>
-        <View
-          style={[styles.actions, slimScreen && styles.actionsStacked]}
-        >
+        <View style={[styles.actions, slimScreen && styles.actionsStacked]}>
           <ActionButton
             iconName="refresh"
             accessibilityLabel="Refresh from Kalshi: sync trades and reconcile P&L"
@@ -229,9 +229,9 @@ const styles = StyleSheet.create({
   hero: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 16,
-    paddingBottom: 14,
+    alignItems: "flex-end",
+    marginBottom: 10,
+    paddingBottom: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: theme.border,
   },
@@ -242,11 +242,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    color: theme.textPrimary,
-    fontSize: 15,
-    fontWeight: "700",
-    letterSpacing: 0.25,
-    fontFamily: "monospace",
+    ...dashboardSectionTitleText,
   },
   subtitle: {
     color: theme.textSubtle,

@@ -3,12 +3,14 @@ import { View, Text, StyleSheet } from "react-native";
 import type { TickerData } from "../../store/cryptoPricesSlice";
 import { theme } from "../../utils/theme";
 import RollingNumber from "../RollingNumber/RollingNumber";
+import PriceSparkline from "./PriceSparkline";
 import { priceTileChrome } from "./styles";
 import { formatMomentum5m, rsiZone, rsiZoneColor, formatPrice } from "./utils";
 
 interface PriceCardProps {
   symbol: string;
   ticker: TickerData | undefined;
+  sparklinePrices?: number[];
   rsi: number | null;
   momentum5mPct: number | null;
   distanceStrike: number | null;
@@ -18,6 +20,7 @@ interface PriceCardProps {
 const PriceCard: FC<PriceCardProps> = ({
   symbol,
   ticker,
+  sparklinePrices = [],
   rsi,
   momentum5mPct,
   distanceStrike,
@@ -40,33 +43,37 @@ const PriceCard: FC<PriceCardProps> = ({
         isActive && priceTileChrome.surfaceActive,
       ]}
     >
-      <View style={styles.symbolRow}>
-        <Text style={styles.symbol}>{symbol}</Text>
-        {isActive ? (
-          <View style={styles.activeBadge}>
-            <Text style={styles.activeBadgeText}>ACTIVE</Text>
-          </View>
-        ) : null}
-      </View>
-
       {ticker ? (
         <>
-          <View style={styles.headlineBlock}>
-            <View style={styles.priceRow}>
-              <Text style={styles.priceDollar}>$</Text>
-              <RollingNumber
-                value={formatPrice(ticker.price, symbol)}
-                rowHeight={17}
-                durationMs={250}
-                textStyle={styles.price}
-              />
+          <View style={styles.headlineRow}>
+            <View style={styles.headlineLeft}>
+              <View style={styles.symbolRow}>
+                <Text style={styles.symbol}>{symbol}</Text>
+                {isActive ? (
+                  <View style={styles.activeBadge}>
+                    <Text style={styles.activeBadgeText}>ACTIVE</Text>
+                  </View>
+                ) : null}
+              </View>
+              <View style={styles.priceRow}>
+                <Text style={styles.priceDollar}>$</Text>
+                <RollingNumber
+                  value={formatPrice(ticker.price, symbol)}
+                  rowHeight={17}
+                  durationMs={250}
+                  textStyle={styles.price}
+                />
+              </View>
             </View>
-            <Text style={[styles.change, { color: changeColor }]}>
-              {distPct !== null
-                ? `${distPct >= 0 ? "+" : ""}${distPct.toFixed(2)}% from strike`
-                : `${ticker.changePct >= 0 ? "+" : ""}${ticker.changePct.toFixed(2)}% 24h`}
-            </Text>
+            {sparklinePrices.length >= 2 ? (
+              <PriceSparkline prices={sparklinePrices} />
+            ) : null}
           </View>
+          <Text style={[styles.change, { color: changeColor }]}>
+            {distPct !== null
+              ? `${distPct >= 0 ? "+" : ""}${distPct.toFixed(2)}% from strike`
+              : `${ticker.changePct >= 0 ? "+" : ""}${ticker.changePct.toFixed(2)}% 24h`}
+          </Text>
           <View style={styles.metricsBlock}>
             {distanceStrike !== null ? (
               <>
@@ -121,12 +128,22 @@ const PriceCard: FC<PriceCardProps> = ({
 };
 
 const styles = StyleSheet.create({
+  headlineRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4,
+  },
+  headlineLeft: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
   symbolRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: 4,
-    marginBottom: 5,
   },
   symbol: {
     color: theme.textSecondary,
@@ -152,11 +169,8 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     letterSpacing: 0.75,
   },
-  headlineBlock: {
-    gap: 1,
-  },
   metricsBlock: {
-    marginTop: 6,
+    marginTop: 5,
     paddingTop: 6,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: theme.borderDivider,

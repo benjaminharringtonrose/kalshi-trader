@@ -9,7 +9,6 @@ import { theme } from "../../utils/theme";
 export const styles = StyleSheet.create({
   container: {
     ...dashboardPanelContainer,
-    maxHeight: 320,
   },
   headerRow: {
     ...dashboardPanelHeaderRow,
@@ -64,10 +63,7 @@ export const styles = StyleSheet.create({
     borderColor: theme.border,
     overflow: "hidden",
   },
-  listScroll: {
-    maxHeight: 112,
-  },
-  scrollContent: {
+  listBody: {
     paddingVertical: 2,
   },
   placeholderBlock: {

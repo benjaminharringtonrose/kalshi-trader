@@ -1,12 +1,9 @@
 import React, { FC, memo, useMemo } from "react";
-import { View, Text, ScrollView } from "react-native";
+import { View, Text } from "react-native";
 import { useSelector } from "react-redux";
 import { selectScannedMarkets, selectSignals } from "../../store/selectors";
 import { legLabel } from "./utils";
 import { styles } from "./styles";
-
-const ACTIVE_LIMIT = 10;
-const SCANNED_LIMIT = 20;
 
 function signalRowKey(s: { ticker: string; detectedAt: string }, i: number) {
   return `${s.ticker}-${s.detectedAt}-${i}`;
@@ -25,22 +22,7 @@ const SignalFeed: FC = () => {
     [scanned],
   );
 
-  const activeSignals = useMemo(
-    () => [...signals].reverse().slice(0, ACTIVE_LIMIT),
-    [signals],
-  );
-
-  const visibleScanned = useMemo(
-    () => sortedScanned.slice(0, SCANNED_LIMIT),
-    [sortedScanned],
-  );
-
-  const activeCountLabel =
-    signals.length > ACTIVE_LIMIT ? `${ACTIVE_LIMIT}+` : String(signals.length);
-  const scannedCountLabel =
-    sortedScanned.length > SCANNED_LIMIT
-      ? `${SCANNED_LIMIT}+`
-      : String(sortedScanned.length);
+  const activeSignals = useMemo(() => [...signals].reverse(), [signals]);
 
   return (
     <View style={styles.container}>
@@ -53,7 +35,7 @@ const SignalFeed: FC = () => {
           <Text style={styles.sectionLabel}>Active</Text>
           {signals.length > 0 ? (
             <View style={styles.countPill}>
-              <Text style={styles.countPillText}>{activeCountLabel}</Text>
+              <Text style={styles.countPillText}>{signals.length}</Text>
             </View>
           ) : (
             <Text style={styles.sectionHint}>Idle</Text>
@@ -62,12 +44,7 @@ const SignalFeed: FC = () => {
 
         <View style={styles.listShell}>
           {activeSignals.length > 0 ? (
-            <ScrollView
-              style={styles.listScroll}
-              contentContainerStyle={styles.scrollContent}
-              nestedScrollEnabled
-              showsVerticalScrollIndicator={false}
-            >
+            <View style={styles.listBody}>
               {activeSignals.map((s, i) => {
                 const isLast = i === activeSignals.length - 1;
                 return (
@@ -98,7 +75,7 @@ const SignalFeed: FC = () => {
                   </View>
                 );
               })}
-            </ScrollView>
+            </View>
           ) : (
             <View style={styles.placeholderBlock}>
               <Text style={styles.placeholderText}>No live signals</Text>
@@ -111,20 +88,15 @@ const SignalFeed: FC = () => {
         <View style={styles.sectionHead}>
           <Text style={styles.sectionLabel}>Scanned</Text>
           <View style={styles.countPill}>
-            <Text style={styles.countPillText}>{scannedCountLabel}</Text>
+            <Text style={styles.countPillText}>{sortedScanned.length}</Text>
           </View>
         </View>
 
         <View style={styles.listShell}>
-          {visibleScanned.length > 0 ? (
-            <ScrollView
-              style={styles.listScroll}
-              contentContainerStyle={styles.scrollContent}
-              nestedScrollEnabled
-              showsVerticalScrollIndicator={false}
-            >
-              {visibleScanned.map((m, i) => {
-                const isLast = i === visibleScanned.length - 1;
+          {sortedScanned.length > 0 ? (
+            <View style={styles.listBody}>
+              {sortedScanned.map((m, i) => {
+                const isLast = i === sortedScanned.length - 1;
                 return (
                   <View
                     key={m.ticker}
@@ -158,7 +130,7 @@ const SignalFeed: FC = () => {
                   </View>
                 );
               })}
-            </ScrollView>
+            </View>
           ) : (
             <View style={styles.placeholderBlock}>
               <Text style={styles.placeholderText}>Nothing scanned yet</Text>

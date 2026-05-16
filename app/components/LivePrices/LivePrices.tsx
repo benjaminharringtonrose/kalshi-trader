@@ -24,8 +24,13 @@ import {
 import { chunkIntoRows } from "./utils";
 
 const LivePrices: FC = () => {
-  const { tickers, rsiByProductId, momentum5mByProductId, connected } =
-    useSelector(selectCryptoPricesState);
+  const {
+    tickers,
+    rsiByProductId,
+    momentum5mByProductId,
+    sparklineByProductId,
+    connected,
+  } = useSelector(selectCryptoPricesState);
 
   const cfg = useSelector(selectBotConfig);
 
@@ -112,6 +117,7 @@ const LivePrices: FC = () => {
                     <PriceCard
                       symbol={p.symbol}
                       ticker={tickers[p.id]}
+                      sparklinePrices={sparklineByProductId[p.id]}
                       rsi={rsiByProductId[p.id] ?? tickers[p.id]?.rsi ?? null}
                       momentum5mPct={
                         momentum5mByProductId[p.id] ??

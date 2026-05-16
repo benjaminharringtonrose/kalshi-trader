@@ -20,6 +20,8 @@ interface CryptoPricesState {
   rsiByProductId: Record<string, number>;
   /** 5m momentum % keyed by Coinbase product id. */
   momentum5mByProductId: Record<string, number>;
+  /** ~30m spot closes (oldest → newest) for live price card sparklines. */
+  sparklineByProductId: Record<string, number[]>;
   connected: boolean;
 }
 
@@ -27,6 +29,7 @@ const initialState: CryptoPricesState = {
   tickers: {},
   rsiByProductId: {},
   momentum5mByProductId: {},
+  sparklineByProductId: {},
   connected: false,
 };
 
@@ -77,9 +80,25 @@ const cryptoPricesSlice = createSlice({
     setConnected(state, action: PayloadAction<boolean>) {
       state.connected = action.payload;
     },
+    setSparkline(
+      state,
+      action: PayloadAction<{ productId: string; prices: number[] }>,
+    ) {
+      const { productId, prices } = action.payload;
+      if (prices.length < 2) {
+        delete state.sparklineByProductId[productId];
+        return;
+      }
+      state.sparklineByProductId[productId] = prices;
+    },
   },
 });
 
-export const { updateTicker, setTickerRsi, setTickerMomentum5m, setConnected } =
-  cryptoPricesSlice.actions;
+export const {
+  updateTicker,
+  setTickerRsi,
+  setTickerMomentum5m,
+  setSparkline,
+  setConnected,
+} = cryptoPricesSlice.actions;
 export default cryptoPricesSlice.reducer;

@@ -5,7 +5,15 @@ import {
   setConnected,
   setTickerRsi,
   setTickerMomentum5m,
+  setSparkline,
 } from "../store/cryptoPricesSlice";
+import {
+  appendSparklineSample,
+  seedSparklineFromCandles,
+  sparklinePrices,
+  upsertSparklineMinute,
+  type SparklineSample,
+} from "../utils/sparklineHistory";
 import { LIVE_COINBASE_PRODUCT_IDS } from "../utils/liveCryptoAssets";
 import {
   type CandleClose,
@@ -24,6 +32,8 @@ const MAX_RECONNECT_MS = 30_000;
 const SPOT_METRICS_PUBLISH_MIN_MS = 250;
 /** Re-sync 1m history from REST in case WS candles lag (web CORS may skip REST). */
 const REST_CANDLE_REFRESH_MS = 120_000;
+/** 1m bars to seed ~30m sparkline + RSI buffer on connect / refresh. */
+const SPARKLINE_CANDLE_FETCH_COUNT = 35;
 
 export function useCoinbaseTicker() {
   const dispatch = useDispatch();
@@ -31,6 +41,7 @@ export function useCoinbaseTicker() {
   const reconnectDelay = useRef(1_000);
   const unmounted = useRef(false);
   const candleBuffers = useRef<Record<string, CandleClose[]>>({});
+  const sparklineBuffers = useRef<Record<string, SparklineSample[]>>({});
   const lastSpotMetricsPublishMs = useRef<Record<string, number>>({});
 
   useEffect(() => {
@@ -55,6 +66,20 @@ export function useCoinbaseTicker() {
       if (!force && now - last < SPOT_METRICS_PUBLISH_MIN_MS) return;
       lastSpotMetricsPublishMs.current[productId] = now;
       publishSpotMetrics(productId);
+      publishSparkline(productId);
+    }
+
+    function publishSparkline(productId: string) {
+      const samples = sparklineBuffers.current[productId];
+      if (!samples || samples.length < 2) return;
+      dispatch(
+        setSparkline({ productId, prices: sparklinePrices(samples) }),
+      );
+    }
+
+    function appendSparklinePrice(productId: string, price: number) {
+      const prev = sparklineBuffers.current[productId] ?? [];
+      sparklineBuffers.current[productId] = appendSparklineSample(prev, price);
     }
 
     function applyLivePriceToSpotMetrics(productId: string, price: number) {
@@ -68,9 +93,13 @@ export function useCoinbaseTicker() {
       await Promise.all(
         LIVE_COINBASE_PRODUCT_IDS.map(async (productId) => {
           try {
-            const candles = await fetchCoinbase1mCandles(productId, 20);
+            const candles = await fetchCoinbase1mCandles(
+              productId,
+              SPARKLINE_CANDLE_FETCH_COUNT,
+            );
             if (unmounted.current || candles.length < 2) return;
             candleBuffers.current[productId] = seedCandleBuffer(candles);
+            sparklineBuffers.current[productId] = seedSparklineFromCandles(candles);
             publishSpotMetricsThrottled(productId, true);
           } catch {
             // REST may fail on web (CORS); WS candles backfill over time.
@@ -123,6 +152,12 @@ export function useCoinbaseTicker() {
               start: time,
               close,
             });
+            const sparkPrev = sparklineBuffers.current[productId] ?? [];
+            sparklineBuffers.current[productId] = upsertSparklineMinute(
+              sparkPrev,
+              time * 1000,
+              close,
+            );
             publishSpotMetricsThrottled(productId, true);
             return;
           }
@@ -149,6 +184,7 @@ export function useCoinbaseTicker() {
               },
             }),
           );
+          appendSparklinePrice(productId, price);
           applyLivePriceToSpotMetrics(productId, price);
         } catch {
           // ignore malformed messages
