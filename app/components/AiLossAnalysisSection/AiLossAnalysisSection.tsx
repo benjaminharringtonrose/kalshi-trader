@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
-import CollapsibleSection from "./CollapsibleSection";
+import CollapsibleSection from "../CollapsibleSection/CollapsibleSection";
 import type { TradeRecord } from "../../lib/types";
 import {
   analyzeAiLosses,

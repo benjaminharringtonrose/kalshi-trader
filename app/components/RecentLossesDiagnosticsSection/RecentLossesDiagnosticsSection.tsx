@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
-import CollapsibleSection from "./CollapsibleSection";
+import CollapsibleSection from "../CollapsibleSection/CollapsibleSection";
 import type { TradeRecord } from "../../lib/types";
 import { LIVE_CRYPTO_ASSETS } from "../../lib/liveCryptoAssets";
 import { theme } from "../../lib/theme";
@@ -118,12 +118,14 @@ export default function RecentLossesDiagnosticsSection({
     >
       {isPartialDataset ? (
         <Text style={styles.hint}>
-          Showing losses from the trades loaded in the app. Tap refresh in Analytics
-          above to load full history for a complete recent-loss view.
+          Showing losses from the trades loaded in the app. Tap refresh in
+          Analytics above to load full history for a complete recent-loss view.
         </Text>
       ) : null}
       {rows.length === 0 ? (
-        <Text style={styles.muted}>No settled losses in the current dataset.</Text>
+        <Text style={styles.muted}>
+          No settled losses in the current dataset.
+        </Text>
       ) : (
         <ScrollView
           horizontal
