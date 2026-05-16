@@ -34,25 +34,31 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
   const [sendCommand, { isLoading: toggling }] = useSendCommandMutation();
 
   const isPaused = status?.paused ?? false;
+  /** Before first `bot/state` snapshot, Redux defaults `connected` false — avoid flashing DISCONNECTED. */
+  const awaitingBotState = status === null && !connected;
   const pausedDuringRestrictedEntryHours =
     isPaused &&
     (status?.pausedByEntryHours === true ||
       (status?.pausedByEntryHours == null && isEntryHourHardBlockedNow(cfg)));
-  const botState = !connected
-    ? "DISCONNECTED"
-    : isPaused
-      ? "PAUSED"
-      : "RUNNING";
+  const botRuntimeState = awaitingBotState
+    ? null
+    : !connected
+      ? "DISCONNECTED"
+      : isPaused
+        ? "PAUSED"
+        : "RUNNING";
 
   const paperDisplay = resolvePaperTradingDisplay(status, cfg);
   const paperBalance = status?.paperBalance ?? risk?.paperBalance ?? null;
 
   const stateColor =
-    botState === "RUNNING"
-      ? theme.success
-      : botState === "PAUSED"
-        ? theme.warning
-        : theme.error;
+    botRuntimeState === null
+      ? theme.textMuted
+      : botRuntimeState === "RUNNING"
+        ? theme.success
+        : botRuntimeState === "PAUSED"
+          ? theme.warning
+          : theme.error;
 
   const handlePauseResume = () => {
     sendCommand({ command: isPaused ? "resume" : "pause" });
@@ -110,10 +116,19 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
       <View style={styles.topRow}>
         <View style={styles.statusColumn}>
           <View style={styles.statusRow}>
-            <View style={[styles.dot, { backgroundColor: stateColor }]} />
-            <Text style={[styles.stateText, { color: stateColor }]}>
-              {botState}
-            </Text>
+            {awaitingBotState ? (
+              <>
+                <Skeleton borderRadius={5} style={styles.stateSkeletonDot} />
+                <Skeleton borderRadius={4} style={styles.stateSkeletonLabel} />
+              </>
+            ) : (
+              <>
+                <View style={[styles.dot, { backgroundColor: stateColor }]} />
+                <Text style={[styles.stateText, { color: stateColor }]}>
+                  {botRuntimeState}
+                </Text>
+              </>
+            )}
             <HapticPressable
               onPress={handleTogglePaper}
               disabled={toggling || paperDisplay === "unknown"}

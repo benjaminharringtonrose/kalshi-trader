@@ -62,6 +62,16 @@ export const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: "monospace",
   },
+  stateSkeletonDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  /** ~RUNNING / PAUSED at 14px monospace */
+  stateSkeletonLabel: {
+    width: 92,
+    height: 15,
+  },
   paperBadge: {
     backgroundColor: theme.accentMutedBg,
     paddingHorizontal: 6,
