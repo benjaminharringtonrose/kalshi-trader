@@ -6,9 +6,13 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
+import { View, Text, StyleSheet, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import { useSelector } from "react-redux";
-import { selectBotConfig, selectBotStatus } from "../../store/selectors";
+import {
+  selectBotConfig,
+  selectBotStatus,
+  selectRecentTradesHydrated,
+} from "../../store/selectors";
 import { useAllTimePnlSeries } from "../../hooks/useAllTimePnlSeries";
 import { useFullHistoryTrades } from "../../hooks/useFullHistoryTrades";
 import { theme } from "../../utils/theme";
@@ -16,6 +20,7 @@ import { isPaperTradingEffective } from "../../utils/paperTrading";
 import ActionButton from "../ActionButton/ActionButton";
 import RangeSelector from "./RangeSelector";
 import PnlLineChartSection from "./PnlLineChartSection";
+import PnlChartSkeleton from "./PnlChartSkeleton";
 import {
   LABEL_COLOR,
   NEGATIVE_COLOR,
@@ -31,6 +36,7 @@ import {
 } from "./utils";
 
 const PnlChart: FC = () => {
+  const { width: windowWidth } = useWindowDimensions();
   const {
     datasetTrades: chartTrades,
     isPartialDataset: chartIsPartial,
@@ -41,6 +47,7 @@ const PnlChart: FC = () => {
 
   const status = useSelector(selectBotStatus);
   const cfg = useSelector(selectBotConfig);
+  const tradesHydrated = useSelector(selectRecentTradesHydrated);
 
   const isPaper = isPaperTradingEffective(status, cfg);
 
@@ -93,44 +100,16 @@ const PnlChart: FC = () => {
     ? "Load full history"
     : "Refresh full history";
 
-  const chartWidth = Math.max(100, containerWidth - Y_AXIS_WIDTH - 20);
+  /** Avoid gifted-charts sizing at 100px until layout: switching from skeleton remounted width at 0. */
+  const layoutChartWidthBasis =
+    containerWidth > 0 ? containerWidth : Math.max(200, windowWidth - 40);
+  const chartWidth = Math.max(100, layoutChartWidthBasis - Y_AXIS_WIDTH - 20);
   const chartLineColor = lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR;
 
   const chartConfig = useMemo(
     () => computeGiftedLineChartConfig(visibleData, chartWidth),
     [visibleData, chartWidth],
   );
-
-  if (!hasAnyData) {
-    return (
-      <View style={styles.container} onLayout={onContainerLayout}>
-        <View style={styles.headerRow}>
-          <Text style={styles.title}>P&L</Text>
-          <View style={styles.headerRight}>
-            <Text style={[styles.totalValue, { color: LABEL_COLOR }]}>
-              $0.00
-            </Text>
-            <ActionButton
-              iconName="refresh"
-              accessibilityLabel={fullHistoryAccessibilityLabel}
-              onPress={loadFullHistory}
-              loading={fullHistoryLoading}
-            />
-          </View>
-        </View>
-        {fullHistoryError ? (
-          <Text style={styles.errorText}>{fullHistoryError}</Text>
-        ) : null}
-        <View style={styles.emptyBox}>
-          <Text style={styles.placeholder}>
-            {chartIsPartial
-              ? "No settled trades in the live sample — tap the refresh icon if you have older settlements."
-              : "No settled trades yet"}
-          </Text>
-        </View>
-      </View>
-    );
-  }
 
   const rangePromt =
     selectedRange === "all"
@@ -141,47 +120,82 @@ const PnlChart: FC = () => {
 
   return (
     <View style={styles.container} onLayout={onContainerLayout}>
-      <View style={styles.headerRow}>
-        <Text
-          style={[
-            styles.title,
-            { color: lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR },
-          ]}
-          numberOfLines={1}
-        >
-          {`${rangePromt} ${lastPnl >= 0 ? "+" : ""}${lastPnl.toFixed(2)}`}
-        </Text>
-        <View style={styles.headerRight}>
-          <ActionButton
-            iconName="refresh"
-            accessibilityLabel={fullHistoryAccessibilityLabel}
-            onPress={loadFullHistory}
-            loading={fullHistoryLoading}
-          />
-        </View>
-      </View>
-      {fullHistoryError ? (
-        <Text style={styles.errorText}>{fullHistoryError}</Text>
-      ) : null}
-
-      <RangeSelector
-        selectedRange={selectedRange}
-        onSelect={setSelectedRange}
-      />
-
-      {showEmptyWindow ? (
-        <View style={styles.emptyBox}>
-          <Text style={styles.placeholder}>No settlements in this window</Text>
-        </View>
+      {!tradesHydrated ? (
+        <PnlChartSkeleton embedded />
+      ) : !hasAnyData ? (
+        <>
+          <View style={styles.headerRow}>
+            <Text style={styles.title}>P&L</Text>
+            <View style={styles.headerRight}>
+              <Text style={[styles.totalValue, { color: LABEL_COLOR }]}>
+                $0.00
+              </Text>
+              <ActionButton
+                iconName="refresh"
+                accessibilityLabel={fullHistoryAccessibilityLabel}
+                onPress={loadFullHistory}
+                loading={fullHistoryLoading}
+              />
+            </View>
+          </View>
+          {fullHistoryError ? (
+            <Text style={styles.errorText}>{fullHistoryError}</Text>
+          ) : null}
+          <View style={styles.emptyBox}>
+            <Text style={styles.placeholder}>
+              {chartIsPartial
+                ? "No settled trades in the live sample — tap the refresh icon if you have older settlements."
+                : "No settled trades yet"}
+            </Text>
+          </View>
+        </>
       ) : (
-        <PnlLineChartSection
-          visibleData={visibleData}
-          chartWidth={chartWidth}
-          chartConfig={chartConfig}
-          chartLineColor={chartLineColor}
-          pointerIdx={pointerIdx}
-          onPointerProps={onPointerProps}
-        />
+        <>
+          <View style={styles.headerRow}>
+            <Text
+              style={[
+                styles.title,
+                { color: lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR },
+              ]}
+              numberOfLines={1}
+            >
+              {`${rangePromt} ${lastPnl >= 0 ? "+" : ""}${lastPnl.toFixed(2)}`}
+            </Text>
+            <View style={styles.headerRight}>
+              <ActionButton
+                iconName="refresh"
+                accessibilityLabel={fullHistoryAccessibilityLabel}
+                onPress={loadFullHistory}
+                loading={fullHistoryLoading}
+              />
+            </View>
+          </View>
+          {fullHistoryError ? (
+            <Text style={styles.errorText}>{fullHistoryError}</Text>
+          ) : null}
+
+          <RangeSelector
+            selectedRange={selectedRange}
+            onSelect={setSelectedRange}
+          />
+
+          {showEmptyWindow ? (
+            <View style={styles.emptyBox}>
+              <Text style={styles.placeholder}>
+                No settlements in this window
+              </Text>
+            </View>
+          ) : (
+            <PnlLineChartSection
+              visibleData={visibleData}
+              chartWidth={chartWidth}
+              chartConfig={chartConfig}
+              chartLineColor={chartLineColor}
+              pointerIdx={pointerIdx}
+              onPointerProps={onPointerProps}
+            />
+          )}
+        </>
       )}
     </View>
   );
