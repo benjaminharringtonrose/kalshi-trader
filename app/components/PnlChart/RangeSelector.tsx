@@ -1,0 +1,67 @@
+import React, { FC, memo } from "react";
+import { View, Text, StyleSheet } from "react-native";
+import HapticPressable from "../HapticPressable";
+import { theme } from "../../lib/theme";
+import { TIME_RANGES } from "./constants";
+import type { TimeRange } from "./types";
+
+interface RangeSelectorProps {
+  selectedRange: TimeRange;
+  onSelect: (range: TimeRange) => void;
+}
+
+const RangeSelector: FC<RangeSelectorProps> = ({ selectedRange, onSelect }) => (
+  <View style={styles.rangeRow}>
+    {TIME_RANGES.map((r) => (
+      <HapticPressable
+        key={r.key}
+        onPress={() => onSelect(r.key)}
+        style={[
+          styles.rangeBtn,
+          selectedRange === r.key && styles.rangeBtnActive,
+        ]}
+      >
+        <Text
+          style={[
+            styles.rangeBtnText,
+            selectedRange === r.key && styles.rangeBtnTextActive,
+          ]}
+        >
+          {r.label}
+        </Text>
+      </HapticPressable>
+    ))}
+  </View>
+);
+
+const styles = StyleSheet.create({
+  rangeRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginBottom: 8,
+  },
+  rangeBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: theme.borderStrong,
+    backgroundColor: theme.transparent,
+  },
+  rangeBtnActive: {
+    backgroundColor: theme.progressTrack,
+    borderColor: theme.textSubtle,
+  },
+  rangeBtnText: {
+    color: theme.textSubtle,
+    fontSize: 10,
+    fontWeight: "600",
+    fontFamily: "monospace",
+  },
+  rangeBtnTextActive: {
+    color: theme.textPrimary,
+  },
+});
+
+export default memo(RangeSelector);

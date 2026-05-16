@@ -1,11 +1,11 @@
-import React from "react";
+import React, { FC, memo } from "react";
 import { View, Text, ScrollView, StyleSheet } from "react-native";
 import { useSelector } from "react-redux";
-import { selectScannedMarkets, selectSignals } from "../store/selectors";
-import { theme } from "../lib/theme";
-import { legLabel } from "./utils/signalFeed";
+import { selectScannedMarkets, selectSignals } from "../../store/selectors";
+import { theme } from "../../lib/theme";
+import { legLabel } from "./utils";
 
-export default function SignalFeed() {
+const SignalFeed: FC = () => {
   const signals = useSelector(selectSignals);
   const scanned = useSelector(selectScannedMarkets);
 
@@ -22,20 +22,25 @@ export default function SignalFeed() {
         <>
           <Text style={styles.sectionTitle}>ACTIVE SIGNALS</Text>
           <ScrollView style={styles.scrollArea}>
-            {[...signals].reverse().slice(0, 10).map((s, i) => (
-              <View key={`${s.ticker}-${i}`} style={styles.signalRow}>
-                <View style={styles.signalLeft}>
-                  {s.strategy && (
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>{s.strategy}</Text>
-                    </View>
-                  )}
-                  <Text style={styles.legText}>{legLabel(s.side)}</Text>
-                  <Text style={styles.tickerText} numberOfLines={1}>{s.ticker}</Text>
+            {[...signals]
+              .reverse()
+              .slice(0, 10)
+              .map((s, i) => (
+                <View key={`${s.ticker}-${i}`} style={styles.signalRow}>
+                  <View style={styles.signalLeft}>
+                    {s.strategy && (
+                      <View style={styles.badge}>
+                        <Text style={styles.badgeText}>{s.strategy}</Text>
+                      </View>
+                    )}
+                    <Text style={styles.legText}>{legLabel(s.side)}</Text>
+                    <Text style={styles.tickerText} numberOfLines={1}>
+                      {s.ticker}
+                    </Text>
+                  </View>
+                  <Text style={styles.edgeText}>{s.edgePct.toFixed(1)}%</Text>
                 </View>
-                <Text style={styles.edgeText}>{s.edgePct.toFixed(1)}%</Text>
-              </View>
-            ))}
+              ))}
           </ScrollView>
         </>
       )}
@@ -47,7 +52,10 @@ export default function SignalFeed() {
         {sortedScanned.slice(0, 20).map((m) => (
           <View key={m.ticker} style={styles.scannedRow}>
             <Text
-              style={[styles.scannedTicker, m.hasSignal && styles.signalHighlight]}
+              style={[
+                styles.scannedTicker,
+                m.hasSignal && styles.signalHighlight,
+              ]}
               numberOfLines={1}
             >
               {m.ticker}
@@ -60,7 +68,9 @@ export default function SignalFeed() {
       </ScrollView>
     </View>
   );
-}
+};
+
+export default memo(SignalFeed);
 
 const styles = StyleSheet.create({
   container: {

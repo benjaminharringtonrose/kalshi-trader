@@ -1,0 +1,239 @@
+import React, { FC, memo, useCallback, useEffect, useMemo, useState } from "react";
+import { View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
+import { useSelector } from "react-redux";
+import { selectBotConfig, selectBotStatus } from "../../store/selectors";
+import { useFullHistoryTrades } from "../../hooks/useFullHistoryTrades";
+import { theme } from "../../lib/theme";
+import ActionButton from "../ActionButton";
+import RangeSelector from "./RangeSelector";
+import PnlLineChartSection from "./PnlLineChartSection";
+import {
+  LABEL_COLOR,
+  NEGATIVE_COLOR,
+  POSITIVE_COLOR,
+  PNL_CHART_NOW_TICK_MS,
+  TIME_RANGES,
+  Y_AXIS_WIDTH,
+} from "./constants";
+import type { TimeRange } from "./types";
+import {
+  buildAllTimePnlSeries,
+  buildRollingWindowPnlSeries,
+  computeGiftedLineChartConfig,
+} from "./utils";
+
+const PnlChart: FC = () => {
+  const {
+    datasetTrades: chartTrades,
+    isPartialDataset: chartIsPartial,
+    loadFullHistory,
+    loading: fullHistoryLoading,
+    error: fullHistoryError,
+  } = useFullHistoryTrades();
+
+  const status = useSelector(selectBotStatus);
+  const cfg = useSelector(selectBotConfig);
+
+  const isPaper =
+    typeof status?.paperTradeOverride === "boolean"
+      ? status.paperTradeOverride
+      : (cfg?.paperTrade ?? true);
+
+  /** Wall clock so rolling windows advance while the dashboard stays open. */
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), PNL_CHART_NOW_TICK_MS);
+    return () => clearInterval(id);
+  }, []);
+
+  const allTimeData = useMemo(
+    () => buildAllTimePnlSeries(chartTrades, isPaper),
+    [chartTrades, isPaper],
+  );
+  const [selectedRange, setSelectedRange] = useState<TimeRange>("all");
+
+  const [containerWidth, setContainerWidth] = useState(0);
+  const [pointerIdx, setPointerIdx] = useState(-1);
+
+  const visibleData = useMemo(() => {
+    if (selectedRange === "all") {
+      return allTimeData;
+    }
+    const rangeCfg = TIME_RANGES.find((r) => r.key === selectedRange)!;
+    return buildRollingWindowPnlSeries(
+      chartTrades,
+      isPaper,
+      nowMs - rangeCfg.ms!,
+      nowMs,
+    );
+  }, [chartTrades, isPaper, allTimeData, selectedRange, nowMs]);
+
+  const onContainerLayout = useCallback((e: LayoutChangeEvent) => {
+    setContainerWidth(e.nativeEvent.layout.width);
+  }, []);
+
+  const onPointerProps = useCallback((p: any) => {
+    setPointerIdx(p?.pointerIndex ?? -1);
+  }, []);
+
+  const lastPnl = useMemo(() => {
+    if (visibleData.length === 0) return 0;
+    return visibleData[visibleData.length - 1]!.cumulativePnl;
+  }, [visibleData]);
+
+  const rangeLabel =
+    TIME_RANGES.find((r) => r.key === selectedRange)?.label ?? "";
+  const hasAnyData = allTimeData.length >= 2;
+  const showEmptyWindow = visibleData.length < 2;
+  const fullHistoryAccessibilityLabel = chartIsPartial
+    ? "Load full history"
+    : "Refresh full history";
+
+  const chartWidth = Math.max(100, containerWidth - Y_AXIS_WIDTH - 20);
+  const chartLineColor = lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR;
+
+  const chartConfig = useMemo(
+    () => computeGiftedLineChartConfig(visibleData, chartWidth),
+    [visibleData, chartWidth],
+  );
+
+  if (!hasAnyData) {
+    return (
+      <View style={styles.container} onLayout={onContainerLayout}>
+        <View style={styles.headerRow}>
+          <Text style={styles.title}>P&L</Text>
+          <View style={styles.headerRight}>
+            <Text style={[styles.totalValue, { color: LABEL_COLOR }]}>
+              $0.00
+            </Text>
+            <ActionButton
+              iconName="refresh"
+              accessibilityLabel={fullHistoryAccessibilityLabel}
+              onPress={loadFullHistory}
+              loading={fullHistoryLoading}
+            />
+          </View>
+        </View>
+        {fullHistoryError ? (
+          <Text style={styles.errorText}>{fullHistoryError}</Text>
+        ) : null}
+        <View style={styles.emptyBox}>
+          <Text style={styles.placeholder}>
+            {chartIsPartial
+              ? "No settled trades in the live sample — tap the refresh icon if you have older settlements."
+              : "No settled trades yet"}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  const rangePromt =
+    selectedRange === "all"
+      ? "P&L (ALL TIME): "
+      : selectedRange === "1d"
+        ? "P&L TODAY: "
+        : `P&L (LAST ${rangeLabel}): `;
+
+  return (
+    <View style={styles.container} onLayout={onContainerLayout}>
+      <View style={styles.headerRow}>
+        <Text
+          style={[
+            styles.title,
+            { color: lastPnl >= 0 ? POSITIVE_COLOR : NEGATIVE_COLOR },
+          ]}
+          numberOfLines={1}
+        >
+          {`${rangePromt} ${lastPnl >= 0 ? "+" : ""}${lastPnl.toFixed(2)}`}
+        </Text>
+        <View style={styles.headerRight}>
+          <ActionButton
+            iconName="refresh"
+            accessibilityLabel={fullHistoryAccessibilityLabel}
+            onPress={loadFullHistory}
+            loading={fullHistoryLoading}
+          />
+        </View>
+      </View>
+      {fullHistoryError ? (
+        <Text style={styles.errorText}>{fullHistoryError}</Text>
+      ) : null}
+
+      <RangeSelector
+        selectedRange={selectedRange}
+        onSelect={setSelectedRange}
+      />
+
+      {showEmptyWindow ? (
+        <View style={styles.emptyBox}>
+          <Text style={styles.placeholder}>No settlements in this window</Text>
+        </View>
+      ) : (
+        <PnlLineChartSection
+          visibleData={visibleData}
+          chartWidth={chartWidth}
+          chartConfig={chartConfig}
+          chartLineColor={chartLineColor}
+          pointerIdx={pointerIdx}
+          onPointerProps={onPointerProps}
+        />
+      )}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    backgroundColor: theme.panel,
+    padding: 12,
+    borderRadius: theme.radiusPanel,
+    borderWidth: 1,
+    borderColor: theme.border,
+  },
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+    gap: 8,
+  },
+  title: {
+    flex: 1,
+    minWidth: 0,
+    color: theme.textMuted,
+    fontSize: 11,
+    fontWeight: "700",
+    fontFamily: "monospace",
+  },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 0,
+  },
+  errorText: {
+    color: theme.errorSoft,
+    fontSize: 10,
+    fontFamily: "monospace",
+    marginBottom: 6,
+  },
+  totalValue: {
+    fontSize: 14,
+    fontWeight: "700",
+    fontFamily: "monospace",
+  },
+  emptyBox: {
+    height: 160,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  placeholder: {
+    color: theme.textSubtle,
+    fontSize: 12,
+    fontStyle: "italic",
+    fontFamily: "monospace",
+  },
+});
+
+export default memo(PnlChart);

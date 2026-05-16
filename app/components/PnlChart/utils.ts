@@ -1,29 +1,33 @@
 import type { TradeRecord } from "../../lib/types";
+import { CHART_HEIGHT, LABEL_COLOR, MS_DAY } from "./constants";
+import {
+  formatEpochLocal,
+  niceStep,
+} from "./formatting";
+import type { GiftedLineChartConfig, PnlChartDataPoint } from "./types";
 
-export interface PnlChartDataPoint {
-  time: string;
-  epochMs: number;
-  cumulativePnl: number;
-}
+export {
+  niceStep,
+  formatEpochLocal,
+  formatEpochPointerLabel,
+} from "./formatting";
 
-const MS_PER_DAY = 86_400_000;
-
-function isoHmsFromEpoch(epochMs: number): string {
+const isoHmsFromEpoch = (epochMs: number): string => {
   const d = new Date(epochMs);
   if (!Number.isFinite(d.getTime())) return "";
   return d.toISOString().slice(11, 19) + "Z";
-}
+};
 
 /**
  * Cumulative settled P&L for trades with `settledAt` in [windowStartMs, windowEndMs],
  * rebased so P&L is 0 at the left edge of the window (rolling window, not calendar day).
  */
-export function buildRollingWindowPnlSeries(
+export const buildRollingWindowPnlSeries = (
   trades: TradeRecord[],
   isPaper: boolean,
   windowStartMs: number,
   windowEndMs: number,
-): PnlChartDataPoint[] {
+): PnlChartDataPoint[] => {
   const settled = trades
     .filter(
       (t) =>
@@ -91,30 +95,23 @@ export function buildRollingWindowPnlSeries(
     });
   }
   return points;
-}
+};
 
 /**
  * Rolling last 24h of settled P&L ending at `nowMs` (not UTC calendar midnight).
- * Kept name for callers; use {@link buildRollingWindowPnlSeries} for arbitrary spans.
  */
-export function buildTodayPnlSeries(
+export const buildTodayPnlSeries = (
   trades: TradeRecord[],
   isPaper: boolean,
   nowMs: number = Date.now(),
-): PnlChartDataPoint[] {
-  return buildRollingWindowPnlSeries(
-    trades,
-    isPaper,
-    nowMs - MS_PER_DAY,
-    nowMs,
-  );
-}
+): PnlChartDataPoint[] =>
+  buildRollingWindowPnlSeries(trades, isPaper, nowMs - MS_DAY, nowMs);
 
 /** Cumulative settled P&L across all time, sorted by settlement (ALL range). */
-export function buildAllTimePnlSeries(
+export const buildAllTimePnlSeries = (
   trades: TradeRecord[],
   isPaper: boolean,
-): PnlChartDataPoint[] {
+): PnlChartDataPoint[] => {
   const settled = trades
     .filter(
       (t) =>
@@ -129,11 +126,11 @@ export function buildAllTimePnlSeries(
     );
 
   return cumulativeSeriesFromSettled(settled);
-}
+};
 
-export function cumulativeSeriesFromSettled(
+export const cumulativeSeriesFromSettled = (
   settled: TradeRecord[],
-): PnlChartDataPoint[] {
+): PnlChartDataPoint[] => {
   if (settled.length === 0) return [];
 
   const firstIso = settled[0]!.settledAt!;
@@ -162,12 +159,12 @@ export function cumulativeSeriesFromSettled(
     });
   }
   return points;
-}
+};
 
-export function sumAllTimeSettledPnl(
+export const sumAllTimeSettledPnl = (
   trades: TradeRecord[],
   isPaper: boolean,
-): number {
+): number => {
   let s = 0;
   for (const t of trades) {
     if (
@@ -178,39 +175,70 @@ export function sumAllTimeSettledPnl(
       s += t.pnl;
   }
   return Math.round(s * 100) / 100;
-}
+};
 
-export function niceStep(range: number, targetTicks: number): number {
-  if (range <= 0) return 1;
-  const rough = range / targetTicks;
-  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
-  const residual = rough / mag;
-  let nice: number;
-  if (residual <= 1.5) nice = 1;
-  else if (residual <= 3) nice = 2;
-  else if (residual <= 7) nice = 5;
-  else nice = 10;
-  return nice * mag;
-}
+export const computeGiftedLineChartConfig = (
+  visibleData: PnlChartDataPoint[],
+  chartWidth: number,
+): GiftedLineChartConfig => {
+  if (visibleData.length < 2) {
+    return {
+      chartData: [] as any[],
+      maxValue: 1,
+      mostNeg: 0,
+      step: 1,
+      sections: 4,
+      sectionsBelow: 0,
+      stepHeight: Math.floor(CHART_HEIGHT / 4),
+      spacing: 30,
+    };
+  }
 
-export function formatEpochLocal(epochMs: number): string {
-  const d = new Date(epochMs);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-}
+  const data = visibleData.map((d) => ({
+    value: d.cumulativePnl,
+    label: "",
+    labelTextStyle: {
+      color: LABEL_COLOR,
+      fontSize: 9,
+      fontFamily: "monospace" as const,
+      width: 70,
+      textAlign: "center" as const,
+    },
+    date: formatEpochLocal(d.epochMs),
+  }));
 
-/** Date + time for the scrubber row (axis labels stay time-only). */
-export function formatEpochPointerLabel(epochMs: number): string {
-  const d = new Date(epochMs);
-  if (Number.isNaN(d.getTime())) return "";
-  const datePart = d.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-  const timePart = d.toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-  return `${datePart} ${timePart}`;
-}
+  const values = visibleData.map((d) => d.cumulativePnl);
+  const dataMax = Math.max(0, ...values);
+  const dataMin = Math.min(0, ...values);
+  const range = Math.max(dataMax, Math.abs(dataMin), 0.5);
+  const step = niceStep(range, 4);
+  const maxVal = Math.max(
+    step,
+    Math.ceil((dataMax + step * 0.1) / step) * step,
+  );
+  const mostNeg =
+    dataMin < 0
+      ? Math.max(
+          step,
+          Math.ceil((Math.abs(dataMin) + step * 0.1) / step) * step,
+        )
+      : 0;
+  const sections = Math.max(1, Math.round(maxVal / step));
+  const sectionsBelow =
+    mostNeg > 0 ? Math.max(1, Math.round(mostNeg / step)) : 0;
+  const totalSections = sections + sectionsBelow;
+  const stepH = Math.max(15, Math.floor(CHART_HEIGHT / totalSections));
+  const dataLength = data.length;
+  const sp = dataLength > 1 ? chartWidth / (dataLength - 1) : 30;
+
+  return {
+    chartData: data,
+    maxValue: maxVal,
+    mostNeg,
+    step,
+    sections,
+    sectionsBelow,
+    stepHeight: stepH,
+    spacing: sp,
+  };
+};
