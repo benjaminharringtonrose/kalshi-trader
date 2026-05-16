@@ -12,6 +12,7 @@ import {
 } from "../../store/selectors";
 import { useSendCommandMutation } from "../../store/commandsApi";
 import { isEntryHourHardBlockedNow } from "../../utils/entryHoursBlocked";
+import { isPaperTradingEffective } from "../../utils/paperTrading";
 import { styles } from "./styles";
 
 type StatusBarProps = {
@@ -38,11 +39,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
       ? "PAUSED"
       : "RUNNING";
 
-  /** Firestore `bot/state` updates immediately on toggle; `bot/config` only updates each engine cycle. */
-  const isPaper =
-    typeof status?.paperTradeOverride === "boolean"
-      ? status.paperTradeOverride
-      : (cfg?.paperTrade ?? true);
+  const isPaper = isPaperTradingEffective(status, cfg);
   const paperBalance = status?.paperBalance ?? risk?.paperBalance ?? null;
 
   const stateColor =

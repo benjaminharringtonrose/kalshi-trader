@@ -9,8 +9,10 @@ import React, {
 import { View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
 import { useSelector } from "react-redux";
 import { selectBotConfig, selectBotStatus } from "../../store/selectors";
+import { useAllTimePnlSeries } from "../../hooks/useAllTimePnlSeries";
 import { useFullHistoryTrades } from "../../hooks/useFullHistoryTrades";
 import { theme } from "../../utils/theme";
+import { isPaperTradingEffective } from "../../utils/paperTrading";
 import ActionButton from "../ActionButton/ActionButton";
 import RangeSelector from "./RangeSelector";
 import PnlLineChartSection from "./PnlLineChartSection";
@@ -24,7 +26,6 @@ import {
 } from "./constants";
 import type { TimeRange } from "./types";
 import {
-  buildAllTimePnlSeries,
   buildRollingWindowPnlSeries,
   computeGiftedLineChartConfig,
 } from "./utils";
@@ -41,22 +42,18 @@ const PnlChart: FC = () => {
   const status = useSelector(selectBotStatus);
   const cfg = useSelector(selectBotConfig);
 
-  const isPaper =
-    typeof status?.paperTradeOverride === "boolean"
-      ? status.paperTradeOverride
-      : (cfg?.paperTrade ?? true);
+  const isPaper = isPaperTradingEffective(status, cfg);
 
   /** Wall clock so rolling windows advance while the dashboard stays open. */
   const [nowMs, setNowMs] = useState(() => Date.now());
+
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), PNL_CHART_NOW_TICK_MS);
     return () => clearInterval(id);
   }, []);
 
-  const allTimeData = useMemo(
-    () => buildAllTimePnlSeries(chartTrades, isPaper),
-    [chartTrades, isPaper],
-  );
+  const allTimeData = useAllTimePnlSeries(chartTrades, isPaper);
+
   const [selectedRange, setSelectedRange] = useState<TimeRange>("all");
 
   const [containerWidth, setContainerWidth] = useState(0);

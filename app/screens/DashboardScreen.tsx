@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useSelector } from "react-redux";
 import {
@@ -6,11 +6,12 @@ import {
   selectBotConnected,
   selectBotRisk,
   selectBotStatus,
-  selectRecentTradesListenerHydrated,
+  selectRecentTradesHydrated,
 } from "../store/selectors";
 import { useCoinbaseTicker } from "../hooks/useCoinbaseTicker";
 import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
-import { buildAllTimePnlSeries } from "../components/PnlChart/utils";
+import { useAllTimePnlSeries } from "../hooks/useAllTimePnlSeries";
+import { isPaperTradingEffective } from "../utils/paperTrading";
 import StatusBar from "../components/StatusBar/StatusBar";
 import CryptoPrices from "../components/CryptoPrices/CryptoPrices";
 import StrategyPanel from "../components/StrategyPanel/StrategyPanel";
@@ -26,37 +27,36 @@ import TabScreenWithStickyHeader, {
 export default function DashboardScreen() {
   useCoinbaseTicker();
   const { width } = useWindowDimensions();
+
   const isWide = width >= 768;
+
+  const connected = useSelector(selectBotConnected);
+  const status = useSelector(selectBotStatus);
+  const cfg = useSelector(selectBotConfig);
+  const risk = useSelector(selectBotRisk);
+  const recentTradesListenerHydrated = useSelector(selectRecentTradesHydrated);
 
   const {
     datasetTrades,
     fullHistoryTrades,
     loading: fullHistoryLoading,
   } = useFullHistoryTrades();
-  const connected = useSelector(selectBotConnected);
-  const status = useSelector(selectBotStatus);
-  const cfg = useSelector(selectBotConfig);
-  const risk = useSelector(selectBotRisk);
-  const recentTradesListenerHydrated = useSelector(
-    selectRecentTradesListenerHydrated,
-  );
-  const isPaper =
-    typeof status?.paperTradeOverride === "boolean"
-      ? status.paperTradeOverride
-      : (cfg?.paperTrade ?? true);
-  const allTimePnlSeries = useMemo(
-    () => buildAllTimePnlSeries(datasetTrades, isPaper),
-    [datasetTrades, isPaper],
-  );
+
+  const isPaper = isPaperTradingEffective(status, cfg);
+
+  const allTimePnlSeries = useAllTimePnlSeries(datasetTrades, isPaper);
+
   const homeFirestoreReady =
     connected &&
     status !== null &&
     cfg !== null &&
     risk !== null &&
     recentTradesListenerHydrated;
+
   const chartAndHistoryReady =
     !fullHistoryLoading &&
     (allTimePnlSeries.length >= 2 || fullHistoryTrades !== null);
+
   const showStatusBarActions = homeFirestoreReady && chartAndHistoryReady;
 
   return (

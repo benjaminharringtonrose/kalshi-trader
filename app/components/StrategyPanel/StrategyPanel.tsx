@@ -8,6 +8,7 @@ import {
   selectRecentTrades,
 } from "../../store/selectors";
 import { theme } from "../../utils/theme";
+import { isPaperTradingEffective } from "../../utils/paperTrading";
 import { COMPACT_STATS_MAX_WIDTH } from "./constants";
 import { styles } from "./styles";
 
@@ -23,10 +24,7 @@ const StrategyPanel: FC = () => {
 
   const trades = fullHistoryTrades ?? recentTrades;
 
-  const isPaper =
-    typeof status?.paperTradeOverride === "boolean"
-      ? status.paperTradeOverride
-      : (cfg?.paperTrade ?? true);
+  const isPaper = isPaperTradingEffective(status, cfg);
 
   const stats = useMemo(() => {
     const settled = trades.filter(

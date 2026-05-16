@@ -21,8 +21,9 @@ export const selectAiModelConfidenceGate = createSelector(
 );
 
 /** --- trades --- */
-export const selectRecentTrades = (state: RootState) => state.trades.recentTrades;
-export const selectRecentTradesListenerHydrated = (state: RootState) =>
+export const selectRecentTrades = (state: RootState) =>
+  state.trades.recentTrades;
+export const selectRecentTradesHydrated = (state: RootState) =>
   state.trades.recentTradesListenerHydrated;
 export const selectFullHistoryTrades = (state: RootState) =>
   state.trades.fullHistoryTrades;

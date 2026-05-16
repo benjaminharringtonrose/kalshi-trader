@@ -8,6 +8,7 @@ import {
   selectBotStatus,
 } from "../../store/selectors";
 import { theme } from "../../utils/theme";
+import { isPaperTradingEffective } from "../../utils/paperTrading";
 import GaugeBar from "./GaugeBar";
 import { styles } from "./styles";
 
@@ -16,10 +17,9 @@ const RiskGauge: FC = () => {
   const persistedKalshiBalance = useSelector(selectBotPersistedKalshiBalance);
   const cfg = useSelector(selectBotConfig);
   const status = useSelector(selectBotStatus);
-  const isPaper =
-    typeof status?.paperTradeOverride === "boolean"
-      ? status.paperTradeOverride
-      : (cfg?.paperTrade ?? true);
+
+  const isPaper = isPaperTradingEffective(status, cfg);
+
   const displayKalshiBalance =
     risk?.kalshiBalance ?? (!isPaper ? persistedKalshiBalance : null);
 
