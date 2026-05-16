@@ -84,7 +84,14 @@ const PnlChart: FC = () => {
   }, []);
 
   const onPointerProps = useCallback((p: any) => {
-    setPointerIdx(p?.pointerIndex ?? -1);
+    /** Library keeps `pointerIndex` after lift-off; `pointerX` resets after `pointerVanishDelay`. */
+    const px = p?.pointerX;
+    if (typeof px !== "number" || !Number.isFinite(px) || px <= 0) {
+      setPointerIdx(-1);
+      return;
+    }
+    const idx = p?.pointerIndex;
+    setPointerIdx(typeof idx === "number" ? idx : -1);
   }, []);
 
   const lastPnl = useMemo(() => {

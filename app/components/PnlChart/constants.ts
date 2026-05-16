@@ -7,6 +7,9 @@ export const MS_DAY = 24 * MS_HOUR;
 /** Wall clock refresh so rolling windows advance while the dashboard stays open. */
 export const PNL_CHART_NOW_TICK_MS = 60_000;
 
+/** Gifted Charts zeros `pointerX` after touch ends — delay before the pointer bar hides. */
+export const PNL_CHART_POINTER_BAR_HIDE_DELAY_MS = 2_000;
+
 export const CHART_HEIGHT = 180;
 export const Y_AXIS_WIDTH = 50;
 

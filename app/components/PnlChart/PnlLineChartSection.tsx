@@ -6,6 +6,7 @@ import {
   LABEL_COLOR,
   NEGATIVE_COLOR,
   POSITIVE_COLOR,
+  PNL_CHART_POINTER_BAR_HIDE_DELAY_MS,
   Y_AXIS_WIDTH,
 } from "./constants";
 import { formatEpochPointerLabel } from "./formatting";
@@ -103,6 +104,7 @@ const PnlLineChartSection: FC<PnlLineChartSectionProps> = ({
           activatePointersOnLongPress: false,
           pointerLabelWidth: 0,
           pointerLabelHeight: 0,
+          pointerVanishDelay: PNL_CHART_POINTER_BAR_HIDE_DELAY_MS,
         }}
         disableScroll
       />
