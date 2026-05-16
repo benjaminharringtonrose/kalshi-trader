@@ -1,13 +1,19 @@
 import { View, Text, StyleSheet } from "react-native";
+import { FC, memo } from "react";
 import { tradeBlotterColLayout } from "./utils";
 import { theme } from "@/utils/theme";
-import { FC, memo } from "react";
+import { tradeBlotterRowSkeleton } from "./styles";
 
 const ColumnHeaders: FC = () => {
   return (
-    <View style={[styles.tradeRow, styles.headerRow]}>
+    <View
+      style={[
+        tradeBlotterRowSkeleton.row,
+        tradeBlotterRowSkeleton.headerRow,
+      ]}
+    >
       <Text style={[styles.headerLabel, tradeBlotterColLayout("opened")]}>
-        Open
+        Opened
       </Text>
       <Text style={[styles.headerLabel, tradeBlotterColLayout("ticker")]}>
         Ticker
@@ -19,56 +25,30 @@ const ColumnHeaders: FC = () => {
         Closes
       </Text>
       <Text
-        style={[
-          styles.headerLabel,
-          tradeBlotterColLayout("yes"),
-          styles.cellRight,
-        ]}
+        style={[styles.headerLabel, tradeBlotterColLayout("yes"), styles.right]}
       >
         YES
       </Text>
-      <Text
-        style={[
-          styles.headerLabel,
-          tradeBlotterColLayout("no"),
-          styles.cellRight,
-        ]}
-      >
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("no"), styles.right]}>
         NO
       </Text>
       <Text
-        style={[
-          styles.headerLabel,
-          tradeBlotterColLayout("edge"),
-          styles.cellRight,
-        ]}
+        style={[styles.headerLabel, tradeBlotterColLayout("edge"), styles.right]}
       >
         Edge
       </Text>
       <Text
-        style={[
-          styles.headerLabel,
-          tradeBlotterColLayout("cost"),
-          styles.cellRight,
-        ]}
+        style={[styles.headerLabel, tradeBlotterColLayout("cost"), styles.right]}
       >
         Cost
       </Text>
       <Text
-        style={[
-          styles.headerLabel,
-          tradeBlotterColLayout("fees"),
-          styles.cellRight,
-        ]}
+        style={[styles.headerLabel, tradeBlotterColLayout("fees"), styles.right]}
       >
         Fee
       </Text>
       <Text
-        style={[
-          styles.headerLabel,
-          tradeBlotterColLayout("pnl"),
-          styles.cellRight,
-        ]}
+        style={[styles.headerLabel, tradeBlotterColLayout("pnl"), styles.right]}
       >
         P&L
       </Text>
@@ -82,30 +62,19 @@ const ColumnHeaders: FC = () => {
 export default memo(ColumnHeaders);
 
 const styles = StyleSheet.create({
-  headerRow: {
-    borderBottomColor: theme.borderStrong,
-    paddingVertical: 6,
-  },
   headerLabel: {
-    color: theme.textSubtle,
+    color: theme.textSlate400,
     fontSize: 9,
-    fontWeight: "600",
+    fontWeight: "700",
+    letterSpacing: 1.1,
     fontFamily: "monospace",
+    textTransform: "uppercase",
   },
-  cellRight: {
+  right: {
     textAlign: "right",
   },
   statusCol: {
     alignItems: "flex-end",
     justifyContent: "center",
-  },
-  tradeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 5,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.border,
-    gap: 6,
-    width: "100%",
   },
 });

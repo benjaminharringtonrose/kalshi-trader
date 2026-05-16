@@ -1,4 +1,4 @@
-import React, { useState, useMemo, FC, memo } from "react";
+import React, { memo, useMemo, useState, type FC } from "react";
 import {
   View,
   Text,
@@ -11,15 +11,94 @@ import { selectRecentTrades } from "../../store/selectors";
 import { useSendCommandMutation } from "../../store/commandsApi";
 import { RECENT_TRADES_LISTENER_LIMIT } from "../../store/tradesSlice";
 import { theme } from "../../utils/theme";
+import type { TradeRecord } from "../../utils/types";
+import ActionButton from "../ActionButton/ActionButton";
+import { useToast } from "../../context/ToastContext";
+import ColumnHeaders from "./ColumnHeaders";
+import TradeRow from "./TradeRow";
 import {
   isOpenSectionTrade,
   isPendingTrade,
   predictedMaxWinPnl,
 } from "./utils";
-import ActionButton from "../ActionButton/ActionButton";
-import { useToast } from "../../context/ToastContext";
-import ColumnHeaders from "./ColumnHeaders";
-import TradeRow from "./TradeRow";
+import { BLOTTER_SECTION_MAX_HEIGHT } from "./constants";
+
+type BlotterSectionProps = {
+  label: string;
+  trades: TradeRecord[];
+  emptyLabel: string;
+  tableScrollContent: { minWidth: number; width: number };
+  /** Aggregate max-win P&L for open-style sections only; omit for closed trades. */
+  aggregateMaxWinPnl?: number;
+  marginTop?: number;
+};
+
+const BlotterTableSection = memo(function BlotterTableSection({
+  label,
+  trades,
+  emptyLabel,
+  tableScrollContent,
+  aggregateMaxWinPnl,
+  marginTop = 0,
+}: BlotterSectionProps) {
+  const showFooter =
+    trades.length > 0 && aggregateMaxWinPnl !== undefined;
+
+  return (
+    <View style={[styles.sectionOuter, marginTop > 0 && { marginTop }]}>
+      <View style={styles.sectionHead}>
+        <View style={styles.sectionPill}>
+          <Text style={styles.sectionPillLabel}>{label}</Text>
+          <Text style={styles.sectionPillCount}>{trades.length}</Text>
+        </View>
+      </View>
+
+      <View style={styles.tableCard}>
+        <ScrollView
+          style={[
+            styles.sectionScroll,
+            { maxHeight: BLOTTER_SECTION_MAX_HEIGHT },
+          ]}
+          nestedScrollEnabled
+          showsVerticalScrollIndicator
+        >
+          {trades.length > 0 ? (
+            <ScrollView
+              horizontal
+              nestedScrollEnabled
+              showsHorizontalScrollIndicator
+              contentContainerStyle={tableScrollContent}
+            >
+              <View style={tableScrollContent}>
+                <ColumnHeaders />
+                {trades.map((t, idx) => (
+                  <TradeRow
+                    key={t.id}
+                    trade={t}
+                    zebra={idx % 2 === 1}
+                    isLast={idx === trades.length - 1}
+                  />
+                ))}
+              </View>
+            </ScrollView>
+          ) : (
+            <View style={styles.emptyWrap}>
+              <Text style={styles.empty}>{emptyLabel}</Text>
+            </View>
+          )}
+          {showFooter ? (
+            <View style={styles.totalStrip}>
+              <Text style={styles.totalStripMeta}>TOTAL</Text>
+              <Text style={styles.totalStripValue} numberOfLines={1}>
+                {`${aggregateMaxWinPnl! >= 0 ? "+" : ""}$${aggregateMaxWinPnl!.toFixed(2)}`}
+              </Text>
+            </View>
+          ) : null}
+        </ScrollView>
+      </View>
+    </View>
+  );
+});
 
 const TradeBlotter: FC = () => {
   const trades = useSelector(selectRecentTrades);
@@ -79,9 +158,7 @@ const TradeBlotter: FC = () => {
   }, [pendingTrades]);
 
   const { width: windowW } = useWindowDimensions();
-  /** Match ControlsDashboard: stack action buttons vertically on phones. */
   const slimScreen = windowW <= 430;
-  /** Wide enough for column mins + gaps; never shrink to viewport (that broke flex layout). */
   const tableWidth = Math.max(760, windowW - 32);
 
   const tableScrollContent = {
@@ -91,18 +168,15 @@ const TradeBlotter: FC = () => {
 
   return (
     <View style={styles.container}>
-      <View style={styles.titleRow}>
-        <View>
-          <Text style={styles.title}>TRADE BLOTTER</Text>
-          <Text style={styles.blotterHint}>
-            Last {RECENT_TRADES_LISTENER_LIMIT} trades (live, by created time)
+      <View style={styles.hero}>
+        <View style={styles.heroTextBlock}>
+          <Text style={styles.title}>Trade blotter</Text>
+          <Text style={styles.subtitle}>
+            Last {RECENT_TRADES_LISTENER_LIMIT} — live snapshot by created time
           </Text>
         </View>
         <View
-          style={[
-            styles.reconcileArea,
-            slimScreen && styles.reconcileAreaStacked,
-          ]}
+          style={[styles.actions, slimScreen && styles.actionsStacked]}
         >
           <ActionButton
             label="Reconcile P&L"
@@ -119,85 +193,30 @@ const TradeBlotter: FC = () => {
         </View>
       </View>
 
-      <Text style={styles.sectionTitle}>OPEN ({openTrades.length})</Text>
-      <ScrollView style={styles.scrollArea}>
-        {openTrades.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator
-            contentContainerStyle={tableScrollContent}
-          >
-            <View style={tableScrollContent}>
-              <ColumnHeaders />
-              {openTrades.map((t) => (
-                <TradeRow key={t.id} trade={t} />
-              ))}
-            </View>
-          </ScrollView>
-        ) : (
-          <Text style={styles.empty}>No open trades</Text>
-        )}
-        {openTrades.length > 0 && (
-          <View style={styles.openTotalRow}>
-            <Text style={styles.openTotalPossiblePnl} numberOfLines={1}>
-              TOTAL: {totalPossibleOpenPnl >= 0 ? "+" : ""}$
-              {totalPossibleOpenPnl.toFixed(2)}
-            </Text>
-          </View>
-        )}
-      </ScrollView>
+      <BlotterTableSection
+        label="Open"
+        trades={openTrades}
+        emptyLabel="No open trades"
+        tableScrollContent={tableScrollContent}
+        aggregateMaxWinPnl={totalPossibleOpenPnl}
+      />
 
-      <Text style={[styles.sectionTitle, { marginTop: 10 }]}>
-        CLOSED ({closedTrades.length})
-      </Text>
-      <ScrollView style={styles.scrollArea}>
-        {closedTrades.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator
-            contentContainerStyle={tableScrollContent}
-          >
-            <View style={tableScrollContent}>
-              <ColumnHeaders />
-              {closedTrades.map((t) => (
-                <TradeRow key={t.id} trade={t} />
-              ))}
-            </View>
-          </ScrollView>
-        ) : (
-          <Text style={styles.empty}>No closed trades</Text>
-        )}
-      </ScrollView>
+      <BlotterTableSection
+        label="Closed"
+        trades={closedTrades}
+        emptyLabel="No closed trades"
+        tableScrollContent={tableScrollContent}
+        marginTop={14}
+      />
 
-      <Text style={[styles.sectionTitle, { marginTop: 10 }]}>
-        PENDING ({pendingTrades.length})
-      </Text>
-      <ScrollView style={styles.scrollArea}>
-        {pendingTrades.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator
-            contentContainerStyle={tableScrollContent}
-          >
-            <View style={tableScrollContent}>
-              <ColumnHeaders />
-              {pendingTrades.map((t) => (
-                <TradeRow key={t.id} trade={t} />
-              ))}
-            </View>
-          </ScrollView>
-        ) : (
-          <Text style={styles.empty}>No pending trades</Text>
-        )}
-        {pendingTrades.length > 0 && (
-          <View style={styles.openTotalRow}>
-            <Text style={styles.openTotalPossiblePnl} numberOfLines={1}>
-              TOTAL: {totalPossiblePendingPnl >= 0 ? "+" : ""}$
-              {totalPossiblePendingPnl.toFixed(2)}
-            </Text>
-          </View>
-        )}
-      </ScrollView>
+      <BlotterTableSection
+        label="Pending"
+        trades={pendingTrades}
+        emptyLabel="No pending trades"
+        tableScrollContent={tableScrollContent}
+        aggregateMaxWinPnl={totalPossiblePendingPnl}
+        marginTop={14}
+      />
     </View>
   );
 };
@@ -207,148 +226,128 @@ export default memo(TradeBlotter);
 const styles = StyleSheet.create({
   container: {
     backgroundColor: theme.panel,
-    padding: 12,
+    padding: 14,
     borderRadius: theme.radiusPanel,
-    borderWidth: 1,
-    borderColor: theme.border,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.borderDivider,
   },
-  titleRow: {
+  hero: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    marginBottom: 8,
+    marginBottom: 16,
+    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.border,
+  },
+  heroTextBlock: {
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 12,
+    gap: 4,
   },
   title: {
-    color: theme.textMuted,
-    fontSize: 11,
+    color: theme.textPrimary,
+    fontSize: 15,
     fontWeight: "700",
+    letterSpacing: 0.25,
     fontFamily: "monospace",
   },
-  blotterHint: {
+  subtitle: {
     color: theme.textSubtle,
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: "monospace",
-    marginTop: 2,
+    lineHeight: 15,
   },
-  reconcileArea: {
+  actions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flexShrink: 0,
+  },
+  actionsStacked: {
+    flexDirection: "column",
+    alignItems: "flex-end",
+    gap: 8,
+  },
+  sectionOuter: {
+    gap: 8,
+  },
+  sectionHead: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  sectionPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    paddingVertical: 4,
+    paddingLeft: 10,
+    paddingRight: 10,
+    borderRadius: 999,
+    backgroundColor: theme.cardInset,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.border,
   },
-  reconcileAreaStacked: {
-    flexDirection: "column",
-    alignItems: "flex-end",
-    gap: 6,
-  },
-  openTotalRow: {
-    width: "100%",
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    paddingRight: 4,
-    minHeight: 18,
-  },
-  openTotalPossiblePnl: {
-    color: theme.textSubtle,
-    fontSize: 8,
-    fontWeight: "600",
-    fontFamily: "monospace",
-  },
-  sectionTitle: {
-    color: theme.textSubtle,
+  sectionPillLabel: {
+    color: theme.textMuted,
     fontSize: 10,
-    fontWeight: "600",
-    marginBottom: 4,
+    fontWeight: "700",
+    letterSpacing: 1.4,
     fontFamily: "monospace",
+    textTransform: "uppercase",
   },
-  scrollArea: {
-    maxHeight: 320,
-  },
-  headerRow: {
-    borderBottomColor: theme.borderStrong,
-    paddingVertical: 6,
-  },
-  headerLabel: {
-    color: theme.textSubtle,
-    fontSize: 9,
-    fontWeight: "600",
+  sectionPillCount: {
+    fontSize: 11,
+    fontWeight: "700",
     fontFamily: "monospace",
-  },
-  cellRight: {
+    color: theme.accentBright,
+    minWidth: 22,
     textAlign: "right",
   },
-  statusCol: {
-    alignItems: "flex-end",
+  tableCard: {
+    backgroundColor: theme.card,
+    borderRadius: theme.radiusCard,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.borderDivider,
+    overflow: "hidden",
+  },
+  sectionScroll: {},
+  emptyWrap: {
+    paddingVertical: 28,
+    paddingHorizontal: 16,
+    alignItems: "center",
     justifyContent: "center",
   },
-  tradeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 5,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.border,
-    gap: 6,
-    width: "100%",
-  },
-  stratBadge: {
-    backgroundColor: theme.accentMutedBg,
-    paddingHorizontal: 3,
-    paddingVertical: 1,
-    borderRadius: 3,
-    maxWidth: 64,
-    flexShrink: 0,
-  },
-  stratText: {
-    color: theme.accent,
-    fontSize: 8,
-    fontWeight: "600",
-    fontFamily: "monospace",
-  },
-  tradeTicker: {
-    color: theme.textSecondary,
-    fontSize: 9,
-    fontFamily: "monospace",
-  },
-  cellTitle: {
-    color: theme.textMuted,
-    fontSize: 9,
-    fontFamily: "monospace",
-  },
-  cellMuted: {
-    color: theme.textSubtle,
-    fontSize: 9,
-    fontFamily: "monospace",
-  },
-  cellNum: {
-    color: theme.textMuted,
-    fontSize: 9,
-    textAlign: "right",
-    fontFamily: "monospace",
-  },
-  cellEdge: {
-    color: theme.successMuted,
-    fontSize: 9,
-    textAlign: "right",
-    fontFamily: "monospace",
-  },
-  tradePnl: {
-    fontWeight: "600",
-  },
-  statusBadge: {
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 3,
-    alignItems: "center",
-  },
-  statusText: {
-    fontSize: 8,
-    fontWeight: "600",
-    fontFamily: "monospace",
-  },
   empty: {
-    color: theme.textSubtle,
-    fontSize: 11,
+    color: theme.textSlate400,
+    fontSize: 12,
     fontFamily: "monospace",
-    paddingVertical: 4,
+    textAlign: "center",
+  },
+  totalStrip: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: theme.border,
+    backgroundColor: theme.cardSubtle,
+    gap: 12,
+  },
+  totalStripMeta: {
+    color: theme.textSubtle,
+    fontSize: 10,
+    fontFamily: "monospace",
+    flexShrink: 1,
+    letterSpacing: 0.2,
+  },
+  totalStripValue: {
+    color: theme.textSecondary,
+    fontSize: 12,
+    fontWeight: "700",
+    fontFamily: "monospace",
+    flexShrink: 0,
   },
 });

@@ -12,7 +12,7 @@ import { isPaperTradingEffective } from "../../utils/paperTrading";
 import { COMPACT_STATS_MAX_WIDTH } from "./constants";
 import { styles } from "./styles";
 
-const StrategyPanel: FC = () => {
+const StatsPanel: FC = () => {
   const { width } = useWindowDimensions();
 
   const compactStats = width < COMPACT_STATS_MAX_WIDTH;
@@ -137,4 +137,4 @@ const StrategyPanel: FC = () => {
   );
 };
 
-export default memo(StrategyPanel);
+export default memo(StatsPanel);

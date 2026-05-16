@@ -13,13 +13,21 @@ const STATUS_COLORS = {
   partial: theme.purple,
   pending: theme.warning,
   other: theme.warning,
-};
+} as const;
 
 const StatusBadge: FC<StatusBadgeProps> = ({ status }) => {
   const color = STATUS_COLORS[status];
   return (
-    <View style={[styles.statusBadge, { backgroundColor: color + "20" }]}>
-      <Text style={[styles.statusText, { color }]}>{status.toUpperCase()}</Text>
+    <View
+      style={[
+        styles.chip,
+        {
+          borderColor: `${color}55`,
+          backgroundColor: `${color}20`,
+        },
+      ]}
+    >
+      <Text style={[styles.chipLabel, { color }]}>{status.toUpperCase()}</Text>
     </View>
   );
 };
@@ -27,15 +35,19 @@ const StatusBadge: FC<StatusBadgeProps> = ({ status }) => {
 export default memo(StatusBadge);
 
 const styles = StyleSheet.create({
-  statusBadge: {
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    borderRadius: 3,
+  chip: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
+    justifyContent: "center",
+    maxWidth: "100%",
   },
-  statusText: {
-    fontSize: 8,
-    fontWeight: "600",
+  chipLabel: {
+    fontSize: 9,
+    fontWeight: "700",
     fontFamily: "monospace",
+    letterSpacing: 0.6,
   },
 });

@@ -1,5 +1,12 @@
-import { TradeRecord } from "@/utils/types";
-import { FC, memo } from "react";
+import { memo, type FC } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+} from "react-native";
+import StatusBadge from "./StatusBadge";
+import { theme } from "@/utils/theme";
+import type { TradeRecord } from "@/utils/types";
 import {
   formatBlotterLeg,
   formatBlotterMoney,
@@ -9,15 +16,20 @@ import {
   roundToDecimals,
   tradeBlotterColLayout,
 } from "./utils";
-import { View, Text, StyleSheet } from "react-native";
-import StatusBadge from "./StatusBadge";
-import { theme } from "@/utils/theme";
+import { tradeBlotterRowSkeleton } from "./styles";
 
 interface TradeRowProps {
   trade: TradeRecord;
+  /** Alternating inset background for readability. */
+  zebra?: boolean;
+  isLast?: boolean;
 }
 
-const TradeRow: FC<TradeRowProps> = ({ trade }) => {
+const TradeRow: FC<TradeRowProps> = ({
+  trade,
+  zebra = false,
+  isLast = false,
+}) => {
   const maxWin = predictedMaxWinPnl(trade);
 
   const yesLeg =
@@ -31,7 +43,14 @@ const TradeRow: FC<TradeRowProps> = ({ trade }) => {
       : "—";
 
   return (
-    <View style={styles.tradeRow}>
+    <View
+      style={[
+        tradeBlotterRowSkeleton.row,
+        styles.tradeRow,
+        zebra && styles.tradeRowZebra,
+        isLast && styles.tradeRowLast,
+      ]}
+    >
       <Text style={[styles.cellMuted, tradeBlotterColLayout("opened")]}>
         {formatShortTime(trade.createdAt)}
       </Text>
@@ -117,42 +136,47 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   tradeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 5,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.border,
-    gap: 6,
-    width: "100%",
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.borderDivider,
+  },
+  tradeRowZebra: {
+    backgroundColor: "rgba(255, 255, 255, 0.02)",
+  },
+  tradeRowLast: {
+    borderBottomWidth: 0,
   },
   tradeTicker: {
-    color: theme.textSecondary,
-    fontSize: 9,
+    color: theme.accent,
+    fontSize: 10,
+    fontWeight: "600",
     fontFamily: "monospace",
   },
   cellTitle: {
-    color: theme.textMuted,
-    fontSize: 9,
+    color: theme.textSecondary,
+    fontSize: 10,
     fontFamily: "monospace",
+    lineHeight: 14,
   },
   cellMuted: {
     color: theme.textSubtle,
-    fontSize: 9,
+    fontSize: 10,
     fontFamily: "monospace",
   },
   cellNum: {
     color: theme.textMuted,
-    fontSize: 9,
+    fontSize: 10,
     textAlign: "right",
     fontFamily: "monospace",
   },
   cellEdge: {
     color: theme.successMuted,
-    fontSize: 9,
+    fontSize: 10,
     textAlign: "right",
     fontFamily: "monospace",
   },
   tradePnl: {
-    fontWeight: "600",
+    fontWeight: "700",
   },
 });

@@ -12,7 +12,7 @@ import { useAllTimePnlSeries } from "../hooks/useAllTimePnlSeries";
 import { isPaperTradingEffective } from "../utils/paperTrading";
 import StatusBar from "../components/StatusBar/StatusBar";
 import CryptoPrices from "../components/CryptoPrices/CryptoPrices";
-import StrategyPanel from "../components/StrategyPanel/StrategyPanel";
+import StatsPanel from "../components/StatsPanel/StatsPanel";
 import PnlChart from "../components/PnlChart/PnlChart";
 import RiskGauge from "../components/RiskGauge/RiskGauge";
 import SignalFeed from "../components/SignalFeed/SignalFeed";
@@ -53,7 +53,7 @@ export default function DashboardScreen() {
       <Text style={tabScreenLargeHeaderStyle}>DASHBOARD</Text>
       <StatusBar showActionButtons={showStatusBarActions} />
       <View style={styles.gap} />
-      <StrategyPanel />
+      <StatsPanel />
       <View style={styles.gap} />
       <View style={isWide ? styles.chartRiskRow : undefined}>
         <View style={isWide ? styles.chartColumnWide : undefined}>
