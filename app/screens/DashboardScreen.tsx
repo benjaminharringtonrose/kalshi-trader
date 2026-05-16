@@ -12,7 +12,7 @@ import PnlChart from "../components/PnlChart";
 import RiskGauge from "../components/RiskGauge";
 import SignalFeed from "../components/SignalFeed";
 import AlertFeed from "../components/AlertFeed";
-import TradeBlotter from "../components/TradeBlotter";
+import TradeBlotter from "../components/TradeBlotter/TradeBlotter";
 import TabScreenWithStickyHeader, {
   tabScreenLargeHeaderStyle,
 } from "../components/TabScreenWithStickyHeader";

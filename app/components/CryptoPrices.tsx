@@ -6,7 +6,7 @@ import type { TickerData } from "../store/cryptoPricesSlice";
 import { LIVE_PRICE_PRODUCTS } from "../lib/liveCryptoAssets";
 import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../lib/scanMarkets";
 import { formatPrice, parseStrike } from "./utils/cryptoPrices";
-import { isOpenSectionTrade } from "./utils/tradeBlotter";
+import { isOpenSectionTrade } from "./TradeBlotter/utils";
 import type { ScannedMarket, Signal, TradeRecord } from "../lib/types";
 import { theme } from "../lib/theme";
 import RollingNumber from "./RollingNumber";

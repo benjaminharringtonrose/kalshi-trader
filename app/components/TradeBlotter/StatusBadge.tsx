@@ -1,25 +1,18 @@
 import React, { FC, memo } from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { theme } from "../lib/theme";
-
-export enum Status {
-  Open = "open",
-  Settled = "settled",
-  Failed = "failed",
-  Pending = "pending",
-  Other = "other",
-}
+import { theme } from "../../lib/theme";
 
 interface StatusBadgeProps {
-  status: Status;
+  status: "open" | "settled" | "failed" | "partial" | "pending" | "other";
 }
 
 const STATUS_COLORS = {
-  [Status.Open]: theme.info,
-  [Status.Settled]: theme.success,
-  [Status.Failed]: theme.error,
-  [Status.Pending]: theme.purple,
-  [Status.Other]: theme.warning,
+  open: theme.info,
+  settled: theme.success,
+  failed: theme.error,
+  partial: theme.purple,
+  pending: theme.warning,
+  other: theme.warning,
 };
 
 const StatusBadge: FC<StatusBadgeProps> = ({ status }) => {

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, FC, memo } from "react";
 import {
   View,
   Text,
@@ -7,210 +7,21 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSelector } from "react-redux";
-import type { RootState } from "../store/store";
-import type { TradeRecord } from "../lib/types";
-import { useSendCommandMutation } from "../store/commandsApi";
-import { RECENT_TRADES_LISTENER_LIMIT } from "../store/tradesSlice";
-import { theme } from "../lib/theme";
+import type { RootState } from "../../store/store";
+import { useSendCommandMutation } from "../../store/commandsApi";
+import { RECENT_TRADES_LISTENER_LIMIT } from "../../store/tradesSlice";
+import { theme } from "../../lib/theme";
 import {
   isOpenSectionTrade,
   isPendingTrade,
-  formatBlotterLeg,
-  formatBlotterMoney,
-  formatShortTime,
-  formatClose,
-  tradeBlotterColLayout,
   predictedMaxWinPnl,
-  roundToDecimals,
-} from "./utils/tradeBlotter";
-import ActionButton from "./ActionButton";
-import { useToast } from "../context/ToastContext";
+} from "./utils";
+import ActionButton from "../ActionButton";
+import { useToast } from "../../context/ToastContext";
+import ColumnHeaders from "./ColumnHeaders";
+import TradeRow from "./TradeRow";
 
-function StatusBadge({ status }: { status: string }) {
-  const color =
-    status === "open"
-      ? theme.info
-      : status === "settled"
-        ? theme.success
-        : status === "failed"
-          ? theme.error
-          : status === "pending"
-            ? theme.purple
-            : theme.warning;
-  return (
-    <View style={[styles.statusBadge, { backgroundColor: `${color}20` }]}>
-      <Text style={[styles.statusText, { color }]}>{status.toUpperCase()}</Text>
-    </View>
-  );
-}
-
-function ColumnHeaders() {
-  return (
-    <View style={[styles.tradeRow, styles.headerRow]}>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("opened")]}>
-        Open
-      </Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("ticker")]}>
-        Ticker
-      </Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("title")]}>
-        Market
-      </Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("close")]}>
-        Closes
-      </Text>
-      <Text
-        style={[
-          styles.headerLabel,
-          tradeBlotterColLayout("yes"),
-          styles.cellRight,
-        ]}
-      >
-        YES
-      </Text>
-      <Text
-        style={[
-          styles.headerLabel,
-          tradeBlotterColLayout("no"),
-          styles.cellRight,
-        ]}
-      >
-        NO
-      </Text>
-      <Text
-        style={[
-          styles.headerLabel,
-          tradeBlotterColLayout("edge"),
-          styles.cellRight,
-        ]}
-      >
-        Edge
-      </Text>
-      <Text
-        style={[
-          styles.headerLabel,
-          tradeBlotterColLayout("cost"),
-          styles.cellRight,
-        ]}
-      >
-        Cost
-      </Text>
-      <Text
-        style={[
-          styles.headerLabel,
-          tradeBlotterColLayout("fees"),
-          styles.cellRight,
-        ]}
-      >
-        Fee
-      </Text>
-      <Text
-        style={[
-          styles.headerLabel,
-          tradeBlotterColLayout("pnl"),
-          styles.cellRight,
-        ]}
-      >
-        P&L
-      </Text>
-      <View style={[tradeBlotterColLayout("status"), styles.statusCol]}>
-        <Text style={styles.headerLabel}>Status</Text>
-      </View>
-    </View>
-  );
-}
-
-function TradeRow({ trade }: { trade: TradeRecord }) {
-  const yesLeg =
-    trade.yesContracts > 0
-      ? formatBlotterLeg(trade.yesContracts, trade.yesPrice)
-      : "—";
-  const noLeg =
-    trade.noContracts > 0
-      ? formatBlotterLeg(trade.noContracts, trade.noPrice)
-      : "—";
-  const maxWin = predictedMaxWinPnl(trade);
-
-  return (
-    <View style={styles.tradeRow}>
-      <Text style={[styles.cellMuted, tradeBlotterColLayout("opened")]}>
-        {formatShortTime(trade.createdAt)}
-      </Text>
-      <Text
-        style={[styles.tradeTicker, tradeBlotterColLayout("ticker")]}
-        numberOfLines={2}
-      >
-        {trade.ticker.replace(/^KX/, "").replace(/\d.*$/, "")}
-      </Text>
-      <Text
-        style={[styles.cellTitle, tradeBlotterColLayout("title")]}
-        numberOfLines={2}
-      >
-        {(trade.title || "—")
-          .replace(/\s*\/\s*[Tt]arget [Pp]rice:\s*TBD/g, "")
-          .replace(/[Tt]arget [Pp]rice:\s*/g, "Above ")
-          .replace(/(\$[\d,]+\.?\d*)$/, "$1?")}
-      </Text>
-      <Text
-        style={[styles.cellMuted, tradeBlotterColLayout("close")]}
-        numberOfLines={2}
-      >
-        {formatClose(trade.marketCloseAt)}
-      </Text>
-      <Text
-        style={[styles.cellNum, tradeBlotterColLayout("yes")]}
-        numberOfLines={1}
-      >
-        {yesLeg}
-      </Text>
-      <Text
-        style={[styles.cellNum, tradeBlotterColLayout("no")]}
-        numberOfLines={1}
-      >
-        {noLeg}
-      </Text>
-      <Text
-        style={[
-          styles.cellEdge,
-          tradeBlotterColLayout("edge"),
-          trade.edgePct < 0 ? { color: theme.errorSoft } : {},
-        ]}
-      >
-        {trade.edgePct >= 0 ? "+" : ""}
-        {roundToDecimals(trade.edgePct, 1).toFixed(1)}%
-      </Text>
-      <Text style={[styles.cellNum, tradeBlotterColLayout("cost")]}>
-        ${formatBlotterMoney(trade.totalCost)}
-      </Text>
-      <Text style={[styles.cellNum, tradeBlotterColLayout("fees")]}>
-        ${formatBlotterMoney(trade.totalFees)}
-      </Text>
-      <Text
-        style={[
-          styles.cellNum,
-          styles.tradePnl,
-          tradeBlotterColLayout("pnl"),
-          trade.pnl !== null
-            ? { color: trade.pnl >= 0 ? theme.success : theme.error }
-            : maxWin !== null
-              ? { color: theme.textMuted }
-              : {},
-        ]}
-      >
-        {trade.pnl !== null
-          ? `$${formatBlotterMoney(trade.pnl)}`
-          : maxWin !== null
-            ? `${maxWin >= 0 ? "+" : ""}$${formatBlotterMoney(maxWin)}`
-            : "—"}
-      </Text>
-      <View style={[tradeBlotterColLayout("status"), styles.statusCol]}>
-        <StatusBadge status={trade.status} />
-      </View>
-    </View>
-  );
-}
-
-export default function TradeBlotter() {
+const TradeBlotter: FC = () => {
   const trades = useSelector((s: RootState) => s.trades.recentTrades);
   const [sendCommand] = useSendCommandMutation();
   const { showToast } = useToast();
@@ -358,12 +169,7 @@ export default function TradeBlotter() {
         )}
       </ScrollView>
 
-      <Text
-        style={[
-          styles.sectionTitle,
-          { marginTop: 10 },
-        ]}
-      >
+      <Text style={[styles.sectionTitle, { marginTop: 10 }]}>
         PENDING ({pendingTrades.length})
       </Text>
       <ScrollView style={styles.scrollArea}>
@@ -394,7 +200,9 @@ export default function TradeBlotter() {
       </ScrollView>
     </View>
   );
-}
+};
+
+export default memo(TradeBlotter);
 
 const styles = StyleSheet.create({
   container: {
