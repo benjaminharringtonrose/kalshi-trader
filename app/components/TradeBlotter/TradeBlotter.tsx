@@ -33,6 +33,8 @@ type BlotterSectionProps = {
   marginTop?: number;
   /** When true and there are no rows, hide the trailing count (Open / Pending). */
   omitCountWhenEmpty?: boolean;
+  /** When true, never show the numeric count in the section pill (label only). */
+  hidePillCount?: boolean;
 };
 
 const BlotterTableSection = memo(function BlotterTableSection({
@@ -43,10 +45,12 @@ const BlotterTableSection = memo(function BlotterTableSection({
   aggregateMaxWinPnl,
   marginTop = 0,
   omitCountWhenEmpty = false,
+  hidePillCount = false,
 }: BlotterSectionProps) {
   const showFooter =
     trades.length > 0 && aggregateMaxWinPnl !== undefined;
-  const showCount = !(omitCountWhenEmpty && trades.length === 0);
+  const showCount =
+    !hidePillCount && !(omitCountWhenEmpty && trades.length === 0);
 
   return (
     <View style={[styles.sectionOuter, marginTop > 0 && { marginTop }]}>
@@ -197,6 +201,7 @@ const TradeBlotter: FC = () => {
         emptyLabel="No closed trades"
         tableScrollContent={tableScrollContent}
         marginTop={12}
+        hidePillCount
       />
 
       {pendingTrades.length > 0 ? (
