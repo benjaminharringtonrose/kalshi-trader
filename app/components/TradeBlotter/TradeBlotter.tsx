@@ -187,14 +187,16 @@ const TradeBlotter: FC = () => {
         </View>
       </View>
 
-      <BlotterTableSection
-        label="Open"
-        trades={openTrades}
-        emptyLabel="No open trades"
-        tableScrollContent={tableScrollContent}
-        aggregateMaxWinPnl={totalPossibleOpenPnl}
-        omitCountWhenEmpty
-      />
+      {openTrades.length > 0 ? (
+        <BlotterTableSection
+          label="Open"
+          trades={openTrades}
+          emptyLabel="No open trades"
+          tableScrollContent={tableScrollContent}
+          aggregateMaxWinPnl={totalPossibleOpenPnl}
+          omitCountWhenEmpty
+        />
+      ) : null}
 
       <BlotterTableSection
         label="Closed"
