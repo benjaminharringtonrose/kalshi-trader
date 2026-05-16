@@ -25,6 +25,26 @@ export const selectRecentTrades = (state: RootState) =>
   state.trades.recentTrades;
 export const selectRecentTradesHydrated = (state: RootState) =>
   state.trades.recentTradesListenerHydrated;
+
+/** Dashboard home shell: connected, bot docs hydrated, realtime trades listener ready. */
+export const selectHomeFirestoreReady = createSelector(
+  [
+    selectBotConnected,
+    selectBotStatus,
+    selectBotConfig,
+    selectBotRisk,
+    selectRecentTradesHydrated,
+  ],
+  (connected, status, config, risk, tradesListenerHydrated) =>
+    Boolean(
+      connected &&
+        status !== null &&
+        config !== null &&
+        risk !== null &&
+        tradesListenerHydrated,
+    ),
+);
+
 export const selectFullHistoryTrades = (state: RootState) =>
   state.trades.fullHistoryTrades;
 export const selectFullHistoryStale = (state: RootState) =>

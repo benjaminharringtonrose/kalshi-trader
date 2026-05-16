@@ -3,10 +3,8 @@ import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useSelector } from "react-redux";
 import {
   selectBotConfig,
-  selectBotConnected,
-  selectBotRisk,
   selectBotStatus,
-  selectRecentTradesHydrated,
+  selectHomeFirestoreReady,
 } from "../store/selectors";
 import { useCoinbaseTicker } from "../hooks/useCoinbaseTicker";
 import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
@@ -30,11 +28,9 @@ export default function DashboardScreen() {
 
   const isWide = width >= 768;
 
-  const connected = useSelector(selectBotConnected);
   const status = useSelector(selectBotStatus);
   const cfg = useSelector(selectBotConfig);
-  const risk = useSelector(selectBotRisk);
-  const recentTradesListenerHydrated = useSelector(selectRecentTradesHydrated);
+  const homeFirestoreReady = useSelector(selectHomeFirestoreReady);
 
   const {
     datasetTrades,
@@ -46,13 +42,6 @@ export default function DashboardScreen() {
 
   const allTimePnlSeries = useAllTimePnlSeries(datasetTrades, isPaper);
 
-  const homeFirestoreReady =
-    connected &&
-    status !== null &&
-    cfg !== null &&
-    risk !== null &&
-    recentTradesListenerHydrated;
-
   const chartAndHistoryReady =
     !fullHistoryLoading &&
     (allTimePnlSeries.length >= 2 || fullHistoryTrades !== null);
@@ -62,12 +51,9 @@ export default function DashboardScreen() {
   return (
     <TabScreenWithStickyHeader stickyTitle="DASHBOARD">
       <Text style={tabScreenLargeHeaderStyle}>DASHBOARD</Text>
-
       <StatusBar showActionButtons={showStatusBarActions} />
-
       <View style={styles.gap} />
       <StrategyPanel />
-
       <View style={styles.gap} />
       <View style={isWide ? styles.chartRiskRow : undefined}>
         <View style={isWide ? styles.chartColumnWide : undefined}>
@@ -83,13 +69,10 @@ export default function DashboardScreen() {
           <RiskGauge />
         </View>
       </View>
-
       <View style={styles.gap} />
       <CryptoPrices />
-
       <View style={styles.gap} />
       <TradeBlotter />
-
       <View style={styles.gap} />
       <View style={isWide ? styles.row : undefined}>
         <View style={isWide ? styles.flex1 : undefined}>
