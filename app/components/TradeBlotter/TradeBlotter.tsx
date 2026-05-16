@@ -31,6 +31,8 @@ type BlotterSectionProps = {
   /** Aggregate max-win P&L for open-style sections only; omit for closed trades. */
   aggregateMaxWinPnl?: number;
   marginTop?: number;
+  /** When true and there are no rows, hide the trailing count (Open / Pending). */
+  omitCountWhenEmpty?: boolean;
 };
 
 const BlotterTableSection = memo(function BlotterTableSection({
@@ -40,16 +42,20 @@ const BlotterTableSection = memo(function BlotterTableSection({
   tableScrollContent,
   aggregateMaxWinPnl,
   marginTop = 0,
+  omitCountWhenEmpty = false,
 }: BlotterSectionProps) {
   const showFooter =
     trades.length > 0 && aggregateMaxWinPnl !== undefined;
+  const showCount = !(omitCountWhenEmpty && trades.length === 0);
 
   return (
     <View style={[styles.sectionOuter, marginTop > 0 && { marginTop }]}>
       <View style={styles.sectionHead}>
         <View style={styles.sectionPill}>
           <Text style={styles.sectionPillLabel}>{label}</Text>
-          <Text style={styles.sectionPillCount}>{trades.length}</Text>
+          {showCount ? (
+            <Text style={styles.sectionPillCount}>{trades.length}</Text>
+          ) : null}
         </View>
       </View>
 
@@ -182,6 +188,7 @@ const TradeBlotter: FC = () => {
         emptyLabel="No open trades"
         tableScrollContent={tableScrollContent}
         aggregateMaxWinPnl={totalPossibleOpenPnl}
+        omitCountWhenEmpty
       />
 
       <BlotterTableSection
@@ -199,6 +206,7 @@ const TradeBlotter: FC = () => {
         tableScrollContent={tableScrollContent}
         aggregateMaxWinPnl={totalPossiblePendingPnl}
         marginTop={12}
+        omitCountWhenEmpty
       />
     </View>
   );
