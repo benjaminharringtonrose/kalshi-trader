@@ -88,6 +88,12 @@ export const styles = StyleSheet.create({
     fontWeight: "600",
     fontFamily: "monospace",
   },
+  /** Roughly matches padded `PAPER` / `LIVE` badge height before mode is resolved from Firestore. */
+  paperLiveBadgeSkeleton: {
+    width: 58,
+    height: 17,
+    marginLeft: 8,
+  },
   actions: {
     flexDirection: "column",
     gap: 6,

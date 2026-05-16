@@ -12,7 +12,7 @@ import {
 } from "../../store/selectors";
 import { useSendCommandMutation } from "../../store/commandsApi";
 import { isEntryHourHardBlockedNow } from "../../utils/entryHoursBlocked";
-import { isPaperTradingEffective } from "../../utils/paperTrading";
+import { resolvePaperTradingDisplay } from "../../utils/resolvePaperTradingDisplay";
 import { styles as actionButtonStyles } from "../ActionButton/styles";
 import Skeleton from "../Skeleton/Skeleton";
 import { styles } from "./styles";
@@ -44,7 +44,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
       ? "PAUSED"
       : "RUNNING";
 
-  const isPaper = isPaperTradingEffective(status, cfg);
+  const paperDisplay = resolvePaperTradingDisplay(status, cfg);
   const paperBalance = status?.paperBalance ?? risk?.paperBalance ?? null;
 
   const stateColor =
@@ -86,8 +86,10 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
   };
 
   const handleTogglePaper = () => {
-    const target = isPaper ? "LIVE" : "PAPER";
-    const msg = `Switch to ${target} trading?${!isPaper ? "" : " Real money will be used."}`;
+    if (paperDisplay === "unknown") return;
+    const isPaperNow = paperDisplay === "paper";
+    const target = isPaperNow ? "LIVE" : "PAPER";
+    const msg = `Switch to ${target} trading?${!isPaperNow ? "" : " Real money will be used."}`;
     const run = () => sendCommand({ command: "toggle_paper" });
     if (Platform.OS === "web") {
       if (typeof window !== "undefined" && window.confirm(msg)) run();
@@ -97,7 +99,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
       { text: "Cancel", style: "cancel" },
       {
         text: target,
-        style: isPaper ? "destructive" : "default",
+        style: isPaperNow ? "destructive" : "default",
         onPress: run,
       },
     ]);
@@ -112,8 +114,16 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
             <Text style={[styles.stateText, { color: stateColor }]}>
               {botState}
             </Text>
-            <HapticPressable onPress={handleTogglePaper} disabled={toggling}>
-              {isPaper ? (
+            <HapticPressable
+              onPress={handleTogglePaper}
+              disabled={toggling || paperDisplay === "unknown"}
+            >
+              {paperDisplay === "unknown" ? (
+                <Skeleton
+                  borderRadius={4}
+                  style={styles.paperLiveBadgeSkeleton}
+                />
+              ) : paperDisplay === "paper" ? (
                 <View style={styles.paperBadge}>
                   <Text style={styles.paperText}>
                     PAPER
@@ -172,7 +182,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
               disabled={toggling}
               style={styles.statusActionWide}
             />
-            {isPaper ? (
+            {paperDisplay === "paper" ? (
               <ActionButton
                 label="Reset"
                 onPress={handleReset}
