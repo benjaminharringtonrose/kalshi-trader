@@ -21,11 +21,11 @@ export type SkeletonPanelFadeProps = Pick<
   | "testID"
 > & {
   children: ReactNode;
-  /** When false, skips layout `exiting` (avoids some swap glitches vs instant opacity-only unmount). */
+  /** When true, runs layout `FadeOut` on unmount (opt-in — default off avoids swap/layout shifts). */
   enableExiting?: boolean;
 };
 
-/** Fades skeleton panels / groups in and out when they mount & unmount. */
+/** Skeleton fade-in on mount; fade-out is opt-in (default off) to reduce swap quirks. */
 const SkeletonPanelFade: FC<SkeletonPanelFadeProps> = ({
   children,
   style,
@@ -33,7 +33,7 @@ const SkeletonPanelFade: FC<SkeletonPanelFadeProps> = ({
   accessibilityLabel,
   accessibilityState,
   testID,
-  enableExiting = true,
+  enableExiting = false,
 }) => (
   <Animated.View
     entering={entering}
