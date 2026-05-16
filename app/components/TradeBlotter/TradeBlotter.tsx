@@ -53,16 +53,18 @@ const BlotterTableSection = memo(function BlotterTableSection({
         </View>
       </View>
 
-      <View style={styles.tableCard}>
-        <ScrollView
-          style={[
-            styles.sectionScroll,
-            { maxHeight: BLOTTER_SECTION_MAX_HEIGHT },
-          ]}
-          nestedScrollEnabled
-          showsVerticalScrollIndicator
-        >
-          {trades.length > 0 ? (
+      <View
+        style={[styles.tableCard, trades.length === 0 && styles.tableCardDormant]}
+      >
+        {trades.length > 0 ? (
+          <ScrollView
+            style={[
+              styles.sectionScroll,
+              { maxHeight: BLOTTER_SECTION_MAX_HEIGHT },
+            ]}
+            nestedScrollEnabled
+            showsVerticalScrollIndicator
+          >
             <ScrollView
               horizontal
               nestedScrollEnabled
@@ -81,20 +83,20 @@ const BlotterTableSection = memo(function BlotterTableSection({
                 ))}
               </View>
             </ScrollView>
-          ) : (
-            <View style={styles.emptyWrap}>
-              <Text style={styles.empty}>{emptyLabel}</Text>
-            </View>
-          )}
-          {showFooter ? (
-            <View style={styles.totalStrip}>
-              <Text style={styles.totalStripMeta}>TOTAL</Text>
-              <Text style={styles.totalStripValue} numberOfLines={1}>
-                {`${aggregateMaxWinPnl! >= 0 ? "+" : ""}$${aggregateMaxWinPnl!.toFixed(2)}`}
-              </Text>
-            </View>
-          ) : null}
-        </ScrollView>
+            {showFooter ? (
+              <View style={styles.totalStrip}>
+                <Text style={styles.totalStripMeta}>TOTAL</Text>
+                <Text style={styles.totalStripValue} numberOfLines={1}>
+                  {`${aggregateMaxWinPnl! >= 0 ? "+" : ""}$${aggregateMaxWinPnl!.toFixed(2)}`}
+                </Text>
+              </View>
+            ) : null}
+          </ScrollView>
+        ) : (
+          <View style={styles.emptyState}>
+            <Text style={styles.empty}>{emptyLabel}</Text>
+          </View>
+        )}
       </View>
     </View>
   );
@@ -187,7 +189,7 @@ const TradeBlotter: FC = () => {
         trades={closedTrades}
         emptyLabel="No closed trades"
         tableScrollContent={tableScrollContent}
-        marginTop={14}
+        marginTop={12}
       />
 
       <BlotterTableSection
@@ -196,7 +198,7 @@ const TradeBlotter: FC = () => {
         emptyLabel="No pending trades"
         tableScrollContent={tableScrollContent}
         aggregateMaxWinPnl={totalPossiblePendingPnl}
-        marginTop={14}
+        marginTop={12}
       />
     </View>
   );
@@ -252,7 +254,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionOuter: {
-    gap: 8,
+    gap: 6,
   },
   sectionHead: {
     flexDirection: "row",
@@ -293,18 +295,25 @@ const styles = StyleSheet.create({
     borderColor: theme.borderDivider,
     overflow: "hidden",
   },
+  /** Softer inset when there is no scrollable grid (avoids a tall grey slab). */
+  tableCardDormant: {
+    backgroundColor: theme.cardInset,
+    borderColor: theme.border,
+  },
   sectionScroll: {},
-  emptyWrap: {
-    paddingVertical: 28,
-    paddingHorizontal: 16,
+  emptyState: {
+    paddingVertical: 11,
+    paddingHorizontal: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   empty: {
-    color: theme.textSlate400,
-    fontSize: 12,
+    color: theme.textSubtle,
+    fontSize: 11,
     fontFamily: "monospace",
     textAlign: "center",
+    lineHeight: 15,
+    fontStyle: "italic",
   },
   totalStrip: {
     flexDirection: "row",
