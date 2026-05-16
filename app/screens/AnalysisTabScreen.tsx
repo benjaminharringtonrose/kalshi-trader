@@ -1,15 +1,11 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import RecentLossesDiagnosticsSection from "@/components/RecentLossesDiagnosticsSection/RecentLossesDiagnosticsSection";
 import TabScreenWithStickyHeader, {
   tabScreenLargeHeaderStyle,
 } from "@/components/TabScreenWithStickyHeader/TabScreenWithStickyHeader";
+import { useCliPrintModel } from "@/hooks/useCliPrintModel";
 import { useFullHistoryTrades } from "@/hooks/useFullHistoryTrades";
-import {
-  buildCliPrintModel,
-  type TradeRecord as CliTradeRecord,
-} from "@kalshi/cli-trade-analysis";
-import { firebaseConfig } from "@/utils/firebase";
 import { useSelector } from "react-redux";
 import {
   selectAiModelConfidenceGate,
@@ -18,6 +14,14 @@ import {
 import AnalyticsModelView from "@/components/AnalyticsModelView/AnalyticsModelView";
 
 export default function AnalysisTabScreen() {
+  const aiModelStatus = useSelector(selectBotAiModel);
+
+  const {
+    threshold: aiModelConfidenceThreshold,
+    lower: aiModelConfidenceLowerBound,
+    upper: aiModelConfidenceUpperBound,
+  } = useSelector(selectAiModelConfidenceGate);
+
   const {
     datasetTrades,
     isPartialDataset,
@@ -27,20 +31,7 @@ export default function AnalysisTabScreen() {
     error: fullHistoryError,
   } = useFullHistoryTrades();
 
-  const model = useMemo(
-    () =>
-      buildCliPrintModel(datasetTrades as CliTradeRecord[], {
-        projectId: firebaseConfig.projectId,
-        outputPath: "(app)",
-      }),
-    [datasetTrades],
-  );
-  const aiModelStatus = useSelector(selectBotAiModel);
-  const {
-    threshold: aiModelConfidenceThreshold,
-    lower: aiModelConfidenceLowerBound,
-    upper: aiModelConfidenceUpperBound,
-  } = useSelector(selectAiModelConfidenceGate);
+  const model = useCliPrintModel(datasetTrades);
 
   return (
     <TabScreenWithStickyHeader
