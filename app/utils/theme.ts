@@ -60,11 +60,11 @@ export const theme = {
   successMutedBg: "rgba(79, 168, 114, 0.1)",
   successBorderSoft: "rgba(79, 168, 114, 0.22)",
 
-  /** Reds — between original and pastel. */
-  error: "#f87171",
-  errorSoft: "#fca5a5",
-  errorMutedBg: "rgba(248, 113, 113, 0.1)",
-  errorBorderSoft: "rgba(248, 113, 113, 0.22)",
+  /** Muted reds — slightly deeper than red-400. */
+  error: "#dc6b6b",
+  errorSoft: "#e88a8a",
+  errorMutedBg: "rgba(220, 107, 107, 0.1)",
+  errorBorderSoft: "rgba(220, 107, 107, 0.22)",
 
   warning: "#f59e0b",
   warningBright: "#fbbf24",
@@ -76,8 +76,8 @@ export const theme = {
   /** Toast / banner surfaces */
   toastSuccessBg: "#0f241c",
   toastSuccessBorder: "#4fa872",
-  toastErrorBg: "#351818",
-  toastErrorBorder: "#f87171",
+  toastErrorBg: "#2a1212",
+  toastErrorBorder: "#dc6b6b",
 
   overlayMedium: "rgba(0, 0, 0, 0.55)",
   overlayHeavy: "rgba(0, 0, 0, 0.85)",
