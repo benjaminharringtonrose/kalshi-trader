@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   hero: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-end",
+    alignItems: "center",
     marginBottom: 10,
     paddingBottom: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
