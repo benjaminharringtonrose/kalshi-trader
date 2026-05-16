@@ -69,6 +69,8 @@ npx expo start --web
 - `toggle_strategy`
 - `toggle_paper`
 - `update_config`
+- `refresh_trades_from_kalshi`
+- `sync_kalshi_app_trades`
 - `reconcile_pnl`
 
 ## Notes

@@ -12,6 +12,7 @@ interface CommandPayload {
     | "update_config"
     | "reconcile_pnl"
     | "sync_kalshi_app_trades"
+    | "refresh_trades_from_kalshi"
     | "dry_run_cycle"
     | "reset_trade_ai_fields";
   strategyId?: string;

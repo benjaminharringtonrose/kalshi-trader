@@ -104,32 +104,19 @@ const TradeBlotter: FC = () => {
   const trades = useSelector(selectRecentTrades);
   const [sendCommand] = useSendCommandMutation();
   const { showToast } = useToast();
-  const [reconciling, setReconciling] = useState(false);
-  const [syncingKalshi, setSyncingKalshi] = useState(false);
+  const [refreshingKalshi, setRefreshingKalshi] = useState(false);
 
-  const handleReconcile = async () => {
-    setReconciling(true);
-    try {
-      const res = await sendCommand({ command: "reconcile_pnl" }).unwrap();
-      showToast({ message: res.message, type: "success" });
-    } catch {
-      showToast({ message: "Reconcile P&L failed", type: "error" });
-    } finally {
-      setReconciling(false);
-    }
-  };
-
-  const handleSyncKalshiApp = async () => {
-    setSyncingKalshi(true);
+  const handleKalshiRefresh = async () => {
+    setRefreshingKalshi(true);
     try {
       const res = await sendCommand({
-        command: "sync_kalshi_app_trades",
+        command: "refresh_trades_from_kalshi",
       }).unwrap();
       showToast({ message: res.message, type: "success" });
     } catch {
-      showToast({ message: "Kalshi app sync failed", type: "error" });
+      showToast({ message: "Kalshi refresh failed", type: "error" });
     } finally {
-      setSyncingKalshi(false);
+      setRefreshingKalshi(false);
     }
   };
 
@@ -179,16 +166,10 @@ const TradeBlotter: FC = () => {
           style={[styles.actions, slimScreen && styles.actionsStacked]}
         >
           <ActionButton
-            label="Reconcile P&L"
-            onPress={handleReconcile}
-            loading={reconciling}
-            disabled={syncingKalshi}
-          />
-          <ActionButton
-            label="Sync Kalshi app"
-            onPress={handleSyncKalshiApp}
-            loading={syncingKalshi}
-            disabled={reconciling}
+            iconName="refresh"
+            accessibilityLabel="Refresh from Kalshi: sync trades and reconcile P&L"
+            onPress={handleKalshiRefresh}
+            loading={refreshingKalshi}
           />
         </View>
       </View>

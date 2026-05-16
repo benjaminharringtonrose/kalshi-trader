@@ -350,6 +350,32 @@ export const commandHandler = onCall(
         };
       }
 
+      case "refresh_trades_from_kalshi": {
+        if (config.paperTrade) {
+          return {
+            success: true,
+            message: "Kalshi refresh skipped (paper trading mode)",
+          };
+        }
+        const result = await syncKalshiAppTradesFromApi({
+          ignoreConfig: true,
+          lookbackHours: KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS,
+          alsoReconcileSettlementPnl: true,
+        });
+        await refreshLiveKalshiBalanceInRiskStatus();
+        const sr = result.settlementReconcile;
+        const syncPart = `Sync: imported ${result.imported}, fills ${result.reconciledBuyFills}, markets ${result.reconciledFromMarkets}, settled ${result.settledFromSells}, partial ${result.partialFromSells}, errors ${result.errors}`;
+        const settlePart =
+          sr != null
+            ? ` | P&L reconcile: ${sr.updated}/${sr.checked} (${sr.skipped} skipped)`
+            : "";
+        return {
+          success: true,
+          message: `${syncPart}${settlePart}`,
+          ...result,
+        };
+      }
+
       case "dry_run_cycle": {
         await runTradingCycle({ dryRun: true });
         return {

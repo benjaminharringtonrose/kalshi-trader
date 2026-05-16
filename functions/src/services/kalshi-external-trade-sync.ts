@@ -13,6 +13,11 @@ import {
 } from "../persistence/firestore-persistence";
 import { createLogger } from "../utils/logger";
 import { config } from "../config";
+import type { SettlementReconcileResult } from "./settlement-pnl-reconcile";
+import {
+  finalizeSettlementReconcileState,
+  reconcileSettlementPnlAgainstMarkets,
+} from "./settlement-pnl-reconcile";
 
 const log = createLogger("kalshi-external-sync");
 
@@ -320,9 +325,9 @@ function reconcileTradeFieldsFromMarket(
 async function reconcileTradesAgainstMarketsForManualSync(
   out: SyncKalshiAppTradesResult,
   getMarket: KalshiMarketFetcher,
+  allTrades: TradeRecord[],
 ): Promise<void> {
-  const trades = await loadTrades();
-  const candidates = trades.filter(
+  const candidates = allTrades.filter(
     (t) =>
       hasPlaceholderMarketTitle(t.ticker, t.title) ||
       isKalshiReconcilableStatus(t.status) ||
@@ -501,6 +506,8 @@ export interface SyncKalshiAppTradesResult {
   /** Manual sync: trades updated from Kalshi market API (titles, settlement, etc.). */
   reconciledFromMarkets: number;
   errors: number;
+  /** Present when manual sync ran settlement P&L reconciliation against market results. */
+  settlementReconcile?: SettlementReconcileResult;
 }
 
 export type SyncKalshiAppTradesOptions = {
@@ -508,6 +515,11 @@ export type SyncKalshiAppTradesOptions = {
   ignoreConfig?: boolean;
   /** Overrides `SYNC_KALSHI_APP_TRADES_LOOKBACK_HOURS` for this run (minimum 1 hour). */
   lookbackHours?: number;
+  /**
+   * When true with `ignoreConfig`, after market-title reconcile runs settlement P&L
+   * reconcile (shared Kalshi market cache). Default false — engine/manual sync-alone unchanged.
+   */
+  alsoReconcileSettlementPnl?: boolean;
 };
 
 /**
@@ -767,7 +779,22 @@ export async function syncKalshiAppTradesFromApi(
   }
 
   if (options?.ignoreConfig) {
-    await reconcileTradesAgainstMarketsForManualSync(out, getMarketCached);
+    const tradesForMarketSync = await loadTrades();
+    await reconcileTradesAgainstMarketsForManualSync(
+      out,
+      getMarketCached,
+      tradesForMarketSync,
+    );
+
+    if (options?.alsoReconcileSettlementPnl) {
+      const tradesForSettlement = await loadTrades();
+      const settlementResult = await reconcileSettlementPnlAgainstMarkets(
+        tradesForSettlement,
+        getMarketCached,
+      );
+      out.settlementReconcile = settlementResult;
+      await finalizeSettlementReconcileState();
+    }
   }
 
   return out;

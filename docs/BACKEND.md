@@ -19,12 +19,14 @@ HTTPS callable
       ├─ toggle_strategy
       ├─ toggle_paper
       ├─ update_config
-      └─ reconcile_pnl
+      ├─ refresh_trades_from_kalshi
+      ├─ sync_kalshi_app_trades (legacy subset)
+      └─ reconcile_pnl (standalone settlement reconcile)
 ```
 
 **`tradingEngine` inner loop** ([`functions/src/index.ts`](functions/src/index.ts)): each scheduled run executes **`runTradingCycle`** up to **`iterationsPerRun` (5)** times. After each iteration (except the last), the function sleeps so that **elapsed + sleep ≥ `SCAN_INTERVAL_MS`** (default 10s). That yields up to ~50s of trading activity per minute when each cycle is slow.
 
-**Optional Kalshi app trade sync:** On the **first** iteration of a run, `runTradingCycle` may call `syncKalshiAppTradesFromApi` when `SYNC_KALSHI_APP_TRADES` is true and the min-interval throttle allows ([`functions/src/bot/trading-engine.ts`](functions/src/bot/trading-engine.ts)). This backfills Firestore `trades` from Portfolio fills for orders not created by the bot. The dashboard **Sync Kalshi App** command (`sync_kalshi_app_trades`) runs the same sync with a longer fills lookback and additionally **reconciles existing trades**: it merges buy-fill totals when an order id is already linked, and refreshes title / `marketCloseAt` / settlement from the Kalshi market API when placeholders (e.g. “Target Price: TBD”) resolve or the market finalizes. Trades in **`pending`** status are treated like **`open`/`partial`** for that reconciliation ([`functions/src/services/kalshi-external-trade-sync.ts`](functions/src/services/kalshi-external-trade-sync.ts)).
+**Optional Kalshi app trade sync:** On the **first** iteration of a run, `runTradingCycle` may call `syncKalshiAppTradesFromApi` when `SYNC_KALSHI_APP_TRADES` is true and the min-interval throttle allows ([`functions/src/bot/trading-engine.ts`](functions/src/bot/trading-engine.ts)). This backfills Firestore `trades` from Portfolio fills for orders not created by the bot. The dashboard **`refresh_trades_from_kalshi`** command runs the manual sync (`ignoreConfig`) with the longer fills lookback, **market reconciliation** (same as below), **then settlement P&L reconcile** (`reconcileSettlementPnlAgainstMarkets` + finalize), sharing one per-request **`getMarketCached`** for both reconcile passes ([`functions/src/services/kalshi-external-trade-sync.ts`](functions/src/services/kalshi-external-trade-sync.ts), [`functions/src/services/settlement-pnl-reconcile.ts`](functions/src/services/settlement-pnl-reconcile.ts)). The legacy **`sync_kalshi_app_trades`** command still runs fills + market reconciliation only (no standalone settlement pass). **`reconcile_pnl`** runs settlement reconcile alone. For all manual paths: it merges buy-fill totals when an order id is already linked, and refreshes title / `marketCloseAt` / settlement from the Kalshi market API when placeholders (e.g. “Target Price: TBD”) resolve or the market finalizes. Trades in **`pending`** status are treated like **`open`/`partial`** for market reconciliation.
 
 Key execution path per cycle:
 
@@ -146,7 +148,9 @@ Implemented across:
   - writes global overrides to `bot/configOverrides`
   - writes market-scoped overrides to `bot/configOverridesByMarket`
   - strips global-only knobs from market scope payloads
-- `reconcile_pnl` (runs settlement P&L reconciliation)
+- `reconcile_pnl` (runs settlement P&L reconciliation only)
+- `refresh_trades_from_kalshi` (manual Kalshi fills sync + market reconciliation + settlement P&L reconcile; no-op message in paper mode)
+- `sync_kalshi_app_trades` (manual fills sync + market reconciliation; unchanged for callers that relied on split workflow)
 
 ---
 

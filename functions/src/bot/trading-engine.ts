@@ -66,6 +66,11 @@ import {
 import { formatTickerShort } from "../utils/ticker-display";
 import { evaluateLossStreakPause } from "./loss-streak-pause";
 import { syncKalshiAppTradesFromApi } from "../services/kalshi-external-trade-sync";
+import {
+  computeTradeSettlementPnl,
+  finalizeSettlementReconcileState,
+  reconcileSettlementPnlAgainstMarkets,
+} from "../services/settlement-pnl-reconcile";
 
 export type { RunTradingCycleOptions };
 
@@ -537,14 +542,6 @@ function computePositionSettlementPnl(
   );
 }
 
-function computeTradeSettlementPnl(
-  trade: TradeRecord,
-  result: "yes" | "no",
-): number {
-  const payout = result === "yes" ? trade.yesContracts : trade.noContracts;
-  return Math.round((payout - trade.totalCost) * 100) / 100;
-}
-
 async function checkSettlements(
   riskManager: RiskManager,
   trades: TradeRecord[],
@@ -769,10 +766,6 @@ async function checkSettlements(
   return { alerts };
 }
 
-/**
- * Reconcile P&L for all settled trades against market result + stored trade cost.
- * Updates Firestore trade docs where the stored P&L differs from expected payout-minus-cost.
- */
 export async function reconcileSettlementPnl(): Promise<{
   checked: number;
   updated: number;
@@ -785,99 +778,12 @@ export async function reconcileSettlementPnl(): Promise<{
   }[];
 }> {
   const trades = await loadTrades();
-  const settled = trades.filter((t) => t.status === "settled");
-
-  const tickerGroups = new Map<string, typeof settled>();
-  for (const t of settled) {
-    const group = tickerGroups.get(t.ticker) ?? [];
-    group.push(t);
-    tickerGroups.set(t.ticker, group);
-  }
-
-  type ReconcileChunk = {
-    checked: number;
-    skipped: number;
-    updated: number;
-    details: {
-      tradeId: string;
-      ticker: string;
-      oldPnl: number;
-      newPnl: number;
-    }[];
-  };
-
-  const chunks = await mapWithConcurrency(
-    Array.from(tickerGroups.entries()),
-    RECONCILE_SETTLEMENT_MARKET_CONCURRENCY,
-    async ([ticker, tickerTrades]): Promise<ReconcileChunk> => {
-      const checked = tickerTrades.length;
-      try {
-        const market = await getMarketLiveOrHistorical(ticker);
-        const result = market.result ?? null;
-        if (result !== "yes" && result !== "no") {
-          log.debug("Reconcile: market result unavailable", { ticker, result });
-          return { checked, skipped: tickerTrades.length, updated: 0, details: [] };
-        }
-        const batch: Array<{ id: string; patch: Partial<TradeRecord> }> = [];
-        const details: ReconcileChunk["details"] = [];
-        for (const trade of tickerTrades) {
-          const newPnl = computeTradeSettlementPnl(trade, result);
-          const oldPnl = trade.pnl ?? 0;
-          if (Math.abs(newPnl - oldPnl) < 0.005) continue;
-          batch.push({ id: trade.id, patch: { pnl: newPnl } });
-          details.push({ tradeId: trade.id, ticker, oldPnl, newPnl });
-          log.info("Reconcile: updated trade P&L", {
-            tradeId: trade.id,
-            ticker,
-            oldPnl: oldPnl.toFixed(2),
-            newPnl: newPnl.toFixed(2),
-          });
-        }
-        if (batch.length > 0) {
-          await updateTradesBatch(batch);
-        }
-        return {
-          checked,
-          skipped: 0,
-          updated: batch.length,
-          details,
-        };
-      } catch (err) {
-        log.debug("Reconcile: failed to load market result", {
-          ticker,
-          error: err instanceof Error ? err.message : String(err),
-        });
-        return { checked, skipped: tickerTrades.length, updated: 0, details: [] };
-      }
-    },
+  const result = await reconcileSettlementPnlAgainstMarkets(
+    trades,
+    getMarketLiveOrHistorical,
   );
-
-  let checked = 0;
-  let updated = 0;
-  let skipped = 0;
-  const details: ReconcileChunk["details"] = [];
-  for (const c of chunks) {
-    checked += c.checked;
-    skipped += c.skipped;
-    updated += c.updated;
-    details.push(...c.details);
-  }
-
-  log.info("Reconciliation complete", {
-    checked,
-    updated,
-    skipped,
-    tickers: tickerGroups.size,
-  });
-
-  const state = await loadState();
-  const tradesAfter = await loadTrades();
-  state.dailyNetRealizedPnl = sumSettledPnlForEtDay(tradesAfter);
-  await saveState(state);
-  const openPositions = await loadPositions();
-  await saveRisk(new RiskManager(state, openPositions).getStatus());
-
-  return { checked, updated, skipped, details };
+  await finalizeSettlementReconcileState();
+  return result;
 }
 
 function syncDailyNetRealizedPnlFromTrades(

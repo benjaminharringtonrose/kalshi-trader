@@ -80,6 +80,8 @@ Supported commands:
 - `toggle_strategy`
 - `toggle_paper`
 - `update_config`
+- `refresh_trades_from_kalshi`
+- `sync_kalshi_app_trades` (legacy manual sync without bundled settlement reconcile)
 - `reconcile_pnl`
 
 `update_config` supports:
@@ -151,7 +153,7 @@ Rendered on dashboard (in order):
 ### `TradeBlotter`
 
 - Shows open/partial and settled trades.
-- Includes `Reconcile P&L` action (`reconcile_pnl` command).
+- Refresh icon invokes **`refresh_trades_from_kalshi`** (Kalshi fills sync, market reconcile, settlement P&L reconcile in one backend call).
 - Displays AI prediction fields on trades when present (`aiPredWinProb`, `aiPredLabel`, `aiModelVersion`).
 
 ### Analysis tab (`TradeAnalysisScreen` + `AnalyticsModelView`)

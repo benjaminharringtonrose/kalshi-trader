@@ -6,11 +6,13 @@ import {
   selectBotStatus,
   selectFullHistoryTrades,
   selectRecentTrades,
+  selectRecentTradesHydrated,
 } from "../../store/selectors";
 import { theme } from "../../utils/theme";
 import { isPaperTradingEffective } from "../../utils/paperTrading";
 import { COMPACT_STATS_MAX_WIDTH } from "./constants";
 import { styles } from "./styles";
+import StatsPanelSkeleton from "./StatsPanelSkeleton";
 
 const StatsPanel: FC = () => {
   const { width } = useWindowDimensions();
@@ -19,6 +21,7 @@ const StatsPanel: FC = () => {
 
   const recentTrades = useSelector(selectRecentTrades);
   const fullHistoryTrades = useSelector(selectFullHistoryTrades);
+  const tradesHydrated = useSelector(selectRecentTradesHydrated);
   const status = useSelector(selectBotStatus);
   const cfg = useSelector(selectBotConfig);
 
@@ -47,6 +50,10 @@ const StatsPanel: FC = () => {
       avgPnl,
     };
   }, [trades, isPaper]);
+
+  if (!tradesHydrated) {
+    return <StatsPanelSkeleton />;
+  }
 
   return (
     <View style={styles.container}>
