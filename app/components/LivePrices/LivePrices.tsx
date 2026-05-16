@@ -9,7 +9,7 @@ import { LIVE_PRICE_PRODUCTS } from "../../utils/liveCryptoAssets";
 import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../../utils/scanMarkets";
 import { theme } from "../../utils/theme";
 import PriceCard from "./PriceCard";
-import CryptoPricesSkeleton from "./CryptoPricesSkeleton";
+import CryptoPricesSkeleton from "./LivePricesSkeleton";
 import { useCryptoPriceStrikeAndActive } from "./hooks/useCryptoPriceStrikeAndActive";
 import {
   CRYPTO_PRICES_COLUMN_COUNT_DEFAULT,
@@ -23,7 +23,7 @@ import {
 } from "../../constants/dashboardChrome";
 import { chunkIntoRows } from "./utils";
 
-const CryptoPrices: FC = () => {
+const LivePrices: FC = () => {
   const { tickers, rsiByProductId, momentum5mByProductId, connected } =
     useSelector(selectCryptoPricesState);
 
@@ -194,4 +194,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default memo(CryptoPrices);
+export default memo(LivePrices);

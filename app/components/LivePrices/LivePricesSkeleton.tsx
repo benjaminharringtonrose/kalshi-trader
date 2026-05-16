@@ -7,14 +7,14 @@ import { dashboardPanelHeaderRow } from "../../constants/dashboardChrome";
 import { priceTileChrome } from "./styles";
 import { chunkIntoRows } from "./utils";
 
-export type CryptoPricesSkeletonProps = {
+export type LivePricesSkeletonProps = {
   columns: number;
   /** Number of price tiles to mirror (`visibleProducts.length`). */
   tileCount: number;
 };
 
-/** Placeholder grid matching `CryptoPrices` chrome while ticker data hydrates. */
-const CryptoPricesSkeleton: FC<CryptoPricesSkeletonProps> = ({
+/** Placeholder grid matching `LivePrices` chrome while ticker data hydrates. */
+const LivePricesSkeleton: FC<LivePricesSkeletonProps> = ({
   columns,
   tileCount,
 }) => {
@@ -147,4 +147,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default memo(CryptoPricesSkeleton);
+export default memo(LivePricesSkeleton);

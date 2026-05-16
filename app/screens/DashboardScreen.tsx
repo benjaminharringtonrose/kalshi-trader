@@ -11,7 +11,7 @@ import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
 import { useAllTimePnlSeries } from "../hooks/useAllTimePnlSeries";
 import { isPaperTradingEffective } from "../utils/paperTrading";
 import StatusBar from "../components/StatusBar/StatusBar";
-import CryptoPrices from "../components/CryptoPrices/CryptoPrices";
+import LivePrices from "../components/LivePrices/LivePrices";
 import StatsPanel from "../components/StatsPanel/StatsPanel";
 import PnlChart from "../components/PnlChart/PnlChart";
 import RiskGauge from "../components/RiskGauge/RiskGauge";
@@ -75,7 +75,7 @@ export default function DashboardScreen() {
         </View>
       </View>
       <View style={styles.gap} />
-      <CryptoPrices />
+      <LivePrices />
       <View style={styles.gap} />
       <TradeBlotter />
       <View style={styles.gap} />
