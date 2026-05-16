@@ -62,58 +62,59 @@ const CryptoPrices: FC = () => {
     visibleProducts.length > 0 &&
     !visibleProducts.some((p) => tickers[p.id] != null);
 
-  if (awaitingTickerData) {
-    return (
-      <View style={styles.container} accessibilityRole="progressbar">
+  return (
+    <View
+      style={styles.container}
+      accessibilityRole={awaitingTickerData ? "progressbar" : undefined}
+    >
+      {awaitingTickerData ? (
         <CryptoPricesSkeleton
           columns={columns}
           tileCount={visibleProducts.length}
         />
-      </View>
-    );
-  }
-
-  return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>LIVE PRICES</Text>
-        <View style={styles.statusRow}>
-          <View
-            style={[
-              styles.dot,
-              { backgroundColor: connected ? theme.success : theme.error },
-            ]}
-          />
-          <Text style={styles.statusText}>
-            {connected ? "LIVE" : "CONNECTING"}
-          </Text>
-        </View>
-      </View>
-
-      {rows.map((row, ri) => (
-        <View key={ri} style={styles.row}>
-          {row.map((p) => (
-            <View key={p.id} style={styles.cell}>
-              <PriceCard
-                symbol={p.symbol}
-                ticker={tickers[p.id]}
-                rsi={rsiByProductId[p.id] ?? tickers[p.id]?.rsi ?? null}
-                momentum5mPct={
-                  momentum5mByProductId[p.id] ??
-                  tickers[p.id]?.momentum5mPct ??
-                  null
-                }
-                distanceStrike={distanceStrikeBySymbol[p.symbol] ?? null}
-                isActive={activeBySymbol[p.symbol] ?? false}
+      ) : (
+        <>
+          <View style={styles.header}>
+            <Text style={styles.title}>LIVE PRICES</Text>
+            <View style={styles.statusRow}>
+              <View
+                style={[
+                  styles.dot,
+                  { backgroundColor: connected ? theme.success : theme.error },
+                ]}
               />
+              <Text style={styles.statusText}>
+                {connected ? "LIVE" : "CONNECTING"}
+              </Text>
+            </View>
+          </View>
+
+          {rows.map((row, ri) => (
+            <View key={ri} style={styles.row}>
+              {row.map((p) => (
+                <View key={p.id} style={styles.cell}>
+                  <PriceCard
+                    symbol={p.symbol}
+                    ticker={tickers[p.id]}
+                    rsi={rsiByProductId[p.id] ?? tickers[p.id]?.rsi ?? null}
+                    momentum5mPct={
+                      momentum5mByProductId[p.id] ??
+                      tickers[p.id]?.momentum5mPct ??
+                      null
+                    }
+                    distanceStrike={distanceStrikeBySymbol[p.symbol] ?? null}
+                    isActive={activeBySymbol[p.symbol] ?? false}
+                  />
+                </View>
+              ))}
+              {row.length < columns &&
+                Array.from({ length: columns - row.length }).map((_, j) => (
+                  <View key={`pad-${j}`} style={styles.cell} />
+                ))}
             </View>
           ))}
-          {row.length < columns &&
-            Array.from({ length: columns - row.length }).map((_, j) => (
-              <View key={`pad-${j}`} style={styles.cell} />
-            ))}
-        </View>
-      ))}
+        </>
+      )}
     </View>
   );
 };

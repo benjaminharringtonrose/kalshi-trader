@@ -23,7 +23,7 @@ const CryptoPricesSkeleton: FC<CryptoPricesSkeletonProps> = ({
   }, [tileCount, columns]);
 
   return (
-    <SkeletonPanelFade>
+    <SkeletonPanelFade style={styles.fadeRoot}>
       <View style={styles.header}>
         <Skeleton borderRadius={3} style={styles.headerTitleSkel} />
         <View style={styles.statusPlaceholder}>
@@ -64,6 +64,11 @@ function PriceCardSkeletonBlock() {
 }
 
 const styles = StyleSheet.create({
+  /** Reanimated exiting can collapse an unstyled wrapper and nudge sibling layout — pin width. */
+  fadeRoot: {
+    width: "100%",
+    alignSelf: "stretch",
+  },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -72,13 +77,12 @@ const styles = StyleSheet.create({
   },
   headerTitleSkel: {
     width: 96,
-    height: 12,
-    alignSelf: "flex-start",
+    height: 13,
   },
   statusPlaceholder: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 4,
   },
   statusDotSkel: {
     width: 7,
@@ -102,7 +106,6 @@ const styles = StyleSheet.create({
     borderRadius: theme.radiusCard,
     borderWidth: 1,
     borderColor: theme.border,
-    minHeight: 116,
     justifyContent: "flex-start",
   },
   symbolRowPlaceholder: {
