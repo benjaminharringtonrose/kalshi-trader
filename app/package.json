@@ -4,6 +4,7 @@
   "private": true,
   "main": "expo/AppEntry.js",
   "scripts": {
+    "compile": "tsc --noEmit -p tsconfig.json",
     "start": "expo start",
     "web": "expo start --web",
     "android": "expo run:android",
