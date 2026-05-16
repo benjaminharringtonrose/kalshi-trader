@@ -1,6 +1,6 @@
 import React, { memo, type FC } from "react";
 import { Pressable, type PressableProps } from "react-native";
-import { hapticLight } from "../../lib/haptics";
+import { hapticLight } from "../../utils/haptics";
 
 /**
  * Same as Pressable, but triggers light impact haptics when `onPress` runs

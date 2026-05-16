@@ -1,6 +1,6 @@
 import { View, Text, StyleSheet } from "react-native";
 import { tradeBlotterColLayout } from "./utils";
-import { theme } from "@/lib/theme";
+import { theme } from "@/utils/theme";
 import { FC, memo } from "react";
 
 const ColumnHeaders: FC = () => {

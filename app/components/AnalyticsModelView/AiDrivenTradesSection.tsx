@@ -1,6 +1,6 @@
 import React, { memo, useMemo } from "react";
 import { View, Text } from "react-native";
-import type { TradeRecord } from "../../lib/types";
+import type { TradeRecord } from "../../utils/types";
 import CollapsibleSection from "../CollapsibleSection/CollapsibleSection";
 import { fmtMoney, fmtPct } from "./formatting";
 import { pnlColorStyle } from "./pnlColors";

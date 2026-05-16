@@ -2,7 +2,7 @@ import React, { FC, memo } from "react";
 import { View, Text, ScrollView, StyleSheet } from "react-native";
 import { useSelector } from "react-redux";
 import { selectScannedMarkets, selectSignals } from "../../store/selectors";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import { legLabel } from "./utils";
 
 const SignalFeed: FC = () => {

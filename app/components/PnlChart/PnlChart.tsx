@@ -1,9 +1,16 @@
-import React, { FC, memo, useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  FC,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
 import { useSelector } from "react-redux";
 import { selectBotConfig, selectBotStatus } from "../../store/selectors";
 import { useFullHistoryTrades } from "../../hooks/useFullHistoryTrades";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import ActionButton from "../ActionButton/ActionButton";
 import RangeSelector from "./RangeSelector";
 import PnlLineChartSection from "./PnlLineChartSection";

@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { TradeRecord } from "../lib/types";
+import type { TradeRecord } from "../utils/types";
 
 export const RECENT_TRADES_LISTENER_LIMIT = 200;
 

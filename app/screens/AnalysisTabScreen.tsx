@@ -9,7 +9,7 @@ import {
   buildCliPrintModel,
   type TradeRecord as CliTradeRecord,
 } from "@kalshi/cli-trade-analysis";
-import { firebaseConfig } from "@/lib/firebase";
+import { firebaseConfig } from "@/utils/firebase";
 import { useSelector } from "react-redux";
 import {
   selectAiModelConfidenceGate,

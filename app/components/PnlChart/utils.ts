@@ -1,9 +1,6 @@
-import type { TradeRecord } from "../../lib/types";
+import type { TradeRecord } from "../../utils/types";
 import { CHART_HEIGHT, LABEL_COLOR, MS_DAY } from "./constants";
-import {
-  formatEpochLocal,
-  niceStep,
-} from "./formatting";
+import { formatEpochLocal, niceStep } from "./formatting";
 import type { GiftedLineChartConfig, PnlChartDataPoint } from "./types";
 
 export {

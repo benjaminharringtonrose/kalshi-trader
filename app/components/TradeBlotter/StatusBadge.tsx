@@ -1,6 +1,6 @@
 import React, { FC, memo } from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 
 interface StatusBadgeProps {
   status: "open" | "settled" | "failed" | "partial" | "pending" | "other";

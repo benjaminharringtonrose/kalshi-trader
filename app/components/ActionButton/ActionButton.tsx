@@ -8,8 +8,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { hapticLight } from "../../lib/haptics";
-import { theme } from "../../lib/theme";
+import { hapticLight } from "../../utils/haptics";
+import { theme } from "../../utils/theme";
 import { styles } from "./styles";
 
 export type ActionButtonProps = {

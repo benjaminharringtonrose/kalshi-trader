@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { Alert } from "../lib/types";
+import type { Alert } from "../utils/types";
 
 interface AlertsSliceState {
   alerts: Alert[];

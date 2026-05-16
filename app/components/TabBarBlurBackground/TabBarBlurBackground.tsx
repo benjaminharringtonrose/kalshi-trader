@@ -1,7 +1,7 @@
 import React, { memo, type FC } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { BlurView } from "expo-blur";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import {
   TAB_BAR_BLUR_INTENSITY_ANDROID,
   TAB_BAR_BLUR_INTENSITY_IOS,

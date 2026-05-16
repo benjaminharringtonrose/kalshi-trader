@@ -1,12 +1,12 @@
 import React, { useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import CollapsibleSection from "../CollapsibleSection/CollapsibleSection";
-import type { TradeRecord } from "../../lib/types";
+import type { TradeRecord } from "../../utils/types";
 import {
   analyzeAiLosses,
   assetLabelFromTicker,
-} from "../../lib/aiLossAnalysis";
-import { theme } from "../../lib/theme";
+} from "../../utils/aiLossAnalysis";
+import { theme } from "../../utils/theme";
 
 const DEFAULT_LOWER = 0.45;
 const DEFAULT_UPPER = 0.95;

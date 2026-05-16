@@ -1,4 +1,4 @@
-import type { TradeRecord } from "../../lib/types";
+import type { TradeRecord } from "../../utils/types";
 
 /** Round away IEEE float noise before formatting (e.g. 534.3199999999999 → 534.32). */
 export function roundToDecimals(n: number, decimals: number): number {

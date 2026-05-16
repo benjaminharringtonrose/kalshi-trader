@@ -1,13 +1,8 @@
 import React, { memo, type FC } from "react";
-import {
-  View,
-  Text,
-  Alert as RNAlert,
-  Platform,
-} from "react-native";
+import { View, Text, Alert as RNAlert, Platform } from "react-native";
 import HapticPressable from "../HapticPressable/HapticPressable";
 import ActionButton from "../ActionButton/ActionButton";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import { useSelector } from "react-redux";
 import {
   selectBotConfig,
@@ -16,7 +11,7 @@ import {
   selectBotStatus,
 } from "../../store/selectors";
 import { useSendCommandMutation } from "../../store/commandsApi";
-import { isEntryHourHardBlockedNow } from "../../lib/entryHoursBlocked";
+import { isEntryHourHardBlockedNow } from "../../utils/entryHoursBlocked";
 import { styles } from "./styles";
 
 type StatusBarProps = {
@@ -24,9 +19,7 @@ type StatusBarProps = {
   showActionButtons?: boolean;
 };
 
-const StatusBar: FC<StatusBarProps> = ({
-  showActionButtons = true,
-}) => {
+const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
   const status = useSelector(selectBotStatus);
   const risk = useSelector(selectBotRisk);
   const cfg = useSelector(selectBotConfig);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { RuntimeConfig } from "../lib/types";
-import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "../lib/fifteenMinuteDefaults";
-import { cryptoPrefixesEqual } from "../lib/scanMarkets";
+import type { RuntimeConfig } from "../utils/types";
+import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "../utils/fifteenMinuteDefaults";
+import { cryptoPrefixesEqual } from "../utils/scanMarkets";
 import { useSendCommandMutation } from "../store/commandsApi";
 import {
   CASH_LIMIT_KEYS,

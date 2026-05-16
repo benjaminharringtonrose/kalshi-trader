@@ -7,7 +7,7 @@ import {
   selectFullHistoryTrades,
   selectRecentTrades,
 } from "../../store/selectors";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import { COMPACT_STATS_MAX_WIDTH } from "./constants";
 import { styles } from "./styles";
 

@@ -1,9 +1,9 @@
 import React, { useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import CollapsibleSection from "../CollapsibleSection/CollapsibleSection";
-import type { TradeRecord } from "../../lib/types";
-import { LIVE_CRYPTO_ASSETS } from "../../lib/liveCryptoAssets";
-import { theme } from "../../lib/theme";
+import type { TradeRecord } from "../../utils/types";
+import { LIVE_CRYPTO_ASSETS } from "../../utils/liveCryptoAssets";
+import { theme } from "../../utils/theme";
 
 /** True when `prefix` is a Kalshi series/event root for this ticker (not a longer ticker’s prefix). */
 function kalshiPrefixMatchesTicker(ticker: string, prefix: string): boolean {

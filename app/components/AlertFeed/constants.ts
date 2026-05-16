@@ -1,4 +1,4 @@
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 
 export const ALERT_DISPLAY_LIMIT = 50;
 

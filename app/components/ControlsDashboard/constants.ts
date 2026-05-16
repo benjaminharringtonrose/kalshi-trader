@@ -1,4 +1,4 @@
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import type { ControlDef, DashboardScope, SectionKey } from "./types";
 
 export const MAX_LOSS_STREAK_AUTO_RESUME_HOURS = 12;

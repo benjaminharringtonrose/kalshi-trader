@@ -1,6 +1,6 @@
 import { createApi, fakeBaseQuery } from "@reduxjs/toolkit/query/react";
 import { httpsCallable } from "firebase/functions";
-import { functions } from "../lib/firebase";
+import { functions } from "../utils/firebase";
 
 interface CommandPayload {
   command:

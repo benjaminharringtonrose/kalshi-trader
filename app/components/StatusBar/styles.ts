@@ -1,5 +1,5 @@
 import { StyleSheet } from "react-native";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import { STATUS_BAR_ACTION_BTN_MIN_WIDTH } from "./constants";
 
 export const styles = StyleSheet.create({

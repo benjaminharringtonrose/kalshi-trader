@@ -7,7 +7,7 @@ import {
   StyleSheet,
 } from "react-native";
 import { clamp, snapToStep } from "./utils";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 
 interface CustomSliderProps {
   value: number;

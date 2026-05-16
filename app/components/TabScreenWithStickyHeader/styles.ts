@@ -1,5 +1,5 @@
 import { StyleSheet } from "react-native";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import {
   STICKY_HEADER_BOTTOM_FADE_HEIGHT,
   STICKY_HEADER_EDGE_PADDING,

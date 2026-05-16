@@ -2,7 +2,7 @@ import React, { memo, useRef, type FC } from "react";
 import { Animated } from "react-native";
 import { PlatformPressable } from "@react-navigation/elements";
 import type { BottomTabBarButtonProps } from "@react-navigation/bottom-tabs";
-import { hapticSelection } from "../../lib/haptics";
+import { hapticSelection } from "../../utils/haptics";
 
 /**
  * Tab bar press target with a light spring scale — matches modern app bar affordances.

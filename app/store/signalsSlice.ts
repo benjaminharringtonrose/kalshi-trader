@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { Signal, ScannedMarket } from "../lib/types";
+import type { Signal, ScannedMarket } from "../utils/types";
 
 interface SignalsSliceState {
   signals: Signal[];
@@ -17,7 +17,10 @@ const signalsSlice = createSlice({
   reducers: {
     setSignalsAndScanned(
       state,
-      action: PayloadAction<{ signals: Signal[]; scannedMarkets: ScannedMarket[] }>,
+      action: PayloadAction<{
+        signals: Signal[];
+        scannedMarkets: ScannedMarket[];
+      }>,
     ) {
       state.signals = action.payload.signals;
       state.scannedMarkets = action.payload.scannedMarkets;

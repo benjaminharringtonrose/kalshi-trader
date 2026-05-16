@@ -1,9 +1,9 @@
-import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "@/lib/fifteenMinuteDefaults";
+import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "@/utils/fifteenMinuteDefaults";
 import {
   DEFAULT_CRYPTO_EVENT_PREFIXES,
   normalizeCryptoPrefixes,
-} from "@/lib/scanMarkets";
-import { RuntimeConfig } from "@/lib/types";
+} from "@/utils/scanMarkets";
+import { RuntimeConfig } from "@/utils/types";
 import { MAX_LOSS_STREAK_AUTO_RESUME_HOURS } from "./constants";
 
 export function clampLossStreakAutoResumeHours(n: number | undefined): number {

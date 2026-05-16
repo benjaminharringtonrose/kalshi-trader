@@ -7,7 +7,7 @@ import {
   selectBotRisk,
   selectBotStatus,
 } from "../../store/selectors";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import GaugeBar from "./GaugeBar";
 import { styles } from "./styles";
 

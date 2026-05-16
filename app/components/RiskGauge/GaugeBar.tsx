@@ -1,6 +1,6 @@
 import React, { memo, type FC } from "react";
 import { View, Text } from "react-native";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import { GAUGE_CRITICAL_FRACTION, GAUGE_WARNING_FRACTION } from "./constants";
 import { styles } from "./styles";
 

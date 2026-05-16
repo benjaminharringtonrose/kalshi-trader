@@ -2,7 +2,7 @@ import React, { memo, type FC } from "react";
 import { View, Text, ScrollView } from "react-native";
 import { useSelector } from "react-redux";
 import { selectAlerts } from "../../store/selectors";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import { ALERT_DISPLAY_LIMIT, SEVERITY_COLOR } from "./constants";
 import { styles } from "./styles";
 
@@ -32,9 +32,7 @@ const AlertFeed: FC = () => {
             </Text>
           </View>
         ))}
-        {alerts.length === 0 && (
-          <Text style={styles.empty}>No alerts</Text>
-        )}
+        {alerts.length === 0 && <Text style={styles.empty}>No alerts</Text>}
       </ScrollView>
     </View>
   );

@@ -8,7 +8,7 @@ import TabBarBlurBackground from "../components/TabBarBlurBackground/TabBarBlurB
 import DashboardScreen from "../screens/DashboardScreen";
 import ControlsTabScreen from "../screens/ControlsTabScreen";
 import AnalysisTabScreen from "../screens/AnalysisTabScreen";
-import { theme } from "../lib/theme";
+import { theme } from "../utils/theme";
 
 export type RootTabParamList = {
   Dashboard: undefined;

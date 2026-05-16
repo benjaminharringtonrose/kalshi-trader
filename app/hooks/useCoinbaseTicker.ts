@@ -6,7 +6,7 @@ import {
   setTickerRsi,
   setTickerMomentum5m,
 } from "../store/cryptoPricesSlice";
-import { LIVE_COINBASE_PRODUCT_IDS } from "../lib/liveCryptoAssets";
+import { LIVE_COINBASE_PRODUCT_IDS } from "../utils/liveCryptoAssets";
 import {
   type CandleClose,
   computeRsiFromCloses,
@@ -15,7 +15,7 @@ import {
   seedCandleBuffer,
   upsertCandleBuffer,
   upsertLiveMinuteClose,
-} from "../lib/coinbaseRsi";
+} from "../utils/coinbaseRsi";
 
 const WS_URL = "wss://ws-feed.exchange.coinbase.com";
 
@@ -110,7 +110,11 @@ export function useCoinbaseTicker() {
           if (msg.type === "candle" && msg.product_id) {
             const close = parseFloat(msg.close);
             const time = parseInt(String(msg.time), 10);
-            if (!Number.isFinite(close) || close <= 0 || !Number.isFinite(time)) {
+            if (
+              !Number.isFinite(close) ||
+              close <= 0 ||
+              !Number.isFinite(time)
+            ) {
               return;
             }
             const productId = msg.product_id as string;

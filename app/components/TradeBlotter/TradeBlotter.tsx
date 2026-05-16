@@ -10,7 +10,7 @@ import { useSelector } from "react-redux";
 import { selectRecentTrades } from "../../store/selectors";
 import { useSendCommandMutation } from "../../store/commandsApi";
 import { RECENT_TRADES_LISTENER_LIMIT } from "../../store/tradesSlice";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import {
   isOpenSectionTrade,
   isPendingTrade,

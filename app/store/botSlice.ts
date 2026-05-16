@@ -4,7 +4,7 @@ import type {
   RiskStatus,
   RuntimeConfig,
   AiModelStatus,
-} from "../lib/types";
+} from "../utils/types";
 
 interface BotSliceState {
   status: BotStatus | null;

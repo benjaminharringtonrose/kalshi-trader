@@ -1,6 +1,12 @@
 import React, { memo, useMemo } from "react";
-import { View, Text, ScrollView, Platform, Alert as RNAlert } from "react-native";
-import type { ThresholdSweepRow } from "../../lib/aiMetrics";
+import {
+  View,
+  Text,
+  ScrollView,
+  Platform,
+  Alert as RNAlert,
+} from "react-native";
+import type { ThresholdSweepRow } from "../../utils/aiMetrics";
 import {
   brierScore,
   computeConfusion,
@@ -9,8 +15,8 @@ import {
   prAucLoss,
   thresholdSweep,
   toAiScoredTrades,
-} from "../../lib/aiMetrics";
-import type { AiModelStatus, TradeRecord } from "../../lib/types";
+} from "../../utils/aiMetrics";
+import type { AiModelStatus, TradeRecord } from "../../utils/types";
 import { useSendCommandMutation } from "../../store/commandsApi";
 import ActionButton from "../ActionButton/ActionButton";
 import CollapsibleSection from "../CollapsibleSection/CollapsibleSection";

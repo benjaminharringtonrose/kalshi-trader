@@ -1,4 +1,4 @@
-import { TradeRecord } from "@/lib/types";
+import { TradeRecord } from "@/utils/types";
 import { FC, memo } from "react";
 import {
   formatBlotterLeg,
@@ -11,7 +11,7 @@ import {
 } from "./utils";
 import { View, Text, StyleSheet } from "react-native";
 import StatusBadge from "./StatusBadge";
-import { theme } from "@/lib/theme";
+import { theme } from "@/utils/theme";
 
 interface TradeRowProps {
   trade: TradeRecord;

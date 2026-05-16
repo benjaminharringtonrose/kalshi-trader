@@ -2,7 +2,7 @@ import React, { FC, memo } from "react";
 import { Text, StyleSheet } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import HapticPressable from "../HapticPressable/HapticPressable";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import { C_ACCENT_DIM } from "./constants";
 
 interface SectionFoldHeaderProps {

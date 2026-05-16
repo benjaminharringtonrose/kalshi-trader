@@ -8,7 +8,7 @@ import {
   orderBy,
   limit,
 } from "firebase/firestore";
-import { firestore } from "../lib/firebase";
+import { firestore } from "../utils/firebase";
 import type {
   BotStatus,
   RiskStatus,
@@ -19,8 +19,8 @@ import type {
   Signal,
   ScannedMarket,
   Alert,
-} from "../lib/types";
-import { coerceRiskStatus } from "../lib/coerceRiskStatus";
+} from "../utils/types";
+import { coerceRiskStatus } from "../utils/coerceRiskStatus";
 import {
   setStatus,
   setRisk,
@@ -45,12 +45,16 @@ export function useFirestoreSync() {
 
     const stateRef = doc(firestore, "bot", "state");
     unsubscribers.push(
-      onSnapshot(stateRef, (snap) => {
-        if (snap.exists()) {
-          dispatch(setStatus(snap.data() as BotStatus));
-          dispatch(setConnected(true));
-        }
-      }, () => dispatch(setConnected(false))),
+      onSnapshot(
+        stateRef,
+        (snap) => {
+          if (snap.exists()) {
+            dispatch(setStatus(snap.data() as BotStatus));
+            dispatch(setConnected(true));
+          }
+        },
+        () => dispatch(setConnected(false)),
+      ),
     );
 
     const riskRef = doc(firestore, "bot", "risk");
@@ -59,7 +63,9 @@ export function useFirestoreSync() {
         riskRef,
         (snap) => {
           if (snap.exists()) {
-            const risk = coerceRiskStatus(snap.data() as Record<string, unknown>);
+            const risk = coerceRiskStatus(
+              snap.data() as Record<string, unknown>,
+            );
             lastRiskRef.current = risk;
             dispatch(setRisk(risk));
           } else if (lastRiskRef.current) {

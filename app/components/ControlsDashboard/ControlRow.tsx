@@ -1,7 +1,7 @@
 import React, { FC, memo, useEffect, useState } from "react";
 import { View, Text, StyleSheet, TextInput } from "react-native";
 import HapticPressable from "../HapticPressable/HapticPressable";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import { clamp, snapToStep } from "./utils";
 import type { ControlDef } from "./types";
 import CustomSlider from "./CustomSlider";

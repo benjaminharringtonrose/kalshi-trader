@@ -20,7 +20,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { theme } from "../lib/theme";
+import { theme } from "../utils/theme";
 
 export type ToastType = "success" | "error";
 

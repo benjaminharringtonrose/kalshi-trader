@@ -1,7 +1,7 @@
 import React, { FC, memo } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { LineChart } from "react-native-gifted-charts";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import {
   LABEL_COLOR,
   NEGATIVE_COLOR,

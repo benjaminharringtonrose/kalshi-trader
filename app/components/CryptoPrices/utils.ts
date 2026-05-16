@@ -1,5 +1,5 @@
-import type { ScannedMarket, Signal, TradeRecord } from "../../lib/types";
-import { theme } from "../../lib/theme";
+import type { ScannedMarket, Signal, TradeRecord } from "../../utils/types";
+import { theme } from "../../utils/theme";
 import { RSI_OVERSOLD, RSI_OVERBOUGHT } from "./constants";
 import type { RsiZone } from "./types";
 

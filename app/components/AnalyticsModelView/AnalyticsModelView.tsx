@@ -1,7 +1,7 @@
 import React, { memo, type FC } from "react";
 import { View } from "react-native";
 import type { CliPrintModel } from "@kalshi/cli-trade-analysis";
-import type { AiModelStatus, TradeRecord } from "../../lib/types";
+import type { AiModelStatus, TradeRecord } from "../../utils/types";
 import AiLossAnalysisSection from "../AiLossAnalysisSection/AiLossAnalysisSection";
 import { AiModelSection } from "./AiModelSection";
 import { AiDrivenTradesSection } from "./AiDrivenTradesSection";

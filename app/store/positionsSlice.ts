@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { OpenPosition } from "../lib/types";
+import type { OpenPosition } from "../utils/types";
 
 interface PositionsSliceState {
   positions: OpenPosition[];

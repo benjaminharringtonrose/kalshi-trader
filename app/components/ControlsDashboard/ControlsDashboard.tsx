@@ -17,8 +17,8 @@ import {
 import {
   SCAN_MARKET_ROWS,
   normalizeCryptoPrefixes,
-} from "../../lib/scanMarkets";
-import { theme } from "../../lib/theme";
+} from "../../utils/scanMarkets";
+import { theme } from "../../utils/theme";
 import { normalizeEntryHoursEt, formatEtHourLabel } from "./utils";
 import ControlRow from "./ControlRow";
 import SectionFoldHeader from "./SectionFoldHeader";

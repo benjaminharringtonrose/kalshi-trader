@@ -1,11 +1,7 @@
 import type { BucketRow, CliPrintModel } from "@kalshi/cli-trade-analysis";
-import type { TradeRecord } from "../../lib/types";
+import type { TradeRecord } from "../../utils/types";
 import { DAY_OF_WEEK_ORDER_ET } from "./constants";
-import type {
-  DayOfWeekSort,
-  EntryDateSort,
-  ReportOrderSort,
-} from "./types";
+import type { DayOfWeekSort, EntryDateSort, ReportOrderSort } from "./types";
 
 export const aiWouldTakeTrade = (
   t: TradeRecord,
@@ -30,7 +26,9 @@ export const trustSuggestionPnl = (
 ): number =>
   rows.reduce((sum, t) => {
     const pnl = t.pnl ?? 0;
-    return sum + (aiWouldTakeTrade(t, lowerBound, upperBound, threshold) ? pnl : 0);
+    return (
+      sum + (aiWouldTakeTrade(t, lowerBound, upperBound, threshold) ? pnl : 0)
+    );
   }, 0);
 
 export const sortedBucketRows = (
@@ -45,13 +43,12 @@ export const sortedBucketRows = (
   return copy;
 };
 
-export const bucketSortOptions = (orderChipLabel: string) =>
-  [
-    { key: "report" as const, label: orderChipLabel },
-    { key: "trades" as const, label: "Trades" },
-    { key: "pnl" as const, label: "P&L" },
-    { key: "winRate" as const, label: "Win %" },
-  ];
+export const bucketSortOptions = (orderChipLabel: string) => [
+  { key: "report" as const, label: orderChipLabel },
+  { key: "trades" as const, label: "Trades" },
+  { key: "pnl" as const, label: "P&L" },
+  { key: "winRate" as const, label: "Win %" },
+];
 
 export const assetPrefixStatsToBucketRows = (
   rows: CliPrintModel["byAssetPrefix"],

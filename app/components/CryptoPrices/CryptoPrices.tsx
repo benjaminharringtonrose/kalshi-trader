@@ -1,10 +1,13 @@
 import React, { FC, memo, useMemo } from "react";
 import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useSelector } from "react-redux";
-import { selectBotConfig, selectCryptoPricesState } from "../../store/selectors";
-import { LIVE_PRICE_PRODUCTS } from "../../lib/liveCryptoAssets";
-import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../../lib/scanMarkets";
-import { theme } from "../../lib/theme";
+import {
+  selectBotConfig,
+  selectCryptoPricesState,
+} from "../../store/selectors";
+import { LIVE_PRICE_PRODUCTS } from "../../utils/liveCryptoAssets";
+import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../../utils/scanMarkets";
+import { theme } from "../../utils/theme";
 import PriceCard from "./PriceCard";
 import { useCryptoPriceStrikeAndActive } from "./hooks/useCryptoPriceStrikeAndActive";
 import {

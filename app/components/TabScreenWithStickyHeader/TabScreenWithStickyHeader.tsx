@@ -11,7 +11,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useScrollToTop } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
-import { theme } from "../../lib/theme";
+import { theme } from "../../utils/theme";
 import {
   STICKY_HEADER_SCROLL_RANGE,
   TAB_SCREEN_CONTENT_TOP_EXTRA,
@@ -38,7 +38,8 @@ const TabScreenWithStickyHeader: FC<TabScreenWithStickyHeaderProps> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
-  const scrollRef = useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
+  const scrollRef =
+    useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
   const scrollY = useRef(new Animated.Value(0)).current;
 
   useScrollToTop(scrollRef);

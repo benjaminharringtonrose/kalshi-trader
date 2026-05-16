@@ -5,7 +5,7 @@ import {
   selectFullHistoryTrades,
   selectRecentTrades,
 } from "../store/selectors";
-import { fetchAllTradesOnce } from "../lib/fetchAllTrades";
+import { fetchAllTradesOnce } from "../utils/fetchAllTrades";
 import { setFullHistoryTrades } from "../store/tradesSlice";
 
 /**
