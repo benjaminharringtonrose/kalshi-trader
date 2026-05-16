@@ -1,17 +1,20 @@
 import React, { memo, type FC } from "react";
-import { View, StyleSheet, useWindowDimensions } from "react-native";
-import { theme } from "../../utils/theme";
+import { View, useWindowDimensions } from "react-native";
+import Skeleton from "../Skeleton/Skeleton";
 import { COMPACT_STATS_MAX_WIDTH } from "./constants";
 import { styles as panelStyles } from "./styles";
 
-/** Placeholder blocks matching `StatsPanel` layout while trade data is hydrating. */
+/** Placeholder matching `StatsPanel` layout while trade data is hydrating. */
 const StatsPanelSkeleton: FC = () => {
   const { width } = useWindowDimensions();
   const compactStats = width < COMPACT_STATS_MAX_WIDTH;
 
   return (
     <View style={panelStyles.container}>
-      <View style={styles.titleShimmer} />
+      <Skeleton
+        borderRadius={4}
+        style={{ width: 56, height: 11, marginBottom: 8, alignSelf: "flex-start" }}
+      />
       <View style={[panelStyles.card, compactStats && panelStyles.cardCompact]}>
         <View
           style={[
@@ -21,16 +24,34 @@ const StatsPanelSkeleton: FC = () => {
         >
           {[0, 1, 2, 3].map((key) => (
             <View key={key} style={panelStyles.stat}>
-              <View
+              <Skeleton
+                borderRadius={4}
                 style={[
-                  styles.valueBlock,
-                  compactStats && styles.valueBlockCompact,
+                  {
+                    width: "72%",
+                    maxWidth: 68,
+                    height: 13,
+                    marginBottom: 6,
+                  },
+                  compactStats && {
+                    height: 11,
+                    maxWidth: 56,
+                    marginBottom: 4,
+                  },
                 ]}
               />
-              <View
+              <Skeleton
+                borderRadius={3}
                 style={[
-                  styles.labelBlock,
-                  compactStats && styles.labelBlockCompact,
+                  {
+                    width: "85%",
+                    maxWidth: 56,
+                    height: 9,
+                  },
+                  compactStats && {
+                    height: 8,
+                    maxWidth: 48,
+                  },
                 ]}
               />
             </View>
@@ -42,40 +63,3 @@ const StatsPanelSkeleton: FC = () => {
 };
 
 export default memo(StatsPanelSkeleton);
-
-const styles = StyleSheet.create({
-  titleShimmer: {
-    width: 56,
-    height: 11,
-    borderRadius: 4,
-    backgroundColor: theme.progressTrack,
-    marginBottom: 8,
-    opacity: 0.85,
-  },
-  valueBlock: {
-    width: "72%",
-    maxWidth: 68,
-    height: 13,
-    borderRadius: 4,
-    backgroundColor: theme.chartRule,
-    opacity: 0.55,
-    marginBottom: 6,
-  },
-  valueBlockCompact: {
-    height: 11,
-    maxWidth: 56,
-    marginBottom: 4,
-  },
-  labelBlock: {
-    width: "85%",
-    maxWidth: 56,
-    height: 9,
-    borderRadius: 3,
-    backgroundColor: theme.progressTrack,
-    opacity: 0.45,
-  },
-  labelBlockCompact: {
-    height: 8,
-    maxWidth: 48,
-  },
-});

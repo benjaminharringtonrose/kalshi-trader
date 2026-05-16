@@ -20,6 +20,7 @@ export const styles = StyleSheet.create({
   btnText: {
     color: theme.accentBright,
     fontSize: 9,
+    lineHeight: 13,
     fontWeight: "600",
     fontFamily: "monospace",
   },

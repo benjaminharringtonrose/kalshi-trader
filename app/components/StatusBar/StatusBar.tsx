@@ -1,5 +1,5 @@
 import React, { memo, type FC } from "react";
-import { View, Text, Alert as RNAlert, Platform } from "react-native";
+import { View, Text, Alert as RNAlert, Platform, StyleSheet } from "react-native";
 import HapticPressable from "../HapticPressable/HapticPressable";
 import ActionButton from "../ActionButton/ActionButton";
 import { theme } from "../../utils/theme";
@@ -13,10 +13,15 @@ import {
 import { useSendCommandMutation } from "../../store/commandsApi";
 import { isEntryHourHardBlockedNow } from "../../utils/entryHoursBlocked";
 import { isPaperTradingEffective } from "../../utils/paperTrading";
+import { styles as actionButtonStyles } from "../ActionButton/styles";
+import Skeleton from "../Skeleton/Skeleton";
 import { styles } from "./styles";
 
 type StatusBarProps = {
-  /** When false, hides PAUSE / Dry Run / RESET (e.g. until home P&L chart data is ready). */
+  /**
+   * When false, Pause / Dry run / Reset render as shimmer skeletons instead of actionable buttons until ready
+   * (e.g. dashboard P&L chart + history).
+   */
   showActionButtons?: boolean;
 };
 
@@ -124,20 +129,27 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
               )}
             </HapticPressable>
           </View>
-          <View
-            style={{
-              flex: 1,
-              justifyContent: "flex-end",
-              minHeight: 28,
-            }}
-          >
-            <Text style={styles.scanInfoText}>
-              Scans: {status?.scanCount ?? 0}
-              {"  "}Last:{" "}
-              {status?.lastScanAt
-                ? new Date(status.lastScanAt).toLocaleTimeString()
-                : "--"}
-            </Text>
+          <View style={styles.scanInfoBlock}>
+            {status != null ? (
+              <Text style={styles.scanInfoText}>
+                Scans: {status.scanCount ?? 0}
+                {"  "}Last:{" "}
+                {status.lastScanAt
+                  ? new Date(status.lastScanAt).toLocaleTimeString()
+                  : "--"}
+              </Text>
+            ) : (
+              <View style={styles.scanSkeletonRow}>
+                <Skeleton
+                  borderRadius={3}
+                  style={styles.scanSkeletonScans}
+                />
+                <Skeleton
+                  borderRadius={3}
+                  style={styles.scanSkeletonLast}
+                />
+              </View>
+            )}
           </View>
         </View>
         {showActionButtons ? (
@@ -169,7 +181,26 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
               />
             ) : null}
           </View>
-        ) : null}
+        ) : (
+          <View style={styles.actions}>
+            {[...Array(2)].map((_, idx) => (
+              <View
+                key={`action-skel-${idx}`}
+                pointerEvents="none"
+                style={[
+                  actionButtonStyles.btn,
+                  styles.statusActionWide,
+                  styles.statusActionSkeletonWrap,
+                ]}
+              >
+                <Skeleton
+                  borderRadius={4}
+                  style={StyleSheet.absoluteFill}
+                />
+              </View>
+            ))}
+          </View>
+        )}
       </View>
     </View>
   );
