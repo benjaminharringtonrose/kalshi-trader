@@ -85,7 +85,7 @@ export const tradeBlotterCol = {
   cost: 3.5,
   fees: 3,
   pnl: 3.5,
-  status: 3.5,
+  status: 4,
 } as const;
 
 /** Minimum pixel widths so numeric/time columns stay readable; title can shrink. */
@@ -100,7 +100,7 @@ export const tradeBlotterColMin = {
   cost: 54,
   fees: 44,
   pnl: 56,
-  status: 58,
+  status: 72,
 } as const;
 
 export type TradeBlotterColKey = keyof typeof tradeBlotterCol;

@@ -27,7 +27,12 @@ const StatusBadge: FC<StatusBadgeProps> = ({ status }) => {
         },
       ]}
     >
-      <Text style={[styles.chipLabel, { color }]}>{status.toUpperCase()}</Text>
+      <Text
+        style={[styles.chipLabel, { color }]}
+        numberOfLines={1}
+      >
+        {status.toUpperCase()}
+      </Text>
     </View>
   );
 };
@@ -42,12 +47,14 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
-    maxWidth: "100%",
+    flexShrink: 0,
+    alignSelf: "flex-end",
   },
   chipLabel: {
     fontSize: 9,
     fontWeight: "700",
     fontFamily: "monospace",
     letterSpacing: 0.6,
+    flexShrink: 0,
   },
 });
