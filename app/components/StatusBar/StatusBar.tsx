@@ -118,9 +118,11 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
         <View style={styles.statusColumn}>
           <View style={styles.statusRow}>
             {awaitingBotState ? (
-              <SkeletonPanelFade style={styles.statusRow}>
-                <Skeleton borderRadius={5} style={styles.stateSkeletonDot} />
-                <Skeleton borderRadius={4} style={styles.stateSkeletonLabel} />
+              <SkeletonPanelFade style={styles.stateSkeletonFadeHost}>
+                <View style={styles.stateSkeletonCluster}>
+                  <Skeleton borderRadius={5} style={styles.stateSkeletonDot} />
+                  <Skeleton borderRadius={4} style={styles.stateSkeletonLabel} />
+                </View>
               </SkeletonPanelFade>
             ) : (
               <>
@@ -167,15 +169,17 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
                   : "--"}
               </Text>
             ) : (
-              <SkeletonPanelFade style={styles.scanSkeletonRow}>
-                <Skeleton
-                  borderRadius={3}
-                  style={styles.scanSkeletonScans}
-                />
-                <Skeleton
-                  borderRadius={3}
-                  style={styles.scanSkeletonLast}
-                />
+              <SkeletonPanelFade style={styles.scanSkeletonFadeHost}>
+                <View style={styles.scanSkeletonRow}>
+                  <Skeleton
+                    borderRadius={3}
+                    style={styles.scanSkeletonScans}
+                  />
+                  <Skeleton
+                    borderRadius={3}
+                    style={styles.scanSkeletonLast}
+                  />
+                </View>
               </SkeletonPanelFade>
             )}
           </View>
@@ -210,23 +214,25 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
             ) : null}
           </View>
         ) : (
-          <SkeletonPanelFade style={styles.actions}>
-            {[...Array(2)].map((_, idx) => (
-              <View
-                key={`action-skel-${idx}`}
-                pointerEvents="none"
-                style={[
-                  actionButtonStyles.btn,
-                  styles.statusActionWide,
-                  styles.statusActionSkeletonWrap,
-                ]}
-              >
-                <Skeleton
-                  borderRadius={4}
-                  style={StyleSheet.absoluteFill}
-                />
-              </View>
-            ))}
+          <SkeletonPanelFade style={styles.actionsSkeletonFadeHost}>
+            <View style={styles.actions}>
+              {[...Array(2)].map((_, idx) => (
+                <View
+                  key={`action-skel-${idx}`}
+                  pointerEvents="none"
+                  style={[
+                    actionButtonStyles.btn,
+                    styles.statusActionWide,
+                    styles.statusActionSkeletonWrap,
+                  ]}
+                >
+                  <Skeleton
+                    borderRadius={4}
+                    style={StyleSheet.absoluteFill}
+                  />
+                </View>
+              ))}
+            </View>
           </SkeletonPanelFade>
         )}
       </View>
