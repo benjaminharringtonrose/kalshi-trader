@@ -3,10 +3,12 @@ import { theme } from "../../utils/theme";
 
 export const styles = StyleSheet.create({
   btn: {
-    backgroundColor: theme.accentMutedBg,
+    backgroundColor: theme.accentMutedBgAlt,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 4,
+    borderWidth: 1,
+    borderColor: theme.accentBorderStrong,
     minWidth: 100,
     alignItems: "center",
     justifyContent: "center",
@@ -18,7 +20,7 @@ export const styles = StyleSheet.create({
     opacity: 0.5,
   },
   btnText: {
-    color: theme.accentBright,
+    color: theme.accent,
     fontSize: 9,
     lineHeight: 13,
     fontWeight: "600",

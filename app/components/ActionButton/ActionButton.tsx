@@ -60,14 +60,10 @@ const ActionButtonComponent: FC<ActionButtonProps> = ({
       {loading ? (
         <ActivityIndicator
           size={iconName ? "small" : 16}
-          color={theme.accentBright}
+          color={theme.accent}
         />
       ) : iconName ? (
-        <MaterialIcons
-          name={iconName}
-          size={iconSize}
-          color={theme.accentBright}
-        />
+        <MaterialIcons name={iconName} size={iconSize} color={theme.accent} />
       ) : (
         <Text style={[styles.btnText, textStyle]}>{label}</Text>
       )}
