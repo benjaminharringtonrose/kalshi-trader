@@ -1,7 +1,7 @@
 import React, { FC, memo, useMemo } from "react";
 import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useSelector } from "react-redux";
-import type { RootState } from "../../store/store";
+import { selectBotConfig, selectCryptoPricesState } from "../../store/selectors";
 import { LIVE_PRICE_PRODUCTS } from "../../lib/liveCryptoAssets";
 import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../../lib/scanMarkets";
 import { theme } from "../../lib/theme";
@@ -16,9 +16,9 @@ import { chunkIntoRows } from "./utils";
 
 const CryptoPrices: FC = () => {
   const { tickers, rsiByProductId, momentum5mByProductId, connected } =
-    useSelector((s: RootState) => s.cryptoPrices);
+    useSelector(selectCryptoPricesState);
 
-  const cfg = useSelector((s: RootState) => s.bot.config);
+  const cfg = useSelector(selectBotConfig);
 
   const { width } = useWindowDimensions();
 

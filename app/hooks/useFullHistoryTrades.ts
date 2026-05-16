@@ -1,6 +1,10 @@
 import { useCallback, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import type { RootState } from "../store/store";
+import {
+  selectFullHistoryStale,
+  selectFullHistoryTrades,
+  selectRecentTrades,
+} from "../store/selectors";
 import { fetchAllTradesOnce } from "../lib/fetchAllTrades";
 import { setFullHistoryTrades } from "../store/tradesSlice";
 
@@ -11,13 +15,9 @@ import { setFullHistoryTrades } from "../store/tradesSlice";
  */
 export function useFullHistoryTrades() {
   const dispatch = useDispatch();
-  const recentTrades = useSelector((s: RootState) => s.trades.recentTrades);
-  const fullHistoryTrades = useSelector(
-    (s: RootState) => s.trades.fullHistoryTrades,
-  );
-  const fullHistoryStale = useSelector(
-    (s: RootState) => s.trades.fullHistoryStale,
-  );
+  const recentTrades = useSelector(selectRecentTrades);
+  const fullHistoryTrades = useSelector(selectFullHistoryTrades);
+  const fullHistoryStale = useSelector(selectFullHistoryStale);
   const datasetTrades = fullHistoryTrades ?? recentTrades;
   const isPartialDataset = fullHistoryTrades === null;
 

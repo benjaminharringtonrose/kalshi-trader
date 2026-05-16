@@ -1,22 +1,28 @@
 import React, { useMemo } from "react";
 import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useSelector } from "react-redux";
-import type { RootState } from "../store/store";
+import {
+  selectBotConfig,
+  selectBotStatus,
+  selectFullHistoryTrades,
+  selectRecentTrades,
+} from "../store/selectors";
 import { theme } from "../lib/theme";
 
 const COMPACT_STATS_MAX_WIDTH = 480;
 
 export default function StrategyPanel() {
   const { width } = useWindowDimensions();
+
   const compactStats = width < COMPACT_STATS_MAX_WIDTH;
 
-  const recentTrades = useSelector((s: RootState) => s.trades.recentTrades);
-  const fullHistoryTrades = useSelector(
-    (s: RootState) => s.trades.fullHistoryTrades,
-  );
+  const recentTrades = useSelector(selectRecentTrades);
+  const fullHistoryTrades = useSelector(selectFullHistoryTrades);
+  const status = useSelector(selectBotStatus);
+  const cfg = useSelector(selectBotConfig);
+
   const trades = fullHistoryTrades ?? recentTrades;
-  const status = useSelector((s: RootState) => s.bot.status);
-  const cfg = useSelector((s: RootState) => s.bot.config);
+
   const isPaper =
     typeof status?.paperTradeOverride === "boolean"
       ? status.paperTradeOverride

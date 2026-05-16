@@ -7,7 +7,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSelector } from "react-redux";
-import type { RootState } from "../../store/store";
+import { selectRecentTrades } from "../../store/selectors";
 import { useSendCommandMutation } from "../../store/commandsApi";
 import { RECENT_TRADES_LISTENER_LIMIT } from "../../store/tradesSlice";
 import { theme } from "../../lib/theme";
@@ -22,7 +22,7 @@ import ColumnHeaders from "./ColumnHeaders";
 import TradeRow from "./TradeRow";
 
 const TradeBlotter: FC = () => {
-  const trades = useSelector((s: RootState) => s.trades.recentTrades);
+  const trades = useSelector(selectRecentTrades);
   const [sendCommand] = useSendCommandMutation();
   const { showToast } = useToast();
   const [reconciling, setReconciling] = useState(false);

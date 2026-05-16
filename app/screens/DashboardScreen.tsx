@@ -1,7 +1,13 @@
 import React, { useMemo } from "react";
 import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useSelector } from "react-redux";
-import type { RootState } from "../store/store";
+import {
+  selectBotConfig,
+  selectBotConnected,
+  selectBotRisk,
+  selectBotStatus,
+  selectRecentTradesListenerHydrated,
+} from "../store/selectors";
 import { useCoinbaseTicker } from "../hooks/useCoinbaseTicker";
 import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
 import { buildAllTimePnlSeries } from "../components/utils/pnlChart";
@@ -27,12 +33,12 @@ export default function DashboardScreen() {
     fullHistoryTrades,
     loading: fullHistoryLoading,
   } = useFullHistoryTrades();
-  const connected = useSelector((s: RootState) => s.bot.connected);
-  const status = useSelector((s: RootState) => s.bot.status);
-  const cfg = useSelector((s: RootState) => s.bot.config);
-  const risk = useSelector((s: RootState) => s.bot.risk);
+  const connected = useSelector(selectBotConnected);
+  const status = useSelector(selectBotStatus);
+  const cfg = useSelector(selectBotConfig);
+  const risk = useSelector(selectBotRisk);
   const recentTradesListenerHydrated = useSelector(
-    (s: RootState) => s.trades.recentTradesListenerHydrated,
+    selectRecentTradesListenerHydrated,
   );
   const isPaper =
     typeof status?.paperTradeOverride === "boolean"

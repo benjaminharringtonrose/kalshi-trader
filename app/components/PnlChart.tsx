@@ -2,7 +2,7 @@ import React, { useMemo, useState, useCallback, useEffect } from "react";
 import { View, Text, StyleSheet, type LayoutChangeEvent } from "react-native";
 import { useSelector } from "react-redux";
 import { LineChart } from "react-native-gifted-charts";
-import type { RootState } from "../store/store";
+import { selectBotConfig, selectBotStatus } from "../store/selectors";
 import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
 import {
   buildRollingWindowPnlSeries,
@@ -45,8 +45,9 @@ export default function PnlChart() {
     error: fullHistoryError,
   } = useFullHistoryTrades();
 
-  const status = useSelector((s: RootState) => s.bot.status);
-  const cfg = useSelector((s: RootState) => s.bot.config);
+  const status = useSelector(selectBotStatus);
+  const cfg = useSelector(selectBotConfig);
+
   const isPaper =
     typeof status?.paperTradeOverride === "boolean"
       ? status.paperTradeOverride

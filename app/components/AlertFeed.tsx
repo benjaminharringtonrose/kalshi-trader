@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, ScrollView, StyleSheet } from "react-native";
 import { useSelector } from "react-redux";
-import type { RootState } from "../store/store";
+import { selectAlerts } from "../store/selectors";
 import { theme } from "../lib/theme";
 
 const SEVERITY_COLOR: Record<string, string> = {
@@ -12,7 +12,7 @@ const SEVERITY_COLOR: Record<string, string> = {
 };
 
 export default function AlertFeed() {
-  const alerts = useSelector((s: RootState) => s.alerts.alerts);
+  const alerts = useSelector(selectAlerts);
 
   return (
     <View style={styles.container}>

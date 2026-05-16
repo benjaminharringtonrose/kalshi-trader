@@ -1,6 +1,11 @@
 import { useMemo } from "react";
 import { useSelector } from "react-redux";
-import type { RootState } from "../../../store/store";
+import {
+  selectPositions,
+  selectRecentTrades,
+  selectScannedMarkets,
+  selectSignals,
+} from "../../../store/selectors";
 import { parseStrike } from "../../utils/cryptoPrices";
 import { isOpenSectionTrade } from "../../TradeBlotter/utils";
 import { referenceStrikeForDistance } from "../utils";
@@ -17,12 +22,10 @@ export interface LivePriceProductRow {
 export const useCryptoPriceStrikeAndActive = (
   visibleProducts: readonly LivePriceProductRow[],
 ) => {
-  const trades = useSelector((s: RootState) => s.trades.recentTrades);
-  const positions = useSelector((s: RootState) => s.positions.positions);
-  const scannedMarkets = useSelector(
-    (s: RootState) => s.signals.scannedMarkets,
-  );
-  const signals = useSelector((s: RootState) => s.signals.signals);
+  const trades = useSelector(selectRecentTrades);
+  const positions = useSelector(selectPositions);
+  const scannedMarkets = useSelector(selectScannedMarkets);
+  const signals = useSelector(selectSignals);
 
   return useMemo(() => {
     const distanceStrikes: Record<string, number> = {};

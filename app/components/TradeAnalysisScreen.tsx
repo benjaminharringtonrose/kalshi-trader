@@ -9,7 +9,10 @@ import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
 import AnalyticsModelView from "./analytics/AnalyticsModelView";
 import RecentLossesDiagnosticsSection from "./analytics/RecentLossesDiagnosticsSection";
 import { useSelector } from "react-redux";
-import type { RootState } from "../store/store";
+import {
+  selectAiModelConfidenceGate,
+  selectBotAiModel,
+} from "../store/selectors";
 import TabScreenWithStickyHeader, {
   tabScreenLargeHeaderStyle,
 } from "./TabScreenWithStickyHeader";
@@ -32,16 +35,12 @@ export default function TradeAnalysisScreen() {
       }),
     [datasetTrades],
   );
-  const aiModelStatus = useSelector((s: RootState) => s.bot.aiModel);
-  const aiModelConfidenceThreshold = useSelector(
-    (s: RootState) => s.bot.config?.aiModelConfidenceThreshold,
-  );
-  const aiModelConfidenceLowerBound = useSelector(
-    (s: RootState) => s.bot.config?.aiModelConfidenceLowerBound,
-  );
-  const aiModelConfidenceUpperBound = useSelector(
-    (s: RootState) => s.bot.config?.aiModelConfidenceUpperBound,
-  );
+  const aiModelStatus = useSelector(selectBotAiModel);
+  const {
+    threshold: aiModelConfidenceThreshold,
+    lower: aiModelConfidenceLowerBound,
+    upper: aiModelConfidenceUpperBound,
+  } = useSelector(selectAiModelConfidenceGate);
 
   return (
     <TabScreenWithStickyHeader

@@ -10,7 +10,12 @@ import HapticPressable from "./HapticPressable";
 import ActionButton from "./ActionButton";
 import { theme } from "../lib/theme";
 import { useSelector } from "react-redux";
-import type { RootState } from "../store/store";
+import {
+  selectBotConfig,
+  selectBotConnected,
+  selectBotRisk,
+  selectBotStatus,
+} from "../store/selectors";
 import { useSendCommandMutation } from "../store/commandsApi";
 import { isEntryHourHardBlockedNow } from "../lib/entryHoursBlocked";
 
@@ -25,10 +30,11 @@ type StatusBarProps = {
 export default function StatusBar({
   showActionButtons = true,
 }: StatusBarProps) {
-  const status = useSelector((s: RootState) => s.bot.status);
-  const risk = useSelector((s: RootState) => s.bot.risk);
-  const cfg = useSelector((s: RootState) => s.bot.config);
-  const connected = useSelector((s: RootState) => s.bot.connected);
+  const status = useSelector(selectBotStatus);
+  const risk = useSelector(selectBotRisk);
+  const cfg = useSelector(selectBotConfig);
+  const connected = useSelector(selectBotConnected);
+
   const [sendCommand, { isLoading: toggling }] = useSendCommandMutation();
 
   const isPaused = status?.paused ?? false;

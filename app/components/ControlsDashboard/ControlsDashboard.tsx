@@ -9,7 +9,7 @@ import {
 import HapticPressable from "../HapticPressable";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSelector } from "react-redux";
-import type { RootState } from "../../store/store";
+import { selectBotConfig } from "../../store/selectors";
 import {
   useControlsDashboard,
   DASHBOARD_SCOPE_OPTIONS,
@@ -52,7 +52,7 @@ import {
 const ControlsDashboard: FC = () => {
   const { width: viewportWidth } = useWindowDimensions();
   const useMobileHeaderLayout = viewportWidth <= 430;
-  const cfg = useSelector((s: RootState) => s.bot.config);
+  const cfg = useSelector(selectBotConfig);
   const {
     isLoading,
     editingScope,

@@ -1,13 +1,13 @@
 import React from "react";
 import { View, Text, ScrollView, StyleSheet } from "react-native";
 import { useSelector } from "react-redux";
-import type { RootState } from "../store/store";
+import { selectScannedMarkets, selectSignals } from "../store/selectors";
 import { theme } from "../lib/theme";
 import { legLabel } from "./utils/signalFeed";
 
 export default function SignalFeed() {
-  const signals = useSelector((s: RootState) => s.signals.signals);
-  const scanned = useSelector((s: RootState) => s.signals.scannedMarkets);
+  const signals = useSelector(selectSignals);
+  const scanned = useSelector(selectScannedMarkets);
 
   const sortedScanned = [...scanned].sort((a, b) => {
     if (a.hasSignal !== b.hasSignal) return a.hasSignal ? -1 : 1;

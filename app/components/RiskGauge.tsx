@@ -1,7 +1,12 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { useSelector } from "react-redux";
-import type { RootState } from "../store/store";
+import {
+  selectBotConfig,
+  selectBotPersistedKalshiBalance,
+  selectBotRisk,
+  selectBotStatus,
+} from "../store/selectors";
 import { theme } from "../lib/theme";
 
 function GaugeBar({
@@ -35,12 +40,10 @@ function GaugeBar({
 }
 
 export default function RiskGauge() {
-  const risk = useSelector((s: RootState) => s.bot.risk);
-  const persistedKalshiBalance = useSelector(
-    (s: RootState) => s.bot.persistedKalshiBalance,
-  );
-  const cfg = useSelector((s: RootState) => s.bot.config);
-  const status = useSelector((s: RootState) => s.bot.status);
+  const risk = useSelector(selectBotRisk);
+  const persistedKalshiBalance = useSelector(selectBotPersistedKalshiBalance);
+  const cfg = useSelector(selectBotConfig);
+  const status = useSelector(selectBotStatus);
   const isPaper =
     typeof status?.paperTradeOverride === "boolean"
       ? status.paperTradeOverride
