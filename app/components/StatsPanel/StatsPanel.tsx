@@ -52,7 +52,11 @@ const StatsPanel: FC = () => {
   }, [trades, isPaper]);
 
   if (!tradesHydrated) {
-    return <StatsPanelSkeleton />;
+    return (
+      <View style={styles.container}>
+        <StatsPanelSkeleton />
+      </View>
+    );
   }
 
   return (

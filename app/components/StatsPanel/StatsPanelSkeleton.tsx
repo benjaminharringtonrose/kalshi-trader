@@ -1,6 +1,7 @@
 import React, { memo, type FC } from "react";
 import { View, useWindowDimensions } from "react-native";
 import Skeleton from "../Skeleton/Skeleton";
+import SkeletonPanelFade from "../Skeleton/SkeletonPanelFade";
 import { COMPACT_STATS_MAX_WIDTH } from "./constants";
 import { styles as panelStyles } from "./styles";
 
@@ -10,7 +11,7 @@ const StatsPanelSkeleton: FC = () => {
   const compactStats = width < COMPACT_STATS_MAX_WIDTH;
 
   return (
-    <View style={panelStyles.container}>
+    <SkeletonPanelFade>
       <Skeleton
         borderRadius={4}
         style={{ width: 56, height: 11, marginBottom: 8, alignSelf: "flex-start" }}
@@ -58,7 +59,7 @@ const StatsPanelSkeleton: FC = () => {
           ))}
         </View>
       </View>
-    </View>
+    </SkeletonPanelFade>
   );
 };
 

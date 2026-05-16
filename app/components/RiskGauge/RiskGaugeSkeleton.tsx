@@ -1,6 +1,7 @@
 import React, { memo, type FC } from "react";
 import { View, StyleSheet } from "react-native";
 import Skeleton from "../Skeleton/Skeleton";
+import SkeletonPanelFade from "../Skeleton/SkeletonPanelFade";
 import { styles as rgStyles } from "./styles";
 
 export type RiskGaugeSkeletonProps = {
@@ -64,11 +65,13 @@ function SkeletonBody() {
 
 const RiskGaugeSkeleton: FC<RiskGaugeSkeletonProps> = ({ embedded = false }) =>
   embedded ? (
-    <SkeletonBody />
-  ) : (
-    <View style={rgStyles.container}>
+    <SkeletonPanelFade>
       <SkeletonBody />
-    </View>
+    </SkeletonPanelFade>
+  ) : (
+    <SkeletonPanelFade style={rgStyles.container}>
+      <SkeletonBody />
+    </SkeletonPanelFade>
   );
 
 export default memo(RiskGaugeSkeleton);

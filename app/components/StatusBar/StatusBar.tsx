@@ -15,6 +15,7 @@ import { isEntryHourHardBlockedNow } from "../../utils/entryHoursBlocked";
 import { resolvePaperTradingDisplay } from "../../utils/resolvePaperTradingDisplay";
 import { styles as actionButtonStyles } from "../ActionButton/styles";
 import Skeleton from "../Skeleton/Skeleton";
+import SkeletonPanelFade from "../Skeleton/SkeletonPanelFade";
 import { styles } from "./styles";
 
 type StatusBarProps = {
@@ -117,10 +118,10 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
         <View style={styles.statusColumn}>
           <View style={styles.statusRow}>
             {awaitingBotState ? (
-              <>
+              <SkeletonPanelFade style={styles.statusRow}>
                 <Skeleton borderRadius={5} style={styles.stateSkeletonDot} />
                 <Skeleton borderRadius={4} style={styles.stateSkeletonLabel} />
-              </>
+              </SkeletonPanelFade>
             ) : (
               <>
                 <View style={[styles.dot, { backgroundColor: stateColor }]} />
@@ -134,10 +135,12 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
               disabled={toggling || paperDisplay === "unknown"}
             >
               {paperDisplay === "unknown" ? (
-                <Skeleton
-                  borderRadius={4}
-                  style={styles.paperLiveBadgeSkeleton}
-                />
+                <SkeletonPanelFade>
+                  <Skeleton
+                    borderRadius={4}
+                    style={styles.paperLiveBadgeSkeleton}
+                  />
+                </SkeletonPanelFade>
               ) : paperDisplay === "paper" ? (
                 <View style={styles.paperBadge}>
                   <Text style={styles.paperText}>
@@ -164,7 +167,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
                   : "--"}
               </Text>
             ) : (
-              <View style={styles.scanSkeletonRow}>
+              <SkeletonPanelFade style={styles.scanSkeletonRow}>
                 <Skeleton
                   borderRadius={3}
                   style={styles.scanSkeletonScans}
@@ -173,7 +176,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
                   borderRadius={3}
                   style={styles.scanSkeletonLast}
                 />
-              </View>
+              </SkeletonPanelFade>
             )}
           </View>
         </View>
@@ -207,7 +210,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
             ) : null}
           </View>
         ) : (
-          <View style={styles.actions}>
+          <SkeletonPanelFade style={styles.actions}>
             {[...Array(2)].map((_, idx) => (
               <View
                 key={`action-skel-${idx}`}
@@ -224,7 +227,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
                 />
               </View>
             ))}
-          </View>
+          </SkeletonPanelFade>
         )}
       </View>
     </View>

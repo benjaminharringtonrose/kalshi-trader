@@ -1,6 +1,7 @@
 import React, { memo, type FC, type ReactNode } from "react";
 import { View, StyleSheet } from "react-native";
 import Skeleton from "../Skeleton/Skeleton";
+import SkeletonPanelFade from "../Skeleton/SkeletonPanelFade";
 import { theme } from "../../utils/theme";
 import {
   CHART_HEIGHT,
@@ -43,10 +44,12 @@ const PnlChartSkeleton: FC<PnlChartSkeletonProps> = ({ embedded = false }) => {
   );
 
   if (embedded) {
-    return body;
+    return <SkeletonPanelFade>{body}</SkeletonPanelFade>;
   }
 
-  return <View style={styles.container}>{body}</View>;
+  return (
+    <SkeletonPanelFade style={styles.container}>{body}</SkeletonPanelFade>
+  );
 };
 
 export default memo(PnlChartSkeleton);

@@ -1,6 +1,7 @@
 import React, { memo, useMemo, type FC } from "react";
 import { View, StyleSheet } from "react-native";
 import Skeleton from "../Skeleton/Skeleton";
+import SkeletonPanelFade from "../Skeleton/SkeletonPanelFade";
 import { theme } from "../../utils/theme";
 import { chunkIntoRows } from "./utils";
 
@@ -22,7 +23,7 @@ const CryptoPricesSkeleton: FC<CryptoPricesSkeletonProps> = ({
   }, [tileCount, columns]);
 
   return (
-    <View style={styles.container} accessibilityRole="progressbar">
+    <SkeletonPanelFade>
       <View style={styles.header}>
         <Skeleton borderRadius={3} style={styles.headerTitleSkel} />
         <View style={styles.statusPlaceholder}>
@@ -44,7 +45,7 @@ const CryptoPricesSkeleton: FC<CryptoPricesSkeletonProps> = ({
             ))}
         </View>
       ))}
-    </View>
+    </SkeletonPanelFade>
   );
 };
 
@@ -63,13 +64,6 @@ function PriceCardSkeletonBlock() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: theme.panel,
-    padding: 12,
-    borderRadius: theme.radiusPanel,
-    borderWidth: 1,
-    borderColor: theme.border,
-  },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",

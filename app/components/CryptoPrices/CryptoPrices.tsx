@@ -64,10 +64,12 @@ const CryptoPrices: FC = () => {
 
   if (awaitingTickerData) {
     return (
-      <CryptoPricesSkeleton
-        columns={columns}
-        tileCount={visibleProducts.length}
-      />
+      <View style={styles.container} accessibilityRole="progressbar">
+        <CryptoPricesSkeleton
+          columns={columns}
+          tileCount={visibleProducts.length}
+        />
+      </View>
     );
   }
 
