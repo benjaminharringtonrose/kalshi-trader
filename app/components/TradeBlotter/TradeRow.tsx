@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
   },
   tradeTicker: {
-    color: theme.accent,
+    color: theme.textMuted,
     fontSize: 10,
     fontWeight: "600",
     fontFamily: "monospace",
