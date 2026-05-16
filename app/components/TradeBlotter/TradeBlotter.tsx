@@ -199,15 +199,17 @@ const TradeBlotter: FC = () => {
         marginTop={12}
       />
 
-      <BlotterTableSection
-        label="Pending"
-        trades={pendingTrades}
-        emptyLabel="No pending trades"
-        tableScrollContent={tableScrollContent}
-        aggregateMaxWinPnl={totalPossiblePendingPnl}
-        marginTop={12}
-        omitCountWhenEmpty
-      />
+      {pendingTrades.length > 0 ? (
+        <BlotterTableSection
+          label="Pending"
+          trades={pendingTrades}
+          emptyLabel="No pending trades"
+          tableScrollContent={tableScrollContent}
+          aggregateMaxWinPnl={totalPossiblePendingPnl}
+          marginTop={12}
+          omitCountWhenEmpty
+        />
+      ) : null}
     </View>
   );
 };
