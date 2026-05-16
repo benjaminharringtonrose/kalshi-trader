@@ -6,9 +6,8 @@ import {
   selectScannedMarkets,
   selectSignals,
 } from "../../../store/selectors";
-import { parseStrike } from "../../utils/cryptoPrices";
 import { isOpenSectionTrade } from "../../TradeBlotter/utils";
-import { referenceStrikeForDistance } from "../utils";
+import { referenceStrikeForDistance, parseStrike } from "../utils";
 
 export interface LivePriceProductRow {
   id: string;

@@ -1,10 +1,9 @@
 import React, { FC, memo } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import type { TickerData } from "../../store/cryptoPricesSlice";
-import { formatPrice } from "../utils/cryptoPrices";
 import { theme } from "../../lib/theme";
 import RollingNumber from "../RollingNumber";
-import { formatMomentum5m, rsiZone, rsiZoneColor } from "./utils";
+import { formatMomentum5m, rsiZone, rsiZoneColor, formatPrice } from "./utils";
 
 interface PriceCardProps {
   symbol: string;
