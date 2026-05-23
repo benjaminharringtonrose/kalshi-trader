@@ -754,7 +754,7 @@ function buildConfig(): Config {
       enabled: optionalBool("SPOT_MOVE_PUSH_ENABLED", true),
       minMovePct: optionalNum("SPOT_MOVE_PUSH_MIN_PCT", 0.3),
       windowMinutes: optionalNum("SPOT_MOVE_PUSH_WINDOW_MINUTES", 5),
-      cooldownMinutes: optionalNum("SPOT_MOVE_PUSH_COOLDOWN_MINUTES", 15),
+      cooldownMinutes: optionalNum("SPOT_MOVE_PUSH_COOLDOWN_MINUTES", 10),
       watchPrefixes: optionalCommaList("SPOT_MOVE_PUSH_WATCH_PREFIXES", [
         "KXBTC",
         "KXETH",
