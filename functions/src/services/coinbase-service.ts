@@ -37,7 +37,7 @@ export const KALSHI_PREFIX_TO_COINBASE: Record<string, string> = {
   KXBCH: "BCH-USD",
 };
 
-function coinbaseProductId(kalshiPrefix: string): string | undefined {
+export function coinbaseProductId(kalshiPrefix: string): string | undefined {
   return KALSHI_PREFIX_TO_COINBASE[kalshiPrefix];
 }
 
@@ -63,6 +63,16 @@ function spotMomentumPct(candles: CandleRow[]): number {
   const last = candles[candles.length - 1]!.close;
   if (first === 0) return 0;
   return ((last - first) / first) * 100;
+}
+
+/** Signed % change from the start of the last `windowMinutes` 1m candles (open → latest close). */
+export function candleWindowMovePct(
+  candles: CandleRow[],
+  windowMinutes: number,
+): number {
+  const need = Math.min(candles.length, Math.max(2, windowMinutes + 1));
+  if (need < 2) return 0;
+  return spotMomentumPct(candles.slice(-need));
 }
 
 function computeRSI(candles: CandleRow[], period: number = 14): number {

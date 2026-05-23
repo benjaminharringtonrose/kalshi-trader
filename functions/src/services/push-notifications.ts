@@ -54,26 +54,16 @@ export function buildTradeTakenPushContent(trade: TradeRecord): {
   return { title, body };
 }
 
-export async function loadEnabledPushTokens(): Promise<string[]> {
-  const snap = await pushDevicesCol().get();
-  const tokens: string[] = [];
-  for (const d of snap.docs) {
-    const data = d.data() as PushDeviceRecord;
-    if (data.enabled === false) continue;
-    const token = data.expoPushToken;
-    if (token && Expo.isExpoPushToken(token)) tokens.push(token);
-  }
-  return tokens;
-}
-
-export async function sendTradeTakenPush(trade: TradeRecord): Promise<void> {
+export async function sendExpoPushBroadcast(
+  title: string,
+  body: string,
+): Promise<void> {
   const tokens = await loadEnabledPushTokens();
   if (tokens.length === 0) {
     log.info("no push devices registered");
     return;
   }
 
-  const { title, body } = buildTradeTakenPushContent(trade);
   const messages: ExpoPushMessage[] = tokens.map((to) => ({
     to,
     title,
@@ -88,7 +78,7 @@ export async function sendTradeTakenPush(trade: TradeRecord): Promise<void> {
       const ticket = tickets[i];
       if (ticket.status === "error") {
         log.warn("expo push ticket error", {
-          tradeId: trade.id,
+          title,
           token: chunk[i]?.to,
           message: ticket.message,
           details: ticket.details,
@@ -96,4 +86,21 @@ export async function sendTradeTakenPush(trade: TradeRecord): Promise<void> {
       }
     }
   }
+}
+
+export async function loadEnabledPushTokens(): Promise<string[]> {
+  const snap = await pushDevicesCol().get();
+  const tokens: string[] = [];
+  for (const d of snap.docs) {
+    const data = d.data() as PushDeviceRecord;
+    if (data.enabled === false) continue;
+    const token = data.expoPushToken;
+    if (token && Expo.isExpoPushToken(token)) tokens.push(token);
+  }
+  return tokens;
+}
+
+export async function sendTradeTakenPush(trade: TradeRecord): Promise<void> {
+  const { title, body } = buildTradeTakenPushContent(trade);
+  await sendExpoPushBroadcast(title, body);
 }

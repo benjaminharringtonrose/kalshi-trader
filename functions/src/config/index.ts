@@ -268,6 +268,16 @@ type Config = {
     apiKey: string;
     apiSecret: string;
   };
+  /** Expo push when Coinbase spot moves sharply over a short window (trading engine). */
+  spotMovePush: {
+    enabled: boolean;
+    /** Absolute % move over `windowMinutes` required to alert. */
+    minMovePct: number;
+    windowMinutes: number;
+    cooldownMinutes: number;
+    /** Kalshi asset prefixes (e.g. KXBTC) with Coinbase spot mapping. */
+    watchPrefixes: string[];
+  };
   /** Polymarket cross-check (Gamma + public CLOB; API key trio reserved for future L2 calls). */
   polymarket: {
     enabled: boolean;
@@ -738,6 +748,19 @@ function buildConfig(): Config {
       ),
       apiKey: optionalEnv("COINBASE_API_KEY", ""),
       apiSecret: optionalEnv("COINBASE_API_SECRET", ""),
+    },
+
+    spotMovePush: {
+      enabled: optionalBool("SPOT_MOVE_PUSH_ENABLED", true),
+      minMovePct: optionalNum("SPOT_MOVE_PUSH_MIN_PCT", 2.5),
+      windowMinutes: optionalNum("SPOT_MOVE_PUSH_WINDOW_MINUTES", 5),
+      cooldownMinutes: optionalNum("SPOT_MOVE_PUSH_COOLDOWN_MINUTES", 15),
+      watchPrefixes: optionalCommaList("SPOT_MOVE_PUSH_WATCH_PREFIXES", [
+        "KXBTC",
+        "KXETH",
+        "KXSOL",
+        "KXXRP",
+      ]),
     },
 
     polymarket: {

@@ -66,6 +66,7 @@ import {
 import { formatTickerShort } from "../utils/ticker-display";
 import { evaluateLossStreakPause } from "./loss-streak-pause";
 import { syncKalshiAppTradesFromApi } from "../services/kalshi-external-trade-sync";
+import { maybeNotifySpotPriceMoves } from "../services/spot-move-push";
 import {
   computeTradeSettlementPnl,
   finalizeSettlementReconcileState,
@@ -893,6 +894,19 @@ export async function runTradingCycle(
   resetMomentumEntryGuardsToEnvDefaults();
 
   await maybeAutoResumeFromLossStreak(state, dryRun);
+
+  if (!dryRun && config.spotMovePush.enabled) {
+    const cbForSpotMove = getCoinbaseService();
+    if (cbForSpotMove) {
+      const spotMoveDirty = await maybeNotifySpotPriceMoves(
+        state,
+        cbForSpotMove,
+      );
+      if (spotMoveDirty) {
+        await saveState(state);
+      }
+    }
+  }
 
   const runKalshiSync =
     config.syncKalshiAppTrades &&

@@ -34,6 +34,11 @@ export interface PersistedState {
   entryHoursHeavyIdleLastEtHour?: number | null;
   /** Last time `syncKalshiAppTradesFromApi` ran from the engine (ms); used to throttle reads. */
   lastKalshiAppSyncAtMs?: number;
+  /** Per-asset cooldown for big Coinbase spot-move push alerts (Kalshi prefix keys). */
+  spotMovePushLastByPrefix?: Record<
+    string,
+    { lastPushAtMs: number; lastMovePct: number }
+  >;
 }
 
 export interface RiskStatus {

@@ -231,6 +231,23 @@ Not supported for reliable end-to-end testing; use a physical device.
 
 ---
 
+## Big spot-move alerts (trading engine)
+
+When **`SPOT_MOVE_PUSH_ENABLED`** is true (default) and Coinbase credentials are configured, each **`runTradingCycle`** checks watched assets for sharp short-window moves and sends an Expo push to registered devices.
+
+| Setting | Default | Meaning |
+| ------- | ------- | ------- |
+| `SPOT_MOVE_PUSH_MIN_PCT` | `2.5` | Absolute % move over the window required |
+| `SPOT_MOVE_PUSH_WINDOW_MINUTES` | `5` | 1m-candle window (open → latest close) |
+| `SPOT_MOVE_PUSH_COOLDOWN_MINUTES` | `15` | Min time between pushes per asset |
+| `SPOT_MOVE_PUSH_WATCH_PREFIXES` | `KXBTC,KXETH,KXSOL,KXXRP` | Kalshi prefixes with Coinbase mapping |
+
+**Copy example:** title `BTC moved +3.2%`, body `5m Coinbase spot move`.
+
+Implementation: [`functions/src/services/spot-move-push.ts`](../functions/src/services/spot-move-push.ts), invoked from [`trading-engine.ts`](../functions/src/bot/trading-engine.ts) (runs even when the bot is manually paused). Cooldown state is stored on `bot/state` as `spotMovePushLastByPrefix`.
+
+---
+
 ## Out of scope (v1)
 
 - In-app notification UI / history
