@@ -4,6 +4,7 @@ import type { TradeRecord } from "../types";
 import { buildAiModelConfigFromEnv } from "../config";
 import { loadTrades } from "../persistence/firestore-persistence";
 import { createLogger } from "../utils/logger";
+import { isExternalTrade } from "../utils/trade-filters";
 
 const log = createLogger("training-data");
 
@@ -93,8 +94,19 @@ export async function loadSettledTradesForLstmTraining(
 
   const all = await loadTrades();
   const realSettled = all.filter(
-    (t) => t.status === "settled" && t.pnl !== null && t.synthetic !== true,
+    (t) =>
+      t.status === "settled" &&
+      t.pnl !== null &&
+      t.synthetic !== true &&
+      !isExternalTrade(t),
   );
+  const externalExcluded = all.filter(
+    (t) =>
+      t.status === "settled" &&
+      t.pnl !== null &&
+      t.synthetic !== true &&
+      isExternalTrade(t),
+  ).length;
 
   let synPath = resolveSyntheticJsonlPath(trainingSyntheticJsonl);
   let synthetic: TradeRecord[] = [];
@@ -147,6 +159,7 @@ export async function loadSettledTradesForLstmTraining(
   const wins = merged.filter((t) => (t.pnl ?? 0) > 0).length;
   log.info("LSTM training data merge", {
     realSettled: realSettled.length,
+    externalExcluded,
     synthetic: synthetic.length,
     merged: merged.length,
     winRate: merged.length > 0 ? wins / merged.length : 0,

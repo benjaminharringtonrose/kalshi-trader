@@ -93,7 +93,7 @@ Quick intuition:
 
 Training entrypoint is `functions/src/scripts/train-lstm.ts`, which calls `trainAndPersistLstmModel()` in `functions/src/ml/lstm-trainer.ts`.
 
-1. Load settled trades via `loadSettledTradesForLstmTraining()` in `functions/src/ml/training-data.ts`: **Firestore** settled trades (real bot/import rows) plus **JSONL** synthetic rows when `ml-datasets/synthetic-settled.jsonl` exists under the `functions/` cwd (default), unless `AI_TRAINING_SYNTHETIC_JSONL=none` / `off` / `0`. Set `AI_TRAINING_SYNTHETIC_JSONL` to another path to override. Synthetic rows are generated offline (see below); they are **not** inserted into Firestore by default. Skip if merged count is below `minSettledTrades`.
+1. Load settled trades via `loadSettledTradesForLstmTraining()` in `functions/src/ml/training-data.ts`: **Firestore** settled bot trades (Kalshi portfolio imports with `external: true` are excluded) plus **JSONL** synthetic rows when `ml-datasets/synthetic-settled.jsonl` exists under the `functions/` cwd (default), unless `AI_TRAINING_SYNTHETIC_JSONL=none` / `off` / `0`. Set `AI_TRAINING_SYNTHETIC_JSONL` to another path to override. Synthetic rows are generated offline (see below); they are **not** inserted into Firestore by default. Skip if merged count is below `minSettledTrades`.
 2. Build sequence dataset via `buildSequenceDataset()` in `functions/src/ml/lstm-features.ts`. Optional feature ablation: env `AI_MODEL_DISABLE_FEATURE_GROUPS` is a comma list. **Default** (also applied at train/inference entry if unset) is `strategy,time,topup` via `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS` — the **`conviction`** group is **not** listed so the last four inputs (chosen/up/down trend strengths and fee-to-notional) are **on by default**, independent of the `microstructure` toggle. Compare with vs without `conviction` via `cd functions && npm run train:lstm:ablate-conviction` (two full `train:lstm` runs; ~7–10 minutes total on a typical laptop).
 3. Build model architecture from config:
    - recurrent core: `gru` (default) or `lstm`
@@ -130,7 +130,7 @@ Inference lives in `functions/src/ml/lstm-inference.ts`.
 1. Load latest model status from Firestore.
 2. Download latest model files from Cloud Storage.
 3. Build inference sequence from:
-   - last `sequenceLength - 1` recent trades
+   - last `sequenceLength - 1` recent **bot** trades (`loadTradeTailForAiSequence` skips Kalshi imports with `external: true`)
    - current candidate signal as final step
 4. Normalize features with saved training normalization.
 5. Predict `p(win)`; if the saved graph has two outputs, **only the win head** is read (`twoHeadEnabled` defaults off in env; the second head does not affect the gate until a combined risk path is implemented).

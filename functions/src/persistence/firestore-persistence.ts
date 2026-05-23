@@ -18,6 +18,7 @@ import type {
 } from "../types";
 import { ENTRY_GUARD_OVERRIDE_FIELD_NAMES } from "../types/risk-overrides";
 import { etDayPrefix } from "../utils/pnl";
+import { isExternalTrade } from "../utils/trade-filters";
 
 export type { RiskOverrides, MarketScope, RiskOverridesByMarket };
 
@@ -206,19 +207,43 @@ export async function loadTrades(): Promise<TradeRecord[]> {
 }
 
 /**
- * Most recent `maxPrior` trades in chronological order (`createdAt` ascending among them).
- * Used for LSTM prior timesteps. Prefer this over `loadTradesForTradingCycle`, which only loads
- * a risk-window slice and is usually far shorter than `sequenceLength - 1`.
+ * Most recent `maxPrior` non-external trades in chronological order (`createdAt` ascending).
+ * Used for LSTM prior timesteps. Kalshi portfolio imports (`external: true`) are skipped.
+ * Prefer this over `loadTradesForTradingCycle`, which only loads a risk-window slice and is
+ * usually far shorter than `sequenceLength - 1`.
  */
 export async function loadTradeTailForAiSequence(
   maxPrior: number,
 ): Promise<TradeRecord[]> {
   const n = Math.max(0, Math.floor(maxPrior));
   if (n === 0) return [];
-  const snap = await tradesCol().orderBy("createdAt", "desc").limit(n).get();
-  const rows = snap.docs.map((d) => tradeFromDoc(d));
-  rows.reverse();
-  return rows;
+
+  const collected: TradeRecord[] = [];
+  let lastDoc: admin.firestore.QueryDocumentSnapshot | undefined;
+  const pageSize = Math.max(n, 64);
+
+  while (collected.length < n) {
+    let query = tradesCol().orderBy("createdAt", "desc").limit(pageSize);
+    if (lastDoc) {
+      query = query.startAfter(lastDoc);
+    }
+    const snap = await query.get();
+    if (snap.empty) break;
+
+    for (const doc of snap.docs) {
+      lastDoc = doc;
+      const trade = tradeFromDoc(doc);
+      if (!isExternalTrade(trade)) {
+        collected.push(trade);
+        if (collected.length >= n) break;
+      }
+    }
+
+    if (snap.size < pageSize) break;
+  }
+
+  collected.reverse();
+  return collected;
 }
 
 /**
