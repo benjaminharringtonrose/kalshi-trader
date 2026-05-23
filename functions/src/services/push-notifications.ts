@@ -1,3 +1,7 @@
+/**
+ * Trade-taken push notifications (Expo Push API).
+ * @see docs/PUSH_NOTIFICATIONS.md
+ */
 import { Expo, type ExpoPushMessage } from "expo-server-sdk";
 import { db } from "../persistence/firestore-persistence";
 import type { TradeRecord } from "../types";

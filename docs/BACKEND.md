@@ -22,6 +22,10 @@ HTTPS callable
       ├─ refresh_trades_from_kalshi
       ├─ sync_kalshi_app_trades (legacy subset)
       └─ reconcile_pnl (standalone settlement reconcile)
+
+Firestore trigger (Eventarc)
+  └─ onTradeCreatedPush
+      └─ new trades/{id} → Expo push to registered devices (see PUSH_NOTIFICATIONS.md)
 ```
 
 **`tradingEngine` inner loop** ([`functions/src/index.ts`](functions/src/index.ts)): each scheduled run executes **`runTradingCycle`** up to **`iterationsPerRun` (5)** times. After each iteration (except the last), the function sleeps so that **elapsed + sleep ≥ `SCAN_INTERVAL_MS`** (default 10s). That yields up to ~50s of trading activity per minute when each cycle is slow.
@@ -64,7 +68,8 @@ Implemented in [`functions/src/bot/trading-engine.ts`](functions/src/bot/trading
 
 | File                                     | Purpose                                                                    |
 | ---------------------------------------- | -------------------------------------------------------------------------- |
-| `functions/src/index.ts`                 | Exports `tradingEngine`, `prunePriceHistoryDaily`, `commandHandler`.       |
+| `functions/src/index.ts`                 | Exports `tradingEngine`, `prunePriceHistoryDaily`, `trainLstmModel`, `commandHandler`, `onTradeCreatedPush`. |
+| `functions/src/services/push-notifications.ts` | Trade-taken push filter, copy, Expo send ([PUSH_NOTIFICATIONS.md](./PUSH_NOTIFICATIONS.md)). |
 | `functions/src/bot/`                     | Trading bot: cycle (`trading-engine`), execution (`executor`), exits (`exit-monitor`), `risk`, `scanner`, `strategies/`, entry hours, loss-streak pause, etc. |
 | `functions/src/config/index.ts`          | Env/default source of truth + runtime override application.                |
 | `functions/src/types/`                   | Shared domain types (`index.ts` barrel; split across `bot`, `state`, `trading`, …). |
@@ -90,6 +95,7 @@ Implemented in [`functions/src/bot/trading-engine.ts`](functions/src/bot/trading
 | `alerts`       | `{id}`                    | Alert feed rows                                                                               |
 | `priceHistory` | `{ticker}`                | Recent snapshots plus `peakRoiPct`                                                            |
 | `modelTrainingRuns` | `{runId}`            | Historical AI training run summaries (`valAuc`, `valLoss`, sample counts, model version)      |
+| `bot/pushDevices/devices` | `{deviceId}`     | Expo push tokens for trade alerts ([PUSH_NOTIFICATIONS.md](./PUSH_NOTIFICATIONS.md))          |
 
 ---
 

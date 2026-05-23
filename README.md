@@ -10,6 +10,7 @@ Kalshi trading bot with:
 - `docs/BACKEND.md` — runtime, commands, Firestore model, defaults, scripts
 - `docs/STRATEGY.md` — entry model, execution, exits, defaults
 - `docs/FRONTEND.md` — dashboard architecture, command surface, UI behavior
+- `docs/PUSH_NOTIFICATIONS.md` — trade-taken iOS push (Expo + Firestore trigger)
 
 ## Architecture Snapshot
 

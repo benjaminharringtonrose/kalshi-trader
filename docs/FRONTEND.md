@@ -24,6 +24,8 @@ RTK Query command API
 
 Entry: `app/App.tsx` → `NavigationContainer` → `app/navigation/RootTabs.tsx` (bottom tabs).
 
+On startup, `PushNotificationsRegistration` ([`app/hooks/usePushNotifications.ts`](../app/hooks/usePushNotifications.ts)) registers the device for trade-taken push if running on a physical device with notification permission. See [PUSH_NOTIFICATIONS.md](./PUSH_NOTIFICATIONS.md).
+
 | Tab | File | Role |
 | --- | ---- | ---- |
 | Dashboard (initial) | `app/screens/DashboardScreen.tsx` | Main ops dashboard (status, chart, blotter, signals, alerts) |
@@ -45,6 +47,13 @@ Subscriptions:
 - `positions` -> `positionsSlice.setPositions`
 - `bot/signals` -> `signalsSlice.setSignalsAndScanned`
 - `alerts` (ordered by `timestamp desc`, `limit(200)`) -> `alertsSlice.setAlerts`
+
+### Push registration (`app/hooks/usePushNotifications.ts`)
+
+- Not a Firestore listener; writes **to** `bot/pushDevices/devices/{deviceId}` on mount.
+- Skips web and non-physical devices.
+- Requires `extra.eas.projectId` in `app.json` for Expo push token.
+- Full setup, Apple credentials, and troubleshooting: [PUSH_NOTIFICATIONS.md](./PUSH_NOTIFICATIONS.md).
 
 ### Coinbase live feed (`app/hooks/useCoinbaseTicker.ts`)
 

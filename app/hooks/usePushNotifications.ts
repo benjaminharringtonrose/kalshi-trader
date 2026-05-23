@@ -1,3 +1,7 @@
+/**
+ * Registers Expo push token in Firestore for trade-taken alerts.
+ * @see docs/PUSH_NOTIFICATIONS.md
+ */
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
