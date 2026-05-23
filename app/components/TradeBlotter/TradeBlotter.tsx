@@ -8,8 +8,8 @@ import {
 } from "react-native";
 import { useSelector } from "react-redux";
 import { selectRecentTrades } from "../../store/selectors";
+import { useAnalyticsFilteredTrades } from "../../hooks/useAnalyticsFilteredTrades";
 import { useSendCommandMutation } from "../../store/commandsApi";
-import { RECENT_TRADES_LISTENER_LIMIT } from "../../store/tradesSlice";
 import { theme } from "../../utils/theme";
 import type { TradeRecord } from "../../utils/types";
 import ActionButton from "../ActionButton/ActionButton";
@@ -119,7 +119,8 @@ const BlotterTableSection = memo(function BlotterTableSection({
 });
 
 const TradeBlotter: FC = () => {
-  const trades = useSelector(selectRecentTrades);
+  const recentTrades = useSelector(selectRecentTrades);
+  const trades = useAnalyticsFilteredTrades(recentTrades);
   const [sendCommand] = useSendCommandMutation();
   const { showToast } = useToast();
   const [refreshingKalshi, setRefreshingKalshi] = useState(false);
