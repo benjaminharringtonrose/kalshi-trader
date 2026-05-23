@@ -43,8 +43,8 @@ describe("shouldSendTradeTakenPush", () => {
     ).toBe(false);
   });
 
-  it("blocks external imports", () => {
-    expect(shouldSendTradeTakenPush(baseTrade({ external: true }))).toBe(false);
+  it("allows external imports while testing flag is on", () => {
+    expect(shouldSendTradeTakenPush(baseTrade({ external: true }))).toBe(true);
   });
 
   it("blocks non-open trades", () => {
@@ -58,6 +58,13 @@ describe("buildTradeTakenPushContent", () => {
   it("formats a live entry push", () => {
     expect(buildTradeTakenPushContent(baseTrade())).toEqual({
       title: "Trade taken",
+      body: "SOL 8:45 — 5 YES @ $0.42",
+    });
+  });
+
+  it("formats an external trade push", () => {
+    expect(buildTradeTakenPushContent(baseTrade({ external: true }))).toEqual({
+      title: "External trade",
       body: "SOL 8:45 — 5 YES @ $0.42",
     });
   });

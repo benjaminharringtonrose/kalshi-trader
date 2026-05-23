@@ -18,12 +18,17 @@ export type PushDeviceRecord = {
 const pushDevicesCol = () =>
   db.collection("bot").doc("pushDevices").collection("devices");
 
-/** Live bot entries only — excludes paper, hedges, and Kalshi import rows. */
+/** When false, Kalshi portfolio import rows (`external: true`) do not trigger push. */
+export const PUSH_ON_EXTERNAL_TRADES_FOR_TESTING = true;
+
+/** Live open entries — excludes paper and hedges; external imports optional (see flag). */
 export function shouldSendTradeTakenPush(trade: TradeRecord): boolean {
   if (trade.status !== "open") return false;
   if (trade.paperTrade === true) return false;
   if (trade.strategy === "hedge") return false;
-  if (trade.external === true) return false;
+  if (trade.external === true && !PUSH_ON_EXTERNAL_TRADES_FOR_TESTING) {
+    return false;
+  }
   return true;
 }
 
@@ -36,7 +41,11 @@ export function buildTradeTakenPushContent(trade: TradeRecord): {
   const price = side === "yes" ? trade.yesPrice : trade.noPrice;
   const isTopUp = (trade.entryReason ?? "").toLowerCase().startsWith("top-up");
   const label = formatTickerShort(trade.ticker);
-  const title = isTopUp ? "Trade top-up" : "Trade taken";
+  const title = trade.external
+    ? "External trade"
+    : isTopUp
+      ? "Trade top-up"
+      : "Trade taken";
   const body = `${isTopUp ? "Top-up: " : ""}${label} — ${contracts} ${side.toUpperCase()} @ $${price.toFixed(2)}`;
   return { title, body };
 }
