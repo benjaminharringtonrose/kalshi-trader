@@ -10,6 +10,7 @@ import {
 } from "../../store/selectors";
 import { theme } from "../../utils/theme";
 import { isPaperTradingEffective } from "../../utils/paperTrading";
+import { useAnalyticsFilteredTrades } from "../../hooks/useAnalyticsFilteredTrades";
 import { COMPACT_STATS_MAX_WIDTH } from "./constants";
 import { styles } from "./styles";
 import StatsPanelSkeleton from "./StatsPanelSkeleton";
@@ -25,7 +26,7 @@ const StatsPanel: FC = () => {
   const status = useSelector(selectBotStatus);
   const cfg = useSelector(selectBotConfig);
 
-  const trades = fullHistoryTrades ?? recentTrades;
+  const trades = useAnalyticsFilteredTrades(fullHistoryTrades ?? recentTrades);
 
   const isPaper = isPaperTradingEffective(status, cfg);
 

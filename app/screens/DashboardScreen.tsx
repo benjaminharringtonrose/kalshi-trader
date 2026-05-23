@@ -18,6 +18,8 @@ import RiskGauge from "../components/RiskGauge/RiskGauge";
 import SignalFeed from "../components/SignalFeed/SignalFeed";
 import AlertFeed from "../components/AlertFeed/AlertFeed";
 import TradeBlotter from "../components/TradeBlotter/TradeBlotter";
+import ShowExternalTradesToggle from "../components/ShowExternalTradesToggle/ShowExternalTradesToggle";
+import { useAnalyticsFilteredTrades } from "../hooks/useAnalyticsFilteredTrades";
 import TabScreenWithStickyHeader, {
   tabScreenLargeHeaderStyle,
 } from "../components/TabScreenWithStickyHeader/TabScreenWithStickyHeader";
@@ -45,7 +47,9 @@ export default function DashboardScreen() {
 
   const isPaper = isPaperTradingEffective(status, cfg);
 
-  const allTimePnlSeries = useAllTimePnlSeries(datasetTrades, isPaper);
+  const analyticsTrades = useAnalyticsFilteredTrades(datasetTrades);
+
+  const allTimePnlSeries = useAllTimePnlSeries(analyticsTrades, isPaper);
 
   const chartAndHistoryReady =
     !fullHistoryLoading &&
@@ -57,6 +61,8 @@ export default function DashboardScreen() {
     <TabScreenWithStickyHeader stickyTitle="DASHBOARD">
       <Text style={tabScreenLargeHeaderStyle}>DASHBOARD</Text>
       <StatusBar showActionButtons={showStatusBarActions} />
+      <View style={styles.gap} />
+      <ShowExternalTradesToggle />
       <View style={styles.gap} />
       <StatsPanel />
       <View style={styles.gap} />

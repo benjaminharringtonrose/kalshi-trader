@@ -63,3 +63,7 @@ export const selectAlerts = (state: RootState) => state.alerts.alerts;
 
 /** --- crypto prices --- */
 export const selectCryptoPricesState = (state: RootState) => state.cryptoPrices;
+
+/** --- ui --- */
+export const selectShowExternalTrades = (state: RootState) =>
+  state.ui.showExternalTrades;

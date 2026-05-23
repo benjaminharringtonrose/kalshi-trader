@@ -14,6 +14,7 @@ import {
   selectRecentTradesHydrated,
 } from "../../store/selectors";
 import { useAllTimePnlSeries } from "../../hooks/useAllTimePnlSeries";
+import { useAnalyticsFilteredTrades } from "../../hooks/useAnalyticsFilteredTrades";
 import { useFullHistoryTrades } from "../../hooks/useFullHistoryTrades";
 import { theme } from "../../utils/theme";
 import { isPaperTradingEffective } from "../../utils/paperTrading";
@@ -52,6 +53,8 @@ const PnlChart: FC = () => {
 
   const isPaper = isPaperTradingEffective(status, cfg);
 
+  const chartTradesFiltered = useAnalyticsFilteredTrades(chartTrades);
+
   /** Wall clock so rolling windows advance while the dashboard stays open. */
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -60,7 +63,7 @@ const PnlChart: FC = () => {
     return () => clearInterval(id);
   }, []);
 
-  const allTimeData = useAllTimePnlSeries(chartTrades, isPaper);
+  const allTimeData = useAllTimePnlSeries(chartTradesFiltered, isPaper);
 
   const [selectedRange, setSelectedRange] = useState<TimeRange>("all");
 
@@ -73,12 +76,12 @@ const PnlChart: FC = () => {
     }
     const rangeCfg = TIME_RANGES.find((r) => r.key === selectedRange)!;
     return buildRollingWindowPnlSeries(
-      chartTrades,
+      chartTradesFiltered,
       isPaper,
       nowMs - rangeCfg.ms!,
       nowMs,
     );
-  }, [chartTrades, isPaper, allTimeData, selectedRange, nowMs]);
+  }, [chartTradesFiltered, isPaper, allTimeData, selectedRange, nowMs]);
 
   const onContainerLayout = useCallback((e: LayoutChangeEvent) => {
     setContainerWidth(e.nativeEvent.layout.width);

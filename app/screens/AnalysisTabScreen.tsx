@@ -4,6 +4,7 @@ import RecentLossesDiagnosticsSection from "@/components/RecentLossesDiagnostics
 import TabScreenWithStickyHeader, {
   tabScreenLargeHeaderStyle,
 } from "@/components/TabScreenWithStickyHeader/TabScreenWithStickyHeader";
+import { useAnalyticsFilteredTrades } from "@/hooks/useAnalyticsFilteredTrades";
 import { useCliPrintModel } from "@/hooks/useCliPrintModel";
 import { useFullHistoryTrades } from "@/hooks/useFullHistoryTrades";
 import { useSelector } from "react-redux";
@@ -31,7 +32,8 @@ export default function AnalysisTabScreen() {
     error: fullHistoryError,
   } = useFullHistoryTrades();
 
-  const model = useCliPrintModel(datasetTrades);
+  const analyticsTrades = useAnalyticsFilteredTrades(datasetTrades);
+  const model = useCliPrintModel(analyticsTrades);
 
   return (
     <TabScreenWithStickyHeader
@@ -41,7 +43,7 @@ export default function AnalysisTabScreen() {
       <Text style={tabScreenLargeHeaderStyle}>ANALYTICS</Text>
       <AnalyticsModelView
         model={model}
-        trades={datasetTrades}
+        trades={analyticsTrades}
         aiModelStatus={aiModelStatus}
         aiModelConfidenceThreshold={aiModelConfidenceThreshold}
         aiModelConfidenceLowerBound={aiModelConfidenceLowerBound}

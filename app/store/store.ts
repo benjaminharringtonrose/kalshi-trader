@@ -16,7 +16,14 @@ import positionsReducer from "./positionsSlice";
 import signalsReducer from "./signalsSlice";
 import alertsReducer from "./alertsSlice";
 import cryptoPricesReducer from "./cryptoPricesSlice";
+import uiReducer from "./uiSlice";
 import { commandsApi } from "./commandsApi";
+
+const uiPersistConfig = {
+  key: "kalshi-trader:ui",
+  storage: AsyncStorage,
+  whitelist: ["showExternalTrades"],
+};
 
 const tradesPersistConfig = {
   key: "kalshi-trader:trades",
@@ -33,6 +40,7 @@ const botPersistConfig = {
 
 const persistedTradesReducer = persistReducer(tradesPersistConfig, tradesReducer);
 const persistedBotReducer = persistReducer(botPersistConfig, botReducer);
+const persistedUiReducer = persistReducer(uiPersistConfig, uiReducer);
 
 export const store = configureStore({
   reducer: {
@@ -42,6 +50,7 @@ export const store = configureStore({
     signals: signalsReducer,
     alerts: alertsReducer,
     cryptoPrices: cryptoPricesReducer,
+    ui: persistedUiReducer,
     [commandsApi.reducerPath]: commandsApi.reducer,
   },
   middleware: (getDefaultMiddleware) =>
