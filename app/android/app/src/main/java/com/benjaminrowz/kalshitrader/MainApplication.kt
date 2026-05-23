@@ -1,4 +1,4 @@
-package com.kalshitrader.app
+package com.benjaminrowz.kalshitrader
 
 import android.app.Application
 import android.content.res.Configuration

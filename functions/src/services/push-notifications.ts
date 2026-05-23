@@ -1,0 +1,86 @@
+import { Expo, type ExpoPushMessage } from "expo-server-sdk";
+import { db } from "../persistence/firestore-persistence";
+import type { TradeRecord } from "../types";
+import { formatTickerShort } from "../utils/ticker-display";
+import { createLogger } from "../utils/logger";
+
+const log = createLogger("push-notifications");
+
+const expo = new Expo();
+
+export type PushDeviceRecord = {
+  expoPushToken: string;
+  platform?: string;
+  updatedAt?: string;
+  enabled?: boolean;
+};
+
+const pushDevicesCol = () =>
+  db.collection("bot").doc("pushDevices").collection("devices");
+
+/** Live bot entries only — excludes paper, hedges, and Kalshi import rows. */
+export function shouldSendTradeTakenPush(trade: TradeRecord): boolean {
+  if (trade.status !== "open") return false;
+  if (trade.paperTrade === true) return false;
+  if (trade.strategy === "hedge") return false;
+  if (trade.external === true) return false;
+  return true;
+}
+
+export function buildTradeTakenPushContent(trade: TradeRecord): {
+  title: string;
+  body: string;
+} {
+  const side: "yes" | "no" = trade.yesContracts > 0 ? "yes" : "no";
+  const contracts = side === "yes" ? trade.yesContracts : trade.noContracts;
+  const price = side === "yes" ? trade.yesPrice : trade.noPrice;
+  const isTopUp = (trade.entryReason ?? "").toLowerCase().startsWith("top-up");
+  const label = formatTickerShort(trade.ticker);
+  const title = isTopUp ? "Trade top-up" : "Trade taken";
+  const body = `${isTopUp ? "Top-up: " : ""}${label} — ${contracts} ${side.toUpperCase()} @ $${price.toFixed(2)}`;
+  return { title, body };
+}
+
+export async function loadEnabledPushTokens(): Promise<string[]> {
+  const snap = await pushDevicesCol().get();
+  const tokens: string[] = [];
+  for (const d of snap.docs) {
+    const data = d.data() as PushDeviceRecord;
+    if (data.enabled === false) continue;
+    const token = data.expoPushToken;
+    if (token && Expo.isExpoPushToken(token)) tokens.push(token);
+  }
+  return tokens;
+}
+
+export async function sendTradeTakenPush(trade: TradeRecord): Promise<void> {
+  const tokens = await loadEnabledPushTokens();
+  if (tokens.length === 0) {
+    log.info("no push devices registered");
+    return;
+  }
+
+  const { title, body } = buildTradeTakenPushContent(trade);
+  const messages: ExpoPushMessage[] = tokens.map((to) => ({
+    to,
+    title,
+    body,
+    sound: "default",
+  }));
+
+  const chunks = expo.chunkPushNotifications(messages);
+  for (const chunk of chunks) {
+    const tickets = await expo.sendPushNotificationsAsync(chunk);
+    for (let i = 0; i < tickets.length; i++) {
+      const ticket = tickets[i];
+      if (ticket.status === "error") {
+        log.warn("expo push ticket error", {
+          tradeId: trade.id,
+          token: chunk[i]?.to,
+          message: ticket.message,
+          details: ticket.details,
+        });
+      }
+    }
+  }
+}

@@ -1,4 +1,6 @@
 PODS:
+  - EXApplication (55.0.15):
+    - ExpoModulesCore
   - EXConstants (55.0.16):
     - ExpoModulesCore
   - Expo (55.0.24):
@@ -29,6 +31,8 @@ PODS:
   - ExpoAsset (55.0.17):
     - ExpoModulesCore
   - ExpoBlur (55.0.14):
+    - ExpoModulesCore
+  - ExpoDevice (55.0.17):
     - ExpoModulesCore
   - ExpoDomWebView (55.0.6):
     - ExpoModulesCore
@@ -74,6 +78,8 @@ PODS:
     - React-Core
     - React-runtimescheduler
     - ReactCommon
+  - ExpoNotifications (55.0.23):
+    - ExpoModulesCore
   - ExpoSystemUI (55.0.18):
     - ExpoModulesCore
   - FBLazyVector (0.83.6)
@@ -2211,10 +2217,12 @@ PODS:
   - Yoga (0.0.0)
 
 DEPENDENCIES:
+  - EXApplication (from `../node_modules/expo-application/ios`)
   - EXConstants (from `../node_modules/expo-constants/ios`)
   - Expo (from `../node_modules/expo`)
   - ExpoAsset (from `../node_modules/expo-asset/ios`)
   - ExpoBlur (from `../node_modules/expo-blur/ios`)
+  - ExpoDevice (from `../node_modules/expo-device/ios`)
   - "ExpoDomWebView (from `../node_modules/@expo/dom-webview/ios`)"
   - ExpoFileSystem (from `../node_modules/expo-file-system/ios`)
   - ExpoFont (from `../node_modules/expo-font/ios`)
@@ -2224,6 +2232,7 @@ DEPENDENCIES:
   - "ExpoLogBox (from `../node_modules/@expo/log-box`)"
   - ExpoModulesCore (from `../node_modules/expo-modules-core`)
   - ExpoModulesJSI (from `../node_modules/expo-modules-core`)
+  - ExpoNotifications (from `../node_modules/expo-notifications/ios`)
   - ExpoSystemUI (from `../node_modules/expo-system-ui/ios`)
   - FBLazyVector (from `../node_modules/react-native/Libraries/FBLazyVector`)
   - hermes-engine (from `../node_modules/react-native/sdks/hermes-engine/hermes-engine.podspec`)
@@ -2308,6 +2317,8 @@ DEPENDENCIES:
   - Yoga (from `../node_modules/react-native/ReactCommon/yoga`)
 
 EXTERNAL SOURCES:
+  EXApplication:
+    :path: "../node_modules/expo-application/ios"
   EXConstants:
     :path: "../node_modules/expo-constants/ios"
   Expo:
@@ -2316,6 +2327,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/expo-asset/ios"
   ExpoBlur:
     :path: "../node_modules/expo-blur/ios"
+  ExpoDevice:
+    :path: "../node_modules/expo-device/ios"
   ExpoDomWebView:
     :path: "../node_modules/@expo/dom-webview/ios"
   ExpoFileSystem:
@@ -2334,6 +2347,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/expo-modules-core"
   ExpoModulesJSI:
     :path: "../node_modules/expo-modules-core"
+  ExpoNotifications:
+    :path: "../node_modules/expo-notifications/ios"
   ExpoSystemUI:
     :path: "../node_modules/expo-system-ui/ios"
   FBLazyVector:
@@ -2499,10 +2514,12 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native/ReactCommon/yoga"
 
 SPEC CHECKSUMS:
+  EXApplication: c7f6775d5a64bf118b8ecaf01cf57aeaa0adef56
   EXConstants: 255fd9f72f94bfccaed1d161edac04a552baa8d9
   Expo: ff34168d490d9ebe8ce8f3ed4fc9150eaf454fb5
   ExpoAsset: 9d035bcc19d8688e9ddb2c579c50c8f83824188e
   ExpoBlur: 08afa305ca20b1adb0b580fd3b09a38b64ce8804
+  ExpoDevice: 4222df617805ab621af774ab53f279d5db1b4325
   ExpoDomWebView: 317a0d188cfdb850fc6fd2a43a2fc132dfd171ee
   ExpoFileSystem: 8d40e561cc4435c9026ca55ebb6f53f4c16a4546
   ExpoFont: 94161a5527201e499f02c3d4397ae56f8734eea9
@@ -2512,6 +2529,7 @@ SPEC CHECKSUMS:
   ExpoLogBox: 81d123959f6f1fc9926e4298bbc439c31b1b07ad
   ExpoModulesCore: 14aaf355a4f385b04df93f6fd0f58873ed79e044
   ExpoModulesJSI: 52db434b6c7f626a4613974b2bd05f9816c07224
+  ExpoNotifications: 46b51dab5457ef72d90fafed40b67cbf54789a20
   ExpoSystemUI: cac603a35feeac95fd81c5983e42b18c6e818826
   FBLazyVector: 427fa1856a481856091061293ce865a75aa4f20f
   hermes-engine: e6c8c8e874cbe5b7d561c12a30a535505f20475e

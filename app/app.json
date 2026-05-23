@@ -7,11 +7,11 @@
     "backgroundColor": "#000000",
     "icon": "./assets/icon.png",
     "ios": {
-      "bundleIdentifier": "com.kalshitrader.app",
+      "bundleIdentifier": "com.benjaminrowz.kalshitrader",
       "supportsTablet": true
     },
     "android": {
-      "package": "com.kalshitrader.app",
+      "package": "com.benjaminrowz.kalshitrader",
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#000000"
@@ -25,6 +25,12 @@
       "output": "single",
       "favicon": "./assets/icon.png"
     },
-    "plugins": []
+    "plugins": ["expo-notifications"],
+    "extra": {
+      "eas": {
+        "projectId": "41fd5eb8-0007-45e9-a9b5-3b0057f9d586"
+      }
+    },
+    "owner": "benjamin_rowz"
   }
 }

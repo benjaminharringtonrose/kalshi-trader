@@ -7,11 +7,17 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { store, persistor } from "./store/store";
 import { useFirestoreSync } from "./hooks/useFirestoreSync";
+import { usePushNotifications } from "./hooks/usePushNotifications";
 import { ToastProvider } from "./context/ToastContext";
 import RootTabs from "./navigation/RootTabs";
 
 function FirestoreSync() {
   useFirestoreSync();
+  return null;
+}
+
+function PushNotificationsRegistration() {
+  usePushNotifications();
   return null;
 }
 
@@ -22,6 +28,7 @@ export default function App() {
         <PersistGate loading={null} persistor={persistor}>
           <ToastProvider>
             <FirestoreSync />
+            <PushNotificationsRegistration />
             <StatusBar style="light" />
             <NavigationContainer>
               <RootTabs />

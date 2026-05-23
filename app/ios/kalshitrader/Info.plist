@@ -28,7 +28,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>kalshi-trader</string>
-				<string>com.kalshitrader.app</string>
+				<string>com.benjaminrowz.kalshitrader</string>
 			</array>
 		</dict>
 	</array>

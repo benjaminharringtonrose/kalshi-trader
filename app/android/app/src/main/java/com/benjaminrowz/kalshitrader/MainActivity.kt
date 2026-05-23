@@ -1,4 +1,4 @@
-package com.kalshitrader.app
+package com.benjaminrowz.kalshitrader
 
 import android.os.Build
 import android.os.Bundle

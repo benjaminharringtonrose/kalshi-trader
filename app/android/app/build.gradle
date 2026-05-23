@@ -87,9 +87,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'com.kalshitrader.app'
+    namespace 'com.benjaminrowz.kalshitrader'
     defaultConfig {
-        applicationId 'com.kalshitrader.app'
+        applicationId 'com.benjaminrowz.kalshitrader'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

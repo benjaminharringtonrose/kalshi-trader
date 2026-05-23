@@ -1,4 +1,5 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
+import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import {
   runTradingCycle,
@@ -41,8 +42,12 @@ import { stripEntryGuardKeysFromGlobalOverrides } from "./types/risk-overrides";
 import { isEntryHourBlockedNow } from "./bot/entry-hours";
 import { trainAndPersistLstmModel } from "./ml/lstm-trainer";
 import { etDayPrefix } from "./utils/pnl";
-import type { Signal } from "./types";
+import type { Signal, TradeRecord } from "./types";
 import { previewAiAtCurrentStrike } from "./ml/ai-strike-preview";
+import {
+  shouldSendTradeTakenPush,
+  sendTradeTakenPush,
+} from "./services/push-notifications";
 
 const log = createLogger("index");
 
@@ -418,6 +423,24 @@ export const commandHandler = onCall(
 
       default:
         throw new HttpsError("invalid-argument", `Unknown command: ${command}`);
+    }
+  },
+);
+
+export const onTradeCreatedPush = onDocumentCreated(
+  {
+    document: "trades/{tradeId}",
+    region: "us-central1",
+  },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+    const trade = snap.data() as TradeRecord;
+    if (!shouldSendTradeTakenPush(trade)) return;
+    try {
+      await sendTradeTakenPush(trade);
+    } catch (err) {
+      log.error("trade push failed", { tradeId: snap.id, err });
     }
   },
 );

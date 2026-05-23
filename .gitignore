@@ -10,3 +10,4 @@ functions/.lstm-tuning-results.jsonl
 firebase-debug.log
 firebase-debug.*.log
 .env
+*.p8
