@@ -544,7 +544,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     Math.max(lowerBound, optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.68)),
   );
   return {
-    enabled: optionalBool("AI_MODEL_ENABLED", false),
+    enabled: optionalBool("AI_MODEL_ENABLED", true),
     blockInBandLosses: optionalBool("AI_MODEL_BLOCK_IN_BAND_LOSSES", false),
     sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 64)),
     validationSplit: Math.min(
