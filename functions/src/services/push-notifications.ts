@@ -36,6 +36,25 @@ export function shouldSendTradeTakenPush(trade: TradeRecord): boolean {
   return true;
 }
 
+export function isSettledTradeWithPnl(trade: TradeRecord): boolean {
+  return trade.status === "settled" && trade.pnl !== null;
+}
+
+/** Live settled rows — same exclusions as entry pushes except for external trades. */
+export function shouldSendTradeSettledPush(trade: TradeRecord): boolean {
+  if (!isSettledTradeWithPnl(trade)) return false;
+  if (trade.paperTrade === true) return false;
+  if (trade.strategy === "hedge") return false;
+  return true;
+}
+
+export function isNewSettlementTransition(
+  before: TradeRecord,
+  after: TradeRecord,
+): boolean {
+  return !isSettledTradeWithPnl(before) && isSettledTradeWithPnl(after);
+}
+
 export function buildTradeTakenPushContent(trade: TradeRecord): {
   title: string;
   body: string;
@@ -51,6 +70,31 @@ export function buildTradeTakenPushContent(trade: TradeRecord): {
       ? "Trade top-up"
       : "Trade taken";
   const body = `${isTopUp ? "Top-up: " : ""}${label} — ${contracts} ${side.toUpperCase()} @ $${price.toFixed(2)}`;
+  return { title, body };
+}
+
+export function buildTradeSettledPushContent(trade: TradeRecord): {
+  title: string;
+  body: string;
+} {
+  const side: "yes" | "no" = trade.yesContracts > 0 ? "yes" : "no";
+  const contracts = side === "yes" ? trade.yesContracts : trade.noContracts;
+  const isTopUp = (trade.entryReason ?? "").toLowerCase().startsWith("top-up");
+  const label = formatTickerShort(trade.ticker);
+  const pnl = trade.pnl ?? 0;
+  const isWin = pnl > 0;
+  const title = trade.external
+    ? isWin
+      ? "External trade won"
+      : "External trade lost"
+    : isTopUp
+      ? isWin
+        ? "Top-up won"
+        : "Top-up lost"
+      : isWin
+        ? "Trade won"
+        : "Trade lost";
+  const body = `${isTopUp ? "Top-up: " : ""}${label} — ${contracts} ${side.toUpperCase()} — P&L: $${pnl.toFixed(2)}`;
   return { title, body };
 }
 
@@ -102,5 +146,10 @@ export async function loadEnabledPushTokens(): Promise<string[]> {
 
 export async function sendTradeTakenPush(trade: TradeRecord): Promise<void> {
   const { title, body } = buildTradeTakenPushContent(trade);
+  await sendExpoPushBroadcast(title, body);
+}
+
+export async function sendTradeSettledPush(trade: TradeRecord): Promise<void> {
+  const { title, body } = buildTradeSettledPushContent(trade);
   await sendExpoPushBroadcast(title, body);
 }

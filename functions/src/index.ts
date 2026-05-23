@@ -1,5 +1,5 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import {
   runTradingCycle,
@@ -47,6 +47,9 @@ import { previewAiAtCurrentStrike } from "./ml/ai-strike-preview";
 import {
   shouldSendTradeTakenPush,
   sendTradeTakenPush,
+  shouldSendTradeSettledPush,
+  sendTradeSettledPush,
+  isNewSettlementTransition,
 } from "./services/push-notifications";
 
 const log = createLogger("index");
@@ -437,11 +440,34 @@ export const onTradeCreatedPush = onDocumentCreated(
     const snap = event.data;
     if (!snap) return;
     const trade = snap.data() as TradeRecord;
-    if (!shouldSendTradeTakenPush(trade)) return;
     try {
-      await sendTradeTakenPush(trade);
+      if (shouldSendTradeTakenPush(trade)) {
+        await sendTradeTakenPush(trade);
+      } else if (shouldSendTradeSettledPush(trade)) {
+        await sendTradeSettledPush(trade);
+      }
     } catch (err) {
       log.error("trade push failed", { tradeId: snap.id, err });
+    }
+  },
+);
+
+export const onTradeSettledPush = onDocumentUpdated(
+  {
+    document: "trades/{tradeId}",
+    region: "us-central1",
+  },
+  async (event) => {
+    const change = event.data;
+    if (!change) return;
+    const before = change.before.data() as TradeRecord;
+    const after = change.after.data() as TradeRecord;
+    if (!isNewSettlementTransition(before, after)) return;
+    if (!shouldSendTradeSettledPush(after)) return;
+    try {
+      await sendTradeSettledPush(after);
+    } catch (err) {
+      log.error("trade settled push failed", { tradeId: change.after.id, err });
     }
   },
 );

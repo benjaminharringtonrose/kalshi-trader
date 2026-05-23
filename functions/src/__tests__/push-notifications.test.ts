@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildTradeSettledPushContent,
   buildTradeTakenPushContent,
+  isNewSettlementTransition,
+  shouldSendTradeSettledPush,
   shouldSendTradeTakenPush,
 } from "../services/push-notifications";
 import type { TradeRecord } from "../types";
@@ -77,6 +80,136 @@ describe("buildTradeTakenPushContent", () => {
     ).toEqual({
       title: "Trade top-up",
       body: "Top-up: SOL 8:45 — 5 YES @ $0.42",
+    });
+  });
+});
+
+describe("shouldSendTradeSettledPush", () => {
+  it("allows live settled trades with pnl", () => {
+    expect(
+      shouldSendTradeSettledPush(
+        baseTrade({ status: "settled", pnl: 1.25, settledAt: "2026-04-07T13:00:00.000Z" }),
+      ),
+    ).toBe(true);
+  });
+
+  it("blocks paper trades", () => {
+    expect(
+      shouldSendTradeSettledPush(
+        baseTrade({
+          status: "settled",
+          pnl: 1.25,
+          settledAt: "2026-04-07T13:00:00.000Z",
+          paperTrade: true,
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("blocks hedges", () => {
+    expect(
+      shouldSendTradeSettledPush(
+        baseTrade({
+          status: "settled",
+          pnl: -1,
+          settledAt: "2026-04-07T13:00:00.000Z",
+          strategy: "hedge",
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("blocks open trades", () => {
+    expect(shouldSendTradeSettledPush(baseTrade())).toBe(false);
+  });
+});
+
+describe("isNewSettlementTransition", () => {
+  it("detects open to settled transitions", () => {
+    const before = baseTrade();
+    const after = baseTrade({
+      status: "settled",
+      pnl: 2.5,
+      settledAt: "2026-04-07T13:00:00.000Z",
+    });
+    expect(isNewSettlementTransition(before, after)).toBe(true);
+  });
+
+  it("ignores pnl updates on already-settled trades", () => {
+    const before = baseTrade({
+      status: "settled",
+      pnl: 2.5,
+      settledAt: "2026-04-07T13:00:00.000Z",
+    });
+    const after = baseTrade({
+      status: "settled",
+      pnl: 2.75,
+      settledAt: "2026-04-07T13:00:00.000Z",
+    });
+    expect(isNewSettlementTransition(before, after)).toBe(false);
+  });
+});
+
+describe("buildTradeSettledPushContent", () => {
+  it("formats a winning settlement push", () => {
+    expect(
+      buildTradeSettledPushContent(
+        baseTrade({
+          status: "settled",
+          pnl: 17.81,
+          settledAt: "2026-04-07T13:00:00.000Z",
+        }),
+      ),
+    ).toEqual({
+      title: "Trade won",
+      body: "SOL 8:45 — 5 YES — P&L: $17.81",
+    });
+  });
+
+  it("formats a losing settlement push", () => {
+    expect(
+      buildTradeSettledPushContent(
+        baseTrade({
+          status: "settled",
+          pnl: -3.5,
+          settledAt: "2026-04-07T13:00:00.000Z",
+        }),
+      ),
+    ).toEqual({
+      title: "Trade lost",
+      body: "SOL 8:45 — 5 YES — P&L: $-3.50",
+    });
+  });
+
+  it("formats an external winning settlement push", () => {
+    expect(
+      buildTradeSettledPushContent(
+        baseTrade({
+          status: "settled",
+          pnl: 4.2,
+          settledAt: "2026-04-07T13:00:00.000Z",
+          external: true,
+        }),
+      ),
+    ).toEqual({
+      title: "External trade won",
+      body: "SOL 8:45 — 5 YES — P&L: $4.20",
+    });
+  });
+
+  it("formats a top-up settlement push", () => {
+    expect(
+      buildTradeSettledPushContent(
+        baseTrade({
+          status: "settled",
+          pnl: 1.1,
+          settledAt: "2026-04-07T13:00:00.000Z",
+          entryReason: "top-up: momentum continuation",
+        }),
+      ),
+    ).toEqual({
+      title: "Top-up won",
+      body: "Top-up: SOL 8:45 — 5 YES — P&L: $1.10",
     });
   });
 });
