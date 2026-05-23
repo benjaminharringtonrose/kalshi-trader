@@ -1,5 +1,6 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
+import ShowExternalTradesToggle from "@/components/ShowExternalTradesToggle/ShowExternalTradesToggle";
 import RecentLossesDiagnosticsSection from "@/components/RecentLossesDiagnosticsSection/RecentLossesDiagnosticsSection";
 import TabScreenWithStickyHeader, {
   tabScreenLargeHeaderStyle,
@@ -41,6 +42,8 @@ export default function AnalysisTabScreen() {
       contentContainerStyle={styles.container}
     >
       <Text style={tabScreenLargeHeaderStyle}>ANALYTICS</Text>
+      <ShowExternalTradesToggle />
+      <View style={styles.toggleGap} />
       <AnalyticsModelView
         model={model}
         trades={analyticsTrades}
@@ -57,7 +60,7 @@ export default function AnalysisTabScreen() {
 
       <View style={styles.lossesSection}>
         <RecentLossesDiagnosticsSection
-          trades={datasetTrades}
+          trades={analyticsTrades}
           isPartialDataset={isPartialDataset}
         />
       </View>
@@ -68,6 +71,9 @@ export default function AnalysisTabScreen() {
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
+  },
+  toggleGap: {
+    height: 12,
   },
   lossesSection: {
     marginTop: 8,
