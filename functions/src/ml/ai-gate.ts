@@ -12,7 +12,7 @@ export function inferWinLossLabelFromProb(
 
 /** True when the bot would skip the entry solely because of the AI gate (in-band + predicted loss). */
 export function executorAiGateBlocksEntry(args: {
-  aiModelEnabled: boolean;
+  blockInBandLosses: boolean;
   predictionPresent: boolean;
   p: number;
   lowerBound: number;
@@ -20,14 +20,14 @@ export function executorAiGateBlocksEntry(args: {
   confidenceThreshold: number;
 }): boolean {
   const {
-    aiModelEnabled,
+    blockInBandLosses,
     predictionPresent,
     p,
     lowerBound,
     upperBound,
     confidenceThreshold,
   } = args;
-  if (!aiModelEnabled || !predictionPresent) return false;
+  if (!blockInBandLosses || !predictionPresent) return false;
   const inBand = p >= lowerBound && p <= upperBound;
   if (!inBand) return false;
   return inferWinLossLabelFromProb(p, confidenceThreshold) !== "win";
@@ -56,7 +56,7 @@ export function gateBlocksMatchesAnalyticsReject(args: {
 }): boolean {
   const take = analyticsWouldTakeFromProb(args);
   const block = executorAiGateBlocksEntry({
-    aiModelEnabled: true,
+    blockInBandLosses: true,
     predictionPresent: true,
     p: args.p,
     lowerBound: args.lowerBound,

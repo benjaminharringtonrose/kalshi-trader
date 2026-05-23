@@ -310,6 +310,7 @@ export const commandHandler = onCall(
             earlyCutLossPrice: _ignoredEarlyCutLossPrice,
             earlyCutLossMinMinutesLeft: _ignoredEarlyCutLossMinMinutesLeft,
             aiModelEnabled: _ignoredAiModelEnabled,
+            aiModelBlockInBandLosses: _ignoredAiModelBlockInBandLosses,
             aiModelConfidenceThreshold: _ignoredAiModelConfidenceThreshold,
             aiModelConfidenceLowerBound: _ignoredAiModelConfidenceLowerBound,
             aiModelConfidenceUpperBound: _ignoredAiModelConfidenceUpperBound,

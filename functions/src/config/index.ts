@@ -364,6 +364,11 @@ type Config = {
     scheduledTrainingEnabled: boolean;
     /** Cron schedule for cloud training function (ET timezone). */
     scheduleCron: string;
+    /**
+     * When true, skip entries with in-band predicted loss (prob in band and below threshold).
+     * Independent of `aiDecisionMultiplier`.
+     */
+    blockInBandLosses: boolean;
     /** Threshold used to label predictions as win/loss. */
     confidenceThreshold: number;
     /** Loss label when predicted win prob is <= this bound. */
@@ -539,7 +544,8 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     Math.max(lowerBound, optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.68)),
   );
   return {
-    enabled: optionalBool("AI_MODEL_ENABLED", true),
+    enabled: optionalBool("AI_MODEL_ENABLED", false),
+    blockInBandLosses: optionalBool("AI_MODEL_BLOCK_IN_BAND_LOSSES", false),
     sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 64)),
     validationSplit: Math.min(
       0.5,
@@ -940,7 +946,9 @@ export function applyRiskOverrides(overrides: {
   cheapEntryMaxImpliedAsk?: number;
   cheapEntryMinEdgeMultiplier?: number;
   cheapEntryMinTrendStrengthMultiplier?: number;
+  /** @deprecated Use `aiModelBlockInBandLosses`. */
   aiModelEnabled?: boolean;
+  aiModelBlockInBandLosses?: boolean;
   aiModelConfidenceThreshold?: number;
   aiModelConfidenceLowerBound?: number;
   aiModelConfidenceUpperBound?: number;
@@ -1122,6 +1130,11 @@ export function applyRiskOverrides(overrides: {
     _config.momentum.cheapEntryMinTrendStrengthMultiplier = Number.isFinite(m)
       ? Math.max(1, m)
       : _config.momentum.cheapEntryMinTrendStrengthMultiplier;
+  }
+  if (overrides.aiModelBlockInBandLosses !== undefined) {
+    _config.aiModel.blockInBandLosses = overrides.aiModelBlockInBandLosses;
+  } else if (overrides.aiModelEnabled !== undefined) {
+    _config.aiModel.blockInBandLosses = overrides.aiModelEnabled;
   }
   if (overrides.aiModelEnabled !== undefined) {
     _config.aiModel.enabled = overrides.aiModelEnabled;

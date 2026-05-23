@@ -1371,7 +1371,8 @@ async function writeStatusDocs(
     highEdgeDeferMinSpread: config.momentum.highEdgeDeferMinSpread,
     highEdgeDeferThinHistoryExtraSnapshots:
       config.momentum.highEdgeDeferThinHistoryExtraSnapshots,
-    aiModelEnabled: config.aiModel.enabled,
+    aiModelEnabled: config.aiModel.blockInBandLosses,
+    aiModelBlockInBandLosses: config.aiModel.blockInBandLosses,
     aiModelConfidenceThreshold: config.aiModel.confidenceThreshold,
     aiModelConfidenceLowerBound: config.aiModel.confidenceLowerBound,
     aiModelConfidenceUpperBound: config.aiModel.confidenceUpperBound,

@@ -778,14 +778,15 @@ const ControlsDashboard: FC = () => {
                   {sectionsOpen.aiModel && (
                     <>
                       <Text style={styles.scanMarketsHint}>
-                        Global switch for AI decision gating. Predictions are
-                        still captured for analytics when this is off.
+                        When on, skips in-band entries the model labels as
+                        loss. Predictions and the size multiplier below are
+                        unchanged when this is off.
                       </Text>
                       <View style={styles.sectionToggleRow}>
                         <View style={styles.sectionTitleWithBadge}>
                           <View style={styles.toggleTitleCol}>
                             <Text style={styles.sectionHeaderInline}>
-                              Enable AI decision gate
+                              Block in-band predicted losses
                             </Text>
                             <Text style={styles.toggleRowSublabel}>
                               Global-only. Applies to all markets.
@@ -798,7 +799,8 @@ const ControlsDashboard: FC = () => {
                             style={[
                               styles.toggleTrack,
                               styles.toggleTrackSmall,
-                              local.aiModelEnabled && styles.toggleTrackOn,
+                              local.aiModelBlockInBandLosses &&
+                                styles.toggleTrackOn,
                               locked && { opacity: 0.45 },
                             ]}
                             onPress={() => {
@@ -806,7 +808,8 @@ const ControlsDashboard: FC = () => {
                               setUserEdited(true);
                               setLocal((prev) => ({
                                 ...prev,
-                                aiModelEnabled: !prev.aiModelEnabled,
+                                aiModelBlockInBandLosses:
+                                  !prev.aiModelBlockInBandLosses,
                               }));
                             }}
                             disabled={locked}
@@ -815,7 +818,7 @@ const ControlsDashboard: FC = () => {
                               style={[
                                 styles.toggleThumb,
                                 styles.toggleThumbSmall,
-                                local.aiModelEnabled &&
+                                local.aiModelBlockInBandLosses &&
                                   styles.toggleThumbSmallOn,
                               ]}
                             />

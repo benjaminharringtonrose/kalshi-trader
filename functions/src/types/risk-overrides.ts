@@ -46,8 +46,10 @@ export interface GlobalRiskOverrides {
   earlyCutLossEnabled?: boolean;
   earlyCutLossPrice?: number;
   earlyCutLossMinMinutesLeft?: number;
-  /** Global-only master switch for AI prediction capture. */
+  /** @deprecated Use `aiModelBlockInBandLosses`. */
   aiModelEnabled?: boolean;
+  /** Global-only: block in-band predicted-loss entries. */
+  aiModelBlockInBandLosses?: boolean;
   /** Global-only decision threshold for labeling win/loss. */
   aiModelConfidenceThreshold?: number;
   /** Global-only lower confidence bound (<= lower => predicted loss). */

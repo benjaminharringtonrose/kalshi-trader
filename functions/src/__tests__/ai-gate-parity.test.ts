@@ -16,7 +16,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     );
     expect(
       executorAiGateBlocksEntry({
-        aiModelEnabled: true,
+        blockInBandLosses: true,
         predictionPresent: true,
         p,
         ...bounds,
@@ -30,7 +30,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     const p = 0.6;
     expect(
       executorAiGateBlocksEntry({
-        aiModelEnabled: true,
+        blockInBandLosses: true,
         predictionPresent: true,
         p,
         ...bounds,
@@ -43,7 +43,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     const p = 0.2;
     expect(
       executorAiGateBlocksEntry({
-        aiModelEnabled: true,
+        blockInBandLosses: true,
         predictionPresent: true,
         p,
         ...bounds,
@@ -57,7 +57,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     const p = 0.95;
     expect(
       executorAiGateBlocksEntry({
-        aiModelEnabled: true,
+        blockInBandLosses: true,
         predictionPresent: true,
         p,
         ...bounds,
@@ -70,7 +70,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     const p = 0.55;
     expect(
       executorAiGateBlocksEntry({
-        aiModelEnabled: false,
+        blockInBandLosses: false,
         predictionPresent: true,
         p,
         ...bounds,
@@ -78,7 +78,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     ).toBe(false);
     expect(
       executorAiGateBlocksEntry({
-        aiModelEnabled: true,
+        blockInBandLosses: true,
         predictionPresent: false,
         p,
         ...bounds,

@@ -179,8 +179,9 @@ async function executeDirectional(
     aiPrediction !== null &&
     aiPrediction.aiPredWinProb >= config.aiModel.confidenceLowerBound &&
     aiPrediction.aiPredWinProb <= config.aiModel.confidenceUpperBound;
+  const aiGateBlocksEntries = config.aiModel.blockInBandLosses;
   const aiDecisionUsed =
-    config.aiModel.enabled && aiPrediction !== null && aiDecisionInRange;
+    aiGateBlocksEntries && aiPrediction !== null && aiDecisionInRange;
 
   if (!aiPrediction) {
     const needPrior = Math.max(0, config.aiModel.sequenceLength - 1);
@@ -190,12 +191,11 @@ async function executeDirectional(
       priorTradesLoaded: aiPriorTrades.length,
       priorTradesNeededForSequence: needPrior,
       shortTradeHistory: needPrior > 0 && aiPriorTrades.length < needPrior,
-      aiGateEnabled: config.aiModel.enabled,
+      aiBlockInBandLosses: aiGateBlocksEntries,
     });
   }
 
-  // Decision gating is optional and controlled by dashboard flag.
-  if (config.aiModel.enabled) {
+  if (aiGateBlocksEntries) {
     if (
       aiPrediction &&
       aiDecisionInRange &&

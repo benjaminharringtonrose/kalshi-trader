@@ -89,8 +89,10 @@ export interface RuntimeConfig {
   highEdgeDeferMinSpread?: number;
   /** Thin history if snapshots ≤ minSnapshots + this. */
   highEdgeDeferThinHistoryExtraSnapshots?: number;
-  /** Global-only master switch for AI prediction capture and inference. */
+  /** @deprecated Use `aiModelBlockInBandLosses`. */
   aiModelEnabled?: boolean;
+  /** Global-only: block in-band predicted-loss entries. */
+  aiModelBlockInBandLosses?: boolean;
   /** Global-only decision threshold for labeling win/loss. */
   aiModelConfidenceThreshold?: number;
   /** Global-only lower confidence bound (<= lower => predicted loss). */

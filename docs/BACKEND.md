@@ -131,7 +131,7 @@ Implemented across:
 
 ### How it affects the bot
 
-- AI gating is controlled by runtime config `aiModelEnabled` (`config.aiModel.enabled`).
+- In-band loss blocking is controlled by `aiModelBlockInBandLosses` (`config.aiModel.blockInBandLosses`, default off). `aiDecisionMultiplier` is independent.
 - When enabled:
   - prediction label `loss` => the entry is skipped (no trade opened), and an info alert is emitted.
   - prediction missing (`null`) => trade flow continues (warn log only).
