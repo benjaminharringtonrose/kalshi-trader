@@ -360,7 +360,7 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `npm run fetch:kalshi:pnl`    | Pull account-side Kalshi P&L data               |
 | `npm run reconcile:trade:pnl` | Reconcile settled trade P&L rows                |
 | `npm run train:lstm`          | Run manual LSTM training script (metrics-only default) |
-| `npm run train:lstm -- --save`| Run manual LSTM training and persist model artifacts   |
+| `npm run train:lstm -- --save`| Run manual LSTM training and persist model artifacts; writes `functions/latest-saved-model-metrics.json` |
 
 ---
 

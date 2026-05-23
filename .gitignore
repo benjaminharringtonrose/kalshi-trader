@@ -4,6 +4,7 @@ functions/.env
 functions/service-account.json
 functions/reports/
 functions/.lstm-tuning-results.jsonl
+functions/latest-saved-model-metrics.json
 **/dist/
 .expo/
 *.local
