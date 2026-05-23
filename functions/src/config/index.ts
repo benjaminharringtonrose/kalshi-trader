@@ -760,6 +760,7 @@ function buildConfig(): Config {
         "KXETH",
         "KXSOL",
         "KXXRP",
+        "KXDOGE",
       ]),
     },
 
