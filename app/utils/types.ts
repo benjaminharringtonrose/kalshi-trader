@@ -272,6 +272,8 @@ export interface TradeRecord {
   aiPredAt?: string;
   /** True when AI gate was enabled and a prediction was used to make the entry decision. */
   aiDecisionUsed?: boolean;
+  /** True when AI decision multiplier was > 1 on an in-band predicted win. */
+  aiDecisionMultiplierApplied?: boolean;
   combinedSpreadAtEntry?: number;
   directionalSpreadAtEntry?: number;
   entryTrendDisplacement?: number;

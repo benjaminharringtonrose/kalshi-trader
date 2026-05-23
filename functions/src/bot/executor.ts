@@ -229,6 +229,7 @@ async function executeDirectional(
     aiDecisionInRange &&
     aiPrediction.aiPredLabel === "win" &&
     Math.abs(mult - 1) > 1e-6;
+  const aiDecisionMultiplierApplied = Boolean(canApplyAiSizeMult && mult > 1);
   if (canApplyAiSizeMult) {
     const maxContractsByRisk = Math.max(1, Math.floor(rc.maxPositionSize / buyPrice));
     let scaled = Math.max(1, Math.floor(contracts * mult));
@@ -306,6 +307,7 @@ async function executeDirectional(
       clientId,
       aiPrediction,
       aiDecisionUsed,
+      aiDecisionMultiplierApplied,
       nowIso,
       alerts,
       existingPos,
@@ -323,6 +325,7 @@ async function executeDirectional(
     clientId,
     aiPrediction,
     aiDecisionUsed,
+    aiDecisionMultiplierApplied,
     nowIso,
     alerts,
     existingPos,
@@ -341,6 +344,7 @@ async function executeDirectionalPaper(
   clientId: string,
   aiPrediction: TradeAiPrediction | null,
   aiDecisionUsed: boolean,
+  aiDecisionMultiplierApplied: boolean,
   nowIso: string,
   alerts: Alert[],
   existingPos?: OpenPosition,
@@ -386,6 +390,7 @@ async function executeDirectionalPaper(
     entryTrendUpStrength: signal.entryTrendUpStrength,
     entryTrendDownStrength: signal.entryTrendDownStrength,
     aiDecisionUsed,
+    aiDecisionMultiplierApplied,
     ...(aiPrediction ?? {}),
   };
 
@@ -459,6 +464,7 @@ async function executeDirectionalLive(
   clientId: string,
   aiPrediction: TradeAiPrediction | null,
   aiDecisionUsed: boolean,
+  aiDecisionMultiplierApplied: boolean,
   nowIso: string,
   alerts: Alert[],
   existingPos?: OpenPosition,
@@ -623,6 +629,7 @@ async function executeDirectionalLive(
       entryTrendUpStrength: signal.entryTrendUpStrength,
       entryTrendDownStrength: signal.entryTrendDownStrength,
       aiDecisionUsed,
+      aiDecisionMultiplierApplied,
       ...(aiPrediction ?? {}),
     };
 

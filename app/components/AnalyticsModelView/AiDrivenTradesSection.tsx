@@ -15,7 +15,11 @@ export const AiDrivenTradesSection = memo(function AiDrivenTradesSection({
   const aiDriven = useMemo(
     () =>
       trades
-        .filter((t) => t.aiDecisionUsed === true)
+        .filter(
+          (t) =>
+            t.aiDecisionUsed === true ||
+            t.aiDecisionMultiplierApplied === true,
+        )
         .sort(
           (a, b) =>
             new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),

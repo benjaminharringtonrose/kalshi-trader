@@ -379,6 +379,7 @@ const TRADE_AI_FIELD_DELETES: Record<string, FirebaseFirestore.FieldValue> = {
   aiModelVersion: FieldValue.delete(),
   aiPredAt: FieldValue.delete(),
   aiDecisionUsed: FieldValue.delete(),
+  aiDecisionMultiplierApplied: FieldValue.delete(),
 };
 
 /**
