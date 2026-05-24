@@ -13,8 +13,8 @@ export const TAB_SCREEN_COMPACT_HEADER_SCROLL_HYSTERESIS = 8;
 export const TAB_SCREEN_COMPACT_HEADER_ANIMATION_MS = 220;
 /** Compact title fades in after the header chrome starts appearing. */
 export const TAB_SCREEN_COMPACT_TITLE_FADE_IN_DELAY_MS = 90;
-export const TAB_SCREEN_CONTENT_TOP_EXTRA = 8;
-export const TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP = 24;
+export const TAB_SCREEN_CONTENT_TOP_EXTRA = 20;
+export const TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP = 36;
 export const TAB_SCREEN_STICKY_BAR_HEIGHT = 32;
 export const TAB_SCREEN_STICKY_BAR_PADDING_BOTTOM = 4;
 /** Bottom edge mask fade (header chrome extends this far below the bar). */
