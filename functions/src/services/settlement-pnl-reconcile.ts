@@ -13,15 +13,16 @@ import { sumSettledPnlForEtDay } from "../utils/pnl";
 import { createLogger } from "../utils/logger";
 import {
   allocateSettlementPnlAcrossTrades,
-  fetchRealSettlementPnl,
+  fetchAllSettlementPnlByTicker,
   isEarlyExitSettledTrade,
+  minSettlementTsFromTrades,
   type RealSettlementPnl,
 } from "./kalshi-settlement-pnl";
 
 const log = createLogger("settlement-pnl-reconcile");
 
-/** Parallel market lookups for P&L reconcile (distinct tickers). */
-const RECONCILE_SETTLEMENT_MARKET_CONCURRENCY = 6;
+/** Parallel market lookups for computed P&L fallback only. */
+const RECONCILE_SETTLEMENT_MARKET_CONCURRENCY = 3;
 
 const PNL_EPSILON = 0.005;
 
@@ -69,8 +70,12 @@ export type SettlementReconcileResult = {
 };
 
 export type ReconcileSettlementPnlOptions = {
-  /** Injectable for tests; defaults to {@link fetchRealSettlementPnl}. */
+  /** Preloaded ticker → Kalshi settlement P&L (skips bulk API fetch). */
+  settlementByTicker?: Map<string, RealSettlementPnl>;
+  /** Injectable per-ticker lookup (tests); overrides preloaded map when set. */
   fetchRealSettlement?: (ticker: string) => Promise<RealSettlementPnl | null>;
+  /** Delay between paginated settlements pages (bulk load). */
+  settlementsPageDelayMs?: number;
 };
 
 function applyPnlUpdates(
@@ -112,10 +117,19 @@ export async function reconcileSettlementPnlAgainstMarkets(
   fetchMarket: (ticker: string) => Promise<Market>,
   options?: ReconcileSettlementPnlOptions,
 ): Promise<SettlementReconcileResult> {
-  const fetchReal =
-    options?.fetchRealSettlement ?? fetchRealSettlementPnl;
-
   const settled = trades.filter((t) => t.status === "settled");
+
+  const settlementByTicker =
+    options?.settlementByTicker ??
+    (await fetchAllSettlementPnlByTicker({
+      minTs: minSettlementTsFromTrades(settled),
+      pageDelayMs: options?.settlementsPageDelayMs,
+    }));
+
+  const fetchReal =
+    options?.fetchRealSettlement ??
+    ((ticker: string) =>
+      Promise.resolve(settlementByTicker.get(ticker) ?? null));
 
   const tickerGroups = new Map<string, TradeRecord[]>();
   for (const t of settled) {

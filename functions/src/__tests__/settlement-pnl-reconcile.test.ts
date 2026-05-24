@@ -77,19 +77,19 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
   it("uses Kalshi settlement API P&L when available", async () => {
     const trade = baseTrade({ pnl: 99 });
     const fetchMarket = vi.fn();
-    const fetchRealSettlement = vi.fn().mockResolvedValue({
-      pnl: 4.5,
-      revenueDollars: 10,
-      costDollars: 5.5,
-    });
+    const settlementByTicker = new Map([
+      [
+        "KX-TEST",
+        { pnl: 4.5, revenueDollars: 10, costDollars: 5.5 },
+      ],
+    ]);
 
     const result = await reconcileSettlementPnlAgainstMarkets(
       [trade],
       fetchMarket,
-      { fetchRealSettlement },
+      { settlementByTicker },
     );
 
-    expect(fetchRealSettlement).toHaveBeenCalledWith("KX-TEST");
     expect(fetchMarket).not.toHaveBeenCalled();
     expect(updateTradesBatch).toHaveBeenCalled();
     expect(result.updated).toBe(1);
@@ -106,19 +106,16 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
       pnl: 1.25,
       entryReason: "closed via Kalshi app sync",
     });
-    const fetchRealSettlement = vi.fn().mockResolvedValue({
-      pnl: 9,
-      revenueDollars: 10,
-      costDollars: 1,
-    });
+    const settlementByTicker = new Map([
+      ["KX-TEST", { pnl: 9, revenueDollars: 10, costDollars: 1 }],
+    ]);
 
     const result = await reconcileSettlementPnlAgainstMarkets(
       [trade],
       vi.fn(),
-      { fetchRealSettlement },
+      { settlementByTicker },
     );
 
-    expect(fetchRealSettlement).not.toHaveBeenCalled();
     expect(updateTradesBatch).not.toHaveBeenCalled();
     expect(result.updated).toBe(0);
     expect(result.skipped).toBe(1);
@@ -127,12 +124,10 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
   it("backfills null P&L with computed fallback when Kalshi data missing", async () => {
     const trade = baseTrade({ pnl: null });
     const fetchMarket = vi.fn().mockResolvedValue({ result: "yes" });
-    const fetchRealSettlement = vi.fn().mockResolvedValue(null);
-
     const result = await reconcileSettlementPnlAgainstMarkets(
       [trade],
       fetchMarket,
-      { fetchRealSettlement },
+      { settlementByTicker: new Map() },
     );
 
     const expected = computeTradeSettlementPnl(trade, "yes");
@@ -146,12 +141,10 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
   it("does not overwrite existing P&L when Kalshi data missing", async () => {
     const trade = baseTrade({ pnl: 3 });
     const fetchMarket = vi.fn().mockResolvedValue({ result: "yes" });
-    const fetchRealSettlement = vi.fn().mockResolvedValue(null);
-
     const result = await reconcileSettlementPnlAgainstMarkets(
       [trade],
       fetchMarket,
-      { fetchRealSettlement },
+      { settlementByTicker: new Map() },
     );
 
     expect(result.updated).toBe(0);
