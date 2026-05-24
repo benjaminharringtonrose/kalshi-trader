@@ -12,7 +12,7 @@ import { EntryDateBucketTable } from "./EntryDateBucketTable";
 import { HourOfDayBucketTable } from "./HourOfDayBucketTable";
 import { RankableBucketTable } from "./RankableBucketTable";
 import { SettledSection } from "./SettledSection";
-import { filterRenderableTimeToCloseBuckets } from "./utils";
+import { filterRenderableTimeToCloseBuckets, filterUnknownBucketRows } from "./utils";
 
 interface AnalyticsModelViewProps {
   model: CliPrintModel;
@@ -89,7 +89,7 @@ const AnalyticsModelView: FC<AnalyticsModelViewProps> = ({
       />
       <RankableBucketTable
         title="By entry hour bucket"
-        rows={model.buckets.byEntryHourEt}
+        rows={filterUnknownBucketRows(model.buckets.byEntryHourEt)}
       />
       <HourOfDayBucketTable rows={model.buckets.byEntryHourOfDayEt} />
       <DayOfWeekBucketTable rows={model.buckets.byEntryDayOfWeekEt} />
