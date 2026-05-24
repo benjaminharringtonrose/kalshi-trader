@@ -9,6 +9,7 @@ import {
 import { useScrollToTop } from "@react-navigation/native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import MaskedView from "@react-native-masked-view/masked-view";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
   Extrapolation,
@@ -16,17 +17,17 @@ import Animated, {
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
+  type AnimatedStyle,
 } from "react-native-reanimated";
 import {
   TAB_SCREEN_COMPACT_TITLE_FONT_SIZE,
   TAB_SCREEN_CONTENT_MAX_WIDTH,
   TAB_SCREEN_CONTENT_TOP_EXTRA,
   TAB_SCREEN_HORIZONTAL_PADDING,
+  TAB_SCREEN_HEADER_EDGE_MASK_HEIGHT,
   TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP,
   TAB_SCREEN_LARGE_TITLE_FONT_SIZE,
   TAB_SCREEN_STICKY_BAR_HEIGHT,
-  TAB_SCREEN_STICKY_CHROME_FADE_HEIGHT,
-  TAB_SCREEN_STICKY_EDGE_SHADOW_HEIGHT,
   TAB_SCREEN_TITLE_COLLAPSE_RANGE,
 } from "../../constants/tabScreenLayout";
 import { theme } from "../../utils/theme";
@@ -46,15 +47,59 @@ const isWeb = Platform.OS === "web";
 const barRevealStart = collapseRange * 0.58;
 const barRevealEnd = collapseRange * 0.94;
 
-/** Web: one gradient for bar + edge fade. */
-const WEB_STICKY_CHROME_GRADIENT = {
-  colors: [
-    theme.stickyScrim,
-    theme.stickyScrim,
-    "rgba(0, 0, 0, 0.52)",
-    "rgba(0, 0, 0, 0)",
-  ] as const,
-  locations: [0, 0.68, 0.86, 1] as const,
+type StickyHeaderChromeProps = {
+  chromeHeight: number;
+  barHeight: number;
+  revealStyle: AnimatedStyle<ViewStyle>;
+};
+
+/** Opaque header fill with bottom edge masked to transparent. */
+const StickyHeaderChrome: FC<StickyHeaderChromeProps> = ({
+  chromeHeight,
+  barHeight,
+  revealStyle,
+}) => {
+  const maskSolidStop = Math.min(
+    0.9,
+    Math.max(0.55, (barHeight - 1) / chromeHeight),
+  );
+  const maskLocations = [0, maskSolidStop, 1] as const;
+
+  if (isWeb) {
+    return (
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.stickyChrome, revealStyle]}
+      >
+        <LinearGradient
+          pointerEvents="none"
+          colors={[theme.screen, theme.screen, "rgba(0, 0, 0, 0)"]}
+          locations={[...maskLocations]}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
+    );
+  }
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[styles.stickyChrome, revealStyle]}
+    >
+      <MaskedView
+        style={StyleSheet.absoluteFill}
+        maskElement={
+          <LinearGradient
+            colors={["#000000", "#000000", "transparent"]}
+            locations={[...maskLocations]}
+            style={StyleSheet.absoluteFill}
+          />
+        }
+      >
+        <View style={[StyleSheet.absoluteFill, styles.stickyChromeFill]} />
+      </MaskedView>
+    </Animated.View>
+  );
 };
 
 /**
@@ -127,61 +172,19 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
 
   const contentTopPadding = insets.top + TAB_SCREEN_CONTENT_TOP_EXTRA;
   const stickyHeight = insets.top + TAB_SCREEN_STICKY_BAR_HEIGHT;
-  const webChromeHeight = stickyHeight + TAB_SCREEN_STICKY_CHROME_FADE_HEIGHT;
-  const nativeOverlayHeight =
-    stickyHeight + TAB_SCREEN_STICKY_EDGE_SHADOW_HEIGHT;
+  const chromeHeight = stickyHeight + TAB_SCREEN_HEADER_EDGE_MASK_HEIGHT;
 
   return (
     <View style={styles.root}>
       <View
         pointerEvents="box-none"
-        style={[
-          styles.stickyOverlay,
-          {
-            height: isWeb ? webChromeHeight : nativeOverlayHeight,
-          },
-        ]}
+        style={[styles.stickyOverlay, { height: chromeHeight }]}
       >
-        {isWeb ? (
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.stickyChrome, webChromeRevealStyle]}
-          >
-            <LinearGradient
-              pointerEvents="none"
-              colors={[...WEB_STICKY_CHROME_GRADIENT.colors]}
-              locations={[...WEB_STICKY_CHROME_GRADIENT.locations]}
-              style={StyleSheet.absoluteFill}
-            />
-          </Animated.View>
-        ) : (
-          <>
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.nativeStickyBar,
-                { height: stickyHeight },
-                barRevealStyle,
-              ]}
-            />
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.nativeEdgeShadow,
-                {
-                  top: stickyHeight,
-                  height: TAB_SCREEN_STICKY_EDGE_SHADOW_HEIGHT,
-                },
-                barRevealStyle,
-              ]}
-            >
-              <LinearGradient
-                colors={["rgba(0, 0, 0, 0.16)", "rgba(0, 0, 0, 0)"]}
-                style={StyleSheet.absoluteFill}
-              />
-            </Animated.View>
-          </>
-        )}
+        <StickyHeaderChrome
+          chromeHeight={chromeHeight}
+          barHeight={stickyHeight}
+          revealStyle={isWeb ? webChromeRevealStyle : barRevealStyle}
+        />
 
         <View
           style={[
@@ -262,22 +265,13 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 10,
-    overflow: isWeb ? "hidden" : "visible",
+    overflow: "hidden",
   },
   stickyChrome: {
     ...StyleSheet.absoluteFillObject,
   },
-  nativeStickyBar: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
+  stickyChromeFill: {
     backgroundColor: theme.screen,
-  },
-  nativeEdgeShadow: {
-    position: "absolute",
-    left: 0,
-    right: 0,
   },
   stickyInner: {
     justifyContent: "flex-end",

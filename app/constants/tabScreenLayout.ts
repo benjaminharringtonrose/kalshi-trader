@@ -10,7 +10,5 @@ export const TAB_SCREEN_TITLE_COLLAPSE_RANGE = 64;
 export const TAB_SCREEN_CONTENT_TOP_EXTRA = 8;
 export const TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP = 10;
 export const TAB_SCREEN_STICKY_BAR_HEIGHT = 44;
-/** Web-only soft fade below sticky bar. */
-export const TAB_SCREEN_STICKY_CHROME_FADE_HEIGHT = 24;
-/** Native-only hairline shadow under collapsed bar. */
-export const TAB_SCREEN_STICKY_EDGE_SHADOW_HEIGHT = 8;
+/** Bottom edge mask fade (header chrome extends this far below the bar). */
+export const TAB_SCREEN_HEADER_EDGE_MASK_HEIGHT = 20;
