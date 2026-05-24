@@ -2,6 +2,7 @@ import React, { FC, memo, useMemo } from "react";
 import { View, Text } from "react-native";
 import { useSelector } from "react-redux";
 import { selectScannedMarkets, selectSignals } from "../../store/selectors";
+import { formatKalshiTickerLabel } from "../../utils/formatKalshiTickerLabel";
 import { legLabel } from "./utils";
 import { styles } from "./styles";
 
@@ -64,7 +65,7 @@ const SignalFeed: FC = () => {
                         <Text style={styles.legText}>{legLabel(s.side)}</Text>
                       </View>
                       <Text style={styles.tickerText} numberOfLines={1}>
-                        {s.ticker}
+                        {formatKalshiTickerLabel(s.ticker)}
                       </Text>
                     </View>
                     <View style={styles.edgePill}>
@@ -100,15 +101,10 @@ const SignalFeed: FC = () => {
                 return (
                   <View
                     key={m.ticker}
-                    style={[
-                      styles.scannedRow,
-                      isLast && styles.scannedRowLast,
-                    ]}
+                    style={[styles.scannedRow, isLast && styles.scannedRowLast]}
                   >
                     <View style={styles.railSlot}>
-                      {m.hasSignal ? (
-                        <View style={styles.signalRail} />
-                      ) : null}
+                      {m.hasSignal ? <View style={styles.signalRail} /> : null}
                     </View>
                     <Text
                       style={[
@@ -117,15 +113,7 @@ const SignalFeed: FC = () => {
                       ]}
                       numberOfLines={1}
                     >
-                      {m.ticker}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.scannedDetail,
-                        m.hasSignal && styles.scannedDetailActive,
-                      ]}
-                    >
-                      {m.edgePct > 0 ? `${m.edgePct.toFixed(1)}%` : "—"}
+                      {formatKalshiTickerLabel(m.ticker)}
                     </Text>
                   </View>
                 );
