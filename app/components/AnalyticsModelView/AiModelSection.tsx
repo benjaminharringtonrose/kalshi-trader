@@ -1,11 +1,7 @@
-import React, { memo, useMemo } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  Platform,
-  Alert as RNAlert,
-} from "react-native";
+import React, { memo, useCallback, useMemo, useState } from "react";
+import { View, Text, ScrollView } from "react-native";
+import { useToast } from "@/context/ToastContext";
+import ConfirmDialog from "../ConfirmDialog/ConfirmDialog";
 import type { ThresholdSweepRow } from "../../utils/aiMetrics";
 import {
   brierScore,
@@ -51,6 +47,8 @@ export const AiModelSection = memo(function AiModelSection({
   aiModelConfidenceUpperBound,
   onRefreshTrades,
 }: AiModelSectionProps) {
+  const { showToast } = useToast();
+  const [clearAiConfirmVisible, setClearAiConfirmVisible] = useState(false);
   const [sendCommand, { isLoading: resettingTradeAi }] =
     useSendCommandMutation();
 
@@ -131,49 +129,46 @@ export const AiModelSection = memo(function AiModelSection({
     activeThreshold,
   ]);
 
-  const handleResetTradeAiFields = () => {
-    const msg =
-      "Remove AI prediction fields from every trade in Firestore? Use this after changing models so analytics are not mixed with old predictions.";
-    const run = () => {
-      void (async () => {
-        try {
-          const result = await sendCommand({
-            command: "reset_trade_ai_fields",
-          }).unwrap();
-          onRefreshTrades?.();
-          const detail =
-            typeof result.tradeCount === "number"
-              ? `${result.message} (${result.tradeCount} documents)`
-              : result.message;
-          if (Platform.OS === "web") {
-            if (typeof window !== "undefined") window.alert(detail);
-          } else {
-            RNAlert.alert("AI fields cleared", detail);
-          }
-        } catch (err) {
-          const text =
-            err && typeof err === "object" && "message" in err
-              ? String((err as { message: string }).message)
-              : String(err);
-          if (Platform.OS === "web") {
-            if (typeof window !== "undefined") window.alert(text);
-          } else {
-            RNAlert.alert("Reset failed", text);
-          }
-        }
-      })();
-    };
-    if (Platform.OS === "web") {
-      if (typeof window !== "undefined" && window.confirm(msg)) run();
-      return;
-    }
-    RNAlert.alert("Reset trade AI fields", msg, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Reset", style: "destructive", onPress: run },
-    ]);
+  const runClearTradeAiFields = useCallback(() => {
+    void (async () => {
+      try {
+        const result = await sendCommand({
+          command: "reset_trade_ai_fields",
+        }).unwrap();
+        onRefreshTrades?.();
+        const detail =
+          typeof result.tradeCount === "number"
+            ? `${result.message} (${result.tradeCount} documents)`
+            : result.message;
+        showToast({ message: detail, type: "success" });
+      } catch (err) {
+        const text =
+          err && typeof err === "object" && "message" in err
+            ? String((err as { message: string }).message)
+            : String(err);
+        showToast({ message: text, type: "error" });
+      }
+    })();
+  }, [onRefreshTrades, sendCommand, showToast]);
+
+  const handleResetTradeAiFields = () => setClearAiConfirmVisible(true);
+
+  const handleConfirmClearAi = () => {
+    setClearAiConfirmVisible(false);
+    runClearTradeAiFields();
   };
 
   return (
+    <>
+    <ConfirmDialog
+      visible={clearAiConfirmVisible}
+      title="Clear trade AI fields"
+      message="Remove AI prediction fields from every trade in Firestore? Use this after changing models so analytics are not mixed with old predictions."
+      confirmLabel="Clear"
+      destructive
+      onConfirm={handleConfirmClearAi}
+      onCancel={() => setClearAiConfirmVisible(false)}
+    />
     <CollapsibleSection
       title="AI model metrics"
       headerRight={
@@ -496,5 +491,6 @@ export const AiModelSection = memo(function AiModelSection({
         )}
       </AiSubSection>
     </CollapsibleSection>
+    </>
   );
 });
