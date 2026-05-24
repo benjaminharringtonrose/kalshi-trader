@@ -19,6 +19,7 @@ import type {
 import {
   ENTRY_GUARD_OVERRIDE_FIELD_NAMES,
   POSITION_SIZING_OVERRIDE_FIELD_NAMES,
+  RSI_EXHAUSTION_GATE_OVERRIDE_FIELD_NAMES,
 } from "../types/risk-overrides";
 import { etDayPrefix } from "../utils/pnl";
 import { isExternalTrade } from "../utils/trade-filters";
@@ -127,11 +128,47 @@ export async function loadConfigOverridesByMarket(): Promise<RiskOverridesByMark
   return snap.exists ? (snap.data() as RiskOverridesByMarket) : {};
 }
 
+function stripGlobalOnlyFromMarketOverrides(
+  overrides: RiskOverrides,
+): RiskOverrides {
+  const o = { ...overrides } as Record<string, unknown>;
+  for (const k of RSI_EXHAUSTION_GATE_OVERRIDE_FIELD_NAMES) {
+    delete o[k];
+  }
+  return o as RiskOverrides;
+}
+
+/** Drops legacy per-market `rsiExhaustionMaxEntry15mYes` (now global-only). */
+export async function removePerMarketRsiExhaustionMaxEntry15mYes(): Promise<void> {
+  const snap = await botConfigOverridesByMarketRef().get();
+  if (!snap.exists) return;
+  const data = snap.data() as RiskOverridesByMarket;
+  const patch: Record<string, Record<string, ReturnType<typeof FieldValue.delete>>> =
+    {};
+  for (const [market, ov] of Object.entries(data)) {
+    if (
+      ov &&
+      typeof ov === "object" &&
+      "rsiExhaustionMaxEntry15mYes" in ov &&
+      ov.rsiExhaustionMaxEntry15mYes !== undefined
+    ) {
+      patch[market] = { rsiExhaustionMaxEntry15mYes: FieldValue.delete() };
+    }
+  }
+  if (Object.keys(patch).length > 0) {
+    await botConfigOverridesByMarketRef().set(patch, { merge: true });
+  }
+}
+
 export async function saveConfigOverridesForMarket(
   market: MarketScope,
   overrides: RiskOverrides,
 ): Promise<void> {
-  await botConfigOverridesByMarketRef().set({ [market]: overrides }, { merge: true });
+  const sanitized = stripGlobalOnlyFromMarketOverrides(overrides);
+  await botConfigOverridesByMarketRef().set(
+    { [market]: sanitized },
+    { merge: true },
+  );
 }
 
 // ── Signals + Scanned Markets ──

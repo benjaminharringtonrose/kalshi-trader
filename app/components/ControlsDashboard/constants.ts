@@ -38,6 +38,10 @@ export const ENTRY_GUARD_KEYS = [
   "minDisplacement",
   "minTrendStrength",
   "volumeMinTrendForEntry",
+] as const;
+
+export const RSI_EXHAUSTION_GATE_KEYS = [
+  "rsiExhaustionGateEnabled",
   "rsiExhaustionMaxEntry15mYes",
 ] as const;
 
@@ -361,17 +365,6 @@ export const RISK_CONTROLS: ControlDef[] = [
     decimals: 2,
   },
   {
-    key: "rsiExhaustionMaxEntry15mYes",
-    label: "15m YES RSI cap",
-    sublabel:
-      "Blocks YES entries on 15m crypto when Coinbase RSI is above this (overbought). Requires RSI exhaustion gate (global). Non-15m YES uses env cap (78). 0 = off.",
-    min: 0,
-    max: 95,
-    step: 1,
-    prefix: "",
-    decimals: 0,
-  },
-  {
     key: "minEntryImpliedAsk",
     label: "Min entry implied ask",
     sublabel:
@@ -454,6 +447,20 @@ export const RISK_CONTROL_MAP = new Map(
 );
 
 export const ET_HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => h);
+
+export const RSI_EXHAUSTION_GATE_CONTROLS: ControlDef[] = [
+  {
+    key: "rsiExhaustionMaxEntry15mYes",
+    label: "15m YES RSI cap",
+    sublabel:
+      "On 15m crypto YES only: block when Coinbase RSI is above this. Non-15m YES uses env cap (78). 0 = off. Only applies when the gate above is enabled.",
+    min: 0,
+    max: 95,
+    step: 1,
+    prefix: "",
+    decimals: 0,
+  },
+];
 
 export const HIGH_EDGE_DEFER_CONTROLS: ControlDef[] = [
   {

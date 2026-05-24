@@ -939,6 +939,7 @@ export function applyRiskOverrides(overrides: {
   highEdgeDeferMinSpread?: number;
   highEdgeDeferThinHistoryExtraSnapshots?: number;
   rsiExhaustionGateEnabled?: boolean;
+  rsiExhaustionMaxEntry15mYes?: number;
   positionSizingMode?: "edge" | "trend_spread";
   positionSizingTrendWeight?: number;
   positionSizingSpreadRef?: number;
@@ -1093,6 +1094,11 @@ export function applyRiskOverrides(overrides: {
   if (overrides.rsiExhaustionGateEnabled !== undefined)
     _config.momentum.rsiExhaustionGateEnabled =
       overrides.rsiExhaustionGateEnabled;
+  if (overrides.rsiExhaustionMaxEntry15mYes !== undefined)
+    _config.momentum.rsiExhaustionMaxEntry15mYes = Math.max(
+      0,
+      Math.min(100, overrides.rsiExhaustionMaxEntry15mYes),
+    );
   if (overrides.positionSizingMode !== undefined)
     _config.momentum.positionSizingMode = overrides.positionSizingMode;
   if (overrides.positionSizingTrendWeight !== undefined)

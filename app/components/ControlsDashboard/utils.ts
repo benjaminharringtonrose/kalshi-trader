@@ -219,5 +219,6 @@ export function applyGlobalOnlyEarlyExitFromRoot(
     aiModelConfidenceUpperBound: rootCfg.aiModelConfidenceUpperBound ?? 0.95,
     aiDecisionMultiplier: rootCfg.aiDecisionMultiplier ?? 1,
     rsiExhaustionGateEnabled: rootCfg.rsiExhaustionGateEnabled ?? false,
+    rsiExhaustionMaxEntry15mYes: rootCfg.rsiExhaustionMaxEntry15mYes ?? 72,
   };
 }

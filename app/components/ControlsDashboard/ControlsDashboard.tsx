@@ -43,6 +43,7 @@ import {
   RISK_CONTROL_MAP,
   ET_HOUR_OPTIONS,
   HIGH_EDGE_DEFER_CONTROLS,
+  RSI_EXHAUSTION_GATE_CONTROLS,
   EARLY_TP_CONTROLS,
   STOP_LOSS_CONTROLS,
   TOP_UP_CONTROLS,
@@ -615,8 +616,8 @@ const ControlsDashboard: FC = () => {
               <>
                 <Text style={styles.scanMarketsHint}>
                   When enabled, blocks YES entries when Coinbase RSI is above
-                  the cap (78 env default; stricter 15m YES cap per asset in
-                  Entry Guards). Blocks NO when RSI is below 100 − cap. Off by
+                  the cap (78 env default on non-15m; use the 15m YES cap below
+                  on 15m crypto). Blocks NO when RSI is below 100 − cap. Off by
                   default so bull-market momentum is not filtered out.
                 </Text>
                 <View style={styles.sectionToggleRow}>
@@ -665,6 +666,16 @@ const ControlsDashboard: FC = () => {
                     </HapticPressable>
                   </View>
                 </View>
+                {RSI_EXHAUSTION_GATE_CONTROLS.map((def) => (
+                  <ControlRow
+                    key={def.key}
+                    def={def}
+                    value={local[def.key]}
+                    savedValue={savedValues[def.key]}
+                    onChange={update(def.key)}
+                    disabled={locked || !local.rsiExhaustionGateEnabled}
+                  />
+                ))}
               </>
             )}
           </View>

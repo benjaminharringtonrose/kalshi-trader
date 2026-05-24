@@ -30,6 +30,11 @@ export interface GlobalRiskOverrides {
   cryptoEventPrefixes?: string[];
   /** Global-only (not stored in per-market overrides). */
   rsiExhaustionGateEnabled?: boolean;
+  /**
+   * YES RSI cap on 15m crypto tickers only (`MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY_15M_YES`).
+   * Global-only; applied only when `rsiExhaustionGateEnabled` is true. 0 = off.
+   */
+  rsiExhaustionMaxEntry15mYes?: number;
   /** Global-only (not stored in per-market overrides). */
   highEdgeDeferEnabled?: boolean;
   highEdgeDeferMinEdgePct?: number;
@@ -78,11 +83,6 @@ export interface ScopedRiskOverrides {
   minTrendStrength?: number;
   /** Skip entries when Coinbase spot volume trend (recent/prior 3m ratio) is below this; 0 = off. */
   volumeMinTrendForEntry?: number;
-  /**
-   * YES RSI exhaustion cap on 15m crypto tickers only (`MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY_15M_YES`).
-   * Per-market override; 0 = off. Falls back to env default when unset.
-   */
-  rsiExhaustionMaxEntry15mYes?: number;
   topUpEnabled?: boolean;
   topUpMinSpotVsStrikePct?: number;
   /** UI: seconds; engine uses ms */
@@ -127,8 +127,13 @@ export const ENTRY_GUARD_OVERRIDE_FIELD_NAMES = [
   "minDisplacement",
   "minTrendStrength",
   "volumeMinTrendForEntry",
-  "rsiExhaustionMaxEntry15mYes",
 ] as const satisfies ReadonlyArray<keyof ScopedRiskOverrides>;
+
+/** Global-only RSI exhaustion knobs (must not persist under per-market scope). */
+export const RSI_EXHAUSTION_GATE_OVERRIDE_FIELD_NAMES = [
+  "rsiExhaustionGateEnabled",
+  "rsiExhaustionMaxEntry15mYes",
+] as const satisfies ReadonlyArray<keyof GlobalRiskOverrides>;
 
 /** Per-market only — global dashboard must not persist these. */
 export const POSITION_SIZING_OVERRIDE_FIELD_NAMES = [

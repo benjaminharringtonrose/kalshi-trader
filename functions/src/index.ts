@@ -24,6 +24,7 @@ import {
   saveConfigOverrides,
   saveConfigOverridesForMarket,
   removeGlobalConfigOverridesEntryGuardFields,
+  removePerMarketRsiExhaustionMaxEntry15mYes,
   addAlert,
   clearAllTradeAiInferenceFields,
   type MarketScope,
@@ -269,6 +270,7 @@ export const commandHandler = onCall(
         if (scope === "global") {
           await saveConfigOverrides(globalSanitized!);
           await removeGlobalConfigOverridesEntryGuardFields();
+          await removePerMarketRsiExhaustionMaxEntry15mYes();
           applyRiskOverrides(globalSanitized!);
           resetMomentumEntryGuardsToEnvDefaults();
           resetMomentumPositionSizingToEnvDefaults();
@@ -297,6 +299,7 @@ export const commandHandler = onCall(
             cryptoEventPrefixes: _ignoredCryptoEventPrefixes,
             highEdgeDeferEnabled: _ignoredHighEdgeDeferEnabled,
             rsiExhaustionGateEnabled: _ignoredRsiExhaustionGateEnabled,
+            rsiExhaustionMaxEntry15mYes: _ignoredRsiExhaustionMaxEntry15mYes,
             highEdgeDeferMinEdgePct: _ignoredHighEdgeDeferMinEdgePct,
             highEdgeDeferMaxMarketAgeMinutes:
               _ignoredHighEdgeDeferMaxMarketAgeMinutes,

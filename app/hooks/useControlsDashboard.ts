@@ -9,6 +9,7 @@ import {
   ENTRY_GUARD_KEYS,
   ENTRY_PRICE_KEYS,
   HIGH_EDGE_DEFER_SLIDER_KEYS,
+  RSI_EXHAUSTION_GATE_KEYS,
   INITIAL_SECTIONS_OPEN,
   POSITION_LIMIT_KEYS,
   POSITION_SIZING_SLIDER_KEYS,
@@ -74,7 +75,7 @@ function computeDirtyAndHasChanges(
 
   const rsiExhaustionGateSectionDirty =
     isGlobalScope &&
-    local.rsiExhaustionGateEnabled !== savedValues.rsiExhaustionGateEnabled;
+    RSI_EXHAUSTION_GATE_KEYS.some((k) => local[k] !== savedValues[k]);
 
   const positionSizingSectionDirty =
     !isGlobalScope &&
@@ -163,9 +164,7 @@ function computeDirtyAndHasChanges(
         local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
         local.minDisplacement !== savedValues.minDisplacement ||
         local.minTrendStrength !== savedValues.minTrendStrength ||
-        local.volumeMinTrendForEntry !== savedValues.volumeMinTrendForEntry ||
-        local.rsiExhaustionMaxEntry15mYes !==
-          savedValues.rsiExhaustionMaxEntry15mYes)) ||
+        local.volumeMinTrendForEntry !== savedValues.volumeMinTrendForEntry)) ||
     local.minEntryImpliedAsk !== savedValues.minEntryImpliedAsk ||
     local.maxEntryImpliedAsk !== savedValues.maxEntryImpliedAsk ||
     local.cheapEntryMaxImpliedAsk !== savedValues.cheapEntryMaxImpliedAsk ||
@@ -345,6 +344,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
               cryptoEventPrefixes: _globalOnlyScanMarkets,
               highEdgeDeferEnabled: _globalOnlyHighEdgeDeferEnabled,
               rsiExhaustionGateEnabled: _globalOnlyRsiExhaustionGateEnabled,
+              rsiExhaustionMaxEntry15mYes: _globalOnlyRsiExhaustionMaxEntry15mYes,
               highEdgeDeferMinEdgePct: _globalOnlyHighEdgeDeferMinEdgePct,
               highEdgeDeferMaxMarketAgeMinutes:
                 _globalOnlyHighEdgeDeferMaxMarketAgeMinutes,

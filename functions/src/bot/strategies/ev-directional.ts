@@ -245,14 +245,6 @@ function withMarketOverrides(
             ),
           }
         : {}),
-      ...(ov.rsiExhaustionMaxEntry15mYes !== undefined
-        ? {
-            rsiExhaustionMaxEntry15mYes: Math.max(
-              0,
-              Math.min(100, ov.rsiExhaustionMaxEntry15mYes),
-            ),
-          }
-        : {}),
       ...(ov.topUpEnabled !== undefined
         ? { topUpEnabled: ov.topUpEnabled }
         : {}),
