@@ -819,10 +819,13 @@ export async function syncKalshiAppTradesFromApi(
     }
 
     if (options.alsoReconcileSettlementPnl) {
-      log.info("Kalshi app trade sync: settlement P&L reconcile starting");
+      log.info("Kalshi app trade sync: settlement reconcile starting", {
+        fillCount: fills.length,
+      });
       const settlementResult = await reconcileSettlementPnlAgainstMarkets(
         await loadTradesOnce(),
         getMarketCached,
+        { fills },
       );
       out.settlementReconcile = settlementResult;
       await finalizeSettlementReconcileState();
