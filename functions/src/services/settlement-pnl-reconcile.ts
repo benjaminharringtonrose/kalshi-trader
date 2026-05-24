@@ -55,19 +55,31 @@ export function firestoreCostMatchesKalshiSettlement(
   return drift <= tolerance;
 }
 
+/** External row with impossible P&L (e.g. whole-ticker settlement applied to one import). */
+export function tradeNeedsComputedMarketFallback(trade: TradeRecord): boolean {
+  if (isEarlyExitSettledTrade(trade)) return false;
+  if (isExternalImportTrade(trade)) {
+    if (trade.pnl == null) return true;
+    const maxWin =
+      Math.round(
+        (trade.yesContracts + trade.noContracts - trade.totalCost) * 100,
+      ) / 100;
+    const maxLoss = Math.round(-trade.totalCost * 100) / 100;
+    const pnl = trade.pnl;
+    return pnl > maxWin + 0.05 || pnl < maxLoss - 0.05;
+  }
+  return trade.pnl == null;
+}
+
 function buildComputedFallbackPnl(
   tickerTrades: TradeRecord[],
   result: "yes" | "no",
 ): Map<string, number> {
   const fallbackPnl = new Map<string, number>();
   for (const trade of tickerTrades) {
-    if (isEarlyExitSettledTrade(trade)) continue;
+    if (!tradeNeedsComputedMarketFallback(trade)) continue;
     const computed = computeTradeSettlementPnl(trade, result);
-    if (isExternalImportTrade(trade)) {
-      if (trade.pnl == null || Math.abs(trade.pnl - computed) > PNL_EPSILON) {
-        fallbackPnl.set(trade.id, computed);
-      }
-    } else if (trade.pnl == null) {
+    if (trade.pnl == null || Math.abs(trade.pnl - computed) > PNL_EPSILON) {
       fallbackPnl.set(trade.id, computed);
     }
   }
@@ -168,12 +180,16 @@ export async function reconcileSettlementPnlAgainstMarkets(
 ): Promise<SettlementReconcileResult> {
   const settled = trades.filter((t) => t.status === "settled");
 
+  log.info("Settlement P&L reconcile: loading Kalshi settlements");
   const settlementByTicker =
     options?.settlementByTicker ??
     (await fetchAllSettlementPnlByTicker({
       minTs: minSettlementTsFromTrades(settled),
       pageDelayMs: options?.settlementsPageDelayMs,
     }));
+  log.info("Settlement P&L reconcile: settlements loaded", {
+    tickers: settlementByTicker.size,
+  });
 
   const fetchReal =
     options?.fetchRealSettlement ??
@@ -226,9 +242,7 @@ export async function reconcileSettlementPnlAgainstMarkets(
       }
 
       const needsComputedFallback = tickerTrades.some(
-        (t) =>
-          !isEarlyExitSettledTrade(t) &&
-          (isExternalImportTrade(t) || t.pnl == null),
+        tradeNeedsComputedMarketFallback,
       );
 
       if (needsComputedFallback) {

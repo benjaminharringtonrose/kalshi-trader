@@ -526,6 +526,11 @@ export type SyncKalshiAppTradesOptions = {
    * reconcile (shared Kalshi market cache). Default false — engine/manual sync-alone unchanged.
    */
   alsoReconcileSettlementPnl?: boolean;
+  /**
+   * Skip per-ticker market title/settlement refresh (faster dashboard Kalshi refresh).
+   * P&L reconcile still runs when `alsoReconcileSettlementPnl` is set.
+   */
+  skipMarketTitleReconcile?: boolean;
 };
 
 /**
@@ -554,6 +559,12 @@ export async function syncKalshiAppTradesFromApi(
   if (!options?.ignoreConfig && !config.syncKalshiAppTrades) {
     return out;
   }
+
+  log.info("Kalshi app trade sync started", {
+    lookbackHours: options?.lookbackHours ?? config.syncKalshiAppTradesLookbackHours,
+    skipMarketTitleReconcile: options?.skipMarketTitleReconcile ?? false,
+    alsoReconcileSettlementPnl: options?.alsoReconcileSettlementPnl ?? false,
+  });
 
   const marketCache = new Map<string, Promise<Market>>();
   const getMarketCached: KalshiMarketFetcher = (ticker: string) => {
@@ -584,7 +595,9 @@ export async function syncKalshiAppTradesFromApi(
   const minTs = minTsFromLookbackHours(lookbackHours);
   let fills: Fill[];
   try {
+    log.info("Kalshi app trade sync: fetching fills");
     fills = await fetchFillsSince(minTs, optionalSubaccount());
+    log.info("Kalshi app trade sync: fills loaded", { count: fills.length });
   } catch (err) {
     log.warn("Kalshi fills fetch failed", {
       error: err instanceof Error ? err.message : String(err),
@@ -785,23 +798,41 @@ export async function syncKalshiAppTradesFromApi(
   }
 
   if (options?.ignoreConfig) {
-    const tradesForMarketSync = await loadTrades();
-    await reconcileTradesAgainstMarketsForManualSync(
-      out,
-      getMarketCached,
-      tradesForMarketSync,
-    );
+    let tradesForReconcile: TradeRecord[] | null = null;
+    const loadTradesOnce = async (): Promise<TradeRecord[]> => {
+      if (!tradesForReconcile) {
+        log.info("Kalshi app trade sync: loading trades from Firestore");
+        tradesForReconcile = await loadTrades();
+        log.info("Kalshi app trade sync: trades loaded", {
+          count: tradesForReconcile.length,
+        });
+      }
+      return tradesForReconcile;
+    };
 
-    if (options?.alsoReconcileSettlementPnl) {
-      const tradesForSettlement = await loadTrades();
+    if (!options.skipMarketTitleReconcile) {
+      await reconcileTradesAgainstMarketsForManualSync(
+        out,
+        getMarketCached,
+        await loadTradesOnce(),
+      );
+    }
+
+    if (options.alsoReconcileSettlementPnl) {
+      log.info("Kalshi app trade sync: settlement P&L reconcile starting");
       const settlementResult = await reconcileSettlementPnlAgainstMarkets(
-        tradesForSettlement,
+        await loadTradesOnce(),
         getMarketCached,
       );
       out.settlementReconcile = settlementResult;
       await finalizeSettlementReconcileState();
+      log.info("Kalshi app trade sync: settlement P&L reconcile done", {
+        updated: settlementResult.updated,
+        checked: settlementResult.checked,
+      });
     }
   }
 
+  log.info("Kalshi app trade sync finished", { ...out });
   return out;
 }

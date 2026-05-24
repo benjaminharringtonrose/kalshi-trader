@@ -8,6 +8,7 @@ import {
   computeTradeSettlementPnl,
   firestoreCostMatchesKalshiSettlement,
   reconcileSettlementPnlAgainstMarkets,
+  tradeNeedsComputedMarketFallback,
   tradesEligibleForKalshiTickerSettlement,
 } from "../services/settlement-pnl-reconcile";
 
@@ -68,6 +69,24 @@ describe("allocateSettlementPnlAcrossTrades", () => {
     const map = allocateSettlementPnlAcrossTrades([a, b], 8);
     expect(map.get("a")).toBe(6);
     expect(map.get("b")).toBe(2);
+  });
+});
+
+describe("tradeNeedsComputedMarketFallback", () => {
+  it("flags external trade with implausible P&L", () => {
+    expect(
+      tradeNeedsComputedMarketFallback(
+        baseTrade({ external: true, pnl: -5000, totalCost: 5 }),
+      ),
+    ).toBe(true);
+  });
+
+  it("skips external trade with plausible P&L", () => {
+    expect(
+      tradeNeedsComputedMarketFallback(
+        baseTrade({ external: true, pnl: 4.5, totalCost: 5 }),
+      ),
+    ).toBe(false);
   });
 });
 

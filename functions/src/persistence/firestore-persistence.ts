@@ -246,7 +246,7 @@ export async function loadTradesForTradingCycle(
 
 export async function loadTrades(): Promise<TradeRecord[]> {
   const snap = await tradesCol().orderBy("createdAt", "desc").get();
-  return snap.docs.map((d) => d.data() as TradeRecord);
+  return snap.docs.map((d) => tradeFromDoc(d));
 }
 
 /**

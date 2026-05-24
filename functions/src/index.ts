@@ -164,6 +164,7 @@ export const commandHandler = onCall(
 
     log.info("Command received", { command, strategyId });
 
+    try {
     const state = await loadState();
 
     switch (command) {
@@ -372,11 +373,14 @@ export const commandHandler = onCall(
             message: "Kalshi refresh skipped (paper trading mode)",
           };
         }
+        log.info("Kalshi refresh: starting sync + P&L reconcile");
         const result = await syncKalshiAppTradesFromApi({
           ignoreConfig: true,
           lookbackHours: KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS,
           alsoReconcileSettlementPnl: true,
+          skipMarketTitleReconcile: true,
         });
+        log.info("Kalshi refresh: sync complete");
         await refreshLiveKalshiBalanceInRiskStatus();
         const sr = result.settlementReconcile;
         const syncPart = `Sync: imported ${result.imported}, fills ${result.reconciledBuyFills}, markets ${result.reconciledFromMarkets}, settled ${result.settledFromSells}, partial ${result.partialFromSells}, errors ${result.errors}`;
@@ -433,6 +437,18 @@ export const commandHandler = onCall(
 
       default:
         throw new HttpsError("invalid-argument", `Unknown command: ${command}`);
+    }
+    } catch (err) {
+      log.error("Command failed", {
+        command,
+        error: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+      });
+      if (err instanceof HttpsError) throw err;
+      throw new HttpsError(
+        "internal",
+        err instanceof Error ? err.message : "Command failed",
+      );
     }
   },
 );

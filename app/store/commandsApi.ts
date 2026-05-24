@@ -98,6 +98,15 @@ interface CommandResponse {
   batchCommits?: number;
 }
 
+/** Match Cloud Function `commandHandler` timeout (240s); default callable client is 70s. */
+const COMMAND_HANDLER_TIMEOUT_MS = 240_000;
+
+const LONG_RUNNING_COMMANDS = new Set<CommandPayload["command"]>([
+  "refresh_trades_from_kalshi",
+  "sync_kalshi_app_trades",
+  "reconcile_pnl",
+]);
+
 export const commandsApi = createApi({
   reducerPath: "commandsApi",
   baseQuery: fakeBaseQuery(),
@@ -108,6 +117,9 @@ export const commandsApi = createApi({
           const fn = httpsCallable<CommandPayload, CommandResponse>(
             functions,
             "commandHandler",
+            LONG_RUNNING_COMMANDS.has(cmd.command)
+              ? { timeout: COMMAND_HANDLER_TIMEOUT_MS }
+              : undefined,
           );
           const result = await fn(cmd);
           return { data: result.data };
