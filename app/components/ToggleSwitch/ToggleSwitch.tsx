@@ -3,7 +3,7 @@ import { View, StyleSheet } from "react-native";
 import HapticPressable from "../HapticPressable/HapticPressable";
 import { theme } from "../../utils/theme";
 
-const TRACK_OFF = theme.card;
+const TRACK_OFF = theme.cardActive;
 
 export interface ToggleSwitchProps {
   value: boolean;
