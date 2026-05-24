@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     alignSelf: "flex-start",
     minHeight: Math.ceil(13 * 1.25),
-    width: 250,
+    width: 230,
     justifyContent: "center",
   },
   pointerPnl: {
