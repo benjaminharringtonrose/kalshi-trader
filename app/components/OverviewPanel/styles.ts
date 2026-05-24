@@ -35,6 +35,30 @@ export const styles = StyleSheet.create({
     marginBottom: 6,
     gap: 8,
   },
+  gaugeLabel: {
+    color: theme.textMuted,
+    fontSize: 11,
+    width: 50,
+    fontFamily: "monospace",
+  },
+  barBg: {
+    flex: 1,
+    height: 8,
+    backgroundColor: theme.progressTrack,
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  barFill: {
+    height: "100%",
+    borderRadius: 4,
+  },
+  gaugeValue: {
+    color: theme.textMuted,
+    fontSize: 11,
+    width: 60,
+    textAlign: "right",
+    fontFamily: "monospace",
+  },
   statsCard: {
     marginTop: 12,
     backgroundColor: theme.card,

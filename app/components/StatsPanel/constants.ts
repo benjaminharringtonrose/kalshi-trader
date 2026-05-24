@@ -1,1 +1,0 @@
-export const COMPACT_STATS_MAX_WIDTH = 480;

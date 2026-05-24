@@ -105,18 +105,17 @@ Supported commands:
 
 Rendered on dashboard (in order):
 - `StatusBar`
-- `StrategyPanel`
+- `OverviewPanel`
 - `PnlChart`
-- `RiskGauge`
 - `ControlsDashboard` (`app/components/ControlsDashboard/ControlsDashboard.tsx`)
 - `CryptoPrices`
 - `TradeBlotter`
 - `SignalFeed`
 - `AlertFeed`
 
-### `RiskGauge`
+### `OverviewPanel`
 
-- **Net today** is realized P&L from trades settled on the current **US/Eastern** calendar day (`America/New_York`, including DST). The daily loss budget and midnight reset follow the same boundary.
+Combines risk gauges and settled-trade stats under a single **OVERVIEW** section. **Net today** is realized P&L from trades settled on the current **US/Eastern** calendar day (`America/New_York`, including DST). The daily loss budget and midnight reset follow the same boundary.
 
 ### `StatusBar`
 

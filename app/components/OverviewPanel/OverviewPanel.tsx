@@ -13,7 +13,7 @@ import {
 import { theme } from "../../utils/theme";
 import { isPaperTradingEffective } from "../../utils/paperTrading";
 import { useAnalyticsFilteredTrades } from "../../hooks/useAnalyticsFilteredTrades";
-import GaugeBar from "../RiskGauge/GaugeBar";
+import GaugeBar from "./GaugeBar";
 import { COMPACT_STATS_MAX_WIDTH } from "./constants";
 import OverviewPanelSkeleton from "./OverviewPanelSkeleton";
 import { styles } from "./styles";
