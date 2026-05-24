@@ -1,10 +1,12 @@
 import { View, Text, StyleSheet } from "react-native";
 import { FC, memo } from "react";
-import { tradeBlotterColLayout } from "./utils";
+import { useTradeBlotterCol } from "./useTradeBlotterCol";
 import { theme } from "@/utils/theme";
 import { tradeBlotterRowSkeleton } from "./styles";
 
 const ColumnHeaders: FC = () => {
+  const col = useTradeBlotterCol();
+
   return (
     <View
       style={[
@@ -12,50 +14,50 @@ const ColumnHeaders: FC = () => {
         tradeBlotterRowSkeleton.headerRow,
       ]}
     >
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("opened")]}>
+      <Text style={[styles.headerLabel, col("opened")]}>
         Opened
       </Text>
       <Text
-        style={[styles.headerLabel, tradeBlotterColLayout("ticker")]}
+        style={[styles.headerLabel, col("ticker")]}
         accessibilityLabel="Ticker"
       >
         SYM
       </Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("title")]}>
+      <Text style={[styles.headerLabel, col("title")]}>
         Market
       </Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("close")]}>
+      <Text style={[styles.headerLabel, col("close")]}>
         Closes
       </Text>
       <Text
-        style={[styles.headerLabel, tradeBlotterColLayout("yes"), styles.right]}
+        style={[styles.headerLabel, col("yes"), styles.right]}
       >
         YES
       </Text>
-      <Text style={[styles.headerLabel, tradeBlotterColLayout("no"), styles.right]}>
+      <Text style={[styles.headerLabel, col("no"), styles.right]}>
         NO
       </Text>
       <Text
-        style={[styles.headerLabel, tradeBlotterColLayout("edge"), styles.right]}
+        style={[styles.headerLabel, col("edge"), styles.right]}
       >
         Edge
       </Text>
       <Text
-        style={[styles.headerLabel, tradeBlotterColLayout("cost"), styles.right]}
+        style={[styles.headerLabel, col("cost"), styles.right]}
       >
         Cost
       </Text>
       <Text
-        style={[styles.headerLabel, tradeBlotterColLayout("fees"), styles.right]}
+        style={[styles.headerLabel, col("fees"), styles.right]}
       >
         Fee
       </Text>
       <Text
-        style={[styles.headerLabel, tradeBlotterColLayout("pnl"), styles.right]}
+        style={[styles.headerLabel, col("pnl"), styles.right]}
       >
         P&L
       </Text>
-      <View style={[tradeBlotterColLayout("status"), styles.statusCol]}>
+      <View style={[col("status"), styles.statusCol]}>
         <Text style={styles.headerLabel}>Status</Text>
       </View>
     </View>

@@ -1,2 +1,7 @@
+import { DASHBOARD_WIDE_MIN_WIDTH } from "../../constants/dashboardChrome";
+
 /** Max vertical scroll for each OPEN / CLOSED / PENDING block inside the blotter panel. */
 export const BLOTTER_SECTION_MAX_HEIGHT = 300;
+
+/** Single-column dashboard — narrower Closes column. */
+export const BLOTTER_MOBILE_LAYOUT_MAX_WIDTH = DASHBOARD_WIDE_MIN_WIDTH;

@@ -101,10 +101,22 @@ export const tradeBlotterColMin = {
 
 export type TradeBlotterColKey = keyof typeof tradeBlotterCol;
 
-export function tradeBlotterColLayout(key: TradeBlotterColKey) {
+export type TradeBlotterColLayoutOptions = {
+  mobile?: boolean;
+};
+
+export function tradeBlotterColLayout(
+  key: TradeBlotterColKey,
+  options?: TradeBlotterColLayoutOptions,
+) {
+  const mobile = options?.mobile ?? false;
+  const flex =
+    mobile && key === "close" ? 4 : tradeBlotterCol[key];
+  const minWidth =
+    mobile && key === "close" ? 70 : tradeBlotterColMin[key];
   return {
-    flex: tradeBlotterCol[key],
-    minWidth: tradeBlotterColMin[key],
+    flex,
+    minWidth,
     flexShrink: key === "title" ? 1 : 0,
   };
 }

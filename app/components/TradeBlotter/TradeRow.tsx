@@ -14,8 +14,8 @@ import {
   formatShortTime,
   predictedMaxWinPnl,
   roundToDecimals,
-  tradeBlotterColLayout,
 } from "./utils";
+import { useTradeBlotterCol } from "./useTradeBlotterCol";
 import { tradeBlotterRowSkeleton } from "./styles";
 
 interface TradeRowProps {
@@ -30,6 +30,7 @@ const TradeRow: FC<TradeRowProps> = ({
   zebra = false,
   isLast = false,
 }) => {
+  const col = useTradeBlotterCol();
   const maxWin = predictedMaxWinPnl(trade);
 
   const yesLeg =
@@ -51,17 +52,17 @@ const TradeRow: FC<TradeRowProps> = ({
         isLast && styles.tradeRowLast,
       ]}
     >
-      <Text style={[styles.cellMuted, tradeBlotterColLayout("opened")]}>
+      <Text style={[styles.cellMuted, col("opened")]}>
         {formatShortTime(trade.createdAt)}
       </Text>
       <Text
-        style={[styles.tradeTicker, tradeBlotterColLayout("ticker")]}
+        style={[styles.tradeTicker, col("ticker")]}
         numberOfLines={2}
       >
         {trade.ticker.replace(/^KX/, "").replace(/\d.*$/, "")}
       </Text>
       <Text
-        style={[styles.cellTitle, tradeBlotterColLayout("title")]}
+        style={[styles.cellTitle, col("title")]}
         numberOfLines={2}
       >
         {(trade.title || "—")
@@ -70,19 +71,19 @@ const TradeRow: FC<TradeRowProps> = ({
           .replace(/(\$[\d,]+\.?\d*)$/, "$1?")}
       </Text>
       <Text
-        style={[styles.cellMuted, tradeBlotterColLayout("close")]}
+        style={[styles.cellMuted, col("close")]}
         numberOfLines={2}
       >
         {formatClose(trade.marketCloseAt)}
       </Text>
       <Text
-        style={[styles.cellNum, tradeBlotterColLayout("yes")]}
+        style={[styles.cellNum, col("yes")]}
         numberOfLines={1}
       >
         {yesLeg}
       </Text>
       <Text
-        style={[styles.cellNum, tradeBlotterColLayout("no")]}
+        style={[styles.cellNum, col("no")]}
         numberOfLines={1}
       >
         {noLeg}
@@ -90,24 +91,24 @@ const TradeRow: FC<TradeRowProps> = ({
       <Text
         style={[
           styles.cellEdge,
-          tradeBlotterColLayout("edge"),
+          col("edge"),
           trade.edgePct < 0 ? { color: theme.errorSoft } : {},
         ]}
       >
         {trade.edgePct >= 0 ? "+" : ""}
         {roundToDecimals(trade.edgePct, 1).toFixed(1)}%
       </Text>
-      <Text style={[styles.cellNum, tradeBlotterColLayout("cost")]}>
+      <Text style={[styles.cellNum, col("cost")]}>
         ${formatBlotterMoney(trade.totalCost)}
       </Text>
-      <Text style={[styles.cellNum, tradeBlotterColLayout("fees")]}>
+      <Text style={[styles.cellNum, col("fees")]}>
         ${formatBlotterMoney(trade.totalFees)}
       </Text>
       <Text
         style={[
           styles.cellNum,
           styles.tradePnl,
-          tradeBlotterColLayout("pnl"),
+          col("pnl"),
           trade.pnl !== null
             ? { color: trade.pnl >= 0 ? theme.success : theme.error }
             : maxWin !== null
@@ -121,7 +122,7 @@ const TradeRow: FC<TradeRowProps> = ({
             ? `${maxWin >= 0 ? "+" : ""}$${formatBlotterMoney(maxWin)}`
             : "—"}
       </Text>
-      <View style={[tradeBlotterColLayout("status"), styles.statusCol]}>
+      <View style={[col("status"), styles.statusCol]}>
         <StatusBadge status={trade.status} />
       </View>
     </View>
