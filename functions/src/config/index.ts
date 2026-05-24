@@ -31,20 +31,6 @@ function optionalNum(key: string, fallback: number): number {
   return parsed;
 }
 
-/** `AI_MODEL_GRU_UNITS`, with legacy fallback to `AI_MODEL_LSTM_UNITS`. */
-function optionalGruUnits(fallback: number): number {
-  const raw =
-    process.env["AI_MODEL_GRU_UNITS"] ?? process.env["AI_MODEL_LSTM_UNITS"];
-  if (!raw) return fallback;
-  const parsed = Number(raw);
-  if (Number.isNaN(parsed)) {
-    throw new Error(
-      `Environment variable AI_MODEL_GRU_UNITS must be a number, got: ${raw}`,
-    );
-  }
-  return parsed;
-}
-
 function optionalCommaList(key: string, fallback: string[]): string[] {
   const raw = process.env[key];
   if (!raw?.trim()) return fallback;
@@ -572,7 +558,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     epochs: Math.max(1, optionalNum("AI_MODEL_EPOCHS", 30)),
     batchSize: Math.max(4, optionalNum("AI_MODEL_BATCH_SIZE", 64)),
     learningRate: Math.max(1e-5, optionalNum("AI_MODEL_LEARNING_RATE", 0.0012)),
-    gruUnits: Math.max(8, optionalGruUnits(32)),
+    gruUnits: Math.max(8, optionalNum("AI_MODEL_GRU_UNITS", 32)),
     denseUnits: Math.max(4, optionalNum("AI_MODEL_DENSE_UNITS", 24)),
     dropoutRate: Math.min(
       0.8,
