@@ -132,7 +132,7 @@ export const styles = StyleSheet.create({
     minWidth: STATUS_BAR_ACTION_BTN_MIN_WIDTH,
   },
   /** Wider than default `ActionButton` minWidth so “Resume (idle)” fits; same navy + blue label as elsewhere. */
-  statusActionWide: {
+  statusActionWidth: {
     minWidth: STATUS_BAR_ACTION_BTN_MIN_WIDTH,
   },
   /** Same outer box as merged `ActionButton` + `statusActionWide`; in-flow min height (absolute-fill child). */

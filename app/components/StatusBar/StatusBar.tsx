@@ -207,7 +207,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
               }
               onPress={handlePauseResume}
               disabled={toggling}
-              style={styles.statusActionWide}
+              style={styles.statusActionWidth}
             />
             <ActionButton
               iconName="sync"
@@ -215,14 +215,14 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
               accessibilityLabel="Dry run"
               onPress={handleDryRun}
               disabled={toggling}
-              style={styles.statusActionWide}
+              style={styles.statusActionWidth}
             />
             {paperDisplay === "paper" ? (
               <ActionButton
                 label="Reset"
                 onPress={handleReset}
                 disabled={toggling}
-                style={styles.statusActionWide}
+                style={styles.statusActionWidth}
               />
             ) : null}
           </View>
@@ -235,7 +235,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
                   pointerEvents="none"
                   style={[
                     actionButtonStyles.btn,
-                    styles.statusActionWide,
+                    styles.statusActionWidth,
                     styles.statusActionSkeletonWrap,
                   ]}
                 >
