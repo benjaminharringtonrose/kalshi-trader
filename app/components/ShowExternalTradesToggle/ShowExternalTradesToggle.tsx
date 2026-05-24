@@ -1,15 +1,23 @@
 import React, { memo, type FC } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
 import { setShowExternalTrades } from "../../store/uiSlice";
-import { selectShowExternalTrades } from "../../store/selectors";
-import { theme } from "../../utils/theme";
+import {
+  selectRecentTradesHydrated,
+  selectShowExternalTrades,
+} from "../../store/selectors";
 import ToggleSwitch from "../ToggleSwitch/ToggleSwitch";
-import { dashboardSectionTitleText } from "@/constants/dashboardChrome";
+import ShowExternalTradesToggleSkeleton from "./ShowExternalTradesToggleSkeleton";
+import { styles } from "./styles";
 
 const ShowExternalTradesToggle: FC = () => {
   const dispatch = useDispatch();
   const showExternalTrades = useSelector(selectShowExternalTrades);
+  const tradesHydrated = useSelector(selectRecentTradesHydrated);
+
+  if (!tradesHydrated) {
+    return <ShowExternalTradesToggleSkeleton />;
+  }
 
   return (
     <View style={styles.row}>
@@ -22,24 +30,5 @@ const ShowExternalTradesToggle: FC = () => {
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    paddingHorizontal: 12,
-    backgroundColor: theme.panel,
-    borderRadius: theme.radiusPanel,
-    padding: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.border,
-  },
-  label: {
-    flex: 1,
-    ...dashboardSectionTitleText,
-  },
-});
 
 export default memo(ShowExternalTradesToggle);

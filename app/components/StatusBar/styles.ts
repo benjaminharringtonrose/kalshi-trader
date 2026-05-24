@@ -35,6 +35,8 @@ export const styles = StyleSheet.create({
     gap: 8,
     flexWrap: "nowrap",
     flexShrink: 1,
+    paddingTop: 4,
+    paddingBottom: 5,
   },
   dot: {
     width: 10,
