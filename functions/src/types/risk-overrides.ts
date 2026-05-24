@@ -92,8 +92,11 @@ export interface ScopedRiskOverrides {
   topUpEdgeMultiplier?: number;
   topUpTrendMultiplier?: number;
   topUpMaxMinutesToClose?: number;
+  /** Per-market only — not stored in global `configOverrides`. */
   positionSizingMode?: "edge" | "trend_spread";
+  /** Per-market only — not stored in global `configOverrides`. */
   positionSizingTrendWeight?: number;
+  /** Per-market only — not stored in global `configOverrides`. */
   positionSizingSpreadRef?: number;
   /** Directional: chosen leg implied ask lower bound (`MOMENTUM_MIN_ENTRY_IMPLIED_ASK`). */
   minEntryImpliedAsk?: number;
@@ -125,11 +128,23 @@ export const ENTRY_GUARD_OVERRIDE_FIELD_NAMES = [
   "rsiExhaustionMaxEntry15mYes",
 ] as const satisfies ReadonlyArray<keyof ScopedRiskOverrides>;
 
+/** Per-market only — global dashboard must not persist these. */
+export const POSITION_SIZING_OVERRIDE_FIELD_NAMES = [
+  "positionSizingMode",
+  "positionSizingTrendWeight",
+  "positionSizingSpreadRef",
+] as const satisfies ReadonlyArray<keyof ScopedRiskOverrides>;
+
+const SCOPED_ONLY_GLOBAL_STRIP_FIELD_NAMES = [
+  ...ENTRY_GUARD_OVERRIDE_FIELD_NAMES,
+  ...POSITION_SIZING_OVERRIDE_FIELD_NAMES,
+] as const;
+
 export function stripEntryGuardKeysFromGlobalOverrides(
   overrides: RiskOverrides,
 ): RiskOverrides {
   const o = { ...overrides } as Record<string, unknown>;
-  for (const k of ENTRY_GUARD_OVERRIDE_FIELD_NAMES) {
+  for (const k of SCOPED_ONLY_GLOBAL_STRIP_FIELD_NAMES) {
     delete o[k];
   }
   return o as RiskOverrides;

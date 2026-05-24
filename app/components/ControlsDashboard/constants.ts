@@ -54,6 +54,11 @@ export const POSITION_SIZING_SLIDER_KEYS = [
   "positionSizingSpreadRef",
 ] as const;
 
+export const POSITION_SIZING_OVERRIDE_KEYS = [
+  "positionSizingMode",
+  ...POSITION_SIZING_SLIDER_KEYS,
+] as const;
+
 export const HIGH_EDGE_DEFER_SLIDER_KEYS = [
   "highEdgeDeferMinEdgePct",
   "highEdgeDeferMaxMarketAgeMinutes",

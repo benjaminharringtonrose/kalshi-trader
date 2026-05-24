@@ -520,6 +520,7 @@ const ControlsDashboard: FC = () => {
           )}
         </View>
 
+        {!isGlobalScope && (
         <View style={styles.groupCard}>
           <View style={styles.scanMarketsFoldRow}>
             <View style={styles.scanMarketsFoldTitle}>
@@ -536,10 +537,10 @@ const ControlsDashboard: FC = () => {
           {sectionsOpen.positionSizing && (
             <>
               <Text style={styles.scanMarketsHint}>
-                Min edge still gates entries. Legacy mode scales contracts from
-                model edge above min; Trend+spread uses trend strength and
-                inverse combined spread (when Max Spread is 0, Spread ref
-                normalizes spread for sizing).
+                Per-asset only. Min edge still gates entries. Edge mode scales
+                contracts from model edge above min; Trend+spread uses trend
+                strength and inverse combined spread (when Max Spread is 0,
+                Spread ref normalizes spread for sizing).
               </Text>
               <View style={styles.scopeRow}>
                 {POSITION_SIZING_MODE_OPTIONS.map(({ mode, label }) => {
@@ -592,6 +593,7 @@ const ControlsDashboard: FC = () => {
             </>
           )}
         </View>
+        )}
 
         {isGlobalScope && (
           <View style={styles.groupCard}>

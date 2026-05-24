@@ -4,6 +4,7 @@ import {
   applyPaperTradeOverride,
   applyRiskOverrides,
   resetMomentumEntryGuardsToEnvDefaults,
+  resetMomentumPositionSizingToEnvDefaults,
 } from "../config";
 import { getMarketApi, getPortfolioApi } from "../services/kalshi-client";
 import { getMarketLiveOrHistorical } from "../services/kalshi-market-lookup";
@@ -892,6 +893,7 @@ export async function runTradingCycle(
 
   applyRiskOverrides(riskOverrides);
   resetMomentumEntryGuardsToEnvDefaults();
+  resetMomentumPositionSizingToEnvDefaults();
 
   await maybeAutoResumeFromLossStreak(state, dryRun);
 

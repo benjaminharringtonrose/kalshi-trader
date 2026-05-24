@@ -1195,3 +1195,12 @@ export function resetMomentumEntryGuardsToEnvDefaults(): void {
   _config.momentum.minTrendStrength = envMom.minTrendStrength;
   _config.momentum.volumeMinTrendForEntry = envMom.volumeMinTrendForEntry;
 }
+
+/** Base `config.momentum` position-sizing fields match env; per-market overrides only. */
+export function resetMomentumPositionSizingToEnvDefaults(): void {
+  if (!_config) _config = buildConfig();
+  const envMom = buildConfig().momentum;
+  _config.momentum.positionSizingMode = envMom.positionSizingMode;
+  _config.momentum.positionSizingTrendWeight = envMom.positionSizingTrendWeight;
+  _config.momentum.positionSizingSpreadRef = envMom.positionSizingSpreadRef;
+}

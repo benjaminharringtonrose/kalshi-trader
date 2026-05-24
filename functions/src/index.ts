@@ -37,6 +37,7 @@ import {
   applyRiskOverrides,
   buildAiModelConfigFromEnv,
   resetMomentumEntryGuardsToEnvDefaults,
+  resetMomentumPositionSizingToEnvDefaults,
 } from "./config";
 import { stripEntryGuardKeysFromGlobalOverrides } from "./types/risk-overrides";
 import { isEntryHourBlockedNow } from "./bot/entry-hours";
@@ -270,6 +271,7 @@ export const commandHandler = onCall(
           await removeGlobalConfigOverridesEntryGuardFields();
           applyRiskOverrides(globalSanitized!);
           resetMomentumEntryGuardsToEnvDefaults();
+          resetMomentumPositionSizingToEnvDefaults();
         } else {
           // Global-only knobs should never be persisted under per-market scope.
           const {

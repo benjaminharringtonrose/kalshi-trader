@@ -16,7 +16,10 @@ import type {
   MarketScope,
   RiskOverridesByMarket,
 } from "../types";
-import { ENTRY_GUARD_OVERRIDE_FIELD_NAMES } from "../types/risk-overrides";
+import {
+  ENTRY_GUARD_OVERRIDE_FIELD_NAMES,
+  POSITION_SIZING_OVERRIDE_FIELD_NAMES,
+} from "../types/risk-overrides";
 import { etDayPrefix } from "../utils/pnl";
 import { isExternalTrade } from "../utils/trade-filters";
 
@@ -107,10 +110,13 @@ export async function saveConfigOverrides(
   await botConfigOverridesRef().set(overrides, { merge: true });
 }
 
-/** Drops legacy global entry-guard keys; those knobs live only in `configOverridesByMarket`. */
+/** Drops legacy global scoped-only keys; those knobs live only in `configOverridesByMarket`. */
 export async function removeGlobalConfigOverridesEntryGuardFields(): Promise<void> {
   const dels: Record<string, ReturnType<typeof FieldValue.delete>> = {};
-  for (const k of ENTRY_GUARD_OVERRIDE_FIELD_NAMES) {
+  for (const k of [
+    ...ENTRY_GUARD_OVERRIDE_FIELD_NAMES,
+    ...POSITION_SIZING_OVERRIDE_FIELD_NAMES,
+  ]) {
     dels[k] = FieldValue.delete();
   }
   await botConfigOverridesRef().set(dels, { merge: true });

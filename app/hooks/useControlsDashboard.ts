@@ -12,6 +12,7 @@ import {
   INITIAL_SECTIONS_OPEN,
   POSITION_LIMIT_KEYS,
   POSITION_SIZING_SLIDER_KEYS,
+  POSITION_SIZING_OVERRIDE_KEYS,
   TIME_WINDOW_KEYS,
   TOP_UP_KEYS,
 } from "../components/ControlsDashboard/constants";
@@ -72,8 +73,9 @@ function computeDirtyAndHasChanges(
       HIGH_EDGE_DEFER_SLIDER_KEYS.some((k) => local[k] !== savedValues[k]));
 
   const positionSizingSectionDirty =
-    local.positionSizingMode !== savedValues.positionSizingMode ||
-    POSITION_SIZING_SLIDER_KEYS.some((k) => local[k] !== savedValues[k]);
+    !isGlobalScope &&
+    (local.positionSizingMode !== savedValues.positionSizingMode ||
+      POSITION_SIZING_SLIDER_KEYS.some((k) => local[k] !== savedValues[k]));
 
   const topUpSectionDirty =
     local.topUpEnabled !== savedValues.topUpEnabled ||
@@ -167,7 +169,9 @@ function computeDirtyAndHasChanges(
       savedValues.cheapEntryMinEdgeMultiplier ||
     local.cheapEntryMinTrendStrengthMultiplier !==
       savedValues.cheapEntryMinTrendStrengthMultiplier ||
-    positionSizingSectionDirty ||
+    (!isGlobalScope &&
+      (local.positionSizingMode !== savedValues.positionSizingMode ||
+        POSITION_SIZING_SLIDER_KEYS.some((k) => local[k] !== savedValues[k]))) ||
     highEdgeDeferSectionDirty ||
     topUpSectionDirty ||
     (isGlobalScope &&
@@ -296,6 +300,9 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
             const o = { ...merged };
             for (const k of ENTRY_GUARD_FORM_KEYS) {
               delete o[k];
+            }
+            for (const k of POSITION_SIZING_OVERRIDE_KEYS) {
+              delete o[k as keyof typeof o];
             }
             return o;
           })()
