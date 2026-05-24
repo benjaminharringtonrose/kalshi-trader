@@ -233,6 +233,16 @@ function allocateKalshiPnlByWeights(
   return out;
 }
 
+export function inferHoldToExpiryPnl(trade: TradeRecord): number | null {
+  const yesPnl = computeTradeSettlementPnl(trade, "yes");
+  const noPnl = computeTradeSettlementPnl(trade, "no");
+  const heldYes = trade.yesContracts > 0 && trade.noContracts <= 0;
+  const heldNo = trade.noContracts > 0 && trade.yesContracts <= 0;
+  if (heldYes) return (trade.pnl ?? 0) >= 0 ? yesPnl : noPnl;
+  if (heldNo) return (trade.pnl ?? 0) >= 0 ? noPnl : yesPnl;
+  return null;
+}
+
 function shouldApplyPnl(
   trade: TradeRecord,
   newPnl: number,
@@ -342,19 +352,8 @@ export function buildTickerReconcilePlan(args: {
           pnlByTradeId.set(id, pnl);
         }
       }
-      return {
-        strategy: useFillCosts ? "kalshi_fills_cost" : "kalshi_firestore_cost",
-        reason: useFillCosts
-          ? "Kalshi settlement matched fill entry costs for bot orders in this market"
-          : "Kalshi settlement matched Firestore bot costs for this ticker",
-        source: "kalshi",
-        pnlByTradeId,
-        needsMarketResult: false,
-      };
-    }
-
-    // Fill-backed per-trade settlement when we have fills but ticker totals diverge.
-    if (hasFillCosts && marketResult) {
+      // Do not return early — rows skipped as implausible still need fill/computed repair.
+    } else if (hasFillCosts && marketResult) {
       for (const trade of botNeedingKalshi) {
         const fillPnl = pnlFromTradeFills(trade, fillsByOrderId, marketResult);
         if (
@@ -378,7 +377,7 @@ export function buildTickerReconcilePlan(args: {
     }
   }
 
-  // Computed hold-to-expiry for remaining rows.
+  // Computed hold-to-expiry for remaining rows (incl. inflated wins/losses).
   for (const trade of tickerTrades) {
     if (isEarlyExitSettledTrade(trade) || pnlByTradeId.has(trade.id)) continue;
     if (!tradeNeedsComputedMarketFallback(trade)) continue;
@@ -387,6 +386,11 @@ export function buildTickerReconcilePlan(args: {
         trade.id,
         computeTradeSettlementPnl(trade, marketResult),
       );
+      continue;
+    }
+    const inferred = inferHoldToExpiryPnl(trade);
+    if (inferred !== null) {
+      pnlByTradeId.set(trade.id, inferred);
     } else {
       needsMarketResult = true;
     }
