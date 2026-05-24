@@ -1,5 +1,6 @@
 import type { Fill } from "kalshi-typescript";
 import type { TradeRecord } from "../types";
+import { isExternalTrade } from "../utils/trade-filters";
 import type { RealSettlementPnl } from "./kalshi-settlement-pnl";
 import {
   allocateSettlementPnlAcrossTrades,
@@ -31,7 +32,7 @@ export type TickerReconcilePlan = {
 
 /** Kalshi portfolio import rows — ticker-level settlement must not apply to these. */
 export function isExternalImportTrade(trade: TradeRecord): boolean {
-  return trade.external === true;
+  return isExternalTrade(trade);
 }
 
 export function tradesEligibleForKalshiTickerSettlement(

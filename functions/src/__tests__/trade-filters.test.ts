@@ -26,10 +26,34 @@ function baseTrade(overrides: Partial<TradeRecord> = {}): TradeRecord {
 }
 
 describe("isExternalTrade", () => {
-  it("returns true only when external is explicitly true", () => {
+  it("returns true when external is explicitly true", () => {
     expect(isExternalTrade(baseTrade({ external: true }))).toBe(true);
-    expect(isExternalTrade(baseTrade())).toBe(false);
     expect(isExternalTrade(baseTrade({ external: false }))).toBe(false);
     expect(isExternalTrade(baseTrade({ external: undefined }))).toBe(false);
+  });
+
+  it("returns true for Kalshi app import strategy or entry reason", () => {
+    expect(isExternalTrade(baseTrade({ strategy: "kalshi-app" }))).toBe(true);
+    expect(
+      isExternalTrade(
+        baseTrade({
+          entryReason: "Imported from Kalshi account fills",
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isExternalTrade(
+        baseTrade({
+          entryReason: "foo | Imported from Kalshi account fills | bar",
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("returns false for bot trades", () => {
+    expect(isExternalTrade(baseTrade())).toBe(false);
+    expect(
+      isExternalTrade(baseTrade({ strategy: "gru", entryReason: "edge" })),
+    ).toBe(false);
   });
 });
