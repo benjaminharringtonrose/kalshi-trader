@@ -177,16 +177,15 @@ const styles = StyleSheet.create({
   symbolRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    flexWrap: "nowrap",
     gap: 4,
   },
   badgeRow: {
     flexDirection: "row",
     alignItems: "center",
-    flexWrap: "wrap",
+    flexWrap: "nowrap",
     gap: 2,
-    flexShrink: 1,
-    justifyContent: "flex-end",
+    flexShrink: 0,
   },
   symbol: {
     color: theme.textSecondary,
@@ -204,6 +203,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.accentBorderStrong,
+    flexShrink: 0,
   },
   activeBadgeText: {
     color: theme.accent,
@@ -217,6 +217,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
+    flexShrink: 0,
   },
   aiBadgeWin: {
     backgroundColor: theme.successMutedBg,

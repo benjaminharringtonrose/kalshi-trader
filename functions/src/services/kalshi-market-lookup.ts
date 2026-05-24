@@ -81,7 +81,8 @@ async function getMarketLiveOrHistoricalUncached(ticker: string): Promise<Market
  * (or live request fails), use `GET /historical/markets/{ticker}`.
  *
  * Requests are throttled and retried on 429. Concurrent calls for the same ticker
- * share one in-flight promise; successes stay cached for the process lifetime.
+ * share one in-flight promise. Only finalized yes/no markets are cached (open markets
+ * must be re-fetched so settlement detection can run later in the same process).
  */
 export function getMarketLiveOrHistorical(ticker: string): Promise<Market> {
   const key = ticker.trim();
@@ -90,7 +91,11 @@ export function getMarketLiveOrHistorical(ticker: string): Promise<Market> {
 
   const p = getMarketLiveOrHistoricalUncached(key)
     .then((market) => {
-      marketResultCache.set(key, Promise.resolve(market));
+      if (marketHasBinaryOutcome(market)) {
+        marketResultCache.set(key, Promise.resolve(market));
+      } else {
+        marketResultCache.delete(key);
+      }
       return market;
     })
     .catch((err) => {

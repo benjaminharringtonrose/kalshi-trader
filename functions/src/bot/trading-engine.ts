@@ -7,7 +7,7 @@ import {
   resetMomentumPositionSizingToEnvDefaults,
 } from "../config";
 import { getMarketApi, getPortfolioApi } from "../services/kalshi-client";
-import { getMarketLiveOrHistorical } from "../services/kalshi-market-lookup";
+import { getMarketLiveOrHistorical, marketHasBinaryOutcome } from "../services/kalshi-market-lookup";
 import { validateGetMarketResponse } from "../services/kalshi-response-validation";
 import {
   fetchOpenMarkets,
@@ -461,12 +461,7 @@ async function checkSettlements(
     try {
       const market = await getMarketLiveOrHistorical(pos.ticker);
 
-      const isSettled =
-        market.status === "finalized" ||
-        market.status === "determined" ||
-        (market.result !== undefined && market.result !== "");
-
-      if (!isSettled) continue;
+      if (!marketHasBinaryOutcome(market)) continue;
 
       const result = market.result;
       if (result !== "yes" && result !== "no") continue;
@@ -517,10 +512,12 @@ async function checkSettlements(
             t.status === "pending"),
       );
       if (openTrades.length === 0) {
-        log.error(
-          "Settlement: Kalshi shows result but no open trades for ticker — skip delete to avoid orphan trades",
-          { ticker: pos.ticker },
+        log.warn(
+          "Settlement: market finalized but no open trades — removing orphan position",
+          { ticker: pos.ticker, result },
         );
+        await deletePosition(pos.ticker);
+        riskManager.removePosition(pos.ticker);
         continue;
       }
       const totalTradesCost = openTrades.reduce(
@@ -568,7 +565,9 @@ async function checkSettlements(
     }
   }
 
-  const positionTickers = new Set(positions.map((p) => p.ticker));
+  const positionTickers = new Set(
+    riskManager.getPositions().map((p) => p.ticker),
+  );
   const externalOnlyByTicker = new Map<string, TradeRecord[]>();
   for (const t of trades) {
     if (t.status !== "open" || t.external !== true) continue;
@@ -581,11 +580,7 @@ async function checkSettlements(
   for (const [ticker, openList] of externalOnlyByTicker) {
     try {
       const market = await getMarketLiveOrHistorical(ticker);
-      const isSettled =
-        market.status === "finalized" ||
-        market.status === "determined" ||
-        (market.result !== undefined && market.result !== "");
-      if (!isSettled) continue;
+      if (!marketHasBinaryOutcome(market)) continue;
       const result = market.result;
       if (result !== "yes" && result !== "no") continue;
 
@@ -614,6 +609,60 @@ async function checkSettlements(
       });
     } catch (err) {
       log.warn("Failed to settle external Kalshi-app trades", {
+        ticker,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  const botOnlyByTicker = new Map<string, TradeRecord[]>();
+  for (const t of trades) {
+    if (t.external === true) continue;
+    if (
+      t.status !== "open" &&
+      t.status !== "partial" &&
+      t.status !== "pending"
+    ) {
+      continue;
+    }
+    if (positionTickers.has(t.ticker)) continue;
+    const arr = botOnlyByTicker.get(t.ticker) ?? [];
+    arr.push(t);
+    botOnlyByTicker.set(t.ticker, arr);
+  }
+
+  for (const [ticker, openList] of botOnlyByTicker) {
+    try {
+      const market = await getMarketLiveOrHistorical(ticker);
+      if (!marketHasBinaryOutcome(market)) continue;
+      const result = market.result;
+      if (result !== "yes" && result !== "no") continue;
+
+      let totalTickerPnl = 0;
+      const settledAt = new Date().toISOString();
+      for (const trade of openList) {
+        const tradePnl = computeTradeSettlementPnl(trade, result);
+        totalTickerPnl += tradePnl;
+        await updateTrade(trade.id, {
+          status: "settled",
+          pnl: tradePnl,
+          settledAt,
+        });
+        trade.status = "settled";
+        trade.pnl = tradePnl;
+        trade.settledAt = settledAt;
+      }
+
+      await riskManager.recordSettlement(totalTickerPnl, undefined, trades);
+
+      alerts.push({
+        id: uuidv4(),
+        severity: totalTickerPnl >= 0 ? "success" : "warning",
+        message: `Trade(s) settled (no position row): ${formatTickerShort(ticker)} → ${result.toUpperCase()} | P&L: $${totalTickerPnl.toFixed(2)}`,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err) {
+      log.warn("Failed to settle bot trades without position", {
         ticker,
         error: err instanceof Error ? err.message : String(err),
       });
