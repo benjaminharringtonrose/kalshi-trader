@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
   },
   largeTitle: {
     fontSize: TAB_SCREEN_LARGE_TITLE_FONT_SIZE,
-    fontWeight: "700",
+    fontWeight: "600",
     fontFamily: "monospace",
     color: theme.textPrimary,
     letterSpacing: 1,
@@ -312,7 +312,7 @@ const styles = StyleSheet.create({
   compactTitle: {
     width: "100%",
     fontSize: TAB_SCREEN_COMPACT_TITLE_FONT_SIZE,
-    fontWeight: "700",
+    fontWeight: "600",
     fontFamily: "monospace",
     color: theme.textPrimary,
     letterSpacing: 1,
