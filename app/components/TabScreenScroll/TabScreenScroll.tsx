@@ -304,6 +304,6 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     color: theme.textPrimary,
     letterSpacing: 1,
-    textAlign: "center",
+    textAlign: "left",
   },
 });
