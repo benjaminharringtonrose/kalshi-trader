@@ -178,7 +178,8 @@ export const AiModelSection = memo(function AiModelSection({
       title="AI model metrics"
       headerRight={
         <ActionButton
-          label="Reset"
+          iconName="delete-sweep"
+          accessibilityLabel="Clear AI fields on all trades"
           onPress={handleResetTradeAiFields}
           loading={resettingTradeAi}
           style={styles.analyticsHeaderActionBtn}
