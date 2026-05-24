@@ -30,10 +30,12 @@ export const SettledSection = memo(function SettledSection({
         <Text style={styles.settledSectionTitle}>SETTLED</Text>
         {onRefreshDataset ? (
           <ActionButton
-            label={isPartialDataset ? "Load full history" : "Refresh"}
+            iconName="refresh"
+            accessibilityLabel={
+              isPartialDataset ? "Load full history" : "Refresh full history"
+            }
             onPress={onRefreshDataset}
             loading={refreshDatasetLoading ?? false}
-            style={styles.analyticsHeaderActionBtn}
           />
         ) : null}
       </View>

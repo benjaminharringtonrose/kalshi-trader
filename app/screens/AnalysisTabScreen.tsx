@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useCallback } from "react";
 import { View, StyleSheet } from "react-native";
+import { useToast } from "@/context/ToastContext";
 import ShowExternalTradesToggle from "@/components/ShowExternalTradesToggle/ShowExternalTradesToggle";
 import RecentLossesDiagnosticsSection from "@/components/RecentLossesDiagnosticsSection/RecentLossesDiagnosticsSection";
 import TabScreenScroll from "@/components/TabScreenScroll/TabScreenScroll";
@@ -27,6 +28,7 @@ import { EntryDateBucketTable } from "@/components/AnalyticsModelView/EntryDateB
 import { AssetPrefixSection } from "@/components/AnalyticsModelView/AssetPrefixSection";
 
 export default function AnalysisTabScreen() {
+  const { showToast } = useToast();
   const aiModelStatus = useSelector(selectBotAiModel);
 
   const {
@@ -47,13 +49,27 @@ export default function AnalysisTabScreen() {
   const analyticsTrades = useAnalyticsFilteredTrades(datasetTrades);
   const model = useCliPrintModel(analyticsTrades);
 
+  const handleRefreshDataset = useCallback(async () => {
+    const ok = await loadFullHistory();
+    if (ok) {
+      showToast({
+        message: isPartialDataset
+          ? "Full history loaded"
+          : "Analytics history refreshed",
+        type: "success",
+      });
+    } else {
+      showToast({ message: "Analytics refresh failed", type: "error" });
+    }
+  }, [isPartialDataset, loadFullHistory, showToast]);
+
   return (
     <TabScreenScroll title="ANALYTICS" contentContainerStyle={styles.container}>
       <ShowExternalTradesToggle />
       <View style={styles.toggleGap} />
       <SettledSection
         s={model.settled ?? null}
-        onRefreshDataset={loadFullHistory}
+        onRefreshDataset={handleRefreshDataset}
         refreshDatasetLoading={fullHistoryLoading}
         isPartialDataset={isPartialDataset}
         fullHistoryStale={fullHistoryStale}
