@@ -103,12 +103,30 @@ export const tradeBlotterColMin = {
   status: 72,
 } as const;
 
+/** Slightly wider YES/NO on narrow viewports (e.g. phone / single-column dashboard). */
+const tradeBlotterLegColMobile = {
+  yes: { flex: 5.5, minWidth: 76 },
+  no: { flex: 5.5, minWidth: 76 },
+} as const;
+
 export type TradeBlotterColKey = keyof typeof tradeBlotterCol;
 
-export function tradeBlotterColLayout(key: TradeBlotterColKey) {
+export type TradeBlotterColLayoutOptions = {
+  mobile?: boolean;
+};
+
+export function tradeBlotterColLayout(
+  key: TradeBlotterColKey,
+  options?: TradeBlotterColLayoutOptions,
+) {
+  const mobile = options?.mobile ?? false;
+  const legMobile =
+    mobile && (key === "yes" || key === "no")
+      ? tradeBlotterLegColMobile[key]
+      : null;
   return {
-    flex: tradeBlotterCol[key],
-    minWidth: tradeBlotterColMin[key],
+    flex: legMobile?.flex ?? tradeBlotterCol[key],
+    minWidth: legMobile?.minWidth ?? tradeBlotterColMin[key],
     flexShrink: key === "title" ? 1 : 0,
   };
 }
