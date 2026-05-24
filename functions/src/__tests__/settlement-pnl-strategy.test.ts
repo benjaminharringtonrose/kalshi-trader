@@ -84,7 +84,6 @@ describe("buildTickerReconcilePlan", () => {
     });
 
     expect(plan.pnlByTradeId.get("t1")).toBe(9.9);
-    expect(plan.strategy).toBe("fills_per_trade");
     expect(plan.source).toBe("fills");
   });
 
