@@ -63,20 +63,9 @@ export default function DashboardScreen() {
       <View style={styles.gap} />
       <StatsPanel />
       <View style={styles.gap} />
-      <View style={isWide ? styles.chartRiskRow : undefined}>
-        <View style={isWide ? styles.chartColumnWide : undefined}>
-          <PnlChart />
-        </View>
-        {isWide && <View style={styles.spacer} />}
-        <View
-          style={[
-            isWide ? styles.riskColumnWide : undefined,
-            !isWide && styles.gapTop,
-          ]}
-        >
-          <RiskGauge />
-        </View>
-      </View>
+      <PnlChart />
+      <View style={styles.gap} />
+      <RiskGauge />
       <View style={styles.gap} />
       <LivePrices />
       <View style={styles.gap} />
@@ -106,20 +95,6 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: "row",
-  },
-  chartRiskRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    width: "100%",
-  },
-  chartColumnWide: {
-    flex: 2,
-    minWidth: 0,
-  },
-  riskColumnWide: {
-    flex: 1,
-    minWidth: 172,
-    flexShrink: 0,
   },
   spacer: {
     width: DASHBOARD_COLUMN_SPACER,
