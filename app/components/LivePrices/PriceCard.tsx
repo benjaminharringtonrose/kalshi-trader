@@ -5,6 +5,10 @@ import { theme } from "../../utils/theme";
 import RollingNumber from "../RollingNumber/RollingNumber";
 import PriceSparkline from "./PriceSparkline";
 import { priceTileChrome } from "./styles";
+import {
+  PRICE_CARD_AI_ENTRY_COPY,
+  type PriceCardAiEntryLabel,
+} from "./aiEntryLabel";
 import { formatMomentum5m, rsiZone, rsiZoneColor, formatPrice } from "./utils";
 
 interface PriceCardProps {
@@ -15,6 +19,7 @@ interface PriceCardProps {
   momentum5mPct: number | null;
   distanceStrike: number | null;
   isActive: boolean;
+  aiEntryLabel?: PriceCardAiEntryLabel | null;
 }
 
 const PriceCard: FC<PriceCardProps> = ({
@@ -25,7 +30,10 @@ const PriceCard: FC<PriceCardProps> = ({
   momentum5mPct,
   distanceStrike,
   isActive,
+  aiEntryLabel = null,
 }) => {
+  const aiCopy =
+    aiEntryLabel != null ? PRICE_CARD_AI_ENTRY_COPY[aiEntryLabel] : null;
   const hasDistanceStrike = ticker != null && distanceStrike !== null;
   const distPct = hasDistanceStrike
     ? ((ticker.price - distanceStrike) / distanceStrike) * 100
@@ -49,11 +57,38 @@ const PriceCard: FC<PriceCardProps> = ({
             <View style={styles.headlineLeft}>
               <View style={styles.symbolRow}>
                 <Text style={styles.symbol}>{symbol}</Text>
-                {isActive ? (
-                  <View style={styles.activeBadge}>
-                    <Text style={styles.activeBadgeText}>ACTIVE</Text>
-                  </View>
-                ) : null}
+                <View style={styles.badgeRow}>
+                  {isActive ? (
+                    <View style={styles.activeBadge}>
+                      <Text style={styles.activeBadgeText}>ACTIVE</Text>
+                    </View>
+                  ) : null}
+                  {aiCopy ? (
+                    <View
+                      style={[
+                        styles.aiBadge,
+                        aiEntryLabel === "predicted_win" && styles.aiBadgeWin,
+                        aiEntryLabel === "predicted_loss" && styles.aiBadgeLoss,
+                        aiEntryLabel === "not_applied" && styles.aiBadgeMuted,
+                      ]}
+                      accessibilityLabel={aiCopy.accessibility}
+                    >
+                      <Text
+                        style={[
+                          styles.aiBadgeText,
+                          aiEntryLabel === "predicted_win" &&
+                            styles.aiBadgeTextWin,
+                          aiEntryLabel === "predicted_loss" &&
+                            styles.aiBadgeTextLoss,
+                          aiEntryLabel === "not_applied" &&
+                            styles.aiBadgeTextMuted,
+                        ]}
+                      >
+                        {aiCopy.short}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
               </View>
               <View style={styles.priceRow}>
                 <Text style={styles.priceDollar}>$</Text>
@@ -142,8 +177,16 @@ const styles = StyleSheet.create({
   symbolRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
+    gap: 4,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
     flexWrap: "wrap",
     gap: 4,
+    flexShrink: 1,
+    justifyContent: "flex-end",
   },
   symbol: {
     color: theme.textSecondary,
@@ -168,6 +211,39 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     fontFamily: "monospace",
     letterSpacing: 0.75,
+  },
+  aiBadge: {
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  aiBadgeWin: {
+    backgroundColor: theme.successMutedBg,
+    borderColor: theme.successBorderMuted,
+  },
+  aiBadgeLoss: {
+    backgroundColor: theme.errorMutedBg,
+    borderColor: theme.errorBorderSoft,
+  },
+  aiBadgeMuted: {
+    backgroundColor: theme.cardInset,
+    borderColor: theme.border,
+  },
+  aiBadgeText: {
+    fontSize: 8,
+    fontWeight: "800",
+    fontFamily: "monospace",
+    letterSpacing: 0.5,
+  },
+  aiBadgeTextWin: {
+    color: theme.success,
+  },
+  aiBadgeTextLoss: {
+    color: theme.error,
+  },
+  aiBadgeTextMuted: {
+    color: theme.textMuted,
   },
   metricsBlock: {
     marginTop: 5,

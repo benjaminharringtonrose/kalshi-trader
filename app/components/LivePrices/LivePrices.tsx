@@ -59,7 +59,7 @@ const LivePrices: FC = () => {
     [enabledScanPrefixes],
   );
 
-  const { distanceStrikeBySymbol, activeBySymbol } =
+  const { distanceStrikeBySymbol, activeBySymbol, aiEntryLabelBySymbol } =
     useCryptoPriceStrikeAndActive(visibleProducts);
 
   const rows = useMemo(
@@ -126,6 +126,7 @@ const LivePrices: FC = () => {
                       }
                       distanceStrike={distanceStrikeBySymbol[p.symbol] ?? null}
                       isActive={activeBySymbol[p.symbol] ?? false}
+                      aiEntryLabel={aiEntryLabelBySymbol[p.symbol] ?? null}
                     />
                   </View>
                 ))}

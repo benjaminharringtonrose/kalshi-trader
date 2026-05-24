@@ -6,7 +6,11 @@ import {
   selectScannedMarkets,
   selectSignals,
 } from "../../../store/selectors";
-import { isOpenSectionTrade } from "../../TradeBlotter/utils";
+import { isOpenSectionTrade, isOpenTrade } from "../../TradeBlotter/utils";
+import {
+  priceCardAiEntryLabelFromTrade,
+  type PriceCardAiEntryLabel,
+} from "../aiEntryLabel";
 import { referenceStrikeForDistance, parseStrike } from "../utils";
 
 export interface LivePriceProductRow {
@@ -29,9 +33,16 @@ export const useCryptoPriceStrikeAndActive = (
   return useMemo(() => {
     const distanceStrikes: Record<string, number> = {};
     const active: Record<string, boolean> = {};
+    const aiEntryLabel: Record<string, PriceCardAiEntryLabel> = {};
     /** Match blotter OPEN: filled live legs only — not `pending` (orders not yet live). */
     const openTrades = trades
       .filter(isOpenSectionTrade)
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+    const liveTrades = trades
+      .filter(isOpenTrade)
       .sort(
         (a, b) =>
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
@@ -46,6 +57,9 @@ export const useCryptoPriceStrikeAndActive = (
       );
       active[p.symbol] = hasOpenTrade || hasPosition;
       const trade = openTrades.find((t) => t.ticker.startsWith(prefix));
+      const liveTrade = liveTrades.find((t) => t.ticker.startsWith(prefix));
+      const aiLabel = priceCardAiEntryLabelFromTrade(liveTrade);
+      if (aiLabel) aiEntryLabel[p.symbol] = aiLabel;
       let tradeStrike: number | null = null;
       if (trade) {
         const s = parseStrike(trade.title);
@@ -63,6 +77,7 @@ export const useCryptoPriceStrikeAndActive = (
     return {
       distanceStrikeBySymbol: distanceStrikes,
       activeBySymbol: active,
+      aiEntryLabelBySymbol: aiEntryLabel,
     };
   }, [trades, positions, scannedMarkets, signals, visibleProducts]);
 };
