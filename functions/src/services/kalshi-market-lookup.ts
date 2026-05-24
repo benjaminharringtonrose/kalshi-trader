@@ -1,9 +1,16 @@
 import type { Market } from "kalshi-typescript";
 import { getHistoricalApi, getMarketApi } from "./kalshi-client";
 import { validateGetMarketResponse } from "./kalshi-response-validation";
+import {
+  isRateLimitedError,
+  throttleKalshiRest,
+  withRateLimitRetries,
+} from "./kalshi-rate-limit";
 import { createLogger } from "../utils/logger";
 
 const log = createLogger("kalshi-market-lookup");
+
+const marketResultCache = new Map<string, Promise<Market>>();
 
 /**
  * True when the market has a final yes/no result (Kalshi may move settled contracts
@@ -18,29 +25,42 @@ export function marketHasBinaryOutcome(m: Market): boolean {
   return settled && (r === "yes" || r === "no");
 }
 
-/**
- * Prefer live `GET /markets/{ticker}`; if settlement data is only in the archive
- * (or live request fails), use `GET /historical/markets/{ticker}`.
- */
-export async function getMarketLiveOrHistorical(ticker: string): Promise<Market> {
-  let live: Market | undefined;
+async function fetchLiveMarket(ticker: string): Promise<Market | undefined> {
   try {
-    const resp = await getMarketApi().getMarket(ticker);
-    live = validateGetMarketResponse(resp.data).market;
+    const resp = await withRateLimitRetries(
+      "getMarket",
+      () =>
+        throttleKalshiRest(() => getMarketApi().getMarket(ticker)),
+    );
+    return validateGetMarketResponse(resp.data).market;
   } catch (err) {
+    if (isRateLimitedError(err)) throw err;
     log.debug("Live getMarket failed; will try historical", {
       ticker,
       error: err instanceof Error ? err.message : String(err),
     });
+    return undefined;
   }
+}
+
+async function fetchHistoricalMarket(ticker: string): Promise<Market> {
+  const h = await withRateLimitRetries(
+    "getHistoricalMarket",
+    () =>
+      throttleKalshiRest(() => getHistoricalApi().getHistoricalMarket(ticker)),
+  );
+  return validateGetMarketResponse(h.data).market;
+}
+
+async function getMarketLiveOrHistoricalUncached(ticker: string): Promise<Market> {
+  const live = await fetchLiveMarket(ticker);
 
   if (live && marketHasBinaryOutcome(live)) {
     return live;
   }
 
   try {
-    const h = await getHistoricalApi().getHistoricalMarket(ticker);
-    const historical = validateGetMarketResponse(h.data).market;
+    const historical = await fetchHistoricalMarket(ticker);
     if (marketHasBinaryOutcome(historical)) {
       return historical;
     }
@@ -54,4 +74,29 @@ export async function getMarketLiveOrHistorical(ticker: string): Promise<Market>
     });
     throw err;
   }
+}
+
+/**
+ * Prefer live `GET /markets/{ticker}`; if settlement data is only in the archive
+ * (or live request fails), use `GET /historical/markets/{ticker}`.
+ *
+ * Requests are throttled and retried on 429. Concurrent calls for the same ticker
+ * share one in-flight promise; successes stay cached for the process lifetime.
+ */
+export function getMarketLiveOrHistorical(ticker: string): Promise<Market> {
+  const key = ticker.trim();
+  const existing = marketResultCache.get(key);
+  if (existing) return existing;
+
+  const p = getMarketLiveOrHistoricalUncached(key)
+    .then((market) => {
+      marketResultCache.set(key, Promise.resolve(market));
+      return market;
+    })
+    .catch((err) => {
+      marketResultCache.delete(key);
+      throw err;
+    });
+  marketResultCache.set(key, p);
+  return p;
 }

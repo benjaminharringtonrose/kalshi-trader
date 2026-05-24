@@ -11,6 +11,7 @@ import {
   updateTrade,
   updateTradesBatch,
 } from "../persistence/firestore-persistence";
+import { throttleKalshiRest, withRateLimitRetries } from "./kalshi-rate-limit";
 import { createLogger } from "../utils/logger";
 import { config } from "../config";
 import type { SettlementReconcileResult } from "./settlement-pnl-reconcile";
@@ -24,8 +25,8 @@ const log = createLogger("kalshi-external-sync");
 const PAGE_LIMIT = 100;
 const STRATEGY = "kalshi-app";
 
-/** Parallel Kalshi market fetches during manual dashboard reconcile (distinct tickers). */
-const KALSHI_SYNC_MARKET_RECONCILE_CONCURRENCY = 6;
+/** Serial market fetches during manual sync — global throttle lives in market-lookup. */
+const KALSHI_SYNC_MARKET_RECONCILE_CONCURRENCY = 1;
 
 type KalshiMarketFetcher = (ticker: string) => Promise<Market>;
 
@@ -80,14 +81,19 @@ export async function fetchFillsSince(
   const fills: Fill[] = [];
   let cursor: string | undefined;
   for (;;) {
-    const response = await api.getFills(
-      undefined,
-      undefined,
-      minTsSec,
-      undefined,
-      PAGE_LIMIT,
-      cursor,
-      subaccount,
+    const response = await withRateLimitRetries(
+      "getFills",
+      () =>
+        api.getFills(
+          undefined,
+          undefined,
+          minTsSec,
+          undefined,
+          PAGE_LIMIT,
+          cursor,
+          subaccount,
+        ),
+      { throttle: throttleKalshiRest },
     );
     fills.push(...(response.data.fills ?? []));
     const next = response.data.cursor?.trim();

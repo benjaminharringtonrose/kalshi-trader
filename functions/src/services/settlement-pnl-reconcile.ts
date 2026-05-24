@@ -21,8 +21,8 @@ import {
 
 const log = createLogger("settlement-pnl-reconcile");
 
-/** Parallel market lookups for computed P&L fallback only. */
-const RECONCILE_SETTLEMENT_MARKET_CONCURRENCY = 3;
+/** Serial market lookups for computed P&L fallback (throttled in market-lookup). */
+const RECONCILE_SETTLEMENT_MARKET_CONCURRENCY = 1;
 
 const PNL_EPSILON = 0.005;
 

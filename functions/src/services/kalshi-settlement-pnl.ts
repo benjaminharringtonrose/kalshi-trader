@@ -1,6 +1,11 @@
 import { getPortfolioApi } from "./kalshi-client";
 import { config } from "../config";
 import type { TradeRecord } from "../types";
+import {
+  sleep,
+  throttleKalshiRest,
+  withRateLimitRetries,
+} from "./kalshi-rate-limit";
 import { createLogger } from "../utils/logger";
 
 const log = createLogger("kalshi-settlement-pnl");
@@ -24,38 +29,11 @@ export type FetchAllSettlementsOptions = {
   pageDelayMs?: number;
 };
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 function optionalSubaccount(): number | undefined {
   const raw = process.env.KALSHI_SUBACCOUNT?.trim();
   if (!raw) return undefined;
   const n = Number(raw);
   return Number.isFinite(n) ? n : undefined;
-}
-
-function isRateLimitedError(err: unknown): boolean {
-  if (err && typeof err === "object" && "response" in err) {
-    const status = (err as { response?: { status?: number } }).response?.status;
-    if (status === 429) return true;
-  }
-  if (err instanceof Error && err.message.includes("429")) return true;
-  return false;
-}
-
-function retryAfterMsFromError(err: unknown): number | null {
-  if (!err || typeof err !== "object" || !("response" in err)) return null;
-  const headers = (
-    err as { response?: { headers?: Record<string, unknown> } }
-  ).response?.headers;
-  if (!headers) return null;
-  const raw =
-    headers["retry-after"] ?? headers["Retry-After"] ?? headers["retry_after"];
-  if (raw === undefined || raw === null) return null;
-  const sec = parseInt(String(raw), 10);
-  if (Number.isNaN(sec) || sec < 0) return null;
-  return sec * 1000;
 }
 
 type SettlementRow = {
@@ -115,35 +93,30 @@ export async function fetchAllSettlementPnlByTicker(
 
   for (;;) {
     let response;
-    let attempt = 0;
-    for (;;) {
-      try {
-        response = await api.getSettlements(
-          SETTLEMENTS_PAGE_LIMIT,
-          cursor,
-          undefined,
-          undefined,
-          options?.minTs,
-          undefined,
-          subaccount,
-        );
-        break;
-      } catch (err) {
-        if (!isRateLimitedError(err) || attempt >= SETTLEMENTS_MAX_RATE_LIMIT_RETRIES) {
-          log.warn("Bulk settlements fetch failed", {
-            error: err instanceof Error ? err.message : String(err),
-            cursor: cursor ?? "(first)",
-          });
-          return out;
-        }
-        attempt += 1;
-        const waitMs = retryAfterMsFromError(err) ?? 2_000;
-        log.warn("Settlements rate limited — backing off", {
-          waitMs,
-          attempt,
-        });
-        await sleep(waitMs);
-      }
+    try {
+      response = await withRateLimitRetries(
+        "getSettlements",
+        () =>
+          api.getSettlements(
+            SETTLEMENTS_PAGE_LIMIT,
+            cursor,
+            undefined,
+            undefined,
+            options?.minTs,
+            undefined,
+            subaccount,
+          ),
+        {
+          maxRetries: SETTLEMENTS_MAX_RATE_LIMIT_RETRIES,
+          throttle: throttleKalshiRest,
+        },
+      );
+    } catch (err) {
+      log.warn("Bulk settlements fetch failed", {
+        error: err instanceof Error ? err.message : String(err),
+        cursor: cursor ?? "(first)",
+      });
+      return out;
     }
 
     const settlements = response.data.settlements ?? [];
@@ -174,14 +147,19 @@ export async function fetchRealSettlementPnl(
   if (config.paperTrade) return null;
 
   try {
-    const res = await getPortfolioApi().getSettlements(
-      SETTLEMENTS_PAGE_LIMIT,
-      undefined,
-      ticker,
-      undefined,
-      undefined,
-      undefined,
-      optionalSubaccount(),
+    const res = await withRateLimitRetries(
+      "getSettlements",
+      () =>
+        getPortfolioApi().getSettlements(
+          SETTLEMENTS_PAGE_LIMIT,
+          undefined,
+          ticker,
+          undefined,
+          undefined,
+          undefined,
+          optionalSubaccount(),
+        ),
+      { throttle: throttleKalshiRest },
     );
     const settlements = res.data.settlements ?? [];
     const s = settlements.find((x) => x.ticker === ticker);
