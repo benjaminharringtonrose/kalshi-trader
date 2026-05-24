@@ -12,9 +12,8 @@ import { useAllTimePnlSeries } from "../hooks/useAllTimePnlSeries";
 import { isPaperTradingEffective } from "../utils/paperTrading";
 import StatusBar from "../components/StatusBar/StatusBar";
 import LivePrices from "../components/LivePrices/LivePrices";
-import StatsPanel from "../components/StatsPanel/StatsPanel";
+import OverviewPanel from "../components/OverviewPanel/OverviewPanel";
 import PnlChart from "../components/PnlChart/PnlChart";
-import RiskGauge from "../components/RiskGauge/RiskGauge";
 import SignalFeed from "../components/SignalFeed/SignalFeed";
 import AlertFeed from "../components/AlertFeed/AlertFeed";
 import TradeBlotter from "../components/TradeBlotter/TradeBlotter";
@@ -61,11 +60,9 @@ export default function DashboardScreen() {
       <View style={styles.gap} />
       <ShowExternalTradesToggle />
       <View style={styles.gap} />
-      <StatsPanel />
+      <OverviewPanel />
       <View style={styles.gap} />
       <PnlChart />
-      <View style={styles.gap} />
-      <RiskGauge />
       <View style={styles.gap} />
       <LivePrices />
       <View style={styles.gap} />
