@@ -17,6 +17,7 @@ import {
   selectBotStatus,
 } from "../../store/selectors";
 import { useSendCommandMutation } from "../../store/commandsApi";
+import { useToast } from "../../context/ToastContext";
 import { isEntryHourHardBlockedNow } from "../../utils/entryHoursBlocked";
 import { resolvePaperTradingDisplay } from "../../utils/resolvePaperTradingDisplay";
 import { styles as actionButtonStyles } from "../ActionButton/styles";
@@ -39,6 +40,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
   const connected = useSelector(selectBotConnected);
 
   const [sendCommand, { isLoading: toggling }] = useSendCommandMutation();
+  const { showToast } = useToast();
   const [dryRunLoading, setDryRunLoading] = useState(false);
 
   const isPaused = status?.paused ?? false;
@@ -76,15 +78,12 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
     setDryRunLoading(true);
     try {
       await sendCommand({ command: "dry_run_cycle" }).unwrap();
+      showToast({ message: "Dry run successful", type: "success" });
     } catch {
-      // Error surfaced via RTK / callable rejection; keep UI simple here.
+      showToast({ message: "Dry run failed", type: "error" });
     } finally {
       setDryRunLoading(false);
     }
-  };
-
-  const handleDryRun = () => {
-    runDryRunCycle();
   };
 
   const handleReset = () => {
