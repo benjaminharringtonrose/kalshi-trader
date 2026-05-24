@@ -1,4 +1,4 @@
-export const TAB_BAR_BOTTOM_OFFSET = 20;
+export const TAB_BAR_BOTTOM_OFFSET = 8;
 export const TAB_BAR_PILL_MIN_HEIGHT = 56;
 export const TAB_BAR_ITEM_MIN_HEIGHT = 48;
 export const TAB_BAR_PILL_PADDING_VERTICAL = 4;

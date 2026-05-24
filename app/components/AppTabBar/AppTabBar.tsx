@@ -64,8 +64,7 @@ const AppTabBar: FC<BottomTabBarProps> = ({
   const hideOnKeyboard = focusedOptions.tabBarHideOnKeyboard ?? true;
   const isHidden = hideOnKeyboard && isKeyboardShown;
 
-  const activeTintColor =
-    focusedOptions.tabBarActiveTintColor ?? theme.accent;
+  const activeTintColor = focusedOptions.tabBarActiveTintColor ?? theme.accent;
   const inactiveTintColor =
     focusedOptions.tabBarInactiveTintColor ?? theme.tabBarInactive;
 
@@ -79,12 +78,15 @@ const AppTabBar: FC<BottomTabBarProps> = ({
     return null;
   }
 
-  const bottomInset = Math.max(insets.bottom, 12);
+  const bottomInset = Platform.OS === "web" ? 8 : 0;
 
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.shell, { paddingBottom: bottomInset + TAB_BAR_BOTTOM_OFFSET }]}
+      style={[
+        styles.shell,
+        { paddingBottom: bottomInset + TAB_BAR_BOTTOM_OFFSET },
+      ]}
       onLayout={(event) => {
         onHeightChange?.(event.nativeEvent.layout.height);
       }}
