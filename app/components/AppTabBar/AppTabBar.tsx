@@ -78,7 +78,7 @@ const AppTabBar: FC<BottomTabBarProps> = ({
     return null;
   }
 
-  const bottomInset = Platform.OS === "web" ? 8 : 0;
+  const bottomInset = 8;
 
   return (
     <View
