@@ -34,8 +34,7 @@ import {
   TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP,
   TAB_SCREEN_LARGE_TITLE_FONT_SIZE,
   TAB_SCREEN_STICKY_BAR_HEIGHT,
-  TAB_SCREEN_STICKY_BAR_HEIGHT_NATIVE,
-  TAB_SCREEN_STICKY_BAR_PADDING_BOTTOM_NATIVE,
+  TAB_SCREEN_STICKY_BAR_PADDING_BOTTOM,
   TAB_SCREEN_STICKY_BLUR_INTENSITY_IOS,
 } from "../../constants/tabScreenLayout";
 import { theme } from "../../utils/theme";
@@ -48,7 +47,6 @@ export type TabScreenScrollProps = {
   contentContainerStyle?: StyleProp<ViewStyle>;
 };
 
-const isWeb = Platform.OS === "web";
 const collapseThreshold = TAB_SCREEN_COMPACT_HEADER_SCROLL_THRESHOLD;
 const collapseHysteresis = TAB_SCREEN_COMPACT_HEADER_SCROLL_HYSTERESIS;
 const collapseExpandBelow = collapseThreshold - collapseHysteresis;
@@ -63,68 +61,68 @@ type StickyHeaderChromeProps = {
   revealStyle: AnimatedStyle<ViewStyle>;
 };
 
+function maskLocationsForChrome(chromeHeight: number, barHeight: number) {
+  const maskSolidStop = Math.min(
+    0.9,
+    Math.max(0.55, (barHeight - 1) / chromeHeight),
+  );
+  return [0, maskSolidStop, 1] as const;
+}
+
 /** Translucent header fill with bottom edge masked to transparent. */
 const StickyHeaderChrome: FC<StickyHeaderChromeProps> = ({
   chromeHeight,
   barHeight,
   revealStyle,
 }) => {
-  const maskSolidStop = Math.min(
-    0.9,
-    Math.max(0.55, (barHeight - 1) / chromeHeight),
-  );
-  const maskLocations = [0, maskSolidStop, 1] as const;
+  const maskLocations = maskLocationsForChrome(chromeHeight, barHeight);
   const scrim = theme.stickyScrim;
+  const isIos = Platform.OS === "ios";
 
-  if (isWeb) {
-    return (
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.stickyChrome, revealStyle]}
-      >
-        <LinearGradient
-          pointerEvents="none"
-          colors={[scrim, scrim, "rgba(0, 0, 0, 0)"]}
-          locations={[...maskLocations]}
+  const chromeFill = (
+    <View style={StyleSheet.absoluteFill}>
+      {isIos ? (
+        <BlurView
+          intensity={TAB_SCREEN_STICKY_BLUR_INTENSITY_IOS}
+          tint="dark"
           style={StyleSheet.absoluteFill}
         />
-      </Animated.View>
-    );
-  }
+      ) : null}
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          isIos ? styles.stickyChromeFillIos : styles.stickyChromeFill,
+        ]}
+      />
+    </View>
+  );
 
   return (
     <Animated.View
       pointerEvents="none"
       style={[styles.stickyChrome, revealStyle]}
     >
-      <MaskedView
-        style={StyleSheet.absoluteFill}
-        maskElement={
-          <LinearGradient
-            colors={["#000000", "#000000", "transparent"]}
-            locations={[...maskLocations]}
-            style={StyleSheet.absoluteFill}
-          />
-        }
-      >
-        <View style={StyleSheet.absoluteFill}>
-          {Platform.OS === "ios" ? (
-            <BlurView
-              intensity={TAB_SCREEN_STICKY_BLUR_INTENSITY_IOS}
-              tint="dark"
+      {Platform.OS === "web" ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[scrim, scrim, "rgba(0, 0, 0, 0)"]}
+          locations={[...maskLocations]}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : (
+        <MaskedView
+          style={StyleSheet.absoluteFill}
+          maskElement={
+            <LinearGradient
+              colors={["#000000", "#000000", "transparent"]}
+              locations={[...maskLocations]}
               style={StyleSheet.absoluteFill}
             />
-          ) : null}
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              Platform.OS === "ios"
-                ? styles.stickyChromeFillIos
-                : styles.stickyChromeFill,
-            ]}
-          />
-        </View>
-      </MaskedView>
+          }
+        >
+          {chromeFill}
+        </MaskedView>
+      )}
     </Animated.View>
   );
 };
@@ -183,10 +181,7 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
   }));
 
   const contentTopPadding = insets.top + TAB_SCREEN_CONTENT_TOP_EXTRA;
-  const stickyBarContentHeight = isWeb
-    ? TAB_SCREEN_STICKY_BAR_HEIGHT
-    : TAB_SCREEN_STICKY_BAR_HEIGHT_NATIVE;
-  const stickyHeight = insets.top + stickyBarContentHeight;
+  const stickyHeight = insets.top + TAB_SCREEN_STICKY_BAR_HEIGHT;
   const chromeHeight = stickyHeight + TAB_SCREEN_HEADER_EDGE_MASK_HEIGHT;
 
   return (
@@ -204,7 +199,6 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
         <View
           style={[
             styles.stickyInner,
-            isWeb ? styles.stickyInnerWeb : styles.stickyInnerNative,
             {
               paddingTop: insets.top,
               height: stickyHeight,
@@ -293,14 +287,8 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.22)",
   },
   stickyInner: {
-    justifyContent: "center",
-  },
-  stickyInnerWeb: {
-    paddingBottom: 10,
     justifyContent: "flex-end",
-  },
-  stickyInnerNative: {
-    paddingBottom: TAB_SCREEN_STICKY_BAR_PADDING_BOTTOM_NATIVE,
+    paddingBottom: TAB_SCREEN_STICKY_BAR_PADDING_BOTTOM,
   },
   column: {
     width: "100%",
