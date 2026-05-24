@@ -10,13 +10,12 @@ export const styles = StyleSheet.create({
   topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    /** Match column height to the action buttons so the left block can space text vertically. */
-    alignItems: "stretch",
+    alignItems: "center",
   },
   statusColumn: {
     flex: 1,
     minWidth: 0,
-    justifyContent: "space-between",
+    justifyContent: "center",
   },
   statusRow: {
     flexDirection: "row",
@@ -37,35 +36,6 @@ export const styles = StyleSheet.create({
     flexWrap: "nowrap",
     flexShrink: 1,
   },
-  scanInfoBlock: {
-    flex: 1,
-    justifyContent: "flex-end",
-    minHeight: 28,
-  },
-  scanInfoText: {
-    /** Line up with state label (dot 10 + row gap 8). */
-    color: theme.textMuted,
-    fontSize: 12,
-    fontFamily: "monospace",
-  },
-  scanSkeletonFadeHost: {
-    alignSelf: "stretch",
-    width: "100%",
-  },
-  scanSkeletonRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 12,
-  },
-  scanSkeletonScans: {
-    width: 128,
-    height: 13,
-  },
-  scanSkeletonLast: {
-    width: 172,
-    height: 13,
-  },
   dot: {
     width: 10,
     height: 10,
@@ -77,9 +47,9 @@ export const styles = StyleSheet.create({
     fontFamily: "monospace",
   },
   stateSkeletonDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
   },
   /** ~RUNNING / PAUSED at 14px monospace */
   stateSkeletonLabel: {
@@ -119,17 +89,14 @@ export const styles = StyleSheet.create({
     marginLeft: 8,
   },
   actions: {
-    flexDirection: "column",
+    flexDirection: "row",
     gap: 6,
     alignSelf: "flex-end",
-    /** Keep button stack top-aligned; row height still follows this column. */
-    justifyContent: "flex-start",
-    minWidth: STATUS_BAR_ACTION_BTN_MIN_WIDTH,
+    flexShrink: 0,
   },
-  /** Fade host avoids Reanimated sizing `gap` on the stacked action skeleton placeholders. */
   actionsSkeletonFadeHost: {
     alignSelf: "flex-end",
-    minWidth: STATUS_BAR_ACTION_BTN_MIN_WIDTH,
+    flexShrink: 0,
   },
   /** Wider than default `ActionButton` minWidth so “Resume (idle)” fits; same navy + blue label as elsewhere. */
   statusActionWidth: {

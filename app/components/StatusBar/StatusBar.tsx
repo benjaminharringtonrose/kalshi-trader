@@ -126,7 +126,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
             {awaitingBotState ? (
               <SkeletonPanelFade style={styles.stateSkeletonFadeHost}>
                 <View style={styles.stateSkeletonCluster}>
-                  <Skeleton borderRadius={5} style={styles.stateSkeletonDot} />
+                  <Skeleton borderRadius={6} style={styles.stateSkeletonDot} />
                   <Skeleton
                     borderRadius={4}
                     style={styles.stateSkeletonLabel}
@@ -167,24 +167,6 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
                 </View>
               )}
             </HapticPressable>
-          </View>
-          <View style={styles.scanInfoBlock}>
-            {status != null ? (
-              <Text style={styles.scanInfoText}>
-                Scans: {status.scanCount ?? 0}
-                {"  "}Last:{" "}
-                {status.lastScanAt
-                  ? new Date(status.lastScanAt).toLocaleTimeString()
-                  : "--"}
-              </Text>
-            ) : (
-              <SkeletonPanelFade style={styles.scanSkeletonFadeHost}>
-                <View style={styles.scanSkeletonRow}>
-                  <Skeleton borderRadius={3} style={styles.scanSkeletonScans} />
-                  <Skeleton borderRadius={3} style={styles.scanSkeletonLast} />
-                </View>
-              </SkeletonPanelFade>
-            )}
           </View>
         </View>
         {showActionButtons ? (
