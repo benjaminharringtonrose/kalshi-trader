@@ -6,6 +6,7 @@ import {
   buildTickerReconcilePlan,
   costsAlign,
   fillEntryCostForTrade,
+  tradeNeedsComputedMarketFallback,
 } from "../services/settlement-pnl-strategy";
 
 function baseTrade(overrides: Partial<TradeRecord> = {}): TradeRecord {
@@ -55,7 +56,7 @@ describe("costsAlign", () => {
 
 describe("buildTickerReconcilePlan", () => {
   it("uses Kalshi settlement when fill costs match Kalshi (Firestore cost drift)", () => {
-    const trade = baseTrade({ totalCost: 39.36, pnl: 99 });
+    const trade = baseTrade({ totalCost: 39.36, pnl: 4.2 });
     const fills = [buyFill("ord-1", 80, 0.475, 0.4)];
     const fillsByOrderId = buildFillsByOrderId(fills);
     expect(fillEntryCostForTrade(trade, fillsByOrderId)).toBe(38.4);
@@ -85,5 +86,45 @@ describe("buildTickerReconcilePlan", () => {
     expect(plan.pnlByTradeId.get("t1")).toBe(9.9);
     expect(plan.strategy).toBe("fills_per_trade");
     expect(plan.source).toBe("fills");
+  });
+
+  it("repairs bot row with ticker-bleed P&L using fills + market result", () => {
+    const trade = baseTrade({
+      ticker: "KXBTC15M-26APR141045-45",
+      yesContracts: 62,
+      totalCost: 45.52,
+      pnl: -104.16,
+      yesOrderId: "ord-1",
+    });
+    const fills = [buyFill("ord-1", 62, 0.734, 0.01)];
+    const plan = buildTickerReconcilePlan({
+      tickerTrades: [trade],
+      settlement: { pnl: -45.52, revenueDollars: 0, costDollars: 45.52 },
+      marketResult: "no",
+      fillsByOrderId: buildFillsByOrderId(fills),
+    });
+
+    expect(tradeNeedsComputedMarketFallback(trade)).toBe(true);
+    const pnl = plan.pnlByTradeId.get("t1");
+    expect(pnl).toBeDefined();
+    expect(pnl!).toBeGreaterThan(-50);
+    expect(pnl!).toBeLessThan(-44.5);
+  });
+
+  it("repairs bot row without Kalshi settlement via computed fallback", () => {
+    const trade = baseTrade({
+      yesContracts: 62,
+      totalCost: 45.52,
+      pnl: -104.16,
+    });
+    const plan = buildTickerReconcilePlan({
+      tickerTrades: [trade],
+      settlement: null,
+      marketResult: "no",
+      fillsByOrderId: new Map(),
+    });
+
+    expect(plan.pnlByTradeId.get("t1")).toBe(-45.52);
+    expect(plan.strategy).toBe("computed_per_trade");
   });
 });

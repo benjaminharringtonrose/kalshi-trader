@@ -51,19 +51,31 @@ export function computeTradeSettlementPnl(
   return Math.round((payout - trade.totalCost) * 100) / 100;
 }
 
+export function tradePnlBounds(trade: TradeRecord): {
+  maxWin: number;
+  maxLoss: number;
+} {
+  const maxWin =
+    Math.round(
+      (trade.yesContracts + trade.noContracts - trade.totalCost) * 100,
+    ) / 100;
+  const maxLoss = Math.round(-trade.totalCost * 100) / 100;
+  return { maxWin, maxLoss };
+}
+
+export function isImplausibleTradePnl(
+  trade: TradeRecord,
+  pnl: number,
+): boolean {
+  const { maxWin, maxLoss } = tradePnlBounds(trade);
+  return pnl > maxWin + PNL_EPSILON || pnl < maxLoss - PNL_EPSILON;
+}
+
+/** True when stored P&L is missing or outside hold-to-expiry bounds for this row. */
 export function tradeNeedsComputedMarketFallback(trade: TradeRecord): boolean {
   if (isEarlyExitSettledTrade(trade)) return false;
-  if (isExternalImportTrade(trade)) {
-    if (trade.pnl == null) return true;
-    const maxWin =
-      Math.round(
-        (trade.yesContracts + trade.noContracts - trade.totalCost) * 100,
-      ) / 100;
-    const maxLoss = Math.round(-trade.totalCost * 100) / 100;
-    const pnl = trade.pnl;
-    return pnl > maxWin + 0.05 || pnl < maxLoss - 0.05;
-  }
-  return trade.pnl == null;
+  if (trade.pnl == null) return true;
+  return isImplausibleTradePnl(trade, trade.pnl);
 }
 
 function round2(value: number): number {
@@ -269,15 +281,18 @@ export function buildTickerReconcilePlan(args: {
 
   const botTrades = tradesEligibleForKalshiTickerSettlement(tickerTrades);
 
-  // Per-order fill P&L when sells or complete fill history exists.
+  // Per-order fill P&L (early exits, or repair rows with corrupt stored P&L).
   for (const trade of botTrades) {
     if (pnlByTradeId.has(trade.id)) continue;
     const fillPnl = pnlFromTradeFills(trade, fillsByOrderId, marketResult);
     const fills = fillsForTrade(trade, fillsByOrderId);
-    if (fills.length === 0) continue;
+    if (fills.length === 0 || fillPnl === null) continue;
     const stats = summarizeFills(fills);
-    if (hadSellFills(stats)) {
-      if (fillPnl !== null && shouldApplyPnl(trade, fillPnl, false)) {
+    const repair = tradeNeedsComputedMarketFallback(trade);
+    const holdToExpiry =
+      marketResult === "yes" || marketResult === "no";
+    if (hadSellFills(stats) || (repair && holdToExpiry)) {
+      if (shouldApplyPnl(trade, fillPnl, repair)) {
         pnlByTradeId.set(trade.id, fillPnl);
       }
     }
@@ -321,7 +336,9 @@ export function buildTickerReconcilePlan(args: {
       );
       for (const [id, pnl] of allocated) {
         const trade = botNeedingKalshi.find((t) => t.id === id);
-        if (trade && shouldApplyPnl(trade, pnl, false)) {
+        if (!trade) continue;
+        if (isImplausibleTradePnl(trade, pnl)) continue;
+        if (shouldApplyPnl(trade, pnl, false)) {
           pnlByTradeId.set(id, pnl);
         }
       }
@@ -342,7 +359,7 @@ export function buildTickerReconcilePlan(args: {
         const fillPnl = pnlFromTradeFills(trade, fillsByOrderId, marketResult);
         if (
           fillPnl !== null &&
-          shouldApplyPnl(trade, fillPnl, false) &&
+          shouldApplyPnl(trade, fillPnl, tradeNeedsComputedMarketFallback(trade)) &&
           fillsForTrade(trade, fillsByOrderId).length > 0
         ) {
           pnlByTradeId.set(trade.id, fillPnl);
@@ -366,7 +383,10 @@ export function buildTickerReconcilePlan(args: {
     if (isEarlyExitSettledTrade(trade) || pnlByTradeId.has(trade.id)) continue;
     if (!tradeNeedsComputedMarketFallback(trade)) continue;
     if (marketResult === "yes" || marketResult === "no") {
-      pnlByTradeId.set(trade.id, computeTradeSettlementPnl(trade, marketResult));
+      pnlByTradeId.set(
+        trade.id,
+        computeTradeSettlementPnl(trade, marketResult),
+      );
     } else {
       needsMarketResult = true;
     }

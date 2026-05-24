@@ -88,6 +88,22 @@ describe("tradeNeedsComputedMarketFallback", () => {
       ),
     ).toBe(false);
   });
+
+  it("flags bot trade with ticker-bleed P&L", () => {
+    expect(
+      tradeNeedsComputedMarketFallback(
+        baseTrade({ pnl: -104.16, totalCost: 45.52, yesContracts: 62 }),
+      ),
+    ).toBe(true);
+  });
+
+  it("skips bot trade with plausible full loss", () => {
+    expect(
+      tradeNeedsComputedMarketFallback(
+        baseTrade({ pnl: -5, totalCost: 5, yesContracts: 10 }),
+      ),
+    ).toBe(false);
+  });
 });
 
 describe("reconcileSettlementPnlAgainstMarkets", () => {
