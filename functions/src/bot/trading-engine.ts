@@ -66,6 +66,7 @@ import { formatTickerShort } from "../utils/ticker-display";
 import { evaluateLossStreakPause } from "./loss-streak-pause";
 import { syncKalshiAppTradesFromApi } from "../services/kalshi-external-trade-sync";
 import { maybeNotifySpotPriceMoves } from "../services/spot-move-push";
+import { fetchRealSettlementPnl } from "../services/kalshi-settlement-pnl";
 import {
   computeTradeSettlementPnl,
   finalizeSettlementReconcileState,
@@ -434,56 +435,6 @@ export async function refreshLiveKalshiBalanceInRiskStatus(): Promise<void> {
   const riskManager = new RiskManager(state, positions);
   await refreshKalshiBalanceIfLive(riskManager);
   await saveRisk(riskManager.getStatus());
-}
-
-/**
- * Query Kalshi's settlements API for the real revenue/cost on a settled position.
- * Returns { pnl, revenue, cost } or null if the data isn't available yet.
- */
-async function fetchRealSettlementPnl(ticker: string): Promise<{
-  pnl: number;
-  revenueDollars: number;
-  costDollars: number;
-} | null> {
-  try {
-    const res = await getPortfolioApi().getSettlements(
-      undefined,
-      undefined,
-      ticker,
-    );
-    const settlements = res.data.settlements ?? [];
-    const s = settlements.find((x) => x.ticker === ticker);
-    if (!s) return null;
-
-    const revRaw = s.revenue;
-    if (typeof revRaw !== "number" || !Number.isFinite(revRaw)) {
-      log.warn("Kalshi settlement missing revenue — ignoring", { ticker });
-      return null;
-    }
-    const revenueDollars = revRaw / 100;
-    const y = parseFloat(String(s.yes_total_cost_dollars ?? ""));
-    const n = parseFloat(String(s.no_total_cost_dollars ?? ""));
-    if (!Number.isFinite(y) || !Number.isFinite(n)) {
-      log.warn("Kalshi settlement missing cost fields — ignoring", {
-        ticker,
-        yes_total_cost_dollars: s.yes_total_cost_dollars,
-        no_total_cost_dollars: s.no_total_cost_dollars,
-      });
-      return null;
-    }
-    const costDollars = y + n;
-    const pnl = Math.round((revenueDollars - costDollars) * 100) / 100;
-    if (!Number.isFinite(pnl)) {
-      return null;
-    }
-    return { pnl, revenueDollars, costDollars };
-  } catch (err) {
-    log.warn("Failed to fetch real settlement from Kalshi", {
-      ticker,
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return null;
-  }
 }
 
 function computePositionSettlementPnl(
