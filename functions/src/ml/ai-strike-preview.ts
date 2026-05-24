@@ -5,7 +5,7 @@ import {
   loadTradeTailForAiSequence,
 } from "../persistence/firestore-persistence";
 import { CoinbaseService } from "../services/coinbase-service";
-import { predictTradeOutcome, type TradeAiPrediction } from "./lstm-inference";
+import { predictTradeOutcome, type TradeAiPrediction } from "./gru-inference";
 
 function parseStrikeUsdFromTitle(title: string): number | null {
   const m = title.match(/\$([\d,]+\.?\d*)/);
@@ -41,7 +41,7 @@ export type AiStrikePreviewFailure = {
 export type AiStrikePreviewResult = AiStrikePreviewSuccess | AiStrikePreviewFailure;
 
 /**
- * Run the same LSTM path as live `predictTradeOutcome`, but recompute
+ * Run the same GRU path as live `predictTradeOutcome`, but recompute
  * `entrySpotVsStrikePct` from **current Coinbase spot** and the market strike
  * (parsed from title unless overridden).
  */

@@ -5,14 +5,14 @@
 # Each iteration uses --iterations=1 (single training pass per bundle, not the CLI default 5).
 #
 # Usage (from repo root or functions/):
-#   cd functions && bash scripts/run-lstm-tuning-iterations.sh
-#   cd functions && bash scripts/run-lstm-tuning-iterations.sh /path/to/out.jsonl
+#   cd functions && bash scripts/run-gru-tuning-iterations.sh
+#   cd functions && bash scripts/run-gru-tuning-iterations.sh /path/to/out.jsonl
 #
 # Each line: { id, env, valAuc, valLoss, valBrier, valPrAucLoss }
-# Parse the training summary after "LSTM training complete" from each `npm run train:lstm` log.
+# Parse the training summary after "GRU training complete" from each `npm run train:gru` log.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-OUT="${1:-${PWD}/.lstm-tuning-results.jsonl}"
+OUT="${1:-${PWD}/.gru-tuning-results.jsonl}"
 : >"$OUT"
 
 run_iter() {
@@ -22,7 +22,7 @@ run_iter() {
   local log
   log="$(mktemp)"
   # shellcheck disable=SC2048,SC2086
-  env "$@" npm run train:lstm -- --iterations=1 >"$log" 2>&1 || {
+  env "$@" npm run train:gru -- --iterations=1 >"$log" 2>&1 || {
     echo "iter $id failed" >&2
     cat "$log" >&2
     rm -f "$log"
@@ -31,7 +31,7 @@ run_iter() {
   node -e "
 const fs = require('fs');
 const t = fs.readFileSync('$log', 'utf8');
-const marker = 'LSTM training complete';
+const marker = 'GRU training complete';
 const mi = t.indexOf(marker);
 if (mi < 0) { console.error('no complete marker'); process.exit(2); }
 const sub = t.slice(mi);

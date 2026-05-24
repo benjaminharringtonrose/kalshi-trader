@@ -1,5 +1,5 @@
 import type { TradeRecord } from "../types";
-import type { LoadedInferenceModel } from "./lstm-inference";
+import type { LoadedInferenceModel } from "./gru-inference";
 import {
   buildTradeFeatureVector,
   ensureDefaultDisableFeatureGroupsEnv,
@@ -7,7 +7,7 @@ import {
   evaluateBinaryMetrics,
   type AiFeatureNormalization,
   type BinaryEvalMetrics,
-} from "./lstm-features";
+} from "./gru-features";
 import { applyTemperatureToProb } from "./loss-metrics";
 
 /** Deciles, moments, and 10 equal-width bins on [0, 1] for calibration diagnostics. */
@@ -22,7 +22,7 @@ export interface ProbDistributionSummary {
   histogram10: { binStart: number; binEnd: number; count: number }[];
 }
 
-export interface LstmProbDiagnostics {
+export interface GruProbDiagnostics {
   rawSigmoid: ProbDistributionSummary;
   calibrated: ProbDistributionSummary;
   /** Stats on logit(p_raw) with p clamped to (1e-6, 1-1e-6). Low std ⇒ collapsed pre-temperature logits. */
@@ -107,7 +107,7 @@ export function summarizeProbSample(values: number[]): ProbDistributionSummary {
   };
 }
 
-function summarizeRawLogit(values: number[]): LstmProbDiagnostics["rawLogit"] {
+function summarizeRawLogit(values: number[]): GruProbDiagnostics["rawLogit"] {
   const logits = values.map((p) => {
     const x = Math.max(1e-6, Math.min(1 - 1e-6, p));
     return Math.log(x / (1 - x));
@@ -132,7 +132,7 @@ function buildProbDiagnostics(args: {
   probsCalibrated: number[];
   labels: number[];
   threshold: number;
-}): LstmProbDiagnostics {
+}): GruProbDiagnostics {
   const { probsRaw, probsCalibrated, labels, threshold } = args;
   const rawSigmoid = summarizeProbSample(probsRaw);
   const calibrated = summarizeProbSample(probsCalibrated);
@@ -292,7 +292,7 @@ export function countRowsAfterDeadzone(
   return settled.filter((t) => Math.abs(t.pnl ?? 0) >= deadzone).length;
 }
 
-export interface LstmBacktestResult {
+export interface GruBacktestResult {
   modelVersion: string;
   sequenceLength: number;
   threshold: number;
@@ -307,18 +307,18 @@ export interface LstmBacktestResult {
   /** Sum of `pnl` over evaluated rows (actual settlement P&L in the backtest slice). */
   totalSettlementPnl: number;
   /** Histogram / deciles for raw sigmoid vs temperature-scaled p; null if no rows. */
-  probDiagnostics: LstmProbDiagnostics | null;
+  probDiagnostics: GruProbDiagnostics | null;
 }
 
 /**
  * Run forward pass on normalized sequences with the loaded model; apply temperature and threshold.
  */
-export async function runLstmBacktestOnSequences(args: {
+export async function runGruBacktestOnSequences(args: {
   loaded: LoadedInferenceModel;
   rows: TrainingParityBacktestRow[];
   confidenceThreshold: number;
   batchSize?: number;
-}): Promise<LstmBacktestResult> {
+}): Promise<GruBacktestResult> {
   const {
     loaded,
     rows,

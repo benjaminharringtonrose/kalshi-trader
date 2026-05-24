@@ -7,7 +7,7 @@ import {
   buildSignalFeatureVector,
   buildTradeFeatureVector,
   evaluateBinaryMetrics,
-} from "../ml/lstm-features";
+} from "../ml/gru-features";
 
 function makeTrade(i: number, pnl: number): TradeRecord {
   const createdAt = new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString();
@@ -32,7 +32,7 @@ function makeTrade(i: number, pnl: number): TradeRecord {
   };
 }
 
-describe("lstm-features", () => {
+describe("gru-features", () => {
   test("targetMoveZ can be toggled via its ablation group", () => {
     const prev = process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"];
     const trade = {

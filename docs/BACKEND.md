@@ -68,7 +68,7 @@ Implemented in [`functions/src/bot/trading-engine.ts`](functions/src/bot/trading
 
 | File                                     | Purpose                                                                    |
 | ---------------------------------------- | -------------------------------------------------------------------------- |
-| `functions/src/index.ts`                 | Exports `tradingEngine`, `prunePriceHistoryDaily`, `trainLstmModel`, `commandHandler`, `onTradeCreatedPush`. |
+| `functions/src/index.ts`                 | Exports `tradingEngine`, `prunePriceHistoryDaily`, `trainGruModel`, `commandHandler`, `onTradeCreatedPush`. |
 | `functions/src/services/push-notifications.ts` | Trade-taken push filter, copy, Expo send ([PUSH_NOTIFICATIONS.md](./PUSH_NOTIFICATIONS.md)). |
 | `functions/src/bot/`                     | Trading bot: cycle (`trading-engine`), execution (`executor`), exits (`exit-monitor`), `risk`, `scanner`, `strategies/`, entry hours, loss-streak pause, etc. |
 | `functions/src/config/index.ts`          | Env/default source of truth + runtime override application.                |
@@ -104,17 +104,17 @@ Implemented in [`functions/src/bot/trading-engine.ts`](functions/src/bot/trading
 Implemented across:
 
 - Training schedule + trigger: [`functions/src/index.ts`](functions/src/index.ts)
-- Trainer + persistence: [`functions/src/ml/lstm-trainer.ts`](functions/src/ml/lstm-trainer.ts)
-- Inference + model loading: [`functions/src/ml/lstm-inference.ts`](functions/src/ml/lstm-inference.ts)
+- Trainer + persistence: [`functions/src/ml/gru-trainer.ts`](functions/src/ml/gru-trainer.ts)
+- Inference + model loading: [`functions/src/ml/gru-inference.ts`](functions/src/ml/gru-inference.ts)
 - Trade gating behavior: [`functions/src/bot/executor.ts`](functions/src/bot/executor.ts)
 
 ### Training lifecycle
 
-1. `trainLstmModel` runs on schedule (`AI_MODEL_SCHEDULE_CRON`) when `AI_MODEL_SCHEDULED_TRAINING_ENABLED` is true.
-2. Trainer loads settled trades with non-null P&L, requires at least `AI_MODEL_MIN_SETTLED_TRADES`, builds sequence dataset, trains LSTM, and computes validation metrics.
+1. `trainGruModel` runs on schedule (`AI_MODEL_SCHEDULE_CRON`) when `AI_MODEL_SCHEDULED_TRAINING_ENABLED` is true.
+2. Trainer loads settled trades with non-null P&L, requires at least `AI_MODEL_MIN_SETTLED_TRADES`, builds sequence dataset, trains GRU, and computes validation metrics.
 3. Artifacts (`model.json`, `weights.bin`, `metadata.json`) are uploaded to Cloud Storage under:
-   - versioned prefix: `ai-models/lstm/runs/{modelVersion}`
-   - rolling latest prefix: `ai-models/lstm/latest`
+   - versioned prefix: `ai-models/gru/runs/{modelVersion}`
+   - rolling latest prefix: `ai-models/gru/latest`
 4. Trainer writes:
    - latest status to `bot/aiModel`
    - per-run history row to `modelTrainingRuns/{runId}`
@@ -331,7 +331,7 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `AI_MODEL_EPOCHS`                    | `12`         |
 | `AI_MODEL_BATCH_SIZE`                | `32`         |
 | `AI_MODEL_LEARNING_RATE`             | `0.001`      |
-| `AI_MODEL_LSTM_UNITS`                | `24`         |
+| `AI_MODEL_GRU_UNITS`                | `24`         |
 | `AI_MODEL_DENSE_UNITS`               | `12`         |
 | `AI_MODEL_DROPOUT_RATE`              | `0.2`        |
 | `AI_MODEL_AUTO_CLASS_WEIGHT`         | `false`      |
@@ -359,8 +359,8 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `npm run dump:trades`         | Dump trades JSON                                |
 | `npm run fetch:kalshi:pnl`    | Pull account-side Kalshi P&L data               |
 | `npm run reconcile:trade:pnl` | Reconcile settled trade P&L rows                |
-| `npm run train:lstm`          | Run manual LSTM training script (metrics-only default) |
-| `npm run train:lstm -- --save`| Run manual LSTM training and persist model artifacts; writes `functions/latest-saved-model-metrics.json` |
+| `npm run train:gru`          | Run manual GRU training script (metrics-only default) |
+| `npm run train:gru -- --save`| Run manual GRU training and persist model artifacts; writes `functions/latest-saved-model-metrics.json` |
 
 ---
 

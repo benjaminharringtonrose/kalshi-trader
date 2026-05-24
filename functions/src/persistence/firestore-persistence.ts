@@ -214,7 +214,7 @@ export async function loadTrades(): Promise<TradeRecord[]> {
 
 /**
  * Most recent `maxPrior` non-external trades in chronological order (`createdAt` ascending).
- * Used for LSTM prior timesteps. Kalshi portfolio imports (`external: true`) are skipped.
+ * Used for GRU prior timesteps. Kalshi portfolio imports (`external: true`) are skipped.
  * Prefer this over `loadTradesForTradingCycle`, which only loads a risk-window slice and is
  * usually far shorter than `sequenceLength - 1`.
  */

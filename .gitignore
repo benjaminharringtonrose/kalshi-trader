@@ -3,7 +3,10 @@ functions/lib/
 functions/.env
 functions/service-account.json
 functions/reports/
+functions/.gru-tuning-results.jsonl
+functions/.gru-ablation-results.jsonl
 functions/.lstm-tuning-results.jsonl
+functions/.lstm-ablation-results.jsonl
 **/dist/
 .expo/
 *.local

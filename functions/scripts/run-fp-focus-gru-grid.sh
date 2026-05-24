@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# FP-focused LSTM grid: class-weight multiplier × focal alpha (plan Phase 1).
-# Run from functions/: logs each variant label to stderr, then `npm run train:lstm`.
+# FP-focused GRU grid: class-weight multiplier × focal alpha (plan Phase 1).
+# Run from functions/: logs each variant label to stderr, then `npm run train:gru`.
 #
 # Usage:
-#   cd functions && bash scripts/run-fp-focus-lstm-grid.sh
-#   cd functions && bash scripts/run-fp-focus-lstm-grid.sh 1.2 0.15   # single combo
+#   cd functions && bash scripts/run-fp-focus-gru-grid.sh
+#   cd functions && bash scripts/run-fp-focus-gru-grid.sh 1.2 0.15   # single combo
 #
 # Override threshold for checkpoint objective (should match backtest):
-#   AI_MODEL_CONFIDENCE_THRESHOLD=0.68 bash scripts/run-fp-focus-lstm-grid.sh
+#   AI_MODEL_CONFIDENCE_THRESHOLD=0.68 bash scripts/run-fp-focus-gru-grid.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -15,12 +15,12 @@ run_one() {
   local w="$1"
   local a="$2"
   echo "========================================" >&2
-  echo "FP-focus LSTM: AI_MODEL_LOSS_CLASS_WEIGHT_MULTIPLIER=$w AI_MODEL_FOCAL_ALPHA=$a" >&2
+  echo "FP-focus GRU: AI_MODEL_LOSS_CLASS_WEIGHT_MULTIPLIER=$w AI_MODEL_FOCAL_ALPHA=$a" >&2
   echo "========================================" >&2
   env \
     AI_MODEL_LOSS_CLASS_WEIGHT_MULTIPLIER="$w" \
     AI_MODEL_FOCAL_ALPHA="$a" \
-    npm run train:lstm
+    npm run train:gru
 }
 
 if [[ $# -eq 2 ]]; then

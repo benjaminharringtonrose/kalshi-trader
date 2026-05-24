@@ -260,7 +260,7 @@ flowchart TD
   EST -->|No| SKIP([skip])
   EST -->|Yes| RISK{risk limits?}
   RISK -->|No| SKIP
-  RISK -->|Yes| AI[LSTM predict win prob]
+  RISK -->|Yes| AI[GRU predict win prob]
   AI --> GATE{block in-band loss?}
   GATE -->|Yes| SKIP
   GATE -->|No| MULT[optional AI multiplier]

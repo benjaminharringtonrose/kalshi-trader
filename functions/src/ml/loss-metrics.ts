@@ -209,7 +209,7 @@ export function applyTemperatureToProb(prob: number, temperature: number): numbe
   return 1 / (1 + Math.exp(-z));
 }
 
-/** Same ordering as `pickBestRun` in `scripts/train-lstm.ts` (higher PR-AUC on loss class wins). */
+/** Same ordering as `pickBestRun` in `scripts/train-gru.ts` (higher PR-AUC on loss class wins). */
 export interface LossObjectiveScores {
   valPrAucLoss: number;
   valFnPnlWeightedLoss: number;

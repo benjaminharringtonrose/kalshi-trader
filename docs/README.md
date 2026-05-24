@@ -9,5 +9,5 @@
 | [FRONTEND.md](./FRONTEND.md) | Expo app, Redux, Controls dashboard, AI model surfaces (dashboard + analysis), tabs |
 | [PUSH_NOTIFICATIONS.md](./PUSH_NOTIFICATIONS.md) | Trade-taken iOS push via Expo + Firestore trigger, setup, deploy, troubleshooting |
 | [BACKEND_LATENCY_FOLLOWUPS.md](./BACKEND_LATENCY_FOLLOWUPS.md) | Pointer to remaining latency ideas (see BACKEND) |
-| [BACKTEST.md](./BACKTEST.md) | LSTM offline backtest: training-parity sequences, OOS slice, metrics, CLI flags |
+| [BACKTEST.md](./BACKTEST.md) | GRU offline backtest: training-parity sequences, OOS slice, metrics, CLI flags |
 | [AI_FALSE_POSITIVE_ANALYSIS.md](./AI_FALSE_POSITIVE_ANALYSIS.md) | In-band FP cohort: Coinbase context at entry, root causes, model/strategy mitigations |

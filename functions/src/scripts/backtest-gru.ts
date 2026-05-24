@@ -1,5 +1,5 @@
 /**
- * Backtest the persisted LSTM against settled trades (known P&L / win–loss).
+ * Backtest the persisted GRU against settled trades (known P&L / win–loss).
  *
  * Uses **training-parity** sequences: every timestep is `buildTradeFeatureVector(trade)`
  * with the **saved** normalization from the model artifact (same scaling as training/inference).
@@ -22,16 +22,16 @@ import * as dotenv from "dotenv";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
 import { loadTrades } from "../persistence/firestore-persistence";
 import { buildAiModelConfigFromEnv } from "../config";
-import { loadLatestLstmInferenceModel } from "../ml/lstm-inference";
+import { loadLatestGruInferenceModel } from "../ml/gru-inference";
 import {
   buildTrainingParityBacktestRows,
   countRowsAfterDeadzone,
   ensureBacktestFeatureEnv,
-  runLstmBacktestOnSequences,
+  runGruBacktestOnSequences,
   validationSplitMinSequenceIndex,
-  type LstmProbDiagnostics,
+  type GruProbDiagnostics,
   type ProbDistributionSummary,
-} from "../ml/lstm-backtest";
+} from "../ml/gru-backtest";
 
 dotenv.config();
 
@@ -85,7 +85,7 @@ function printDistributionSummary(
 }
 
 function printCalibrationDiagnostics(
-  d: LstmProbDiagnostics,
+  d: GruProbDiagnostics,
   threshold: number,
   temperature: number,
 ): void {
@@ -115,7 +115,7 @@ function printCalibrationDiagnostics(
 }
 
 function interpretDiagnostics(
-  d: LstmProbDiagnostics,
+  d: GruProbDiagnostics,
   meanCalWins: number,
   meanCalLosses: number,
 ): void {
@@ -168,7 +168,7 @@ function interpretDiagnostics(
 function printHelp(): void {
   console.log(
     `
-LSTM backtest on settled trades
+GRU backtest on settled trades
 
   npm run backtest -- [flags]
 
@@ -178,7 +178,7 @@ Flags:
       ` Decision threshold for predicted win
   ${LIMIT_PREFIX}500`.padEnd(22) +
       ` Cap to last N sequences
-  ${JSON_OUT_PREFIX}reports/lstm-backtest.json`.padEnd(22) +
+  ${JSON_OUT_PREFIX}reports/gru-backtest.json`.padEnd(22) +
       ` Write JSON report
 
 Env: AI_MODEL_* and AI_MODEL_DISABLE_FEATURE_GROUPS (match training for fair backtest)
@@ -200,10 +200,10 @@ async function main(): Promise<void> {
   const confidenceThreshold =
     thresholdArg !== null ? thresholdArg : aiCfg.confidenceThreshold;
 
-  const loaded = await loadLatestLstmInferenceModel();
+  const loaded = await loadLatestGruInferenceModel();
   if (!loaded) {
     console.error(
-      "No persisted LSTM found (Firestore aiModelStatus.latest missing or incomplete).",
+      "No persisted GRU found (Firestore aiModelStatus.latest missing or incomplete).",
     );
     process.exit(1);
   }
@@ -239,7 +239,7 @@ async function main(): Promise<void> {
     rows = rows.slice(-limit);
   }
 
-  console.log("LSTM backtest (training-parity sequences)");
+  console.log("GRU backtest (training-parity sequences)");
   console.log(`  modelVersion:          ${loaded.modelVersion}`);
   console.log(`  sequenceLength:        ${loaded.sequenceLength}`);
   console.log(`  calibrationTemp:       ${loaded.calibrationTemperature}`);
@@ -251,7 +251,7 @@ async function main(): Promise<void> {
   console.log(`  confidenceThreshold:   ${confidenceThreshold}`);
   console.log("");
 
-  const result = await runLstmBacktestOnSequences({
+  const result = await runGruBacktestOnSequences({
     loaded,
     rows,
     confidenceThreshold,

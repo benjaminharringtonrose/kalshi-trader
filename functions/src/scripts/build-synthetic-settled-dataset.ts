@@ -1,14 +1,14 @@
 /**
  * Harvest settled crypto markets from Kalshi (live + optional historical pages),
- * build hypothetical YES trades from 1m candlesticks near entry, write JSONL for LSTM training.
+ * build hypothetical YES trades from 1m candlesticks near entry, write JSONL for GRU training.
  *
- * Does **not** write to Firestore. `train:lstm` merges this file only when
+ * Does **not** write to Firestore. `train:gru` merges this file only when
  * `AI_TRAINING_SYNTHETIC_JSONL` points at it (default path in config).
  *
  *   cd functions && npm run build:synthetic-dataset -- --out ml-datasets/synthetic.jsonl
  *
  * Requires `KALSHI_API_KEY` (and PEM if your Kalshi setup needs it) for market + candlestick APIs.
- * Loads `functions/.env` when present (same as `backtest-lstm`).
+ * Loads `functions/.env` when present (same as `backtest-gru`).
  * Env: same Kalshi credentials as the bot. Optional:
  *   AI_SYNTHETIC_ENTRY_MINUTES_BEFORE_CLOSE (default 10)
  *   AI_SYNTHETIC_TAKER_FEE (default 0.01)
@@ -160,7 +160,7 @@ async function main(): Promise<void> {
 
   console.log(`Wrote ${trades.length} rows to ${abs} (skipped ${skipped})`);
   console.log(
-    `train:lstm merges this file by default (AI_TRAINING_SYNTHETIC_JSONL=${DEFAULT_SYNTHETIC_SETTLED_JSONL}) when it exists.`,
+    `train:gru merges this file by default (AI_TRAINING_SYNTHETIC_JSONL=${DEFAULT_SYNTHETIC_SETTLED_JSONL}) when it exists.`,
   );
 }
 

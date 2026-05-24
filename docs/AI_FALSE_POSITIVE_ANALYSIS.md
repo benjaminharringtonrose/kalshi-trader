@@ -14,7 +14,7 @@ Requires `GOOGLE_APPLICATION_CREDENTIALS` (or service account), Firestore trades
 
 ## Executive summary
 
-The model is not failing on obviously low-edge trades. False positives look like **normal strategy entries** (high Kalshi trend, decent edge, **~92% AI confidence**). What separates many losses is **spot microstructure the LSTM does not see**:
+The model is not failing on obviously low-edge trades. False positives look like **normal strategy entries** (high Kalshi trend, decent edge, **~92% AI confidence**). What separates many losses is **spot microstructure the GRU does not see**:
 
 1. **Trading too close to strike** (coin-flip zone before 15m expiry)
 2. **YES entries while spot RSI is elevated** (e.g. RSI 72 on DOGE, 70 on SOL/XRP)
@@ -98,7 +98,7 @@ Compared **11 false positives** to a sample of **33 in-band true positives** usi
 
 At entry the bot computes **RSI, volumeTrend, ATR, EMA cross, spot momentum** (`functions/src/services/coinbase-service.ts`). Gates use them in `ev-directional.ts` (e.g. `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY` default 78, `MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY` default 0.6, `MOMENTUM_EMA_CROSS_CONFIRM_ENABLED`).
 
-The LSTM feature vector (`functions/src/ml/lstm-features.ts`) is **Kalshi-centric**: edge, spreads, `directionalSpotVsStrikePct`, trend strengths, microstructure proxies on **implied** history—not spot RSI/volume/ATR.
+The GRU feature vector (`functions/src/ml/gru-features.ts`) is **Kalshi-centric**: edge, spreads, `directionalSpotVsStrikePct`, trend strengths, microstructure proxies on **implied** history—not spot RSI/volume/ATR.
 
 ### 2. Near-strike “high confidence trap”
 
@@ -179,7 +179,7 @@ The Analysis tab **Loss analysis** section surfaces FP counts, buckets, and a fa
 | --- | --- | --- |
 | RSI cap **72** for 15m crypto YES | **Live** | Env `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY_15M_YES` (default 72); global YES cap stays 78. |
 | Measure blocked trades | **Script** | `cd functions && npm run measure:rsi-15m-yes` — sample 120/970 trades: **24%** blocked at 72 vs 8% at 78; **19** additional blocks were all wins in sample (+$33.89 would-have P&L). |
-| LSTM `entryRsi`, `entrySpotMomentumPct`, `nearStrikeFlag` | **Live** | Ablation group `spotentry`; persisted on new signals/trades via executor. Historical rows default to 0 until backfilled. |
+| GRU `entryRsi`, `entrySpotMomentumPct`, `nearStrikeFlag` | **Live** | Ablation group `spotentry`; persisted on new signals/trades via executor. Historical rows default to 0 until backfilled. |
 | `AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT=2` | **Default + retrain** | Model `2026-05-15-35ee4cf0` saved; valAuc **0.810**, valRecall **0.38**, valSpecificity **0.96**, valPrecision **0.92**. |
 
 ## Suggested experiment order (remaining)
@@ -194,8 +194,8 @@ The Analysis tab **Loss analysis** section surfaces FP counts, buckets, and a fa
 
 | Area | Path |
 | --- | --- |
-| LSTM features | `functions/src/ml/lstm-features.ts` |
-| Inference / gate | `functions/src/ml/lstm-inference.ts`, `functions/src/bot/executor.ts` |
+| GRU features | `functions/src/ml/gru-features.ts` |
+| Inference / gate | `functions/src/ml/gru-inference.ts`, `functions/src/bot/executor.ts` |
 | Spot snapshot | `functions/src/services/coinbase-service.ts`, `functions/src/types/snapshots.ts` |
 | Strategy gates (RSI, volume, EMA) | `functions/src/bot/strategies/ev-directional.ts` |
 | FP spot context script | `functions/src/scripts/analyze-fp-spot-context.ts` |

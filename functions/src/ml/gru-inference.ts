@@ -15,7 +15,7 @@ import {
   ensureDefaultDisableFeatureGroupsEnv,
   normalizeFeatureVector,
   type AiFeatureNormalization,
-} from "./lstm-features";
+} from "./gru-features";
 import { loadTensorflow } from "./tf-runtime";
 import { applyTemperatureToProb } from "./loss-metrics";
 
@@ -38,7 +38,7 @@ export interface LoadedInferenceModel {
 }
 
 let cachedModel: LoadedInferenceModel | null = null;
-const log = createLogger("lstm-inference");
+const log = createLogger("gru-inference");
 let resolvedBucket: Bucket | null = null;
 
 async function getModelBucket(): Promise<Bucket> {
@@ -93,10 +93,10 @@ async function downloadLatestModelFiles(prefix: string, localDir: string): Promi
 }
 
 /**
- * Latest persisted LSTM from Firestore `aiModelStatus` + GCS (same artifact as live inference).
+ * Latest persisted GRU from Firestore `aiModelStatus` + GCS (same artifact as live inference).
  * For offline scripts (backtest, analysis) that need the graph and normalization metadata.
  */
-export async function loadLatestLstmInferenceModel(): Promise<LoadedInferenceModel | null> {
+export async function loadLatestGruInferenceModel(): Promise<LoadedInferenceModel | null> {
   return loadModelFromStatus();
 }
 
@@ -106,7 +106,7 @@ async function loadModelFromStatus(): Promise<LoadedInferenceModel | null> {
   if (!latest?.modelVersion || !latest.modelStoragePrefix) return null;
   if (cachedModel?.modelVersion === latest.modelVersion) return cachedModel;
   const { tf } = await loadTensorflow();
-  const localDir = path.join(os.tmpdir(), `lstm-infer-${latest.modelVersion}`);
+  const localDir = path.join(os.tmpdir(), `gru-infer-${latest.modelVersion}`);
   await downloadLatestModelFiles(latest.modelStoragePrefix, localDir);
   const metadataRaw = await fs.readFile(path.join(localDir, "metadata.json"), "utf8");
   const metadata = JSON.parse(metadataRaw) as PersistedModelMetadata;
@@ -253,7 +253,7 @@ export async function predictTradeOutcome(args: {
   if (!seq) {
     const withCreatedAt = args.recentTrades.filter((t) => !!t.createdAt).length;
     const needPrior = Math.max(0, loaded.sequenceLength - 1);
-    log.warn("AI prediction skipped: LSTM sequence shorter than required", {
+    log.warn("AI prediction skipped: GRU sequence shorter than required", {
       ticker: args.signal.ticker,
       priorTimestepsAfterSort: withCreatedAt,
       priorTimestepsNeeded: needPrior,

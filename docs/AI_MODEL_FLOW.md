@@ -12,7 +12,7 @@ flowchart TD
     B --> B3[Train/Val split]
     B3 --> C[Model build]
 
-    C --> C1[GRU or LSTM trunk]
+    C --> C1[GRU trunk]
     C1 --> C2[Optional layer norm]
     C2 --> C3[Dropout + Dense head(s)]
     C3 --> D[Training]
@@ -91,19 +91,19 @@ Quick intuition:
 
 ## Training Flow
 
-Training entrypoint is `functions/src/scripts/train-lstm.ts`, which calls `trainAndPersistLstmModel()` in `functions/src/ml/lstm-trainer.ts`.
+Training entrypoint is `functions/src/scripts/train-gru.ts`, which calls `trainAndPersistGruModel()` in `functions/src/ml/gru-trainer.ts`.
 
-1. Load settled trades via `loadSettledTradesForLstmTraining()` in `functions/src/ml/training-data.ts`: **Firestore** settled bot trades (Kalshi portfolio imports with `external: true` are excluded) plus **JSONL** synthetic rows when `ml-datasets/synthetic-settled.jsonl` exists under the `functions/` cwd (default), unless `AI_TRAINING_SYNTHETIC_JSONL=none` / `off` / `0`. Set `AI_TRAINING_SYNTHETIC_JSONL` to another path to override. Synthetic rows are generated offline (see below); they are **not** inserted into Firestore by default. Skip if merged count is below `minSettledTrades`.
-2. Build sequence dataset via `buildSequenceDataset()` in `functions/src/ml/lstm-features.ts`. Optional feature ablation: env `AI_MODEL_DISABLE_FEATURE_GROUPS` is a comma list. **Default** (also applied at train/inference entry if unset) is `strategy,time,topup` via `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS` — the **`conviction`** group is **not** listed so the last four inputs (chosen/up/down trend strengths and fee-to-notional) are **on by default**, independent of the `microstructure` toggle. Compare with vs without `conviction` via `cd functions && npm run train:lstm:ablate-conviction` (two full `train:lstm` runs; ~7–10 minutes total on a typical laptop).
+1. Load settled trades via `loadSettledTradesForGruTraining()` in `functions/src/ml/training-data.ts`: **Firestore** settled bot trades (Kalshi portfolio imports with `external: true` are excluded) plus **JSONL** synthetic rows when `ml-datasets/synthetic-settled.jsonl` exists under the `functions/` cwd (default), unless `AI_TRAINING_SYNTHETIC_JSONL=none` / `off` / `0`. Set `AI_TRAINING_SYNTHETIC_JSONL` to another path to override. Synthetic rows are generated offline (see below); they are **not** inserted into Firestore by default. Skip if merged count is below `minSettledTrades`.
+2. Build sequence dataset via `buildSequenceDataset()` in `functions/src/ml/gru-features.ts`. Optional feature ablation: env `AI_MODEL_DISABLE_FEATURE_GROUPS` is a comma list. **Default** (also applied at train/inference entry if unset) is `strategy,time,topup` via `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS` — the **`conviction`** group is **not** listed so the last four inputs (chosen/up/down trend strengths and fee-to-notional) are **on by default**, independent of the `microstructure` toggle. Compare with vs without `conviction` via `cd functions && npm run train:gru:ablate-conviction` (two full `train:gru` runs; ~7–10 minutes total on a typical laptop).
 3. Build model architecture from config:
-   - recurrent core: `gru` (default) or `lstm`
+   - recurrent core: GRU
    - optional layer norm
    - dense head (or optional two-head setup)
 4. Apply imbalance strategy from config:
    - optional auto class weighting + multiplier
    - optional focal loss
    - optional balanced minibatch oversampling
-5. Train for `epochs`. Each epoch (when validation has at least two rows) scores validation with raw win-head probabilities at the configured decision threshold: **`valPrAucLoss`** (PR-AUC treating **loss as the positive class**, via score `1 - p` — higher is better at ranking losses), **`valFnPnlWeightedCost`** (sum of positive P&L on false negatives at that threshold), and **`val_loss`**. Weights from the best epoch use the **same ordering as multi-run `pickBestRun`** in `scripts/train-lstm.ts`: maximize `valPrAucLoss`, then minimize `valFnPnlWeightedCost`, then minimize `val_loss`. If those scores are unavailable, we fall back to best `val_loss` only.
+5. Train for `epochs`. Each epoch (when validation has at least two rows) scores validation with raw win-head probabilities at the configured decision threshold: **`valPrAucLoss`** (PR-AUC treating **loss as the positive class**, via score `1 - p` — higher is better at ranking losses), **`valFnPnlWeightedCost`** (sum of positive P&L on false negatives at that threshold), and **`val_loss`**. Weights from the best epoch use the **same ordering as multi-run `pickBestRun`** in `scripts/train-gru.ts`: maximize `valPrAucLoss`, then minimize `valFnPnlWeightedCost`, then minimize `val_loss`. If those scores are unavailable, we fall back to best `val_loss` only.
 6. After training, run validation predictions again on the **full** validation tensor. When there are at least eight validation rows, the first **half** (time-ordered) is used **only** to fit optional temperature scaling; **all reported validation metrics**, Brier, confusion at the live threshold, PR-AUC loss, FN cost, in-bounds **threshold sweep** (Trust P&L), and **reliability buckets** use the **second half** with temperature applied. With fewer than eight rows, temperature is fit on the full validation set and metrics use the same slice (no holdout split).
 7. Save run summary (including `recommendedValThreshold`, sweep JSON, reliability JSON, `checkpointSelectionEpoch`); optionally persist model artifacts and metadata (`model.json`, weights, normalization, calibration temperature, same JSON fields where applicable).
 
@@ -125,7 +125,7 @@ Hypothetical **YES** trades on **settled** crypto markets (same universe filters
 
 ## Inference Flow
 
-Inference lives in `functions/src/ml/lstm-inference.ts`.
+Inference lives in `functions/src/ml/gru-inference.ts`.
 
 1. Load latest model status from Firestore.
 2. Download latest model files from Cloud Storage.
@@ -159,10 +159,10 @@ Order of key gates:
 - Strike / spot context: the model is trained on **settlement P&L sign**, not a standalone “spot above/below strike” label; strike distance is an **input feature**. See [AI_TRADE_OUTCOME_AND_STRIKE.md](./AI_TRADE_OUTCOME_AND_STRIKE.md).
 - Bounds control **when AI is allowed to influence** decisions.
 - Threshold controls **win vs loss classification**.
-- Training can run metrics-only by default (`npm run train:lstm`) and only persist with `npm run train:lstm -- --save`.
+- Training can run metrics-only by default (`npm run train:gru`) and only persist with `npm run train:gru -- --save`.
 - Iteration count for train script can be changed with `--iterations=N` (default stays `5`).
 - Randomized multi-run seeds can be enabled with `--random`:
-  - `cd functions && npm run train:lstm -- --random --iterations=5`
+  - `cd functions && npm run train:gru -- --random --iterations=5`
   - each iteration uses a different seed and logs it in the run header.
 
 ## Individual Feature Ablation
@@ -170,7 +170,7 @@ Order of key gates:
 Use `train:ablation` to run a one-pass flip test over all individual features:
 
 - command: `cd functions && npm run train:ablation`
-- per run: `train-lstm --iterations=1`
+- per run: `train-gru --iterations=1`
 - baseline: default feature config
 - then for each feature in `AI_FEATURE_NAMES`:
   - if enabled by default, disable that feature
@@ -178,7 +178,7 @@ Use `train:ablation` to run a one-pass flip test over all individual features:
 
 Outputs:
 
-- JSONL rows at `functions/.lstm-ablation-results.jsonl`
+- JSONL rows at `functions/.gru-ablation-results.jsonl`
 - console summary table with key metrics (`valAuc`, `valLoss`, `valFpFnWeightedLoss`, `valTrustPnl`)
 
 Expected runtime:
@@ -194,7 +194,7 @@ Toggle knobs used by the ablation runner:
 
 ## Latest Ablation Ranking (2026-04-26)
 
-Source: `functions/.lstm-ablation-results.jsonl` summary table from `npm run train:ablation`.
+Source: `functions/.gru-ablation-results.jsonl` summary table from `npm run train:ablation`.
 
 Primary ranking metric: **lower `valFpFnWeightedLoss` is better**.
 

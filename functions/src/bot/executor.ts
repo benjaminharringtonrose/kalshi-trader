@@ -12,7 +12,7 @@ import { createLogger } from "../utils/logger";
 import { retry, RetryPredicateRejectedError } from "../utils/retry";
 import { apiErrorLogFields, formatApiError } from "../services/kalshi-api-error";
 import { formatTickerShort, formatTickerShortPadded } from "../utils/ticker-display";
-import { predictTradeOutcome, type TradeAiPrediction } from "../ml/lstm-inference";
+import { predictTradeOutcome, type TradeAiPrediction } from "../ml/gru-inference";
 import {
   kalshiSidePriceCentsError,
   parseKalshiOrderDollars,

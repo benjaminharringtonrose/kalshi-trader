@@ -5,7 +5,7 @@ import {
   AI_FEATURE_NAMES,
   AI_FEATURE_GROUPS,
   DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS,
-} from "../ml/lstm-features";
+} from "../ml/gru-features";
 
 type TrainOutput = {
   bestRun?: Record<string, unknown>;
@@ -26,7 +26,7 @@ type AblationRow = {
 };
 
 function parseFinalJson(stdout: string): TrainOutput {
-  const marker = "LSTM training complete";
+  const marker = "GRU training complete";
   const markerIdx = stdout.lastIndexOf(marker);
   if (markerIdx < 0) {
     throw new Error("Could not find final training marker in output.");
@@ -57,7 +57,7 @@ function runSingleTrain(args: {
   };
   const result = spawnSync(
     "npm",
-    ["run", "train:lstm", "--", `--iterations=${args.iterations}`],
+    ["run", "train:gru", "--", `--iterations=${args.iterations}`],
     {
     env,
     encoding: "utf8",
@@ -66,7 +66,7 @@ function runSingleTrain(args: {
   );
   if (result.status !== 0) {
     throw new Error(
-      `train-lstm failed (exit ${result.status ?? "unknown"}):\n${result.stderr || result.stdout}`,
+      `train-gru failed (exit ${result.status ?? "unknown"}):\n${result.stderr || result.stdout}`,
     );
   }
   return parseFinalJson(result.stdout);
@@ -191,7 +191,7 @@ function main(): void {
     );
   }
 
-  const outPath = resolve(process.cwd(), ".lstm-ablation-results.jsonl");
+  const outPath = resolve(process.cwd(), ".gru-ablation-results.jsonl");
   writeFileSync(outPath, rows.map((r) => JSON.stringify(r)).join("\n") + "\n", "utf8");
   console.log(`Saved ablation rows to ${outPath}`);
   printSummary(rows.filter((r) => r.mode === "flip"));

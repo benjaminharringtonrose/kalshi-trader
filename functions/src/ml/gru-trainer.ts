@@ -13,14 +13,14 @@ import {
   loadAiModelStatus,
   saveAiModelStatus,
 } from "../persistence/firestore-persistence";
-import { loadSettledTradesForLstmTraining } from "./training-data";
+import { loadSettledTradesForGruTraining } from "./training-data";
 import { createLogger } from "../utils/logger";
 import {
   buildSequenceDataset,
   ensureDefaultDisableFeatureGroupsEnv,
   evaluateBinaryMetrics,
   type AiFeatureNormalization,
-} from "./lstm-features";
+} from "./gru-features";
 import { loadTensorflow } from "./tf-runtime";
 import {
   applyTemperatureToProb,
@@ -39,9 +39,9 @@ import {
   type LossObjectiveScores,
 } from "./loss-metrics";
 
-const log = createLogger("lstm-trainer");
+const log = createLogger("gru-trainer");
 
-const MODEL_ROOT_PREFIX = "ai-models/lstm";
+const MODEL_ROOT_PREFIX = "ai-models/gru";
 
 function createSeededRng(seed: number): () => number {
   let state = seed >>> 0;
@@ -51,13 +51,13 @@ function createSeededRng(seed: number): () => number {
   };
 }
 
-export interface TrainLstmOptions {
+export interface TrainGruOptions {
   source: "manual" | "scheduled";
   persistModelToStorage?: boolean;
   seed?: number;
 }
 
-export interface TrainLstmResult {
+export interface TrainGruResult {
   status: "trained" | "skipped" | "failed";
   reason?: string;
   run?: AiModelRunSummary;
@@ -265,9 +265,9 @@ async function uploadModelDirectory(args: {
   return versionPrefix;
 }
 
-export async function trainAndPersistLstmModel(
-  options: TrainLstmOptions,
-): Promise<TrainLstmResult> {
+export async function trainAndPersistGruModel(
+  options: TrainGruOptions,
+): Promise<TrainGruResult> {
   const aiCfg = buildAiModelConfigFromEnv();
   const persistModelToStorage = options.persistModelToStorage ?? true;
   const prevMathRandom = Math.random;
@@ -283,15 +283,15 @@ export async function trainAndPersistLstmModel(
   try {
     if (seedInt !== null) {
       Math.random = createSeededRng(seedInt);
-      log.info("LSTM seed applied", { seed: seedInt });
+      log.info("GRU seed applied", { seed: seedInt });
     }
-    const trainingLoad = await loadSettledTradesForLstmTraining({
+    const trainingLoad = await loadSettledTradesForGruTraining({
       trainingSyntheticJsonl: aiCfg.trainingSyntheticJsonl,
     });
     const settledTrades = trainingLoad.trades.filter(
       (t) => t.status === "settled" && t.pnl !== null,
     );
-    log.info("LSTM training trade sources", {
+    log.info("GRU training trade sources", {
       merged: settledTrades.length,
       realSettled: trainingLoad.realSettledCount,
       synthetic: trainingLoad.syntheticCount,
@@ -338,16 +338,15 @@ export async function trainAndPersistLstmModel(
         // Continue even if tf util shuffle cannot be patched in this runtime.
       }
     }
-    log.info("Training LSTM model", {
+    log.info("Training GRU model", {
       backend,
       trainSamples: dataset.trainXs.length,
       valSamples: dataset.valXs.length,
       sequenceLength: dataset.sequenceLength,
-      lstmUnits: aiCfg.lstmUnits,
+      gruUnits: aiCfg.gruUnits,
       denseUnits: aiCfg.denseUnits,
       denseUnits2: aiCfg.denseUnits2,
       dropoutRate: aiCfg.dropoutRate,
-      recurrentType: aiCfg.recurrentType,
       useLayerNorm: aiCfg.useLayerNorm,
       twoHeadEnabled: aiCfg.twoHeadEnabled,
       labelDeadzonePnl: aiCfg.labelDeadzonePnl,
@@ -370,7 +369,7 @@ export async function trainAndPersistLstmModel(
         : aiCfg.lossClassWeightMultiplier !== 1
           ? { 0: aiCfg.lossClassWeightMultiplier, 1: 1 }
           : undefined;
-    log.info("LSTM class-balance summary", {
+    log.info("GRU class-balance summary", {
       trainPos,
       trainNeg,
       autoClassWeight: aiCfg.autoClassWeight,
@@ -394,20 +393,12 @@ export async function trainAndPersistLstmModel(
       const input = tf.input({
         shape: [dataset.sequenceLength, featureCount],
       });
-      const recurrent =
-        aiCfg.recurrentType === "gru"
-          ? tf.layers.gru({
-              units: aiCfg.lstmUnits,
-              returnSequences: false,
-              kernelInitializer: "glorotUniform",
-              recurrentInitializer: "glorotUniform",
-            })
-          : tf.layers.lstm({
-              units: aiCfg.lstmUnits,
-              returnSequences: false,
-              kernelInitializer: "glorotUniform",
-              recurrentInitializer: "glorotUniform",
-            });
+      const recurrent = tf.layers.gru({
+        units: aiCfg.gruUnits,
+        returnSequences: false,
+        kernelInitializer: "glorotUniform",
+        recurrentInitializer: "glorotUniform",
+      });
       let trunk = recurrent.apply(input) as tfTypes.SymbolicTensor;
       if (aiCfg.useLayerNorm) {
         trunk = tf.layers
@@ -454,27 +445,15 @@ export async function trainAndPersistLstmModel(
       });
     } else {
       const seq = tf.sequential();
-      if (aiCfg.recurrentType === "gru") {
-        seq.add(
-          tf.layers.gru({
-            units: aiCfg.lstmUnits,
-            inputShape: [dataset.sequenceLength, featureCount],
-            returnSequences: false,
-            kernelInitializer: "glorotUniform",
-            recurrentInitializer: "glorotUniform",
-          }),
-        );
-      } else {
-        seq.add(
-          tf.layers.lstm({
-            units: aiCfg.lstmUnits,
-            inputShape: [dataset.sequenceLength, featureCount],
-            returnSequences: false,
-            kernelInitializer: "glorotUniform",
-            recurrentInitializer: "glorotUniform",
-          }),
-        );
-      }
+      seq.add(
+        tf.layers.gru({
+          units: aiCfg.gruUnits,
+          inputShape: [dataset.sequenceLength, featureCount],
+          returnSequences: false,
+          kernelInitializer: "glorotUniform",
+          recurrentInitializer: "glorotUniform",
+        }),
+      );
       if (aiCfg.useLayerNorm) {
         seq.add(tf.layers.layerNormalization({ epsilon: 1e-6 }));
       }
@@ -505,7 +484,7 @@ export async function trainAndPersistLstmModel(
           ys: dataset.trainYs,
           pnls: dataset.trainPnls,
         };
-    log.info("LSTM balanced-minibatch preprocessing", {
+    log.info("GRU balanced-minibatch preprocessing", {
       enabled: aiCfg.balancedMinibatches,
       inputSamples: dataset.trainXs.length,
       outputSamples: balancedTrain.xs.length,
@@ -607,7 +586,7 @@ export async function trainAndPersistLstmModel(
                 );
               }
               console.log(
-                `[lstm-trainer] LSTM best checkpoint (loss objective)\n${inspect(
+                `[gru-trainer] GRU best checkpoint (loss objective)\n${inspect(
                   logPayload,
                   {
                     colors: false,
@@ -621,7 +600,7 @@ export async function trainAndPersistLstmModel(
           }
 
           console.log(
-            `[lstm-trainer] LSTM epoch complete\n${inspect(
+            `[gru-trainer] GRU epoch complete\n${inspect(
               {
                 epoch: epoch + 1,
                 epochs: aiCfg.epochs,
@@ -785,7 +764,7 @@ export async function trainAndPersistLstmModel(
       probsMetrics,
       labelsMetrics,
     );
-    log.info("LSTM loss-focused objective metrics (metrics holdout)", {
+    log.info("GRU loss-focused objective metrics (metrics holdout)", {
       threshold: aiCfg.confidenceThreshold,
       calibHoldout: useCalibHoldout,
       valPrAucLoss: fmtMetric(valPrAucLoss),
@@ -803,7 +782,7 @@ export async function trainAndPersistLstmModel(
     let modelStoragePrefix = "not-persisted";
     let tmpDir: string | null = null;
     if (persistModelToStorage) {
-      tmpDir = path.join(os.tmpdir(), `lstm-model-${runId}`);
+      tmpDir = path.join(os.tmpdir(), `gru-model-${runId}`);
       await ensureTmpDir(tmpDir);
       await saveModelArtifactsPortable({
         tf,
@@ -921,7 +900,7 @@ export async function trainAndPersistLstmModel(
       latest: (await loadAiModelStatus())?.latest ?? null,
       lastError: reason,
     });
-    log.error("LSTM training failed", { error: reason });
+    log.error("GRU training failed", { error: reason });
     return { status: "failed", reason };
   }
 }

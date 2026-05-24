@@ -1,6 +1,6 @@
-# LSTM backtesting
+# GRU backtesting
 
-This document describes **offline backtesting** for the persisted LSTM: how data is built, how predictions are scored, and how that differs from **live** inference.
+This document describes **offline backtesting** for the persisted GRU: how data is built, how predictions are scored, and how that differs from **live** inference.
 
 ## Purpose
 
@@ -14,13 +14,13 @@ From `functions/`:
 npm run backtest -- [flags]
 ```
 
-Implementation: `functions/src/scripts/backtest-lstm.ts`  
-Core logic: `functions/src/ml/lstm-backtest.ts`
+Implementation: `functions/src/scripts/backtest-gru.ts`  
+Core logic: `functions/src/ml/gru-backtest.ts`
 
 ## Prerequisites
 
 1. **Firebase Admin** — same as other scripts (`GOOGLE_APPLICATION_CREDENTIALS` or `functions/service-account.json` via `ensureAdminApp()`).
-2. **Persisted model** — `loadLatestLstmInferenceModel()` reads the **latest** training artifact from Firestore (`aiModelStatus.latest` + storage). If nothing is persisted, the script exits with an error.
+2. **Persisted model** — `loadLatestGruInferenceModel()` reads the **latest** training artifact from Firestore (`aiModelStatus.latest` + storage). If nothing is persisted, the script exits with an error.
 3. **Settled trades** — `loadTrades()` loads trade documents from Firestore. Rows must be **settled** with non-null `pnl`.
 
 Synthetic rows used during **training** (`ml-datasets/synthetic-settled.jsonl`, etc.) are **not** part of this default backtest path; the script evaluates **stored** trades only.
@@ -76,7 +76,7 @@ Use full history for **overall** fit; use **`--oos`** for a **held-out-style** s
 ## Related automation
 
 - `functions/scripts/run-fp-focus-backtest-pair.sh` — runs **full** then **OOS** backtests at the same threshold (useful for FP-focused experiments).
-- Training loop metrics (`npm run train:lstm`) report **`averages.valAuc` / `valLoss`** on the **training validation tensor split**, not this Firestore trade backtest. Treat them as **related but not identical** to `npm run backtest` unless you deliberately align data and procedure.
+- Training loop metrics (`npm run train:gru`) report **`averages.valAuc` / `valLoss`** on the **training validation tensor split**, not this Firestore trade backtest. Treat them as **related but not identical** to `npm run backtest` unless you deliberately align data and procedure.
 
 ## Further reading
 

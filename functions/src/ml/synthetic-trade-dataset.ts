@@ -118,7 +118,7 @@ function settlementPnlYesOneContract(args: {
 }
 
 /**
- * Build one hypothetical YES trade from a settled market (for LSTM training merge only).
+ * Build one hypothetical YES trade from a settled market (for GRU training merge only).
  */
 export async function buildSyntheticTradeRecordFromMarket(
   marketInput: Market,

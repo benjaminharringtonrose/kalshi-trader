@@ -1,11 +1,11 @@
 ---
 name: add-ai-feature
-description: Add a new LSTM AI feature in this repo end-to-end (feature list, ablation group toggle, trade/signal parity, tests, and validation). Use when the user asks to add, remove, rename, or tune AI model input features.
+description: Add a new GRU AI feature in this repo end-to-end (feature list, ablation group toggle, trade/signal parity, tests, and validation). Use when the user asks to add, remove, rename, or tune AI model input features.
 ---
 
 # Add AI Feature
 
-Use this workflow to add a new model feature in `functions/src/ml/lstm-features.ts` safely.
+Use this workflow to add a new model feature in `functions/src/ml/gru-features.ts` safely.
 
 ## Goal
 
@@ -34,7 +34,7 @@ Ship one feature that is consistent across train + inference and can be toggled 
    - Avoid adding train-only columns.
 
 5. **Add/adjust tests**
-   - Update `functions/src/__tests__/lstm-features.test.ts`.
+   - Update `functions/src/__tests__/gru-features.test.ts`.
    - Include at least:
      - vector length parity check still passing
      - ablation group toggle behavior (`enabled != 0`, `disabled == 0` when applicable)

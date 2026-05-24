@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Postinstall: use native tfjs-node when possible (fast LSTM), without slowing
+ * Postinstall: use native tfjs-node when possible (fast GRU training), without slowing
  * every install when the addon already loads.
  *
  * Skips when CI=true (set FORCE_TFJS_NODE_NATIVE=1 to still attempt repair).
@@ -51,7 +51,7 @@ const result = spawnSync("bash", [script], {
 
 if (result.status !== 0) {
   console.warn(
-    "[functions] install-tfjs-node-native failed; LSTM falls back to pure JS (slow). " +
+    "[functions] install-tfjs-node-native failed; GRU training falls back to pure JS (slow). " +
       "Use Python 3.8+ on PATH or run: npm run install:tfjs-node-native",
   );
 }

@@ -41,7 +41,7 @@ import {
 } from "./config";
 import { stripEntryGuardKeysFromGlobalOverrides } from "./types/risk-overrides";
 import { isEntryHourBlockedNow } from "./bot/entry-hours";
-import { trainAndPersistLstmModel } from "./ml/lstm-trainer";
+import { trainAndPersistGruModel } from "./ml/gru-trainer";
 import { etDayPrefix } from "./utils/pnl";
 import type { Signal, TradeRecord } from "./types";
 import { previewAiAtCurrentStrike } from "./ml/ai-strike-preview";
@@ -119,7 +119,7 @@ export const prunePriceHistoryDaily = onSchedule(
 );
 
 /** Twice-daily AI model retraining (ET) for offline prediction analysis. */
-export const trainLstmModel = onSchedule(
+export const trainGruModel = onSchedule(
   {
     schedule: aiModelConfig.scheduleCron,
     timeZone: "America/New_York",
@@ -132,9 +132,9 @@ export const trainLstmModel = onSchedule(
       log.info("AI model training schedule disabled; skipping");
       return;
     }
-    const result = await trainAndPersistLstmModel({ source: "scheduled" });
+    const result = await trainAndPersistGruModel({ source: "scheduled" });
     if (result.status === "failed") {
-      throw new Error(result.reason ?? "Unknown LSTM training failure");
+      throw new Error(result.reason ?? "Unknown GRU training failure");
     }
     log.info("AI model training finished", {
       status: result.status,

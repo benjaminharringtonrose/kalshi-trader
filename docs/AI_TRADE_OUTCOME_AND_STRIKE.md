@@ -1,6 +1,6 @@
 # AI model: trade outcome, strike context, and what “win” means
 
-This document explains how the LSTM/GRU model relates to **spot vs strike** and to **market settlement**. It complements the pipeline overview in [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md).
+This document explains how the GRU model relates to **spot vs strike** and to **market settlement**. It complements the pipeline overview in [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md).
 
 ## What the model is trained to predict
 
@@ -11,7 +11,7 @@ From settled trades, each sequence step uses the feature vector for that trade; 
 - **1 (“win”)** if `pnl > 0` after Kalshi settlement
 - **0 (“loss”)** if `pnl ≤ 0`
 
-Trades with very small |P&L| can be dropped when `labelDeadzonePnl` is configured (see `buildSequenceDataset` in `functions/src/ml/lstm-features.ts`).
+Trades with very small |P&L| can be dropped when `labelDeadzonePnl` is configured (see `buildSequenceDataset` in `functions/src/ml/gru-features.ts`).
 
 So the model learns **P(trade ends profitable) | recent history + current inputs**, where “profitable” is **payout minus cost** on the stored position, consistent with `computeTradeSettlementPnl` in `functions/src/bot/trading-engine.ts` (`payout - trade.totalCost` using the market result `yes` / `no`).
 
@@ -40,7 +40,7 @@ At signal time the directional strategy can attach **`entrySpotVsStrikePct`**: r
 
 That raw value is turned into a **directionally aligned** scalar before it becomes model input:
 
-```289:295:functions/src/ml/lstm-features.ts
+```289:295:functions/src/ml/gru-features.ts
 function directionalSpotVsStrikePct(
   raw: number | undefined,
   isYesSide: number,
@@ -55,15 +55,15 @@ function directionalSpotVsStrikePct(
 - **YES side:** feature = raw % from strike. Positive ⇒ spot is above strike (for the usual “above” contract definition).
 - **NO side:** feature = negated raw. Positive ⇒ spot is **below** strike (the direction that tends to favor NO on an “above” contract).
 
-The feature name in the vector is still `directionalSpotVsStrikePct` (see `AI_FEATURE_NAMES` in `functions/src/ml/lstm-features.ts`). If `entrySpotVsStrikePct` is missing, this input is **0**.
+The feature name in the vector is still `directionalSpotVsStrikePct` (see `AI_FEATURE_NAMES` in `functions/src/ml/gru-features.ts`). If `entrySpotVsStrikePct` is missing, this input is **0**.
 
 ### Optional: `targetMoveZ`
 
-When the **`targetmovez`** feature group is enabled (it is **off** in the default `AI_MODEL_DISABLE_FEATURE_GROUPS` string in `lstm-features.ts`), the model also gets **`targetMoveZ`**: the directional distance scaled by a time- and volatility-based expected move, clamped to roughly [-10, 10]. That encodes “how many implied move units are we past the strike, in the direction that helps our side?”
+When the **`targetmovez`** feature group is enabled (it is **off** in the default `AI_MODEL_DISABLE_FEATURE_GROUPS` string in `gru-features.ts`), the model also gets **`targetMoveZ`**: the directional distance scaled by a time- and volatility-based expected move, clamped to roughly [-10, 10]. That encodes “how many implied move units are we past the strike, in the direction that helps our side?”
 
 ## Inference: from sequence to “win” / “loss”
 
-Live prediction (`predictTradeOutcome` in `functions/src/ml/lstm-inference.ts`):
+Live prediction (`predictTradeOutcome` in `functions/src/ml/gru-inference.ts`):
 
 1. Build a length-`sequenceLength` tensor: the **last N−1** trades’ feature rows (normalized) plus the **current candidate signal** as the final step.
 2. Run the recurrent model; read the **win head** (sigmoid) as `pRaw ∈ [0,1]`.
@@ -72,7 +72,7 @@ Live prediction (`predictTradeOutcome` in `functions/src/ml/lstm-inference.ts`):
    - `aiPredWinProb` = calibrated `p`
    - `aiPredLabel` = `"win"` if `p >= confidenceThreshold`, else `"loss"`
 
-Two-head models still only use the win head for the executor gate today; see comments in `lstm-inference.ts`.
+Two-head models still only use the win head for the executor gate today; see comments in `gru-inference.ts`.
 
 The executor may **require** `aiPredLabel === "win"` when AI gating is on and the probability falls inside the configured band; see [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md#trade-gating-logic).
 

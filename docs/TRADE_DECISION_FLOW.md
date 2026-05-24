@@ -26,7 +26,7 @@ flowchart TD
 
   EXEC --> RISK{Risk + min est. P&L OK?}
   RISK -->|No| SKIP2[Skip]
-  RISK -->|Yes| AI[LSTM predicts win prob]
+  RISK -->|Yes| AI[GRU predicts win prob]
 
   AI --> AIGATE{Block in-band losses ON<br/>and AI says loss?}
   AIGATE -->|Yes| SKIP3[Skip]
@@ -81,7 +81,7 @@ Special paths: **opening snipe** (first snapshot, pick favorite) and **top-up** 
 
 - Cap size by book depth and risk limits
 - Skip if estimated P&L is below the minimum
-- **AI (optional):** LSTM predicts win probability
+- **AI (optional):** GRU predicts win probability
   - **Block in-band losses** (off by default): skip if AI predicts loss inside the confidence band
   - **Decision multiplier** (default 1×): scale contracts up on in-band predicted wins
 - Send **IOC buy** to Kalshi (immediate-or-cancel, with retry)

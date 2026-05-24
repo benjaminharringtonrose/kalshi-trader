@@ -66,7 +66,7 @@ export async function loadSyntheticTradeRecordsFromJsonl(
   return out;
 }
 
-export interface LstmTrainingDataLoadResult {
+export interface GruTrainingDataLoadResult {
   trades: TradeRecord[];
   realSettledCount: number;
   syntheticCount: number;
@@ -74,7 +74,7 @@ export interface LstmTrainingDataLoadResult {
   syntheticCapped: boolean;
 }
 
-export interface LoadSettledTradesForLstmTrainingOptions {
+export interface LoadSettledTradesForGruTrainingOptions {
   /** From `buildAiModelConfigFromEnv().trainingSyntheticJsonl` when omitted. */
   trainingSyntheticJsonl?: string;
 }
@@ -85,9 +85,9 @@ export interface LoadSettledTradesForLstmTrainingOptions {
  * Set `trainingSyntheticJsonl` to `none` / `off` / `0` to skip synthetic rows.
  * Synthetic rows are **training only** — not used by live executor or default backtest.
  */
-export async function loadSettledTradesForLstmTraining(
-  options: LoadSettledTradesForLstmTrainingOptions = {},
-): Promise<LstmTrainingDataLoadResult> {
+export async function loadSettledTradesForGruTraining(
+  options: LoadSettledTradesForGruTrainingOptions = {},
+): Promise<GruTrainingDataLoadResult> {
   const trainingSyntheticJsonl =
     options.trainingSyntheticJsonl ??
     buildAiModelConfigFromEnv().trainingSyntheticJsonl;
@@ -157,7 +157,7 @@ export async function loadSettledTradesForLstmTraining(
   );
 
   const wins = merged.filter((t) => (t.pnl ?? 0) > 0).length;
-  log.info("LSTM training data merge", {
+  log.info("GRU training data merge", {
     realSettled: realSettled.length,
     externalExcluded,
     synthetic: synthetic.length,

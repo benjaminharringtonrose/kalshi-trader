@@ -1,6 +1,6 @@
 import { writeFileSync } from "fs";
 import { resolve } from "path";
-import { trainAndPersistLstmModel } from "../ml/lstm-trainer";
+import { trainAndPersistGruModel } from "../ml/gru-trainer";
 import { saveAiModelStatus } from "../persistence/firestore-persistence";
 
 const DEFAULT_RUN_COUNT = 5;
@@ -14,7 +14,7 @@ const ANSI_GREEN = "\x1b[32m";
 const ANSI_RESET = "\x1b[0m";
 
 type TrainedRun = NonNullable<
-  Awaited<ReturnType<typeof trainAndPersistLstmModel>>["run"]
+  Awaited<ReturnType<typeof trainAndPersistGruModel>>["run"]
 >;
 
 type MetricsByRunRow = {
@@ -259,17 +259,17 @@ async function main(): Promise<void> {
   const trainedRuns: TrainedRun[] = [];
 
   console.log(
-    `LSTM training mode: ${persistModelToStorage ? "persisting model artifacts to storage (--save)" : "no model persistence (metrics-only default)"}`,
+    `GRU training mode: ${persistModelToStorage ? "persisting model artifacts to storage (--save)" : "no model persistence (metrics-only default)"}`,
   );
-  console.log(`LSTM iterations: ${runCount}`);
-  console.log(`LSTM random seeds: ${randomSeeds ? "enabled" : "disabled"}`);
+  console.log(`GRU iterations: ${runCount}`);
+  console.log(`GRU random seeds: ${randomSeeds ? "enabled" : "disabled"}`);
 
   for (let i = 0; i < runCount; i++) {
     const runSeed = randomSeeds ? baseSeed + i : undefined;
     console.log(
-      `${ANSI_GREEN}Starting LSTM run ${i + 1}/${runCount}${runSeed !== undefined ? ` (seed=${runSeed})` : ""}...${ANSI_RESET}`,
+      `${ANSI_GREEN}Starting GRU run ${i + 1}/${runCount}${runSeed !== undefined ? ` (seed=${runSeed})` : ""}...${ANSI_RESET}`,
     );
-    const result = await trainAndPersistLstmModel({
+    const result = await trainAndPersistGruModel({
       source: "manual",
       persistModelToStorage,
       seed: runSeed,
@@ -281,11 +281,11 @@ async function main(): Promise<void> {
     }
     if (result.status === "skipped") {
       throw new Error(
-        `LSTM training run ${i + 1} skipped: ${result.reason ?? "unknown reason"}`,
+        `GRU training run ${i + 1} skipped: ${result.reason ?? "unknown reason"}`,
       );
     }
     throw new Error(
-      `LSTM training run ${i + 1} failed: ${result.reason ?? "unknown reason"}`,
+      `GRU training run ${i + 1} failed: ${result.reason ?? "unknown reason"}`,
     );
   }
 
@@ -321,7 +321,7 @@ async function main(): Promise<void> {
     console.log(`Wrote saved-model metrics to ${metricsPath}`);
   }
 
-  console.log(`LSTM training complete (${runCount} runs)`);
+  console.log(`GRU training complete (${runCount} runs)`);
   console.log(JSON.stringify(metricsSummary, null, 2));
 }
 
