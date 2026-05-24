@@ -33,6 +33,8 @@ export type ActionButtonProps = {
   accessibilityLabel?: string;
   onPress: () => void;
   loading?: boolean;
+  /** When `loading` and `iconName` are set, spin the icon (default clockwise). */
+  loadingSpinDirection?: "clockwise" | "counterclockwise";
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   /** Override label typography (defaults: blue monospace on navy). */
@@ -46,6 +48,7 @@ const ActionButtonComponent: FC<ActionButtonProps> = ({
   accessibilityLabel,
   onPress,
   loading = false,
+  loadingSpinDirection = "clockwise",
   disabled = false,
   style,
   textStyle,
@@ -57,8 +60,9 @@ const ActionButtonComponent: FC<ActionButtonProps> = ({
   useEffect(() => {
     if (loading && iconName) {
       spin.value = 0;
+      const degrees = loadingSpinDirection === "counterclockwise" ? -360 : 360;
       spin.value = withRepeat(
-        withTiming(360, {
+        withTiming(degrees, {
           duration: REFRESH_SPIN_MS,
           easing: Easing.linear,
         }),
@@ -72,7 +76,7 @@ const ActionButtonComponent: FC<ActionButtonProps> = ({
     }
     cancelAnimation(spin);
     spin.value = 0;
-  }, [iconName, loading, spin]);
+  }, [iconName, loading, loadingSpinDirection, spin]);
 
   const iconSpinStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${spin.value}deg` }],

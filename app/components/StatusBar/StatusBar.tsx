@@ -1,4 +1,4 @@
-import React, { memo, type FC } from "react";
+import React, { memo, useState, type FC } from "react";
 import {
   View,
   Text,
@@ -39,6 +39,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
   const connected = useSelector(selectBotConnected);
 
   const [sendCommand, { isLoading: toggling }] = useSendCommandMutation();
+  const [dryRunLoading, setDryRunLoading] = useState(false);
 
   const isPaused = status?.paused ?? false;
   /** Before first `bot/state` snapshot, Redux defaults `connected` false — avoid flashing DISCONNECTED. */
@@ -71,17 +72,29 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
     sendCommand({ command: isPaused ? "resume" : "pause" });
   };
 
+  const runDryRunCycle = async () => {
+    setDryRunLoading(true);
+    try {
+      await sendCommand({ command: "dry_run_cycle" }).unwrap();
+    } catch {
+      // Error surfaced via RTK / callable rejection; keep UI simple here.
+    } finally {
+      setDryRunLoading(false);
+    }
+  };
+
   const handleDryRun = () => {
     const msg =
       "Run one full trading cycle without placing trades (no entries, exits, or settlements)?";
-    const run = () => sendCommand({ command: "dry_run_cycle" });
     if (Platform.OS === "web") {
-      if (typeof window !== "undefined" && window.confirm(msg)) run();
+      if (typeof window !== "undefined" && window.confirm(msg)) {
+        void runDryRunCycle();
+      }
       return;
     }
     RNAlert.alert("Dry run", msg, [
       { text: "Cancel", style: "cancel" },
-      { text: "Run", onPress: run },
+      { text: "Run", onPress: () => void runDryRunCycle() },
     ]);
   };
 
@@ -182,7 +195,6 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
                   : "Pause"
               }
               onPress={handlePauseResume}
-              disabled={toggling || pausedDuringRestrictedEntryHours}
               style={styles.statusActionWidth}
             />
             <ActionButton
@@ -190,7 +202,9 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
               iconSize={16}
               accessibilityLabel="Dry run"
               onPress={handleDryRun}
-              disabled={toggling}
+              loading={dryRunLoading}
+              loadingSpinDirection="counterclockwise"
+              disabled={toggling || dryRunLoading}
               style={styles.statusActionWidth}
             />
             {paperDisplay === "paper" ? (
