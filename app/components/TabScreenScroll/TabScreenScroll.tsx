@@ -9,6 +9,7 @@ import {
 import { useScrollToTop } from "@react-navigation/native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BlurView } from "expo-blur";
 import MaskedView from "@react-native-masked-view/masked-view";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
@@ -28,6 +29,7 @@ import {
   TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP,
   TAB_SCREEN_LARGE_TITLE_FONT_SIZE,
   TAB_SCREEN_STICKY_BAR_HEIGHT,
+  TAB_SCREEN_STICKY_BLUR_INTENSITY_IOS,
   TAB_SCREEN_TITLE_COLLAPSE_RANGE,
 } from "../../constants/tabScreenLayout";
 import { theme } from "../../utils/theme";
@@ -53,7 +55,7 @@ type StickyHeaderChromeProps = {
   revealStyle: AnimatedStyle<ViewStyle>;
 };
 
-/** Opaque header fill with bottom edge masked to transparent. */
+/** Translucent header fill with bottom edge masked to transparent. */
 const StickyHeaderChrome: FC<StickyHeaderChromeProps> = ({
   chromeHeight,
   barHeight,
@@ -64,6 +66,7 @@ const StickyHeaderChrome: FC<StickyHeaderChromeProps> = ({
     Math.max(0.55, (barHeight - 1) / chromeHeight),
   );
   const maskLocations = [0, maskSolidStop, 1] as const;
+  const scrim = theme.stickyScrim;
 
   if (isWeb) {
     return (
@@ -73,7 +76,7 @@ const StickyHeaderChrome: FC<StickyHeaderChromeProps> = ({
       >
         <LinearGradient
           pointerEvents="none"
-          colors={[theme.screen, theme.screen, "rgba(0, 0, 0, 0)"]}
+          colors={[scrim, scrim, "rgba(0, 0, 0, 0)"]}
           locations={[...maskLocations]}
           style={StyleSheet.absoluteFill}
         />
@@ -96,7 +99,23 @@ const StickyHeaderChrome: FC<StickyHeaderChromeProps> = ({
           />
         }
       >
-        <View style={[StyleSheet.absoluteFill, styles.stickyChromeFill]} />
+        <View style={StyleSheet.absoluteFill}>
+          {Platform.OS === "ios" ? (
+            <BlurView
+              intensity={TAB_SCREEN_STICKY_BLUR_INTENSITY_IOS}
+              tint="dark"
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              Platform.OS === "ios"
+                ? styles.stickyChromeFillIos
+                : styles.stickyChromeFill,
+            ]}
+          />
+        </View>
       </MaskedView>
     </Animated.View>
   );
@@ -271,7 +290,10 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
   },
   stickyChromeFill: {
-    backgroundColor: theme.screen,
+    backgroundColor: theme.stickyScrim,
+  },
+  stickyChromeFillIos: {
+    backgroundColor: "rgba(0, 0, 0, 0.22)",
   },
   stickyInner: {
     justifyContent: "flex-end",

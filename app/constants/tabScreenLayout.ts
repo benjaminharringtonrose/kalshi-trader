@@ -1,5 +1,5 @@
 /** Max width for tab screen body + header column (matches centered dashboard layout). */
-export const TAB_SCREEN_CONTENT_MAX_WIDTH = 1200;
+export const TAB_SCREEN_CONTENT_MAX_WIDTH = 960;
 
 export const TAB_SCREEN_HORIZONTAL_PADDING = 16;
 
@@ -12,3 +12,4 @@ export const TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP = 10;
 export const TAB_SCREEN_STICKY_BAR_HEIGHT = 44;
 /** Bottom edge mask fade (header chrome extends this far below the bar). */
 export const TAB_SCREEN_HEADER_EDGE_MASK_HEIGHT = 20;
+export const TAB_SCREEN_STICKY_BLUR_INTENSITY_IOS = 72;
