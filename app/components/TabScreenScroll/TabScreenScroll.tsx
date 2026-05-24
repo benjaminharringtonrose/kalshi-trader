@@ -7,6 +7,10 @@ import {
 } from "react-native";
 import { useScrollToTop } from "@react-navigation/native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import {
+  TAB_SCREEN_CONTENT_MAX_WIDTH,
+  TAB_SCREEN_HORIZONTAL_PADDING,
+} from "../../constants/tabScreenLayout";
 import { theme } from "../../utils/theme";
 
 export type TabScreenScrollProps = {
@@ -55,8 +59,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.screen,
   },
   content: {
-    paddingHorizontal: 16,
-    maxWidth: 1200,
+    paddingHorizontal: TAB_SCREEN_HORIZONTAL_PADDING,
+    maxWidth: TAB_SCREEN_CONTENT_MAX_WIDTH,
     alignSelf: "center",
     width: "100%",
   },
