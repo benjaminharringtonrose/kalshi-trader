@@ -9,6 +9,8 @@ import {
 import { useScrollToTop } from "@react-navigation/native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
   Extrapolation,
   interpolate,
@@ -24,6 +26,9 @@ import {
   TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP,
   TAB_SCREEN_LARGE_TITLE_FONT_SIZE,
   TAB_SCREEN_STICKY_BAR_HEIGHT,
+  TAB_SCREEN_STICKY_BLUR_INTENSITY_ANDROID,
+  TAB_SCREEN_STICKY_BLUR_INTENSITY_IOS,
+  TAB_SCREEN_STICKY_SHADOW_HEIGHT,
   TAB_SCREEN_TITLE_COLLAPSE_RANGE,
 } from "../../constants/tabScreenLayout";
 import { theme } from "../../utils/theme";
@@ -79,7 +84,7 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
     ],
   }));
 
-  const stickyBackgroundStyle = useAnimatedStyle(() => ({
+  const stickyRevealStyle = useAnimatedStyle(() => ({
     opacity: interpolate(
       scrollY.value,
       [6, collapseRange * 0.85],
@@ -116,18 +121,56 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
     ),
   }));
 
+  const stickyDropShadowStyle = useAnimatedStyle(() => {
+    const progress = interpolate(
+      scrollY.value,
+      [8, collapseRange * 0.85],
+      [0, 1],
+      Extrapolation.CLAMP,
+    );
+    return {
+      opacity: progress,
+      shadowOpacity: progress * 0.32,
+      shadowRadius: 3 + progress * 5,
+      shadowOffset: { width: 0, height: 1 + progress * 3 },
+    };
+  });
+
   const contentTopPadding = insets.top + TAB_SCREEN_CONTENT_TOP_EXTRA;
   const stickyHeight = insets.top + TAB_SCREEN_STICKY_BAR_HEIGHT;
 
   return (
     <View style={styles.root}>
-      <View
+      <Animated.View
         pointerEvents="box-none"
-        style={[styles.stickyOverlay, { height: stickyHeight }]}
+        style={[
+          styles.stickyOverlay,
+          { height: stickyHeight },
+          Platform.OS === "ios" ? stickyDropShadowStyle : undefined,
+        ]}
       >
         <Animated.View
-          style={[styles.stickyBackground, stickyBackgroundStyle]}
-        />
+          pointerEvents="none"
+          style={[styles.stickyBackgroundLayer, stickyRevealStyle]}
+        >
+          {Platform.OS === "ios" || Platform.OS === "android" ? (
+            <>
+              <BlurView
+                intensity={
+                  Platform.OS === "ios"
+                    ? TAB_SCREEN_STICKY_BLUR_INTENSITY_IOS
+                    : TAB_SCREEN_STICKY_BLUR_INTENSITY_ANDROID
+                }
+                tint="dark"
+                style={StyleSheet.absoluteFill}
+              />
+              <View style={styles.stickyBlurTint} />
+            </>
+          ) : (
+            <View style={styles.stickyWebBackground} />
+          )}
+        </Animated.View>
+
         <View
           style={[
             styles.stickyInner,
@@ -146,8 +189,28 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
             </Animated.Text>
           </View>
         </View>
+
         <Animated.View style={[styles.stickyBorder, stickyBorderStyle]} />
-      </View>
+
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.stickyShadowFade,
+            { top: stickyHeight - StyleSheet.hairlineWidth },
+            stickyRevealStyle,
+          ]}
+        >
+          <LinearGradient
+            colors={[
+              "rgba(0, 0, 0, 0.48)",
+              theme.stickyFadeMid,
+              theme.stickyFadeEnd,
+            ]}
+            locations={[0, 0.45, 1]}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+      </Animated.View>
 
       <Animated.ScrollView
         ref={scrollRef}
@@ -210,8 +273,22 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 10,
+    overflow: "visible",
+    ...(Platform.OS === "ios"
+      ? {
+          shadowColor: theme.shadow,
+        }
+      : {}),
   },
-  stickyBackground: {
+  stickyBackgroundLayer: {
+    ...StyleSheet.absoluteFillObject,
+    overflow: "hidden",
+  },
+  stickyBlurTint: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0, 0, 0, 0.28)",
+  },
+  stickyWebBackground: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: theme.stickyScrim,
   },
@@ -241,5 +318,11 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: StyleSheet.hairlineWidth,
     backgroundColor: theme.border,
+  },
+  stickyShadowFade: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: TAB_SCREEN_STICKY_SHADOW_HEIGHT,
   },
 });
