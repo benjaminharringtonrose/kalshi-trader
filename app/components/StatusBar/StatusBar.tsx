@@ -190,13 +190,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
         {showActionButtons ? (
           <View style={styles.actions}>
             <ActionButton
-              iconName={
-                isPaused
-                  ? pausedDuringRestrictedEntryHours
-                    ? "snooze"
-                    : "play-arrow"
-                  : "pause"
-              }
+              iconName={isPaused ? "play-arrow" : "pause"}
               iconSize={16}
               accessibilityLabel={
                 isPaused
@@ -206,7 +200,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
                   : "Pause"
               }
               onPress={handlePauseResume}
-              disabled={toggling}
+              disabled={toggling || pausedDuringRestrictedEntryHours}
               style={styles.statusActionWidth}
             />
             <ActionButton
