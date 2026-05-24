@@ -84,18 +84,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
   };
 
   const handleDryRun = () => {
-    const msg =
-      "Run one full trading cycle without placing trades (no entries, exits, or settlements)?";
-    if (Platform.OS === "web") {
-      if (typeof window !== "undefined" && window.confirm(msg)) {
-        void runDryRunCycle();
-      }
-      return;
-    }
-    RNAlert.alert("Dry run", msg, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Run", onPress: () => void runDryRunCycle() },
-    ]);
+    runDryRunCycle();
   };
 
   const handleReset = () => {
@@ -201,7 +190,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
               iconName="sync"
               iconSize={16}
               accessibilityLabel="Dry run"
-              onPress={handleDryRun}
+              onPress={runDryRunCycle}
               loading={dryRunLoading}
               loadingSpinDirection="counterclockwise"
               disabled={toggling || dryRunLoading}
