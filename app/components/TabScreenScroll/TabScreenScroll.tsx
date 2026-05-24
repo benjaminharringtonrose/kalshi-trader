@@ -28,7 +28,9 @@ import {
   TAB_SCREEN_STICKY_BAR_HEIGHT,
   TAB_SCREEN_STICKY_BLUR_INTENSITY_ANDROID,
   TAB_SCREEN_STICKY_BLUR_INTENSITY_IOS,
+  TAB_SCREEN_STICKY_HEADER_TINT_FADE_HEIGHT,
   TAB_SCREEN_STICKY_SHADOW_HEIGHT,
+  TAB_SCREEN_STICKY_SHADOW_OVERLAP,
   TAB_SCREEN_TITLE_COLLAPSE_RANGE,
 } from "../../constants/tabScreenLayout";
 import { theme } from "../../utils/theme";
@@ -112,15 +114,6 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
     ],
   }));
 
-  const stickyBorderStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      scrollY.value,
-      [collapseRange * 0.5, collapseRange],
-      [0, 1],
-      Extrapolation.CLAMP,
-    ),
-  }));
-
   const stickyDropShadowStyle = useAnimatedStyle(() => {
     const progress = interpolate(
       scrollY.value,
@@ -138,6 +131,9 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
 
   const contentTopPadding = insets.top + TAB_SCREEN_CONTENT_TOP_EXTRA;
   const stickyHeight = insets.top + TAB_SCREEN_STICKY_BAR_HEIGHT;
+  const shadowFadeTop = stickyHeight - TAB_SCREEN_STICKY_SHADOW_OVERLAP;
+  const shadowFadeHeight =
+    TAB_SCREEN_STICKY_SHADOW_HEIGHT + TAB_SCREEN_STICKY_SHADOW_OVERLAP;
 
   return (
     <View style={styles.root}>
@@ -165,9 +161,23 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
                 style={StyleSheet.absoluteFill}
               />
               <View style={styles.stickyBlurTint} />
+              <LinearGradient
+                pointerEvents="none"
+                colors={["rgba(0, 0, 0, 0.28)", "rgba(0, 0, 0, 0)"]}
+                style={styles.stickyHeaderTintFade}
+              />
             </>
           ) : (
-            <View style={styles.stickyWebBackground} />
+            <LinearGradient
+              pointerEvents="none"
+              colors={[
+                theme.stickyScrim,
+                theme.stickyScrim,
+                "rgba(0, 0, 0, 0)",
+              ]}
+              locations={[0, 0.72, 1]}
+              style={StyleSheet.absoluteFill}
+            />
           )}
         </Animated.View>
 
@@ -190,23 +200,25 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
           </View>
         </View>
 
-        <Animated.View style={[styles.stickyBorder, stickyBorderStyle]} />
-
         <Animated.View
           pointerEvents="none"
           style={[
             styles.stickyShadowFade,
-            { top: stickyHeight - StyleSheet.hairlineWidth },
+            {
+              top: shadowFadeTop,
+              height: shadowFadeHeight,
+            },
             stickyRevealStyle,
           ]}
         >
           <LinearGradient
             colors={[
-              "rgba(0, 0, 0, 0.48)",
-              theme.stickyFadeMid,
-              theme.stickyFadeEnd,
+              "rgba(0, 0, 0, 0.38)",
+              "rgba(0, 0, 0, 0.28)",
+              "rgba(0, 0, 0, 0.12)",
+              "rgba(0, 0, 0, 0)",
             ]}
-            locations={[0, 0.45, 1]}
+            locations={[0, 0.22, 0.58, 1]}
             style={StyleSheet.absoluteFill}
           />
         </Animated.View>
@@ -286,9 +298,12 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: "rgba(0, 0, 0, 0.28)",
   },
-  stickyWebBackground: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: theme.stickyScrim,
+  stickyHeaderTintFade: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: TAB_SCREEN_STICKY_HEADER_TINT_FADE_HEIGHT,
   },
   stickyInner: {
     justifyContent: "flex-end",
@@ -307,18 +322,9 @@ const styles = StyleSheet.create({
     color: theme.textPrimary,
     letterSpacing: 1,
   },
-  stickyBorder: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: theme.border,
-  },
   stickyShadowFade: {
     position: "absolute",
     left: 0,
     right: 0,
-    height: TAB_SCREEN_STICKY_SHADOW_HEIGHT,
   },
 });
