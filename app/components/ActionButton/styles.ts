@@ -27,4 +27,9 @@ export const styles = StyleSheet.create({
     fontWeight: "600",
     fontFamily: "monospace",
   },
+  iconLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
 });

@@ -1,16 +1,27 @@
-import React, { memo, type FC } from "react";
+import React, { memo, useEffect, type FC } from "react";
 import {
   Pressable,
   Text,
   ActivityIndicator,
+  View,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import { hapticLight } from "../../utils/haptics";
 import { theme } from "../../utils/theme";
 import { styles } from "./styles";
+
+const REFRESH_SPIN_MS = 900;
 
 export type ActionButtonProps = {
   /** Text label (default control). Omit when using `iconName`. */
@@ -41,6 +52,32 @@ const ActionButtonComponent: FC<ActionButtonProps> = ({
 }) => {
   const inactive = disabled || loading;
   const a11yLabel = accessibilityLabel ?? label ?? "Action";
+  const spin = useSharedValue(0);
+
+  useEffect(() => {
+    if (loading && iconName) {
+      spin.value = 0;
+      spin.value = withRepeat(
+        withTiming(360, {
+          duration: REFRESH_SPIN_MS,
+          easing: Easing.linear,
+        }),
+        -1,
+        false,
+      );
+      return () => {
+        cancelAnimation(spin);
+        spin.value = 0;
+      };
+    }
+    cancelAnimation(spin);
+    spin.value = 0;
+  }, [iconName, loading, spin]);
+
+  const iconSpinStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${spin.value}deg` }],
+  }));
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -57,11 +94,17 @@ const ActionButtonComponent: FC<ActionButtonProps> = ({
       }}
       disabled={inactive}
     >
-      {loading ? (
-        <ActivityIndicator
-          size={iconName ? "small" : 16}
-          color={theme.accent}
-        />
+      {loading && iconName ? (
+        <Animated.View style={iconSpinStyle}>
+          <MaterialIcons name={iconName} size={iconSize} color={theme.accent} />
+        </Animated.View>
+      ) : loading ? (
+        <ActivityIndicator size={16} color={theme.accent} />
+      ) : iconName && label ? (
+        <View style={styles.iconLabelRow}>
+          <MaterialIcons name={iconName} size={iconSize} color={theme.accent} />
+          <Text style={[styles.btnText, textStyle]}>{label}</Text>
+        </View>
       ) : iconName ? (
         <MaterialIcons name={iconName} size={iconSize} color={theme.accent} />
       ) : (
