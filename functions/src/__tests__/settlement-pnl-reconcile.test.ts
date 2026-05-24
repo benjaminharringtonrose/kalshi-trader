@@ -6,7 +6,9 @@ import {
 } from "../services/kalshi-settlement-pnl";
 import {
   computeTradeSettlementPnl,
+  firestoreCostMatchesKalshiSettlement,
   reconcileSettlementPnlAgainstMarkets,
+  tradesEligibleForKalshiTickerSettlement,
 } from "../services/settlement-pnl-reconcile";
 
 const updateTradesBatch = vi.fn().mockResolvedValue(undefined);
@@ -80,7 +82,7 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
     const settlementByTicker = new Map([
       [
         "KX-TEST",
-        { pnl: 4.5, revenueDollars: 10, costDollars: 5.5 },
+        { pnl: 4.5, revenueDollars: 10, costDollars: 5 },
       ],
     ]);
 
@@ -136,6 +138,55 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
       newPnl: expected,
       source: "computed",
     });
+  });
+
+  it("does not assign ticker Kalshi P&L to external import rows", async () => {
+    const ext = baseTrade({
+      id: "ext",
+      external: true,
+      pnl: -5000,
+      totalCost: 5,
+    });
+    const settlementByTicker = new Map([
+      ["KX-TEST", { pnl: -5000, revenueDollars: 0, costDollars: 5000 }],
+    ]);
+    const fetchMarket = vi.fn().mockResolvedValue({ result: "yes" });
+
+    const result = await reconcileSettlementPnlAgainstMarkets(
+      [ext],
+      fetchMarket,
+      { settlementByTicker },
+    );
+
+    expect(result.updated).toBe(1);
+    expect(result.details[0]).toMatchObject({
+      tradeId: "ext",
+      oldPnl: -5000,
+      newPnl: 5,
+      source: "computed",
+    });
+  });
+
+  it("skips Kalshi ticker P&L when Firestore costs do not match settlement", async () => {
+    const bot = baseTrade({ id: "bot", pnl: 2, totalCost: 5 });
+    const settlementByTicker = new Map([
+      ["KX-TEST", { pnl: -5000, revenueDollars: 0, costDollars: 5000 }],
+    ]);
+
+    const result = await reconcileSettlementPnlAgainstMarkets(
+      [bot],
+      vi.fn(),
+      { settlementByTicker },
+    );
+
+    expect(result.updated).toBe(0);
+    expect(tradesEligibleForKalshiTickerSettlement([bot])).toHaveLength(1);
+    expect(
+      firestoreCostMatchesKalshiSettlement(
+        [bot],
+        settlementByTicker.get("KX-TEST")!,
+      ),
+    ).toBe(false);
   });
 
   it("does not overwrite existing P&L when Kalshi data missing", async () => {

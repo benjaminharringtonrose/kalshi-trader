@@ -26,6 +26,54 @@ const RECONCILE_SETTLEMENT_MARKET_CONCURRENCY = 3;
 
 const PNL_EPSILON = 0.005;
 
+/** Kalshi portfolio import rows — ticker-level settlement must not apply to these. */
+export function isExternalImportTrade(trade: TradeRecord): boolean {
+  return trade.external === true;
+}
+
+/**
+ * Bot trades eligible for Kalshi ticker-level settlement allocation.
+ * Excludes early exits and external imports (those use per-row contract math).
+ */
+export function tradesEligibleForKalshiTickerSettlement(
+  tickerTrades: TradeRecord[],
+): TradeRecord[] {
+  return tickerTrades.filter(
+    (t) => !isEarlyExitSettledTrade(t) && !isExternalImportTrade(t),
+  );
+}
+
+/** Only allocate API settlement when Firestore costs match Kalshi's settlement cost. */
+export function firestoreCostMatchesKalshiSettlement(
+  trades: TradeRecord[],
+  settlement: RealSettlementPnl,
+): boolean {
+  if (trades.length === 0) return false;
+  const firestoreCost = trades.reduce((sum, t) => sum + t.totalCost, 0);
+  const drift = Math.abs(firestoreCost - settlement.costDollars);
+  const tolerance = Math.max(0.25, settlement.costDollars * 0.02);
+  return drift <= tolerance;
+}
+
+function buildComputedFallbackPnl(
+  tickerTrades: TradeRecord[],
+  result: "yes" | "no",
+): Map<string, number> {
+  const fallbackPnl = new Map<string, number>();
+  for (const trade of tickerTrades) {
+    if (isEarlyExitSettledTrade(trade)) continue;
+    const computed = computeTradeSettlementPnl(trade, result);
+    if (isExternalImportTrade(trade)) {
+      if (trade.pnl == null || Math.abs(trade.pnl - computed) > PNL_EPSILON) {
+        fallbackPnl.set(trade.id, computed);
+      }
+    } else if (trade.pnl == null) {
+      fallbackPnl.set(trade.id, computed);
+    }
+  }
+  return fallbackPnl;
+}
+
 async function mapWithConcurrency<T, R>(
   items: T[],
   concurrency: number,
@@ -108,9 +156,10 @@ function applyPnlUpdates(
 }
 
 /**
- * For settled trades, prefer Kalshi settlements API P&L (per ticker, cost-allocated).
- * Falls back to hold-to-expiry math only for rows with missing P&L.
- * Early-exit rows (sell sync) are never overwritten.
+ * For settled bot trades, prefer Kalshi settlements API P&L when Firestore costs
+ * match the settlement row (per ticker, cost-allocated). External imports and
+ * early exits use per-trade contract math only. Falls back to computed P&L for
+ * null (and repairs external rows corrupted by ticker-level allocation).
  */
 export async function reconcileSettlementPnlAgainstMarkets(
   trades: TradeRecord[],
@@ -150,86 +199,71 @@ export async function reconcileSettlementPnlAgainstMarkets(
     RECONCILE_SETTLEMENT_MARKET_CONCURRENCY,
     async ([ticker, tickerTrades]): Promise<ReconcileChunk> => {
       const checked = tickerTrades.length;
-      const eligible = tickerTrades.filter((t) => !isEarlyExitSettledTrade(t));
-      const skippedEarlyExit = tickerTrades.length - eligible.length;
-
-      if (eligible.length === 0) {
-        return {
-          checked,
-          skipped: skippedEarlyExit,
-          updated: 0,
-          details: [],
-        };
-      }
+      const kalshiEligible = tradesEligibleForKalshiTickerSettlement(tickerTrades);
 
       const batch: Array<{ id: string; patch: Partial<TradeRecord> }> = [];
       const details: SettlementReconcileResult["details"] = [];
 
       const real = await fetchReal(ticker);
-      if (real) {
-        const allocated = allocateSettlementPnlAcrossTrades(eligible, real.pnl);
-        const applied = applyPnlUpdates(ticker, eligible, allocated, "kalshi");
-        batch.push(...applied.batch);
-        details.push(...applied.details);
-        if (batch.length > 0) {
-          await updateTradesBatch(batch);
-        }
-        return {
-          checked,
-          skipped: skippedEarlyExit,
-          updated: batch.length,
-          details,
-        };
-      }
-
-      try {
-        const market = await fetchMarket(ticker);
-        const result = market.result ?? null;
-        if (result !== "yes" && result !== "no") {
-          log.debug("Reconcile: market result unavailable", { ticker, result });
-          return {
-            checked,
-            skipped: skippedEarlyExit + eligible.length,
-            updated: 0,
-            details: [],
-          };
-        }
-
-        const fallbackPnl = new Map<string, number>();
-        for (const trade of eligible) {
-          if (trade.pnl != null) continue;
-          fallbackPnl.set(trade.id, computeTradeSettlementPnl(trade, result));
-        }
-        const applied = applyPnlUpdates(
-          ticker,
-          eligible,
-          fallbackPnl,
-          "computed",
+      if (
+        real &&
+        kalshiEligible.length > 0 &&
+        firestoreCostMatchesKalshiSettlement(kalshiEligible, real)
+      ) {
+        const allocated = allocateSettlementPnlAcrossTrades(
+          kalshiEligible,
+          real.pnl,
         );
+        const applied = applyPnlUpdates(ticker, kalshiEligible, allocated, "kalshi");
         batch.push(...applied.batch);
         details.push(...applied.details);
-        if (batch.length > 0) {
-          await updateTradesBatch(batch);
-        }
-        return {
-          checked,
-          skipped:
-            skippedEarlyExit + eligible.length - fallbackPnl.size,
-          updated: batch.length,
-          details,
-        };
-      } catch (err) {
-        log.debug("Reconcile: failed to load market result", {
+      } else if (real && kalshiEligible.length > 0) {
+        log.debug("Reconcile: skip Kalshi ticker P&L — cost mismatch", {
           ticker,
-          error: err instanceof Error ? err.message : String(err),
+          firestoreCost: kalshiEligible.reduce((s, t) => s + t.totalCost, 0),
+          kalshiCost: real.costDollars,
         });
-        return {
-          checked,
-          skipped: skippedEarlyExit + eligible.length,
-          updated: 0,
-          details: [],
-        };
       }
+
+      const needsComputedFallback = tickerTrades.some(
+        (t) =>
+          !isEarlyExitSettledTrade(t) &&
+          (isExternalImportTrade(t) || t.pnl == null),
+      );
+
+      if (needsComputedFallback) {
+        try {
+          const market = await fetchMarket(ticker);
+          const result = market.result ?? null;
+          if (result === "yes" || result === "no") {
+            const fallbackPnl = buildComputedFallbackPnl(tickerTrades, result);
+            const applied = applyPnlUpdates(
+              ticker,
+              tickerTrades,
+              fallbackPnl,
+              "computed",
+            );
+            batch.push(...applied.batch);
+            details.push(...applied.details);
+          }
+        } catch (err) {
+          log.debug("Reconcile: failed to load market result", {
+            ticker,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      if (batch.length > 0) {
+        await updateTradesBatch(batch);
+      }
+
+      return {
+        checked,
+        skipped: checked - batch.length,
+        updated: batch.length,
+        details,
+      };
     },
   );
 
