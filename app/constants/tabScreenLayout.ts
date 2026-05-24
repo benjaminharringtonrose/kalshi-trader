@@ -11,6 +11,8 @@ export const TAB_SCREEN_COMPACT_HEADER_SCROLL_THRESHOLD = 42;
 /** Hysteresis when scrolling back up (avoids flicker at the threshold). */
 export const TAB_SCREEN_COMPACT_HEADER_SCROLL_HYSTERESIS = 8;
 export const TAB_SCREEN_COMPACT_HEADER_ANIMATION_MS = 220;
+/** Compact title fades in after the header chrome starts appearing. */
+export const TAB_SCREEN_COMPACT_TITLE_FADE_IN_DELAY_MS = 90;
 export const TAB_SCREEN_CONTENT_TOP_EXTRA = 8;
 export const TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP = 10;
 export const TAB_SCREEN_STICKY_BAR_HEIGHT = 44;

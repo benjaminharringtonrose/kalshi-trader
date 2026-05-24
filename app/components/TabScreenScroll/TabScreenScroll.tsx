@@ -17,6 +17,7 @@ import Animated, {
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withTiming,
   type AnimatedStyle,
 } from "react-native-reanimated";
@@ -25,6 +26,7 @@ import {
   TAB_SCREEN_COMPACT_HEADER_SCROLL_HYSTERESIS,
   TAB_SCREEN_COMPACT_HEADER_SCROLL_THRESHOLD,
   TAB_SCREEN_COMPACT_TITLE_FONT_SIZE,
+  TAB_SCREEN_COMPACT_TITLE_FADE_IN_DELAY_MS,
   TAB_SCREEN_CONTENT_MAX_WIDTH,
   TAB_SCREEN_CONTENT_TOP_EXTRA,
   TAB_SCREEN_HORIZONTAL_PADDING,
@@ -49,8 +51,7 @@ export type TabScreenScrollProps = {
 const isWeb = Platform.OS === "web";
 const collapseThreshold = TAB_SCREEN_COMPACT_HEADER_SCROLL_THRESHOLD;
 const collapseHysteresis = TAB_SCREEN_COMPACT_HEADER_SCROLL_HYSTERESIS;
-const collapseExpandBelow =
-  collapseThreshold - collapseHysteresis;
+const collapseExpandBelow = collapseThreshold - collapseHysteresis;
 const collapseAnimation = {
   duration: TAB_SCREEN_COMPACT_HEADER_ANIMATION_MS,
   easing: Easing.out(Easing.cubic),
@@ -139,9 +140,11 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
 }) => {
   const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
-  const scrollRef = useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
+  const scrollRef =
+    useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
   /** 0 = large title, 1 = compact sticky header (animated on threshold cross). */
   const headerCollapsed = useSharedValue(0);
+  const compactTitleOpacity = useSharedValue(0);
 
   useScrollToTop(scrollRef);
 
@@ -151,8 +154,13 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
 
       if (y >= collapseThreshold && headerCollapsed.value < 0.5) {
         headerCollapsed.value = withTiming(1, collapseAnimation);
+        compactTitleOpacity.value = withDelay(
+          TAB_SCREEN_COMPACT_TITLE_FADE_IN_DELAY_MS,
+          withTiming(1, collapseAnimation),
+        );
       } else if (y < collapseExpandBelow && headerCollapsed.value > 0.5) {
         headerCollapsed.value = withTiming(0, collapseAnimation);
+        compactTitleOpacity.value = withTiming(0, collapseAnimation);
       }
     },
   });
@@ -166,10 +174,10 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
   }));
 
   const compactTitleStyle = useAnimatedStyle(() => ({
-    opacity: headerCollapsed.value,
+    opacity: compactTitleOpacity.value,
     transform: [
       {
-        translateY: (1 - headerCollapsed.value) * 4,
+        translateY: (1 - compactTitleOpacity.value) * 4,
       },
     ],
   }));
@@ -285,10 +293,11 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.22)",
   },
   stickyInner: {
-    justifyContent: "flex-end",
+    justifyContent: "center",
   },
   stickyInnerWeb: {
     paddingBottom: 10,
+    justifyContent: "flex-end",
   },
   stickyInnerNative: {
     paddingBottom: TAB_SCREEN_STICKY_BAR_PADDING_BOTTOM_NATIVE,
