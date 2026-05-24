@@ -13,14 +13,17 @@ import { BlurView } from "expo-blur";
 import MaskedView from "@react-native-masked-view/masked-view";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
-  Extrapolation,
-  interpolate,
+  Easing,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
+  withTiming,
   type AnimatedStyle,
 } from "react-native-reanimated";
 import {
+  TAB_SCREEN_COMPACT_HEADER_ANIMATION_MS,
+  TAB_SCREEN_COMPACT_HEADER_SCROLL_HYSTERESIS,
+  TAB_SCREEN_COMPACT_HEADER_SCROLL_THRESHOLD,
   TAB_SCREEN_COMPACT_TITLE_FONT_SIZE,
   TAB_SCREEN_CONTENT_MAX_WIDTH,
   TAB_SCREEN_CONTENT_TOP_EXTRA,
@@ -30,7 +33,6 @@ import {
   TAB_SCREEN_LARGE_TITLE_FONT_SIZE,
   TAB_SCREEN_STICKY_BAR_HEIGHT,
   TAB_SCREEN_STICKY_BLUR_INTENSITY_IOS,
-  TAB_SCREEN_TITLE_COLLAPSE_RANGE,
 } from "../../constants/tabScreenLayout";
 import { theme } from "../../utils/theme";
 
@@ -42,12 +44,15 @@ export type TabScreenScrollProps = {
   contentContainerStyle?: StyleProp<ViewStyle>;
 };
 
-const collapseRange = TAB_SCREEN_TITLE_COLLAPSE_RANGE;
 const isWeb = Platform.OS === "web";
-
-/** Bar appears only after the large title has scrolled away. */
-const barRevealStart = collapseRange * 0.58;
-const barRevealEnd = collapseRange * 0.94;
+const collapseThreshold = TAB_SCREEN_COMPACT_HEADER_SCROLL_THRESHOLD;
+const collapseHysteresis = TAB_SCREEN_COMPACT_HEADER_SCROLL_HYSTERESIS;
+const collapseExpandBelow =
+  collapseThreshold - collapseHysteresis;
+const collapseAnimation = {
+  duration: TAB_SCREEN_COMPACT_HEADER_ANIMATION_MS,
+  easing: Easing.out(Easing.cubic),
+};
 
 type StickyHeaderChromeProps = {
   chromeHeight: number;
@@ -133,60 +138,38 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
   const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
-  const scrollY = useSharedValue(0);
+  /** 0 = large title, 1 = compact sticky header (animated on threshold cross). */
+  const headerCollapsed = useSharedValue(0);
 
   useScrollToTop(scrollRef);
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
-      scrollY.value = event.contentOffset.y;
+      const y = event.contentOffset.y;
+
+      if (y >= collapseThreshold && headerCollapsed.value < 0.5) {
+        headerCollapsed.value = withTiming(1, collapseAnimation);
+      } else if (y < collapseExpandBelow && headerCollapsed.value > 0.5) {
+        headerCollapsed.value = withTiming(0, collapseAnimation);
+      }
     },
   });
 
   const largeTitleStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      scrollY.value,
-      [barRevealStart - 14, barRevealStart],
-      [1, 0],
-      Extrapolation.CLAMP,
-    ),
+    opacity: 1 - headerCollapsed.value,
   }));
 
   const barRevealStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      scrollY.value,
-      [barRevealStart, barRevealEnd],
-      [0, 1],
-      Extrapolation.CLAMP,
-    ),
+    opacity: headerCollapsed.value,
   }));
 
   const compactTitleStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      scrollY.value,
-      [barRevealStart, barRevealEnd],
-      [0, 1],
-      Extrapolation.CLAMP,
-    ),
+    opacity: headerCollapsed.value,
     transform: [
       {
-        translateY: interpolate(
-          scrollY.value,
-          [barRevealStart, barRevealEnd],
-          [4, 0],
-          Extrapolation.CLAMP,
-        ),
+        translateY: (1 - headerCollapsed.value) * 4,
       },
     ],
-  }));
-
-  const webChromeRevealStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      scrollY.value,
-      [6, collapseRange * 0.85],
-      [0, 1],
-      Extrapolation.CLAMP,
-    ),
   }));
 
   const contentTopPadding = insets.top + TAB_SCREEN_CONTENT_TOP_EXTRA;
@@ -202,7 +185,7 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
         <StickyHeaderChrome
           chromeHeight={chromeHeight}
           barHeight={stickyHeight}
-          revealStyle={isWeb ? webChromeRevealStyle : barRevealStyle}
+          revealStyle={barRevealStyle}
         />
 
         <View
