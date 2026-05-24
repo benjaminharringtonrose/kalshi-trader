@@ -56,7 +56,7 @@ describe("costsAlign", () => {
 
 describe("buildTickerReconcilePlan", () => {
   it("uses Kalshi settlement when fill costs match Kalshi (Firestore cost drift)", () => {
-    const trade = baseTrade({ totalCost: 39.36, pnl: 4.2 });
+    const trade = baseTrade({ totalCost: 39.36, pnl: 3.5 });
     const fills = [buyFill("ord-1", 80, 0.475, 0.4)];
     const fillsByOrderId = buildFillsByOrderId(fills);
     expect(fillEntryCostForTrade(trade, fillsByOrderId)).toBe(38.4);
