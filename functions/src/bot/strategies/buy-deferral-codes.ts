@@ -17,7 +17,7 @@ export const BuyDeferralCode = {
   EntryHourDisabledEt: 12,
   DirectionalSpreadTooWideBothLegs: 13,
   CombinedSpreadTooWide: 14,
-  PolymarketDisagreementTooHigh: 15,
+  // 15 reserved — PolymarketDisagreementTooHigh (removed)
   AtrSkipGate: 16,
   /** Opening / favorite path — message still includes `${reason}: …` prefix. */
   OpeningDominanceTooLow: 17,
@@ -27,8 +27,8 @@ export const BuyDeferralCode = {
   OpeningRsiExhaustionYes: 21,
   OpeningRsiExhaustionNo: 22,
   OpeningVolumeTrendBelowMinimum: 23,
-  OpeningPolymarketConfirmFailedYes: 24,
-  OpeningPolymarketConfirmFailedNo: 25,
+  // 24 reserved — OpeningPolymarketConfirmFailedYes (removed)
+  // 25 reserved — OpeningPolymarketConfirmFailedNo (removed)
   OpeningEdgeTooLow: 26,
   OpeningHighEdgeEarlyDefer: 27,
   OpeningBuildDirectionalSignalFailed: 28,
@@ -44,8 +44,8 @@ export const BuyDeferralCode = {
   RsiExhaustionNo: 38,
   VolumeTrendBelowMinimum: 39,
   EmaCrossConfirmationFailed: 40,
-  PolymarketConfirmFailedYes: 41,
-  PolymarketConfirmFailedNo: 42,
+  // 41 reserved — PolymarketConfirmFailedYes (removed)
+  // 42 reserved — PolymarketConfirmFailedNo (removed)
   InvalidImpliedAskNonPositive: 43,
   CheapEntryTrendStrengthTooWeak: 44,
   EdgeTooLow: 45,

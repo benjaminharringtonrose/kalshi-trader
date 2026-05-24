@@ -167,8 +167,6 @@ type Config = {
     openingMinDominance: number;
     useLooseListingFilter: boolean;
     minListingVolume: number;
-    alwaysOpenFavorite: boolean;
-    favoriteRetryCooldownMs: number;
     /** Skip markets with bid-ask spread above this (e.g. 0.06 = 6¢). */
     maxSpread: number;
     /**
@@ -224,12 +222,6 @@ type Config = {
     volumeMinTrendForEntry: number;
     /** When true, require EMA5/EMA9 cross to agree with trade direction. */
     emaCrossConfirmEnabled: boolean;
-    /** Weight: (Polymarket YES mid − Kalshi YES mid) shifts `adjustedProb`. */
-    polymarketSpreadWeight: number;
-    /** Skip if |Poly YES mid − Kalshi YES mid| exceeds this (0 = off). */
-    polymarketMaxDisagreement: number;
-    /** Require Polymarket YES mid to agree with directional side vs Kalshi mid. */
-    polymarketConfirmationRequired: boolean;
     /** Allow adding to an existing position if the signal is still strong. */
     topUpEnabled: boolean;
     /** Minimum ms between entries on the same ticker (after initial top-up wait). */
@@ -279,17 +271,6 @@ type Config = {
     cooldownMinutes: number;
     /** Kalshi asset prefixes (e.g. KXBTC) with Coinbase spot mapping. */
     watchPrefixes: string[];
-  };
-  /** Polymarket cross-check (Gamma + public CLOB; API key trio reserved for future L2 calls). */
-  polymarket: {
-    enabled: boolean;
-    apiKey: string;
-    apiSecret: string;
-    passphrase: string;
-    gammaMaxMarkets: number;
-    maxCloseDeltaHours: number;
-    minLiquidity: number;
-    preferClobMid: boolean;
   };
   scanIntervalMs: number;
   orderbook: {
@@ -426,11 +407,6 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
     openingMinDominance: optionalNum("MOMENTUM_OPENING_MIN_DOMINANCE", 0.05),
     useLooseListingFilter: optionalBool("MOMENTUM_LOOSE_LISTING_FILTER", true),
     minListingVolume: optionalNum("MOMENTUM_MIN_LISTING_VOLUME", 0),
-    alwaysOpenFavorite: optionalBool("MOMENTUM_ALWAYS_OPEN_FAVORITE", false),
-    favoriteRetryCooldownMs: optionalNum(
-      "MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS",
-      8_000,
-    ),
     maxSpread: optionalNum("MOMENTUM_MAX_SPREAD", 0.06),
     maxDirectionalSpread: optionalNum("MOMENTUM_MAX_DIRECTIONAL_SPREAD", 0),
     depthWeight: optionalNum("MOMENTUM_DEPTH_WEIGHT", 0.05),
@@ -479,12 +455,6 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
     emaCrossConfirmEnabled: optionalBool(
       "MOMENTUM_EMA_CROSS_CONFIRM_ENABLED",
       true,
-    ),
-    polymarketSpreadWeight: optionalNum("MOMENTUM_POLY_SPREAD_WEIGHT", 0.12),
-    polymarketMaxDisagreement: optionalNum("MOMENTUM_POLY_MAX_DISAGREEMENT", 0),
-    polymarketConfirmationRequired: optionalBool(
-      "MOMENTUM_POLY_CONFIRMATION_REQUIRED",
-      false,
     ),
     topUpEnabled: optionalBool("MOMENTUM_TOP_UP_ENABLED", true),
     topUpCooldownMs: optionalNum("MOMENTUM_TOP_UP_COOLDOWN_MS", 60_000),
@@ -768,22 +738,6 @@ function buildConfig(): Config {
         "KXXRP",
         "KXDOGE",
       ]),
-    },
-
-    polymarket: {
-      enabled: optionalBool(
-        "POLY_MARKET_ENABLED",
-        envDefined("POLY_MARKET_API_KEY") &&
-          envDefined("POLY_MARKET_API_SECRET") &&
-          envDefined("POLY_MARKET_PASSPHRASE"),
-      ),
-      apiKey: optionalEnv("POLY_MARKET_API_KEY", ""),
-      apiSecret: optionalEnv("POLY_MARKET_API_SECRET", ""),
-      passphrase: optionalEnv("POLY_MARKET_PASSPHRASE", ""),
-      gammaMaxMarkets: optionalNum("POLY_MARKET_GAMMA_MAX", 400),
-      maxCloseDeltaHours: optionalNum("POLY_MARKET_MAX_CLOSE_DELTA_HOURS", 0),
-      minLiquidity: optionalNum("POLY_MARKET_MIN_LIQUIDITY", 0),
-      preferClobMid: optionalBool("POLY_MARKET_PREFER_CLOB_MID", true),
     },
 
     scanIntervalMs: optionalNum("SCAN_INTERVAL_MS", 10_000),

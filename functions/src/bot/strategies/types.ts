@@ -4,7 +4,6 @@ import type {
   PriceSnapshot,
   TradeRecord,
   SpotSnapshot,
-  PolymarketSnapshot,
 } from "../../types";
 import type { MarketCandidate } from "../scanner";
 import type { RiskOverridesByMarket } from "../../persistence/firestore-persistence";
@@ -26,7 +25,6 @@ export interface StrategyContext {
   priceHistoryMap: Map<string, PriceSnapshot[]>;
   recentTrades: TradeRecord[];
   spotDataMap: Map<string, SpotSnapshot>;
-  polymarketMap: Map<string, PolymarketSnapshot>;
   marketOverridesByPrefix: RiskOverridesByMarket;
   /** Persisted scan count at start of this cycle (before end-of-cycle increment). */
   scanCount: number;

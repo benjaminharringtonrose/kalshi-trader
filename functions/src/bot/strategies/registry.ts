@@ -4,7 +4,6 @@ import type {
   PriceSnapshot,
   TradeRecord,
   SpotSnapshot,
-  PolymarketSnapshot,
 } from "../../types";
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { custom } from "./ev-directional";
@@ -47,7 +46,6 @@ export class StrategyRegistry {
     priceHistoryMap: Map<string, PriceSnapshot[]>,
     recentTrades: TradeRecord[],
     spotDataMap?: Map<string, SpotSnapshot>,
-    polymarketMap?: Map<string, PolymarketSnapshot>,
     marketOverridesByPrefix?: RiskOverridesByMarket,
     scanCount = 0,
   ): StrategySignal[] {
@@ -60,7 +58,6 @@ export class StrategyRegistry {
       priceHistoryMap,
       recentTrades,
       spotDataMap: spotDataMap ?? new Map(),
-      polymarketMap: polymarketMap ?? new Map(),
       marketOverridesByPrefix: marketOverridesByPrefix ?? {},
       scanCount,
     };

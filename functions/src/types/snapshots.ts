@@ -26,17 +26,3 @@ export interface SpotSnapshot {
   volumeWeightedMomentumPct: number;
   fetchedAt: number;
 }
-
-/** Matched Polymarket market vs this Kalshi ticker (Gamma + optional CLOB mid). */
-export interface PolymarketSnapshot {
-  impliedYesMid: number;
-  kalshiYesMid: number;
-  /** Kalshi YES mid minus Polymarket YES (positive = Kalshi more bullish on YES). */
-  spreadKalshiMinusPoly: number;
-  matchedQuestion: string;
-  matchedSlug?: string;
-  conditionId?: string;
-  closeDeltaMs: number;
-  sourceBook: boolean;
-  fetchedAt: number;
-}

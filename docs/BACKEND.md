@@ -36,7 +36,7 @@ Key execution path per cycle:
 
 1. Load state + overrides + positions.
 2. Fetch/filter markets and orderbooks (unless restricted entry-hours path; see below).
-3. Build price history; load **Coinbase**, **Polymarket**, and **recent trades** in parallel where applicable (see [Trading cycle performance](#trading-cycle-performance-and-latency)).
+3. Build price history; load **Coinbase** and **recent trades** in parallel where applicable (see [Trading cycle performance](#trading-cycle-performance-and-latency)).
 4. Evaluate strategies and execute entries.
 5. Run exits and settlements.
 6. Persist state (`saveState`) and Kalshi balance refresh in parallel when live; then risk/config/signals status writes.
@@ -49,8 +49,8 @@ Key execution path per cycle:
 
 Implemented in [`functions/src/bot/trading-engine.ts`](functions/src/bot/trading-engine.ts):
 
-- **Main path (full scan):** After `buildPriceHistoryMap`, **Coinbase spot map**, **Polymarket map**, and **`loadTradesForTradingCycle`** run concurrently (`Promise.all`). Helpers: `fetchCoinbaseSpotMapForFullCycle`, `fetchPolymarketMapForFullCycle`.
-- **Entry-hours idle path (open positions only):** Coinbase and Polymarket fetches run in parallel; `fetchMarketCandidatesForTickers` loads each ticker’s market + orderbook with **`ENTRY_HOURS_IDLE_TICKER_FETCH_CONCURRENCY`** (default 4) via `mapWithConcurrency`.
+- **Main path (full scan):** After `buildPriceHistoryMap`, **Coinbase spot map** and **`loadTradesForTradingCycle`** run concurrently (`Promise.all`). Helper: `fetchCoinbaseSpotMapForFullCycle`.
+- **Entry-hours idle path (open positions only):** Coinbase spot fetch for open-position tickers; `fetchMarketCandidatesForTickers` loads each ticker’s market + orderbook with **`ENTRY_HOURS_IDLE_TICKER_FETCH_CONCURRENCY`** (default 4) via `mapWithConcurrency`.
 - **Price history:** Per-ticker Firestore load/save uses **`PRICE_HISTORY_FIRESTORE_CONCURRENCY`** (default 8) and `mapWithConcurrency`.
 - **End of cycle:** **`refreshKalshiBalanceIfLive`** (live only) runs in parallel with **`saveState`**; **`writeStatusDocs`** runs after both so `risk` status includes an up-to-date Kalshi balance.
 
@@ -74,7 +74,7 @@ Implemented in [`functions/src/bot/trading-engine.ts`](functions/src/bot/trading
 | `functions/src/config/index.ts`          | Env/default source of truth + runtime override application.                |
 | `functions/src/types/`                   | Shared domain types (`index.ts` barrel; split across `bot`, `state`, `trading`, …). |
 | `functions/src/utils/`                   | Shared helpers: `logger` (Firebase-structured `createLogger`), `stable-json`, `pnl`, `ticker-display`, `retry`, …). |
-| `functions/src/services/`                | External integrations: Kalshi SDK client, Coinbase, Polymarket, order/response helpers, app trade sync. |
+| `functions/src/services/`                | External integrations: Kalshi SDK client, Coinbase, order/response helpers, app trade sync. |
 | `functions/src/persistence/firestore-persistence.ts` | All Firestore reads/writes/deletes/pruning helpers.                        |
 
 ---
@@ -230,8 +230,6 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `MOMENTUM_OPENING_MIN_DOMINANCE`                  | `0.05`   |
 | `MOMENTUM_LOOSE_LISTING_FILTER`                   | `true`   |
 | `MOMENTUM_MIN_LISTING_VOLUME`                     | `0`      |
-| `MOMENTUM_ALWAYS_OPEN_FAVORITE`                   | `false`  |
-| `MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS`             | `8000`   |
 | `MOMENTUM_MAX_SPREAD`                             | `0.06`   |
 | `MOMENTUM_MAX_DIRECTIONAL_SPREAD`                 | `0`      |
 | `MOMENTUM_DEPTH_WEIGHT`                           | `0.05`   |
@@ -252,9 +250,6 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY`               | `78`     |
 | `MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY`             | `0.6`    |
 | `MOMENTUM_EMA_CROSS_CONFIRM_ENABLED`              | `true`   |
-| `MOMENTUM_POLY_SPREAD_WEIGHT`                     | `0.12`   |
-| `MOMENTUM_POLY_MAX_DISAGREEMENT`                  | `0`      |
-| `MOMENTUM_POLY_CONFIRMATION_REQUIRED`             | `false`  |
 | `MOMENTUM_TOP_UP_ENABLED`                         | `true`   |
 | `MOMENTUM_TOP_UP_COOLDOWN_MS`                     | `60000`  |
 | `MOMENTUM_TOP_UP_MIN_CYCLES_SINCE_OPEN`           | `3`      |

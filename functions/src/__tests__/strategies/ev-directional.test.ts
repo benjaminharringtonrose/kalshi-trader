@@ -25,7 +25,6 @@ function emptyCtx(): StrategyContext {
     priceHistoryMap: new Map(),
     recentTrades: [],
     spotDataMap: new Map(),
-    polymarketMap: new Map(),
     marketOverridesByPrefix: {},
     scanCount: 0,
   };

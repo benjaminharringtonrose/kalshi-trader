@@ -34,7 +34,6 @@ import type {
   PriceSnapshot,
   RunTradingCycleOptions,
   SpotSnapshot,
-  PolymarketSnapshot,
 } from "../types";
 import {
   loadState,
@@ -57,7 +56,6 @@ import {
   type RiskOverridesByMarket,
 } from "../persistence/firestore-persistence";
 import { CoinbaseService } from "../services/coinbase-service";
-import { PolymarketService } from "../services/polymarket-service";
 import { createLogger } from "../utils/logger";
 import {
   etDayPrefix,
@@ -123,14 +121,6 @@ function getCoinbaseService(): CoinbaseService | null {
   return coinbaseService;
 }
 
-let polymarketService: PolymarketService | null = null;
-
-function getPolymarketService(): PolymarketService | null {
-  if (!config.polymarket.enabled) return null;
-  if (!polymarketService) polymarketService = new PolymarketService();
-  return polymarketService;
-}
-
 async function fetchCoinbaseSpotMapForFullCycle(
   cb: CoinbaseService | null,
   candidates: MarketCandidate[],
@@ -165,41 +155,6 @@ async function fetchCoinbaseSpotMapForEntryHoursIdle(
     return await cb.buildSpotDataMap(prefixes);
   } catch (err) {
     log.warn("Coinbase spot data fetch failed (entry-hours idle)", {
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return undefined;
-  }
-}
-
-async function fetchPolymarketMapForFullCycle(
-  pm: PolymarketService | null,
-  candidates: MarketCandidate[],
-): Promise<Map<string, PolymarketSnapshot> | undefined> {
-  if (!pm) return undefined;
-  log.info("Polymarket cross-check (engine): fetching", {
-    candidateCount: candidates.length,
-  });
-  try {
-    const m = await pm.buildPolymarketMap(candidates);
-    log.info("Polymarket cross-check (engine): ok", { matchCount: m.size });
-    return m;
-  } catch (err) {
-    log.warn("Polymarket cross-check failed, continuing without", {
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return undefined;
-  }
-}
-
-async function fetchPolymarketMapForEntryHoursIdle(
-  pm: PolymarketService | null,
-  candidates: MarketCandidate[],
-): Promise<Map<string, PolymarketSnapshot> | undefined> {
-  if (!pm) return undefined;
-  try {
-    return await pm.buildPolymarketMap(candidates);
-  } catch (err) {
-    log.warn("Polymarket cross-check failed (entry-hours idle)", {
       error: err instanceof Error ? err.message : String(err),
     });
     return undefined;
@@ -1052,14 +1007,12 @@ export async function runTradingCycle(
     }
 
     let spotDataMap: Map<string, SpotSnapshot> | undefined;
-    let polymarketMap: Map<string, PolymarketSnapshot> | undefined;
     if (positionCandidates.length > 0) {
       const cbIdle = getCoinbaseService();
-      const pmIdle = getPolymarketService();
-      [spotDataMap, polymarketMap] = await Promise.all([
-        fetchCoinbaseSpotMapForEntryHoursIdle(cbIdle, positionCandidates),
-        fetchPolymarketMapForEntryHoursIdle(pmIdle, positionCandidates),
-      ]);
+      spotDataMap = await fetchCoinbaseSpotMapForEntryHoursIdle(
+        cbIdle,
+        positionCandidates,
+      );
     }
 
     const idleAlerts: Alert[] = [];
@@ -1184,11 +1137,9 @@ export async function runTradingCycle(
   }
 
   const cb = getCoinbaseService();
-  const pm = getPolymarketService();
 
-  const [spotDataMap, polymarketMap, tradesLoaded] = await Promise.all([
+  const [spotDataMap, tradesLoaded] = await Promise.all([
     fetchCoinbaseSpotMapForFullCycle(cb, candidates),
-    fetchPolymarketMapForFullCycle(pm, candidates),
     loadTradesForTradingCycle(tradesSinceIso),
   ]);
 
@@ -1205,7 +1156,6 @@ export async function runTradingCycle(
     priceHistoryMap,
     trades,
     spotDataMap,
-    polymarketMap,
     riskOverridesByMarket,
     state.scanCount ?? 0,
   );

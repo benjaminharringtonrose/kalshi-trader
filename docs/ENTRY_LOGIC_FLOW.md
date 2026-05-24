@@ -31,7 +31,6 @@ Each call to `evaluate(ctx)` receives:
 | `priceHistoryMap` | Firestore price snapshots | Kalshi implied-YES trend |
 | `recentTrades` | Firestore | Per-asset loss cooldown |
 | `spotDataMap` | Coinbase (optional) | Strike distance, RSI, volume, EMA, edge nudges |
-| `polymarketMap` | Polymarket (optional) | Disagreement + confirmation gates |
 | `marketOverridesByPrefix` | Dashboard per-asset config | `withMarketOverrides()` → merged `momentumCfg` / `riskCfg` |
 | `scanCount` | Bot state | Top-up min cycles since open |
 
@@ -82,20 +81,14 @@ flowchart TD
   B5 -->|Yes| SKIP
   B5 -->|No| B6{spread ≤ max?<br/>directional leg OR combined}
   B6 -->|No| SKIP
-  B6 -->|Yes| B7{Polymarket disagreement<br/>≤ max?}
-  B7 -->|No| SKIP
-  B7 -->|Yes| LOAD[load history · spot · strike · depths · dominance]
+  B6 -->|Yes| LOAD[load history · spot · strike · depths · dominance]
 
   LOAD --> B8{ATR skip gate?}
   B8 -->|Yes| SKIP
-  B8 -->|No| AOF{alwaysOpenFavorite ON?}
-  AOF -->|Yes| TF1[tryFavorite — see below]
-  TF1 --> SKIP
-
-  AOF -->|No| OS{openingSnipe ON<br/>AND history length = 1?}
-  OS -->|Yes| TF2[tryFavorite opening path]
-  TF2 -->|signal emitted| SKIP
-  TF2 -->|no signal| MAIN[main trend path]
+  B8 -->|No| OS{openingSnipe ON<br/>AND history length = 1?}
+  OS -->|Yes| TF[tryFavorite opening path]
+  TF -->|signal emitted| SKIP
+  TF -->|no signal| MAIN[main trend path]
   OS -->|No| MAIN
 
   MAIN --> M1[impliedYesTrendStrength]
@@ -120,19 +113,17 @@ flowchart TD
   M10 -->|No| SKIP
   M10 --> M11{EMA cross confirms?}
   M11 -->|Fail| SKIP
-  M11 --> M12{Polymarket confirms side?}
-  M12 -->|Fail| SKIP
-  M12 --> M13{implied asks > 0?}
+  M11 --> M12{implied asks > 0?}
+  M12 -->|No| SKIP
+  M12 --> M13{cheap-entry trend strong enough?}
   M13 -->|No| SKIP
-  M13 --> M14{cheap-entry trend strong enough?}
+  M13 --> EV[computeEvEdge → edgePct]
+  EV --> M14{edge ≥ minEdge?<br/>× top-up / cheap multipliers}
   M14 -->|No| SKIP
-  M14 --> EV[computeEvEdge → edgePct]
-  EV --> M15{edge ≥ minEdge?<br/>× top-up / cheap multipliers}
-  M15 -->|No| SKIP
-  M15 --> M16{high-edge early defer?}
-  M16 -->|Yes| SKIP
-  M16 --> M17[resolvePositionSize]
-  M17 --> BUILD[buildDirectionalSignal]
+  M14 --> M15{high-edge early defer?}
+  M15 -->|Yes| SKIP
+  M15 --> M16[resolvePositionSize]
+  M16 --> BUILD[buildDirectionalSignal]
   BUILD -->|null| SKIP
   BUILD -->|OK| PUSH[signals.push]
   PUSH --> NEXT([next candidate])
@@ -141,12 +132,11 @@ flowchart TD
 
 **Important branch behavior**
 
-- **`alwaysOpenFavorite`**: runs `tryFavorite` then **always skips** the main trend path for that candidate (even if no signal).
 - **`openingSnipe`** (first snapshot only): runs `tryFavorite`; **only skips** main path if a signal was emitted. If snipe fails, evaluation **falls through** to the main trend path.
 
 ---
 
-## `tryFavorite()` — opening / always-open path
+## `tryFavorite()` — opening snipe path
 
 Shared helper inside `evaluate()`. Picks the **favorite** side (`yesAsk ≥ noAsk` → YES, else NO). Does **not** use step-count trend.
 
@@ -165,9 +155,7 @@ flowchart TD
   RSI -->|Yes| FAIL
   RSI --> VOL{volume trend ≥ min?}
   VOL -->|No| FAIL
-  VOL --> PC{Polymarket confirms?}
-  PC -->|Fail| FAIL
-  PC --> EV[computeEvEdge<br/>strength = dominance / max ask]
+  VOL --> EV[computeEvEdge<br/>strength = dominance / max ask]
   EV --> ME{edge ≥ minEdge?}
   ME -->|No| FAIL
   ME --> DEF{high-edge early defer?<br/>includes openingSnipePath flag}
@@ -211,7 +199,6 @@ Baseline: Kalshi **YES mid** from orderbook. Nudges (when data exists):
 - depth imbalance (`depthWeight`)
 - trend strength × `probBoostPerStrength` (signed for chosen side)
 - Coinbase spot vs strike, spot momentum, lag bonus
-- Polymarket mid vs Kalshi mid (`polymarketSpreadWeight`)
 
 Then:
 

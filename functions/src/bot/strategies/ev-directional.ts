@@ -15,7 +15,6 @@ import type {
   PriceSnapshot,
   TradeRecord,
   SpotSnapshot,
-  PolymarketSnapshot,
 } from "../../types";
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { takerFeePerContract } from "./types";
@@ -90,8 +89,6 @@ function shortWindowTrendStats(history: PriceSnapshot[]): {
     series.reduce((sum, v) => sum + (v - mean) ** 2, 0) / series.length;
   return { displacement, volatility: Math.sqrt(Math.max(0, variance)) };
 }
-
-const lastFavoriteSignalAt = new Map<string, number>();
 
 export function minutesSinceMarketOpen(
   market: Market,
@@ -356,7 +353,6 @@ export function mergeStrategyConfigsForTicker(
     priceHistoryMap: new Map(),
     recentTrades: [],
     spotDataMap: new Map(),
-    polymarketMap: new Map(),
     marketOverridesByPrefix,
     scanCount: 0,
   };
@@ -405,7 +401,6 @@ export function computeEvEdge(
   trendStrength: number,
   mc: typeof config.momentum,
   spotInputs?: SpotEdgeInputs,
-  poly?: PolymarketSnapshot,
 ): { edgePct: number; adjustedProb: number } {
   const yesBid = 1.0 - impliedNoAsk;
   const mid = (impliedYesAsk + yesBid) / 2;
@@ -443,18 +438,9 @@ export function computeEvEdge(
     }
   }
 
-  let polyAdj = 0;
-  if (
-    poly &&
-    mc.polymarketSpreadWeight !== 0 &&
-    Number.isFinite(poly.impliedYesMid)
-  ) {
-    polyAdj = (poly.impliedYesMid - mid) * mc.polymarketSpreadWeight;
-  }
-
   const adjustedProb = Math.max(
     0.01,
-    Math.min(0.99, mid + depthAdj + directedMomentum + spotAdj + polyAdj),
+    Math.min(0.99, mid + depthAdj + directedMomentum + spotAdj),
   );
 
   const buyPrice = side === "yes" ? impliedYesAsk : impliedNoAsk;
@@ -681,7 +667,7 @@ export const custom: Strategy = {
   id: STRATEGY_ID,
   name: "Custom",
   description:
-    "EV-based directional signals with spread, depth, displacement, Coinbase spot, and Polymarket cross-check when configured. Conviction-scaled sizing.",
+    "EV-based directional signals with spread, depth, displacement, and Coinbase spot when configured. Conviction-scaled sizing.",
 
   evaluate(ctx: StrategyContext): StrategySignal[] {
     const {
@@ -690,7 +676,6 @@ export const custom: Strategy = {
       priceHistoryMap,
       recentTrades,
       spotDataMap,
-      polymarketMap,
     } = ctx;
     const signals: StrategySignal[] = [];
 
@@ -714,8 +699,6 @@ export const custom: Strategy = {
       spotConfirm: 0,
       atrSkip: 0,
       strikeDistance: 0,
-      polyDisagree: 0,
-      polyConfirm: 0,
       rsiExhaustion: 0,
       volumeDecline: 0,
       emaCrossFail: 0,
@@ -969,29 +952,6 @@ export const custom: Strategy = {
         continue;
       }
 
-      const poly = polymarketMap.get(ticker);
-      const yesBidKalshi = 1.0 - impliedNoAsk;
-      const kalshiYesMid = (impliedYesAsk + yesBidKalshi) / 2;
-      if (poly && mc.polymarketMaxDisagreement > 0) {
-        if (
-          Math.abs(poly.impliedYesMid - kalshiYesMid) >
-          mc.polymarketMaxDisagreement
-        ) {
-          skipped.polyDisagree++;
-          logBuyDeferral(
-            ticker,
-            BuyDeferralCode.PolymarketDisagreementTooHigh,
-            "polymarket disagreement too high",
-            {
-            polyYesMid: poly.impliedYesMid.toFixed(4),
-            kalshiYesMid: kalshiYesMid.toFixed(4),
-            maxDisagreement: mc.polymarketMaxDisagreement,
-            },
-          );
-          continue;
-        }
-      }
-
       const history = priceHistoryMap.get(ticker) ?? [];
       const trendStats = shortWindowTrendStats(history);
       const dominance = Math.abs(impliedYesAsk - impliedNoAsk);
@@ -1181,36 +1141,6 @@ export const custom: Strategy = {
           );
           return false;
         }
-        if (mc.polymarketConfirmationRequired && poly) {
-          if (side === "yes" && poly.impliedYesMid < kalshiYesMid) {
-            skipped.polyConfirm++;
-            logBuyDeferral(
-              ticker,
-              BuyDeferralCode.OpeningPolymarketConfirmFailedYes,
-              `${reason}: polymarket confirmation failed (YES)`,
-              {
-                polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
-                kalshiYesMid: kalshiYesMid.toFixed(4),
-                side,
-              },
-            );
-            return false;
-          }
-          if (side === "no" && poly.impliedYesMid > kalshiYesMid) {
-            skipped.polyConfirm++;
-            logBuyDeferral(
-              ticker,
-              BuyDeferralCode.OpeningPolymarketConfirmFailedNo,
-              `${reason}: polymarket confirmation failed (NO)`,
-              {
-                polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
-                kalshiYesMid: kalshiYesMid.toFixed(4),
-                side,
-              },
-            );
-            return false;
-          }
-        }
         const buyPriceSnipe = side === "yes" ? impliedYesAsk : impliedNoAsk;
         const strength = dominance / Math.max(impliedYesAsk, impliedNoAsk);
         const { edgePct } = computeEvEdge(
@@ -1222,7 +1152,6 @@ export const custom: Strategy = {
           strength,
           mc,
           spotInputs,
-          poly,
         );
         let minEdgeSnipe = isTopUp
           ? mc.minEdgePct * mc.topUpEdgeMultiplier
@@ -1322,16 +1251,6 @@ export const custom: Strategy = {
         );
         return false;
       };
-
-      if (mc.alwaysOpenFavorite) {
-        const now = Date.now();
-        const last = lastFavoriteSignalAt.get(ticker) ?? 0;
-        if (now - last >= mc.favoriteRetryCooldownMs) {
-          lastFavoriteSignalAt.set(ticker, now);
-          tryFavorite("favorite (always-open)", false);
-        }
-        continue;
-      }
 
       if (mc.openingSnipeEnabled && history.length === 1) {
         if (tryFavorite("opening favorite", true)) continue;
@@ -1611,37 +1530,6 @@ export const custom: Strategy = {
         }
       }
 
-      if (mc.polymarketConfirmationRequired && poly) {
-        if (side === "yes" && poly.impliedYesMid < kalshiYesMid) {
-          skipped.polyConfirm++;
-          logBuyDeferral(
-            ticker,
-            BuyDeferralCode.PolymarketConfirmFailedYes,
-            "polymarket confirmation failed (YES)",
-            {
-            polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
-            kalshiYesMid: kalshiYesMid.toFixed(4),
-            side,
-            },
-          );
-          continue;
-        }
-        if (side === "no" && poly.impliedYesMid > kalshiYesMid) {
-          skipped.polyConfirm++;
-          logBuyDeferral(
-            ticker,
-            BuyDeferralCode.PolymarketConfirmFailedNo,
-            "polymarket confirmation failed (NO)",
-            {
-            polyImpliedYesMid: poly.impliedYesMid.toFixed(4),
-            kalshiYesMid: kalshiYesMid.toFixed(4),
-            side,
-            },
-          );
-          continue;
-        }
-      }
-
       if (impliedYesAsk <= 0 || impliedNoAsk <= 0) {
         skipped.invalidImplied++;
         logBuyDeferral(
@@ -1698,7 +1586,6 @@ export const custom: Strategy = {
         strength,
         mc,
         spotInputs,
-        poly,
       );
       let minEdge = isTopUp
         ? mc.minEdgePct * mc.topUpEdgeMultiplier
@@ -1765,13 +1652,10 @@ export const custom: Strategy = {
       const spotTag = spotInputs
         ? ` spot=${spotInputs.spot.spotPrice.toFixed(0)} strike=${spotInputs.strikePrice.toFixed(0)}`
         : "";
-      const polyTag = poly
-        ? ` polyY=${poly.impliedYesMid.toFixed(2)} kMid=${kalshiYesMid.toFixed(2)}${poly.sourceBook ? " clob" : " gamma"}`
-        : "";
       const trendLabel =
         side === "yes"
-          ? `trend up=${trend.upStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}${polyTag}`
-          : `trend dn=${trend.downStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}${polyTag}`;
+          ? `trend up=${trend.upStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}`
+          : `trend dn=${trend.downStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}`;
       const sig = buildDirectionalSignal(
         market,
         orderbook,

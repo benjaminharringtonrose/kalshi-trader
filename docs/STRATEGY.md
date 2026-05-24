@@ -10,7 +10,7 @@ This document describes the active strategy and exit logic in `functions/src/bot
 bot/scanner.ts
   -> market filters + orderbooks
   -> price history snapshots
-  -> (main path) Coinbase + Polymarket + loadTrades in parallel
+  -> (main path) Coinbase + loadTrades in parallel
   -> StrategyRegistry.evaluate (custom only)
   -> executor (directional IOC + retry; see below)
   -> exit-monitor (time/reversal/early TP/early CL/stop/trail/TP)
@@ -38,7 +38,6 @@ Primary gates are driven by `config.signal` + `config.markets`:
 - recent trades
 - per-ticker `priceHistoryMap`
 - optional `spotDataMap` (Coinbase)
-- optional `polymarketMap`
 - per-market override map from Firestore
 - scan count
 
@@ -52,9 +51,8 @@ For each candidate, the strategy:
    - ATR-based scaling/skip logic
    - spot momentum alignment
    - RSI exhaustion, EMA cross, volume trend filters
-4. optionally applies Polymarket disagreement and confirmation gates
-5. computes adjusted probability and EV edge
-6. emits directional signal (`side: yes|no`) when edge + execution filters pass
+4. computes adjusted probability and EV edge
+5. emits directional signal (`side: yes|no`) when edge + execution filters pass
 
 ### 1.4 Active entry gates
 
@@ -68,12 +66,10 @@ Core gates (before signal build):
 - displacement + trend strength thresholds
 - optional strike-distance gates (including ATR auto-distance mode)
 - optional spot confirmation
-- optional Polymarket confirmation/disagreement
 - high-edge early-cycle defer branch
 
 Special entry paths:
 - opening snipe path (`MOMENTUM_OPENING_SNIPE_ENABLED`)
-- always-open-favorite path (`MOMENTUM_ALWAYS_OPEN_FAVORITE`)
 - top-up path (`MOMENTUM_TOP_UP_*`)
 
 ### 1.5 Position sizing
@@ -189,8 +185,6 @@ Values below are from `functions/src/config/index.ts`.
 | --- | --- |
 | `MOMENTUM_OPENING_SNIPE_ENABLED` | `true` |
 | `MOMENTUM_OPENING_MIN_DOMINANCE` | `0.05` |
-| `MOMENTUM_ALWAYS_OPEN_FAVORITE` | `false` |
-| `MOMENTUM_FAVORITE_RETRY_COOLDOWN_MS` | `8000` |
 | `MOMENTUM_TOP_UP_ENABLED` | `true` |
 | `MOMENTUM_TOP_UP_COOLDOWN_MS` | `60000` |
 | `MOMENTUM_TOP_UP_MIN_CYCLES_SINCE_OPEN` | `3` |
@@ -206,14 +200,6 @@ Values below are from `functions/src/config/index.ts`.
 | `MOMENTUM_HIGH_EDGE_DEFER_MIN_SPREAD` | `0.04` |
 | `MOMENTUM_HIGH_EDGE_DEFER_THIN_HISTORY_EXTRA` | `0` |
 | `MOMENTUM_LOSS_COOLDOWN_MS` | `120000` |
-
-### Polymarket defaults
-
-| Variable | Default |
-| --- | --- |
-| `MOMENTUM_POLY_SPREAD_WEIGHT` | `0.12` |
-| `MOMENTUM_POLY_MAX_DISAGREEMENT` | `0` |
-| `MOMENTUM_POLY_CONFIRMATION_REQUIRED` | `false` |
 
 ### Exit defaults
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { config } from "../../config";
-import type { PolymarketSnapshot } from "../../types";
 import {
   combinedSpread,
   computeConvictionSize,
@@ -169,29 +168,6 @@ describe("computeEvEdge", () => {
     expect(out.adjustedProb).toBeLessThan(1);
   });
 
-  it("applies polymarket mid delta when snapshot present", () => {
-    const poly: PolymarketSnapshot = {
-      impliedYesMid: 0.6,
-      kalshiYesMid: 0.55,
-      spreadKalshiMinusPoly: -0.05,
-      matchedQuestion: "q",
-      closeDeltaMs: 0,
-      sourceBook: false,
-      fetchedAt: Date.now(),
-    };
-    const a = computeEvEdge(
-      "yes",
-      0.55,
-      0.48,
-      100,
-      100,
-      0.5,
-      mc(),
-      undefined,
-      poly,
-    );
-    expect(a.edgePct).not.toBeNaN();
-  });
 });
 
 describe("computeConvictionSize", () => {
