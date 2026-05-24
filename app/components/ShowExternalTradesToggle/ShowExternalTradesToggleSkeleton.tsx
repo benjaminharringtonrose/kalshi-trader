@@ -1,7 +1,6 @@
 import React, { memo, type FC } from "react";
 import { StyleSheet, View } from "react-native";
 import Skeleton from "../Skeleton/Skeleton";
-import SkeletonPanelFade from "../Skeleton/SkeletonPanelFade";
 import { styles as panelStyles } from "./styles";
 
 const skel = StyleSheet.create({
@@ -19,12 +18,10 @@ const skel = StyleSheet.create({
 });
 
 const ShowExternalTradesToggleSkeleton: FC = () => (
-  <SkeletonPanelFade>
-    <View style={panelStyles.row}>
-      <Skeleton borderRadius={3} style={skel.label} />
-      <Skeleton borderRadius={9} style={skel.toggle} />
-    </View>
-  </SkeletonPanelFade>
+  <View style={panelStyles.row}>
+    <Skeleton borderRadius={3} style={skel.label} />
+    <Skeleton borderRadius={9} style={skel.toggle} />
+  </View>
 );
 
 export default memo(ShowExternalTradesToggleSkeleton);
