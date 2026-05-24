@@ -218,7 +218,7 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
 
       <Animated.ScrollView
         ref={scrollRef}
-        style={styles.scroll}
+        style={[styles.scroll, Platform.OS === "web" && styles.scrollWeb]}
         onScroll={scrollHandler}
         scrollEventThrottle={16}
         nestedScrollEnabled
@@ -254,6 +254,10 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
     backgroundColor: theme.screen,
+  },
+  scrollWeb: {
+    // @ts-expect-error RN Web CSS — contain overscroll on the scroll view, not the document
+    overscrollBehavior: "contain",
   },
   content: {
     paddingHorizontal: TAB_SCREEN_HORIZONTAL_PADDING,
