@@ -1,10 +1,13 @@
-import React, { memo, useCallback } from "react";
-import { Platform, View } from "react-native";
+import React, { useCallback } from "react";
+import { View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import type { BottomTabNavigationOptions } from "@react-navigation/bottom-tabs";
+import type { BottomTabBarProps, BottomTabNavigationOptions } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
-import AnimatedTabBarButton from "../components/AnimatedTabBarButton/AnimatedTabBarButton";
-import TabBarBlurBackground from "../components/TabBarBlurBackground/TabBarBlurBackground";
+import AppTabBar from "../components/AppTabBar/AppTabBar";
+import {
+  TAB_BAR_ICON_BUBBLE_PADDING_H,
+  TAB_BAR_ICON_BUBBLE_PADDING_V,
+} from "../components/AppTabBar/constants";
 import {
   AnalysisStackNavigator,
   ControlsStackNavigator,
@@ -22,30 +25,20 @@ const Tab = createBottomTabNavigator<RootTabParamList>();
 
 const ACCENT = theme.accent;
 
-const isWeb = Platform.OS === "web";
-
 function iconFocusBubbleStyle(focused: boolean) {
-  const ph = isWeb ? 16 : 10;
-  const pv = isWeb ? 8 : 5;
   return {
     backgroundColor: focused ? theme.tabBarIconBubble : theme.transparent,
-    paddingHorizontal: ph,
-    paddingTop: pv,
-    paddingBottom: pv,
+    paddingHorizontal: TAB_BAR_ICON_BUBBLE_PADDING_H,
+    paddingTop: TAB_BAR_ICON_BUBBLE_PADDING_V,
+    paddingBottom: TAB_BAR_ICON_BUBBLE_PADDING_V,
     borderRadius: 999,
   };
 }
 
-/** Stable instance so the tab bar does not remount BlurView on every navigator render. */
-const TabBarBackground = memo(function TabBarBackground() {
-  return <TabBarBlurBackground />;
-});
-
-function renderTabBarBackground() {
-  return <TabBarBackground />;
+function renderAppTabBar(props: BottomTabBarProps) {
+  return <AppTabBar {...props} />;
 }
 
-/** `tabBarIcon` must be a function — TabBarIcon calls it as `renderIcon({ focused, color, size })` (see @react-navigation/bottom-tabs TabBarIcon). */
 function renderDashboardTabIcon({
   color,
   focused,
@@ -106,90 +99,24 @@ function renderAnalysisTabIcon({
   );
 }
 
-const tabBarIconStyleWeb = {
-  alignSelf: "center" as const,
-  alignItems: "center" as const,
-  justifyContent: "center" as const,
-  width: 56,
-  minHeight: 48,
-};
-
-const tabBarIconStyleMobile = {
-  alignSelf: "center" as const,
-  alignItems: "center" as const,
-  justifyContent: "center" as const,
-  width: 48,
-  minHeight: 32,
-};
-
-const tabBarItemStyleWeb = { paddingTop: 6, paddingBottom: 6 };
-const tabBarItemStyleMobile = { paddingTop: 2, paddingBottom: 2 };
-
-const tabScreenOptionsBase: BottomTabNavigationOptions = {
-  headerShown: false,
-  tabBarActiveTintColor: ACCENT,
-  tabBarInactiveTintColor: theme.tabBarInactive,
-  tabBarShowLabel: false,
-  tabBarHideOnKeyboard: true,
-  tabBarIconStyle: isWeb ? tabBarIconStyleWeb : tabBarIconStyleMobile,
-  tabBarItemStyle: isWeb ? tabBarItemStyleWeb : tabBarItemStyleMobile,
-  tabBarBackground: renderTabBarBackground,
-  tabBarButton: (props) => <AnimatedTabBarButton {...props} />,
-  sceneStyle: {
-    backgroundColor: theme.screen,
-  },
-  animation: "none",
-};
-
 export default function RootTabs() {
-  const tabBarStyle = React.useMemo(() => {
-    if (isWeb) {
-      return {
-        position: "absolute" as const,
-        left: 20,
-        right: 20,
-        bottom: 20,
-        minHeight: 72,
-        paddingTop: 8,
-        paddingBottom: 10,
-        borderTopWidth: 0,
-        borderRadius: 28,
-        backgroundColor: theme.transparent,
-        elevation: 24,
-        shadowColor: theme.shadow,
-        shadowOffset: { width: 0, height: 12 },
-        shadowOpacity: 0.45,
-        shadowRadius: 24,
-      };
-    }
-    return {
-      position: "absolute" as const,
-      left: 10,
-      right: 10,
-      bottom: 20,
-      paddingTop: 2,
-      paddingBottom: 4,
-      borderTopWidth: 0,
-      borderRadius: 999,
-      backgroundColor: theme.transparent,
-      elevation: 24,
-      shadowColor: theme.shadow,
-      shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: 0.4,
-      shadowRadius: 18,
-    };
-  }, []);
-
   const screenOptions = useCallback(
     (): BottomTabNavigationOptions => ({
-      ...tabScreenOptionsBase,
-      tabBarStyle,
+      headerShown: false,
+      tabBarActiveTintColor: ACCENT,
+      tabBarInactiveTintColor: theme.tabBarInactive,
+      tabBarShowLabel: false,
+      tabBarHideOnKeyboard: true,
+      sceneStyle: {
+        backgroundColor: theme.screen,
+      },
+      animation: "none",
     }),
-    [tabBarStyle],
+    [],
   );
 
   return (
-    <Tab.Navigator screenOptions={screenOptions}>
+    <Tab.Navigator screenOptions={screenOptions} tabBar={renderAppTabBar}>
       <Tab.Screen
         name="Dashboard"
         component={DashboardStackNavigator}

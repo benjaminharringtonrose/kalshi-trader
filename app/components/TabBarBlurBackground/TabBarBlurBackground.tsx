@@ -6,13 +6,19 @@ import {
   TAB_BAR_BLUR_INTENSITY_ANDROID,
   TAB_BAR_BLUR_INTENSITY_IOS,
   TAB_BAR_NATIVE_MARGIN_HORIZONTAL,
-  TAB_BAR_WEB_BORDER_RADIUS,
 } from "./constants";
+
+export type TabBarBlurBackgroundProps = {
+  /** Fill the parent pill — no extra horizontal inset (custom AppTabBar). */
+  fillContainer?: boolean;
+};
 
 /**
  * Glass-style tab bar background. Web uses a solid translucent panel (blur is limited on RN Web).
  */
-const TabBarBlurBackground: FC = () => {
+const TabBarBlurBackground: FC<TabBarBlurBackgroundProps> = ({
+  fillContainer = false,
+}) => {
   if (Platform.OS === "web") {
     return (
       <View
@@ -20,7 +26,7 @@ const TabBarBlurBackground: FC = () => {
           StyleSheet.absoluteFill,
           {
             backgroundColor: theme.tabBarWeb,
-            borderRadius: TAB_BAR_WEB_BORDER_RADIUS,
+            borderRadius: fillContainer ? 0 : undefined,
             borderWidth: StyleSheet.hairlineWidth,
             borderColor: theme.borderDivider,
           },
@@ -40,11 +46,11 @@ const TabBarBlurBackground: FC = () => {
       style={[
         StyleSheet.absoluteFill,
         {
-          borderRadius: 999,
+          borderRadius: fillContainer ? 0 : 999,
           overflow: "hidden",
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: theme.borderStrong,
-          marginHorizontal: TAB_BAR_NATIVE_MARGIN_HORIZONTAL,
+          marginHorizontal: fillContainer ? 0 : TAB_BAR_NATIVE_MARGIN_HORIZONTAL,
         },
       ]}
     />
