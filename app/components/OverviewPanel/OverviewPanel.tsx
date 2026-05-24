@@ -40,10 +40,7 @@ const OverviewPanel: FC = () => {
 
   const stats = useMemo(() => {
     const settled = trades.filter(
-      (t) =>
-        t.status === "settled" &&
-        t.pnl !== null &&
-        (t.paperTrade === undefined || t.paperTrade === isPaper),
+      (t) => t.status === "settled" && t.pnl !== null,
     );
     if (settled.length === 0) return null;
     const wins = settled.filter((t) => t.pnl! > 0).length;
@@ -58,7 +55,7 @@ const OverviewPanel: FC = () => {
       totalPnl,
       avgPnl,
     };
-  }, [trades, isPaper]);
+  }, [trades]);
 
   return (
     <View style={styles.container}>

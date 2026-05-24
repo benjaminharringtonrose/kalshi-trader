@@ -1,4 +1,5 @@
 import type { TradeRecord } from "../../utils/types";
+import { tradeMatchesPaperMode } from "../../utils/paperTrading";
 import { CHART_HEIGHT, LABEL_COLOR, MS_DAY } from "./constants";
 import { formatEpochLocal, niceStep } from "./formatting";
 import type { GiftedLineChartConfig, PnlChartDataPoint } from "./types";
@@ -31,7 +32,7 @@ export const buildRollingWindowPnlSeries = (
         t.status === "settled" &&
         t.pnl !== null &&
         t.settledAt &&
-        (t.paperTrade === undefined || t.paperTrade === isPaper),
+        tradeMatchesPaperMode(t, isPaper),
     )
     .map((t) => ({ trade: t, epoch: new Date(t.settledAt!).getTime() }))
     .filter(
@@ -115,7 +116,7 @@ export const buildAllTimePnlSeries = (
         t.status === "settled" &&
         t.pnl !== null &&
         t.settledAt &&
-        (t.paperTrade === undefined || t.paperTrade === isPaper),
+        tradeMatchesPaperMode(t, isPaper),
     )
     .sort(
       (a, b) =>
@@ -167,7 +168,7 @@ export const sumAllTimeSettledPnl = (
     if (
       t.status === "settled" &&
       t.pnl !== null &&
-      (t.paperTrade === undefined || t.paperTrade === isPaper)
+      tradeMatchesPaperMode(t, isPaper)
     )
       s += t.pnl;
   }
