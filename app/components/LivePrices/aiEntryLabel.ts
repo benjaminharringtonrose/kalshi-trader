@@ -1,18 +1,21 @@
 import type { TradeRecord } from "../../utils/types";
 
 /** AI entry prediction shown on live price cards (open / partial / pending trade). */
-export type PriceCardAiEntryLabel = "predicted_win" | "predicted_loss" | "not_applied";
+export type PriceCardAiEntryLabel =
+  | "predicted_win"
+  | "predicted_loss"
+  | "not_applied";
 
 export const PRICE_CARD_AI_ENTRY_COPY: Record<
   PriceCardAiEntryLabel,
   { short: string; accessibility: string }
 > = {
   predicted_win: {
-    short: "AI WIN",
+    short: "WIN",
     accessibility: "AI predicted win at entry",
   },
   predicted_loss: {
-    short: "AI LOSS",
+    short: "LOSS",
     accessibility: "AI predicted loss at entry",
   },
   not_applied: {
