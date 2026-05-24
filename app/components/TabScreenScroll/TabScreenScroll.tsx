@@ -260,12 +260,10 @@ const styles = StyleSheet.create({
   largeTitle: {
     fontSize: TAB_SCREEN_LARGE_TITLE_FONT_SIZE,
     fontWeight: "700",
+    fontFamily: "monospace",
     color: theme.textPrimary,
     letterSpacing: 1,
     marginBottom: TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP,
-    ...(Platform.OS === "web" || Platform.OS === "android"
-      ? { fontFamily: "monospace" }
-      : {}),
   },
   stickyOverlay: {
     position: "absolute",
@@ -305,11 +303,9 @@ const styles = StyleSheet.create({
   compactTitle: {
     fontSize: TAB_SCREEN_COMPACT_TITLE_FONT_SIZE,
     fontWeight: "700",
+    fontFamily: "monospace",
     color: theme.textPrimary,
     letterSpacing: 1,
-    ...(Platform.OS === "web" || Platform.OS === "android"
-      ? { fontFamily: "monospace" }
-      : {}),
   },
   stickyBorder: {
     position: "absolute",
