@@ -7,6 +7,8 @@ import {
   query,
   orderBy,
   limit,
+  where,
+  getDocs,
 } from "firebase/firestore";
 import { firestore } from "../utils/firebase";
 import type {
@@ -22,6 +24,10 @@ import type {
 } from "../utils/types";
 import { coerceRiskStatus } from "../utils/coerceRiskStatus";
 import {
+  liveTradesFromRecent,
+  mergeLiveTrades,
+} from "../utils/mergeLiveTrades";
+import {
   setStatus,
   setRisk,
   setConfig,
@@ -31,17 +37,63 @@ import {
 import {
   RECENT_TRADES_LISTENER_LIMIT,
   setRecentTrades,
+  setLiveTrades,
 } from "../store/tradesSlice";
 import { setPositions } from "../store/positionsSlice";
 import { setSignalsAndScanned } from "../store/signalsSlice";
 import { setAlerts } from "../store/alertsSlice";
 
+function tradeFromDoc(
+  id: string,
+  data: Record<string, unknown>,
+): TradeRecord {
+  return { ...data, id } as TradeRecord;
+}
+
+const LIVE_TRADES_SUPPLEMENT_MS = 400;
+
+const liveTradesByStatusQuery = query(
+  collection(firestore, "trades"),
+  where("status", "in", ["open", "partial", "pending"]),
+);
+
 export function useFirestoreSync() {
   const dispatch = useDispatch();
   const lastRiskRef = useRef<RiskStatus | null>(null);
+  const liveSupplementTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const liveSupplementGenRef = useRef(0);
 
   useEffect(() => {
     const unsubscribers: (() => void)[] = [];
+
+    const supplementLiveTrades = async (recent: TradeRecord[]) => {
+      const gen = ++liveSupplementGenRef.current;
+      try {
+        const snap = await getDocs(liveTradesByStatusQuery);
+        if (gen !== liveSupplementGenRef.current) return;
+        const fromQuery = snap.docs.map((d) =>
+          tradeFromDoc(d.id, d.data() as Record<string, unknown>),
+        );
+        dispatch(setLiveTrades(mergeLiveTrades(fromQuery, recent)));
+      } catch (err) {
+        console.warn("[useFirestoreSync] live trades supplement failed", err);
+        if (gen === liveSupplementGenRef.current) {
+          dispatch(setLiveTrades(liveTradesFromRecent(recent)));
+        }
+      }
+    };
+
+    const scheduleLiveTradesSupplement = (recent: TradeRecord[]) => {
+      if (liveSupplementTimerRef.current) {
+        clearTimeout(liveSupplementTimerRef.current);
+      }
+      liveSupplementTimerRef.current = setTimeout(() => {
+        liveSupplementTimerRef.current = null;
+        void supplementLiveTrades(recent);
+      }, LIVE_TRADES_SUPPLEMENT_MS);
+    };
 
     const stateRef = doc(firestore, "bot", "state");
     unsubscribers.push(
@@ -69,7 +121,6 @@ export function useFirestoreSync() {
             lastRiskRef.current = risk;
             dispatch(setRisk(risk));
           } else if (lastRiskRef.current) {
-            // Brief cache/reconnect gaps: keep last good snapshot so the gauge does not empty.
             dispatch(setRisk(lastRiskRef.current));
           }
         },
@@ -104,8 +155,12 @@ export function useFirestoreSync() {
     );
     unsubscribers.push(
       onSnapshot(tradesQuery, (snap) => {
-        const trades = snap.docs.map((d) => d.data() as TradeRecord);
+        const trades = snap.docs.map((d) =>
+          tradeFromDoc(d.id, d.data() as Record<string, unknown>),
+        );
         dispatch(setRecentTrades(trades));
+        dispatch(setLiveTrades(liveTradesFromRecent(trades)));
+        scheduleLiveTradesSupplement(trades);
       }),
     );
 
@@ -148,6 +203,11 @@ export function useFirestoreSync() {
     );
 
     return () => {
+      liveSupplementGenRef.current += 1;
+      if (liveSupplementTimerRef.current) {
+        clearTimeout(liveSupplementTimerRef.current);
+        liveSupplementTimerRef.current = null;
+      }
       unsubscribers.forEach((unsub) => unsub());
     };
   }, [dispatch]);

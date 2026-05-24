@@ -25,6 +25,9 @@ export const selectRecentTrades = (state: RootState) =>
   state.trades.recentTrades;
 export const selectRecentTradesHydrated = (state: RootState) =>
   state.trades.recentTradesListenerHydrated;
+export const selectLiveTrades = (state: RootState) => state.trades.liveTrades;
+export const selectLiveTradesHydrated = (state: RootState) =>
+  state.trades.liveTradesListenerHydrated;
 
 /** Overview panel: risk doc and recent-trades listener both ready. */
 export const selectOverviewPanelReady = createSelector(

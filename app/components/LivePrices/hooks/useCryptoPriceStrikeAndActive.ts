@@ -1,12 +1,15 @@
 import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import {
+  selectLiveTrades,
+  selectLiveTradesHydrated,
   selectPositions,
   selectRecentTrades,
   selectScannedMarkets,
   selectSignals,
 } from "../../../store/selectors";
-import { isOpenSectionTrade, isOpenTrade } from "../../TradeBlotter/utils";
+import { isLiveTradeStatus } from "../../../utils/mergeLiveTrades";
+import { isOpenSectionTrade } from "../../TradeBlotter/utils";
 import {
   priceCardAiEntryLabelFromTrade,
   type PriceCardAiEntryLabel,
@@ -26,6 +29,8 @@ export const useCryptoPriceStrikeAndActive = (
   visibleProducts: readonly LivePriceProductRow[],
 ) => {
   const trades = useSelector(selectRecentTrades);
+  const liveTrades = useSelector(selectLiveTrades);
+  const liveTradesHydrated = useSelector(selectLiveTradesHydrated);
   const positions = useSelector(selectPositions);
   const scannedMarkets = useSelector(selectScannedMarkets);
   const signals = useSelector(selectSignals);
@@ -34,19 +39,9 @@ export const useCryptoPriceStrikeAndActive = (
     const distanceStrikes: Record<string, number> = {};
     const active: Record<string, boolean> = {};
     const aiEntryLabel: Record<string, PriceCardAiEntryLabel> = {};
-    /** Match blotter OPEN: filled live legs only — not `pending` (orders not yet live). */
-    const openTrades = trades
-      .filter(isOpenSectionTrade)
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
-    const liveTrades = trades
-      .filter(isOpenTrade)
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      );
+    /** OPEN blotter: open/partial only (not pending). */
+    const openTrades = liveTrades.filter(isOpenSectionTrade);
+    const liveTradesForAi = liveTrades.filter((t) => isLiveTradeStatus(t.status));
     for (const p of visibleProducts) {
       const prefix = `KX${p.symbol}`;
       const hasOpenTrade = openTrades.some((t) => t.ticker.startsWith(prefix));
@@ -57,9 +52,15 @@ export const useCryptoPriceStrikeAndActive = (
       );
       active[p.symbol] = hasOpenTrade || hasPosition;
       const trade = openTrades.find((t) => t.ticker.startsWith(prefix));
-      const liveTrade = liveTrades.find((t) => t.ticker.startsWith(prefix));
-      const aiLabel = priceCardAiEntryLabelFromTrade(liveTrade);
-      if (aiLabel) aiEntryLabel[p.symbol] = aiLabel;
+      const liveTrade = liveTradesForAi.find((t) =>
+        t.ticker.startsWith(prefix),
+      );
+      if (liveTradesHydrated) {
+        const aiLabel =
+          priceCardAiEntryLabelFromTrade(liveTrade) ??
+          (active[p.symbol] ? "not_applied" : null);
+        if (aiLabel) aiEntryLabel[p.symbol] = aiLabel;
+      }
       let tradeStrike: number | null = null;
       if (trade) {
         const s = parseStrike(trade.title);
@@ -79,5 +80,13 @@ export const useCryptoPriceStrikeAndActive = (
       activeBySymbol: active,
       aiEntryLabelBySymbol: aiEntryLabel,
     };
-  }, [trades, positions, scannedMarkets, signals, visibleProducts]);
+  }, [
+    trades,
+    liveTrades,
+    liveTradesHydrated,
+    positions,
+    scannedMarkets,
+    signals,
+    visibleProducts,
+  ]);
 };
