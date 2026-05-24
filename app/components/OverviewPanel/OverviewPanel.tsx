@@ -7,8 +7,8 @@ import {
   selectBotRisk,
   selectBotStatus,
   selectFullHistoryTrades,
+  selectOverviewPanelReady,
   selectRecentTrades,
-  selectRecentTradesHydrated,
 } from "../../store/selectors";
 import { theme } from "../../utils/theme";
 import { isPaperTradingEffective } from "../../utils/paperTrading";
@@ -29,7 +29,7 @@ const OverviewPanel: FC = () => {
 
   const recentTrades = useSelector(selectRecentTrades);
   const fullHistoryTrades = useSelector(selectFullHistoryTrades);
-  const tradesHydrated = useSelector(selectRecentTradesHydrated);
+  const overviewReady = useSelector(selectOverviewPanelReady);
 
   const isPaper = isPaperTradingEffective(status, cfg);
 
@@ -60,20 +60,14 @@ const OverviewPanel: FC = () => {
     };
   }, [trades, isPaper]);
 
-  const riskReady = risk != null;
-  const statsReady = tradesHydrated;
-
   return (
     <View style={styles.container}>
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>OVERVIEW</Text>
       </View>
 
-      {!riskReady || !statsReady ? (
-        <OverviewPanelSkeleton
-          riskLoading={!riskReady}
-          statsLoading={!statsReady}
-        />
+      {!overviewReady || !risk ? (
+        <OverviewPanelSkeleton />
       ) : (
         <>
           {displayKalshiBalance != null && (

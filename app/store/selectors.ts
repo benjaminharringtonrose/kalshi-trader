@@ -26,6 +26,12 @@ export const selectRecentTrades = (state: RootState) =>
 export const selectRecentTradesHydrated = (state: RootState) =>
   state.trades.recentTradesListenerHydrated;
 
+/** Overview panel: risk doc and recent-trades listener both ready. */
+export const selectOverviewPanelReady = createSelector(
+  [selectBotRisk, selectRecentTradesHydrated],
+  (risk, tradesListenerHydrated) => risk !== null && tradesListenerHydrated,
+);
+
 /** Dashboard home shell: connected, bot docs hydrated, realtime trades listener ready. */
 export const selectHomeFirestoreReady = createSelector(
   [

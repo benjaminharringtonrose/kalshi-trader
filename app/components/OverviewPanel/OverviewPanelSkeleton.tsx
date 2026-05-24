@@ -61,53 +61,32 @@ const StatColumnSkeleton = ({ compact }: { compact: boolean }) => (
   </View>
 );
 
-export type OverviewPanelSkeletonProps = {
-  riskLoading?: boolean;
-  statsLoading?: boolean;
-};
-
-const OverviewPanelSkeleton: FC<OverviewPanelSkeletonProps> = ({
-  riskLoading = true,
-  statsLoading = true,
-}) => {
+const OverviewPanelSkeleton: FC = () => {
   const { width } = useWindowDimensions();
   const compactStats = width < COMPACT_STATS_MAX_WIDTH;
 
   return (
     <SkeletonPanelFade>
-      {riskLoading ? (
-        <>
-          <Skeleton borderRadius={4} style={riskSk.balanceSkel} />
-          <Skeleton borderRadius={4} style={riskSk.netSkel} />
-          {[0, 1, 2].map((i) => (
-            <View key={i} style={styles.gaugeRow}>
-              <Skeleton borderRadius={2} style={riskSk.gaugeLabelBox} />
-              <Skeleton borderRadius={4} style={riskSk.gaugeBar} />
-              <Skeleton borderRadius={2} style={riskSk.gaugeValueBox} />
-            </View>
-          ))}
-        </>
-      ) : null}
-      {statsLoading ? (
-        <View
-          style={[
-            styles.statsCard,
-            compactStats && styles.statsCardCompact,
-            !riskLoading && { marginTop: 0 },
-          ]}
-        >
-          <View
-            style={[
-              styles.statsRow,
-              compactStats && styles.statsRowCompact,
-            ]}
-          >
-            {[0, 1, 2, 3].map((key) => (
-              <StatColumnSkeleton key={key} compact={compactStats} />
-            ))}
-          </View>
+      <Skeleton borderRadius={4} style={riskSk.balanceSkel} />
+      <Skeleton borderRadius={4} style={riskSk.netSkel} />
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={styles.gaugeRow}>
+          <Skeleton borderRadius={2} style={riskSk.gaugeLabelBox} />
+          <Skeleton borderRadius={4} style={riskSk.gaugeBar} />
+          <Skeleton borderRadius={2} style={riskSk.gaugeValueBox} />
         </View>
-      ) : null}
+      ))}
+      <View
+        style={[styles.statsCard, compactStats && styles.statsCardCompact]}
+      >
+        <View
+          style={[styles.statsRow, compactStats && styles.statsRowCompact]}
+        >
+          {[0, 1, 2, 3].map((key) => (
+            <StatColumnSkeleton key={key} compact={compactStats} />
+          ))}
+        </View>
+      </View>
     </SkeletonPanelFade>
   );
 };
