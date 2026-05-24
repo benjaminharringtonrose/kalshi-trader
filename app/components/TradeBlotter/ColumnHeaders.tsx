@@ -1,16 +1,10 @@
-import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import { FC, memo } from "react";
-import { BLOTTER_MOBILE_LAYOUT_MAX_WIDTH } from "./constants";
-import { tradeBlotterColLayout, type TradeBlotterColKey } from "./utils";
+import { tradeBlotterColLayout } from "./utils";
 import { theme } from "@/utils/theme";
 import { tradeBlotterRowSkeleton } from "./styles";
 
 const ColumnHeaders: FC = () => {
-  const { width: windowW } = useWindowDimensions();
-  const mobileCols = windowW < BLOTTER_MOBILE_LAYOUT_MAX_WIDTH;
-  const col = (key: TradeBlotterColKey) =>
-    tradeBlotterColLayout(key, { mobile: mobileCols });
-
   return (
     <View
       style={[
@@ -18,50 +12,50 @@ const ColumnHeaders: FC = () => {
         tradeBlotterRowSkeleton.headerRow,
       ]}
     >
-      <Text style={[styles.headerLabel, col("opened")]}>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("opened")]}>
         Opened
       </Text>
       <Text
-        style={[styles.headerLabel, col("ticker")]}
+        style={[styles.headerLabel, tradeBlotterColLayout("ticker")]}
         accessibilityLabel="Ticker"
       >
         SYM
       </Text>
-      <Text style={[styles.headerLabel, col("title")]}>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("title")]}>
         Market
       </Text>
-      <Text style={[styles.headerLabel, col("close")]}>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("close")]}>
         Closes
       </Text>
       <Text
-        style={[styles.headerLabel, col("yes"), styles.right]}
+        style={[styles.headerLabel, tradeBlotterColLayout("yes"), styles.right]}
       >
         YES
       </Text>
-      <Text style={[styles.headerLabel, col("no"), styles.right]}>
+      <Text style={[styles.headerLabel, tradeBlotterColLayout("no"), styles.right]}>
         NO
       </Text>
       <Text
-        style={[styles.headerLabel, col("edge"), styles.right]}
+        style={[styles.headerLabel, tradeBlotterColLayout("edge"), styles.right]}
       >
         Edge
       </Text>
       <Text
-        style={[styles.headerLabel, col("cost"), styles.right]}
+        style={[styles.headerLabel, tradeBlotterColLayout("cost"), styles.right]}
       >
         Cost
       </Text>
       <Text
-        style={[styles.headerLabel, col("fees"), styles.right]}
+        style={[styles.headerLabel, tradeBlotterColLayout("fees"), styles.right]}
       >
         Fee
       </Text>
       <Text
-        style={[styles.headerLabel, col("pnl"), styles.right]}
+        style={[styles.headerLabel, tradeBlotterColLayout("pnl"), styles.right]}
       >
         P&L
       </Text>
-      <View style={[col("status"), styles.statusCol]}>
+      <View style={[tradeBlotterColLayout("status"), styles.statusCol]}>
         <Text style={styles.headerLabel}>Status</Text>
       </View>
     </View>

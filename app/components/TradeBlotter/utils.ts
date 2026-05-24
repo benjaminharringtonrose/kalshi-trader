@@ -6,13 +6,9 @@ export function roundToDecimals(n: number, decimals: number): number {
   return Math.round((n + Number.EPSILON) * factor) / factor;
 }
 
-/** Contract count for YES/NO leg display (integers when whole, else 2 dp). */
+/** Contract count for YES/NO leg display (nearest integer). */
 export function formatBlotterContracts(contracts: number): string {
-  const rounded = roundToDecimals(contracts, 2);
-  if (Math.abs(rounded - Math.round(rounded)) < 1e-6) {
-    return String(Math.round(rounded));
-  }
-  return rounded.toFixed(2);
+  return String(Math.round(contracts));
 }
 
 export function formatBlotterPrice(price: number): string {
@@ -103,30 +99,12 @@ export const tradeBlotterColMin = {
   status: 72,
 } as const;
 
-/** Slightly wider YES/NO on narrow viewports (e.g. phone / single-column dashboard). */
-const tradeBlotterLegColMobile = {
-  yes: { flex: 5.5, minWidth: 76 },
-  no: { flex: 5.5, minWidth: 76 },
-} as const;
-
 export type TradeBlotterColKey = keyof typeof tradeBlotterCol;
 
-export type TradeBlotterColLayoutOptions = {
-  mobile?: boolean;
-};
-
-export function tradeBlotterColLayout(
-  key: TradeBlotterColKey,
-  options?: TradeBlotterColLayoutOptions,
-) {
-  const mobile = options?.mobile ?? false;
-  const legMobile =
-    mobile && (key === "yes" || key === "no")
-      ? tradeBlotterLegColMobile[key]
-      : null;
+export function tradeBlotterColLayout(key: TradeBlotterColKey) {
   return {
-    flex: legMobile?.flex ?? tradeBlotterCol[key],
-    minWidth: legMobile?.minWidth ?? tradeBlotterColMin[key],
+    flex: tradeBlotterCol[key],
+    minWidth: tradeBlotterColMin[key],
     flexShrink: key === "title" ? 1 : 0,
   };
 }
