@@ -10,6 +10,7 @@ import { useFirestoreSync } from "./hooks/useFirestoreSync";
 import { usePushNotifications } from "./hooks/usePushNotifications";
 import { ToastProvider } from "./context/ToastContext";
 import RootTabs from "./navigation/RootTabs";
+import { appNavigationTheme } from "./navigation/navigationTheme";
 
 function FirestoreSync() {
   useFirestoreSync();
@@ -30,7 +31,7 @@ export default function App() {
             <FirestoreSync />
             <PushNotificationsRegistration />
             <StatusBar style="light" />
-            <NavigationContainer>
+            <NavigationContainer theme={appNavigationTheme}>
               <RootTabs />
             </NavigationContainer>
           </ToastProvider>

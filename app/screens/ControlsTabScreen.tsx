@@ -5,7 +5,7 @@ import ControlsDashboard from "@/components/ControlsDashboard/ControlsDashboard"
 
 export default function ControlsTabScreen() {
   return (
-    <TabScreenScroll contentContainerStyle={styles.container}>
+    <TabScreenScroll title="CONTROLS" contentContainerStyle={styles.container}>
       <View style={styles.shell}>
         <ControlsDashboard />
       </View>

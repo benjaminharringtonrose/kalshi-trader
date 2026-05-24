@@ -56,7 +56,7 @@ export default function DashboardScreen() {
   const showStatusBarActions = homeFirestoreReady && chartAndHistoryReady;
 
   return (
-    <TabScreenScroll>
+    <TabScreenScroll title="DASHBOARD">
       <StatusBar showActionButtons={showStatusBarActions} />
       <View style={styles.gap} />
       <ShowExternalTradesToggle />

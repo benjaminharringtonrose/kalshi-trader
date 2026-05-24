@@ -1,59 +1,189 @@
 import React, { memo, useRef, type FC } from "react";
 import {
-  ScrollView,
+  Platform,
   StyleSheet,
+  View,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
 import { useScrollToTop } from "@react-navigation/native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 import {
+  TAB_SCREEN_COMPACT_TITLE_FONT_SIZE,
   TAB_SCREEN_CONTENT_MAX_WIDTH,
+  TAB_SCREEN_CONTENT_TOP_EXTRA,
   TAB_SCREEN_HORIZONTAL_PADDING,
+  TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP,
+  TAB_SCREEN_LARGE_TITLE_FONT_SIZE,
+  TAB_SCREEN_STICKY_BAR_HEIGHT,
+  TAB_SCREEN_TITLE_COLLAPSE_RANGE,
 } from "../../constants/tabScreenLayout";
 import { theme } from "../../utils/theme";
 
 export type TabScreenScrollProps = {
+  /** Large title shown at top; collapses to compact sticky header on scroll. */
+  title: string;
   children: React.ReactNode;
   /** Appended to base `contentContainerStyle` (e.g. `{ flexGrow: 1 }`). */
   contentContainerStyle?: StyleProp<ViewStyle>;
 };
 
+const collapseRange = TAB_SCREEN_TITLE_COLLAPSE_RANGE;
+
 /**
- * Tab screen scroll container sized for the floating tab bar.
- * Use with native-stack `headerLargeTitleEnabled` (iOS): `contentInsetAdjustmentBehavior="automatic"`.
+ * Tab scroll container with iOS-style large title collapse (Reanimated).
+ * Native stack header should be hidden (`headerShown: false`).
  */
 const TabScreenScroll: FC<TabScreenScrollProps> = ({
+  title,
   children,
   contentContainerStyle,
 }) => {
   const tabBarHeight = useBottomTabBarHeight();
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const insets = useSafeAreaInsets();
+  const scrollRef = useRef<React.ComponentRef<typeof Animated.ScrollView>>(null);
+  const scrollY = useSharedValue(0);
 
   useScrollToTop(scrollRef);
 
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+
+  const largeTitleStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      scrollY.value,
+      [0, collapseRange * 0.75],
+      [1, 0],
+      Extrapolation.CLAMP,
+    ),
+    transform: [
+      {
+        translateY: interpolate(
+          scrollY.value,
+          [0, collapseRange],
+          [0, -8],
+          Extrapolation.CLAMP,
+        ),
+      },
+    ],
+  }));
+
+  const stickyBackgroundStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      scrollY.value,
+      [6, collapseRange * 0.85],
+      [0, 1],
+      Extrapolation.CLAMP,
+    ),
+  }));
+
+  const compactTitleStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      scrollY.value,
+      [collapseRange * 0.35, collapseRange],
+      [0, 1],
+      Extrapolation.CLAMP,
+    ),
+    transform: [
+      {
+        translateY: interpolate(
+          scrollY.value,
+          [collapseRange * 0.35, collapseRange],
+          [6, 0],
+          Extrapolation.CLAMP,
+        ),
+      },
+    ],
+  }));
+
+  const stickyBorderStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      scrollY.value,
+      [collapseRange * 0.5, collapseRange],
+      [0, 1],
+      Extrapolation.CLAMP,
+    ),
+  }));
+
+  const contentTopPadding = insets.top + TAB_SCREEN_CONTENT_TOP_EXTRA;
+  const stickyHeight = insets.top + TAB_SCREEN_STICKY_BAR_HEIGHT;
+
   return (
-    <ScrollView
-      ref={scrollRef}
-      style={styles.scroll}
-      contentInsetAdjustmentBehavior="automatic"
-      scrollEventThrottle={16}
-      nestedScrollEnabled
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={[
-        styles.content,
-        { paddingBottom: tabBarHeight + 28 },
-        contentContainerStyle,
-      ]}
-    >
-      {children}
-    </ScrollView>
+    <View style={styles.root}>
+      <View
+        pointerEvents="box-none"
+        style={[styles.stickyOverlay, { height: stickyHeight }]}
+      >
+        <Animated.View
+          style={[styles.stickyBackground, stickyBackgroundStyle]}
+        />
+        <View
+          style={[
+            styles.stickyInner,
+            {
+              paddingTop: insets.top,
+              height: stickyHeight,
+            },
+          ]}
+        >
+          <View style={styles.column}>
+            <Animated.Text
+              style={[styles.compactTitle, compactTitleStyle]}
+              numberOfLines={1}
+            >
+              {title}
+            </Animated.Text>
+          </View>
+        </View>
+        <Animated.View style={[styles.stickyBorder, stickyBorderStyle]} />
+      </View>
+
+      <Animated.ScrollView
+        ref={scrollRef}
+        style={styles.scroll}
+        onScroll={scrollHandler}
+        scrollEventThrottle={16}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: contentTopPadding,
+            paddingBottom: tabBarHeight + 28,
+          },
+          contentContainerStyle,
+        ]}
+      >
+        <Animated.Text
+          style={[styles.largeTitle, largeTitleStyle]}
+          accessibilityRole="header"
+        >
+          {title}
+        </Animated.Text>
+        {children}
+      </Animated.ScrollView>
+    </View>
   );
 };
 
 export default memo(TabScreenScroll);
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: theme.screen,
+  },
   scroll: {
     flex: 1,
     backgroundColor: theme.screen,
@@ -63,5 +193,53 @@ const styles = StyleSheet.create({
     maxWidth: TAB_SCREEN_CONTENT_MAX_WIDTH,
     alignSelf: "center",
     width: "100%",
+  },
+  largeTitle: {
+    fontSize: TAB_SCREEN_LARGE_TITLE_FONT_SIZE,
+    fontWeight: "700",
+    color: theme.textPrimary,
+    letterSpacing: 1,
+    marginBottom: TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP,
+    ...(Platform.OS === "web" || Platform.OS === "android"
+      ? { fontFamily: "monospace" }
+      : {}),
+  },
+  stickyOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+  },
+  stickyBackground: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: theme.stickyScrim,
+  },
+  stickyInner: {
+    justifyContent: "flex-end",
+    paddingBottom: 10,
+  },
+  column: {
+    width: "100%",
+    maxWidth: TAB_SCREEN_CONTENT_MAX_WIDTH,
+    alignSelf: "center",
+    paddingHorizontal: TAB_SCREEN_HORIZONTAL_PADDING,
+  },
+  compactTitle: {
+    fontSize: TAB_SCREEN_COMPACT_TITLE_FONT_SIZE,
+    fontWeight: "700",
+    color: theme.textPrimary,
+    letterSpacing: 1,
+    ...(Platform.OS === "web" || Platform.OS === "android"
+      ? { fontFamily: "monospace" }
+      : {}),
+  },
+  stickyBorder: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: theme.border,
   },
 });

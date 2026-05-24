@@ -35,7 +35,7 @@ export default function AnalysisTabScreen() {
   const model = useCliPrintModel(analyticsTrades);
 
   return (
-    <TabScreenScroll contentContainerStyle={styles.container}>
+    <TabScreenScroll title="ANALYTICS" contentContainerStyle={styles.container}>
       <ShowExternalTradesToggle />
       <View style={styles.toggleGap} />
       <AnalyticsModelView
