@@ -1,5 +1,11 @@
 import React, { memo, type FC } from "react";
-import { View, Text, Alert as RNAlert, Platform, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  Alert as RNAlert,
+  Platform,
+  StyleSheet,
+} from "react-native";
 import HapticPressable from "../HapticPressable/HapticPressable";
 import ActionButton from "../ActionButton/ActionButton";
 import { theme } from "../../utils/theme";
@@ -121,7 +127,10 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
               <SkeletonPanelFade style={styles.stateSkeletonFadeHost}>
                 <View style={styles.stateSkeletonCluster}>
                   <Skeleton borderRadius={5} style={styles.stateSkeletonDot} />
-                  <Skeleton borderRadius={4} style={styles.stateSkeletonLabel} />
+                  <Skeleton
+                    borderRadius={4}
+                    style={styles.stateSkeletonLabel}
+                  />
                 </View>
               </SkeletonPanelFade>
             ) : (
@@ -171,14 +180,8 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
             ) : (
               <SkeletonPanelFade style={styles.scanSkeletonFadeHost}>
                 <View style={styles.scanSkeletonRow}>
-                  <Skeleton
-                    borderRadius={3}
-                    style={styles.scanSkeletonScans}
-                  />
-                  <Skeleton
-                    borderRadius={3}
-                    style={styles.scanSkeletonLast}
-                  />
+                  <Skeleton borderRadius={3} style={styles.scanSkeletonScans} />
+                  <Skeleton borderRadius={3} style={styles.scanSkeletonLast} />
                 </View>
               </SkeletonPanelFade>
             )}
@@ -226,10 +229,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
                     styles.statusActionSkeletonWrap,
                   ]}
                 >
-                  <Skeleton
-                    borderRadius={4}
-                    style={StyleSheet.absoluteFill}
-                  />
+                  <Skeleton borderRadius={4} style={StyleSheet.absoluteFill} />
                 </View>
               ))}
             </View>
