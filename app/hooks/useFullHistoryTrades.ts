@@ -24,14 +24,16 @@ export function useFullHistoryTrades() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadFullHistory = useCallback(async () => {
+  const loadFullHistory = useCallback(async (): Promise<boolean> => {
     setLoading(true);
     setError(null);
     try {
       const all = await fetchAllTradesOnce();
       dispatch(setFullHistoryTrades(all));
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      return false;
     } finally {
       setLoading(false);
     }

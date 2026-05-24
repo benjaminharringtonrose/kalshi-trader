@@ -16,6 +16,7 @@ import {
 import { useAllTimePnlSeries } from "../../hooks/useAllTimePnlSeries";
 import { useAnalyticsFilteredTrades } from "../../hooks/useAnalyticsFilteredTrades";
 import { useFullHistoryTrades } from "../../hooks/useFullHistoryTrades";
+import { useToast } from "../../context/ToastContext";
 import { theme } from "../../utils/theme";
 import { isPaperTradingEffective } from "../../utils/paperTrading";
 import ActionButton from "../ActionButton/ActionButton";
@@ -50,6 +51,7 @@ const PnlChart: FC = () => {
   const status = useSelector(selectBotStatus);
   const cfg = useSelector(selectBotConfig);
   const tradesHydrated = useSelector(selectRecentTradesHydrated);
+  const { showToast } = useToast();
 
   const isPaper = isPaperTradingEffective(status, cfg);
 
@@ -111,6 +113,20 @@ const PnlChart: FC = () => {
     ? "Load full history"
     : "Refresh full history";
 
+  const handleRefreshFullHistory = useCallback(async () => {
+    const ok = await loadFullHistory();
+    if (ok) {
+      showToast({
+        message: chartIsPartial
+          ? "Full history loaded"
+          : "P&L history refreshed",
+        type: "success",
+      });
+    } else {
+      showToast({ message: "P&L refresh failed", type: "error" });
+    }
+  }, [chartIsPartial, loadFullHistory, showToast]);
+
   /** Avoid gifted-charts sizing at 100px until layout: switching from skeleton remounted width at 0. */
   const layoutChartWidthBasis =
     containerWidth > 0 ? containerWidth : Math.max(200, windowWidth - 40);
@@ -144,7 +160,7 @@ const PnlChart: FC = () => {
               <ActionButton
                 iconName="refresh"
                 accessibilityLabel={fullHistoryAccessibilityLabel}
-                onPress={loadFullHistory}
+                onPress={handleRefreshFullHistory}
                 loading={fullHistoryLoading}
               />
             </View>
@@ -176,7 +192,7 @@ const PnlChart: FC = () => {
               <ActionButton
                 iconName="refresh"
                 accessibilityLabel={fullHistoryAccessibilityLabel}
-                onPress={loadFullHistory}
+                onPress={handleRefreshFullHistory}
                 loading={fullHistoryLoading}
               />
             </View>
