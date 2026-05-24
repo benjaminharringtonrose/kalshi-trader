@@ -29,8 +29,8 @@ export const dashboardPanelHeaderRow = {
   alignItems: "center" as const,
   marginBottom: 10,
   paddingBottom: 8,
-  borderBottomWidth: StyleSheet.hairlineWidth,
-  borderBottomColor: theme.border,
+  // borderBottomWidth: StyleSheet.hairlineWidth,
+  // borderBottomColor: theme.border,
 };
 
 /** Typography for panel headings (STATS, Risk, Live prices, …). */
@@ -47,6 +47,6 @@ export const dashboardSectionTitleText = {
 export const dashboardSectionHeader = {
   marginBottom: 10,
   paddingBottom: 8,
-  borderBottomWidth: StyleSheet.hairlineWidth,
-  borderBottomColor: theme.border,
+  // borderBottomWidth: StyleSheet.hairlineWidth,
+  // borderBottomColor: theme.border,
 };

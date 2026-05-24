@@ -234,8 +234,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     paddingBottom: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.border,
+    // borderBottomWidth: StyleSheet.hairlineWidth,
+    // borderBottomColor: theme.border,
   },
   heroTextBlock: {
     flex: 1,
