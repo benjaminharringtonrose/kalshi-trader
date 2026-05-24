@@ -110,10 +110,8 @@ export function tradeBlotterColLayout(
   options?: TradeBlotterColLayoutOptions,
 ) {
   const mobile = options?.mobile ?? false;
-  const flex =
-    mobile && key === "close" ? 4 : tradeBlotterCol[key];
-  const minWidth =
-    mobile && key === "close" ? 70 : tradeBlotterColMin[key];
+  const flex = mobile && key === "close" ? 4.5 : tradeBlotterCol[key];
+  const minWidth = mobile && key === "close" ? 70 : tradeBlotterColMin[key];
   return {
     flex,
     minWidth,
