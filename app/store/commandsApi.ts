@@ -137,3 +137,19 @@ export const commandsApi = createApi({
 });
 
 export const { useSendCommandMutation } = commandsApi;
+
+/** RTK / Firebase callable errors → short user-facing text. */
+export function formatCommandError(err: unknown): string {
+  if (err && typeof err === "object") {
+    if ("message" in err && typeof (err as { message: unknown }).message === "string") {
+      return (err as { message: string }).message;
+    }
+    if ("error" in err && typeof (err as { error: unknown }).error === "string") {
+      return (err as { error: string }).error;
+    }
+    if ("data" in err && typeof (err as { data: unknown }).data === "string") {
+      return (err as { data: string }).data;
+    }
+  }
+  return err instanceof Error ? err.message : String(err);
+}

@@ -9,7 +9,10 @@ import {
 import { useSelector } from "react-redux";
 import { selectRecentTrades } from "../../store/selectors";
 import { useAnalyticsFilteredTrades } from "../../hooks/useAnalyticsFilteredTrades";
-import { useSendCommandMutation } from "../../store/commandsApi";
+import {
+  formatCommandError,
+  useSendCommandMutation,
+} from "../../store/commandsApi";
 import { theme } from "../../utils/theme";
 import type { TradeRecord } from "../../utils/types";
 import ActionButton from "../ActionButton/ActionButton";
@@ -132,8 +135,11 @@ const TradeBlotter: FC = () => {
         command: "refresh_trades_from_kalshi",
       }).unwrap();
       showToast({ message: res.message, type: "success" });
-    } catch {
-      showToast({ message: "Kalshi refresh failed", type: "error" });
+    } catch (err) {
+      showToast({
+        message: `Kalshi refresh failed: ${formatCommandError(err)}`,
+        type: "error",
+      });
     } finally {
       setRefreshingKalshi(false);
     }

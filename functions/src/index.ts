@@ -157,6 +157,11 @@ export const commandHandler = onCall(
     invoker: "public",
   },
   async (request) => {
+    log.info("commandHandler invoked", {
+      hasData: request.data != null,
+      authUid: request.auth?.uid ?? null,
+    });
+
     const { command, strategyId } = request.data as {
       command: string;
       strategyId?: string;
@@ -493,3 +498,8 @@ export const onTradeSettledPush = onDocumentUpdated(
     }
   },
 );
+
+log.info("Functions index loaded", {
+  commandHandler: "us-central1",
+  timeoutSeconds: 240,
+});
