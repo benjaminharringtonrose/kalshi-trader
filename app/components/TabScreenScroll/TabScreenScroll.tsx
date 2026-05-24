@@ -32,6 +32,8 @@ import {
   TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP,
   TAB_SCREEN_LARGE_TITLE_FONT_SIZE,
   TAB_SCREEN_STICKY_BAR_HEIGHT,
+  TAB_SCREEN_STICKY_BAR_HEIGHT_NATIVE,
+  TAB_SCREEN_STICKY_BAR_PADDING_BOTTOM_NATIVE,
   TAB_SCREEN_STICKY_BLUR_INTENSITY_IOS,
 } from "../../constants/tabScreenLayout";
 import { theme } from "../../utils/theme";
@@ -173,7 +175,10 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
   }));
 
   const contentTopPadding = insets.top + TAB_SCREEN_CONTENT_TOP_EXTRA;
-  const stickyHeight = insets.top + TAB_SCREEN_STICKY_BAR_HEIGHT;
+  const stickyBarContentHeight = isWeb
+    ? TAB_SCREEN_STICKY_BAR_HEIGHT
+    : TAB_SCREEN_STICKY_BAR_HEIGHT_NATIVE;
+  const stickyHeight = insets.top + stickyBarContentHeight;
   const chromeHeight = stickyHeight + TAB_SCREEN_HEADER_EDGE_MASK_HEIGHT;
 
   return (
@@ -191,6 +196,7 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
         <View
           style={[
             styles.stickyInner,
+            isWeb ? styles.stickyInnerWeb : styles.stickyInnerNative,
             {
               paddingTop: insets.top,
               height: stickyHeight,
@@ -280,7 +286,12 @@ const styles = StyleSheet.create({
   },
   stickyInner: {
     justifyContent: "flex-end",
+  },
+  stickyInnerWeb: {
     paddingBottom: 10,
+  },
+  stickyInnerNative: {
+    paddingBottom: TAB_SCREEN_STICKY_BAR_PADDING_BOTTOM_NATIVE,
   },
   column: {
     width: "100%",
