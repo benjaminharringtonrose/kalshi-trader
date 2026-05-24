@@ -303,13 +303,16 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: TAB_SCREEN_CONTENT_MAX_WIDTH,
     alignSelf: "center",
+    alignItems: "center",
     paddingHorizontal: TAB_SCREEN_HORIZONTAL_PADDING,
   },
   compactTitle: {
+    width: "100%",
     fontSize: TAB_SCREEN_COMPACT_TITLE_FONT_SIZE,
     fontWeight: "700",
     fontFamily: "monospace",
     color: theme.textPrimary,
     letterSpacing: 1,
+    textAlign: "center",
   },
 });
