@@ -80,15 +80,12 @@ const PnlLineChartSection: FC<PnlLineChartSectionProps> = ({
     opacity: opacitySv.value,
   }));
 
-  const displayIdx =
-    visuallyActive ?
-      pointerIdx
-    : lastCommittedIdxRef.current;
+  const displayIdx = visuallyActive ? pointerIdx : lastCommittedIdxRef.current;
 
   const point =
-    displayIdx >= 0 && displayIdx < visibleData.length ?
-      visibleData[displayIdx]
-    : null;
+    displayIdx >= 0 && displayIdx < visibleData.length
+      ? visibleData[displayIdx]
+      : null;
 
   /** Invisible placeholders keep row layout without leaking fake values to accessibility. */
   const placeholderWide = "\u2007";
@@ -123,10 +120,16 @@ const PnlLineChartSection: FC<PnlLineChartSectionProps> = ({
             </>
           ) : (
             <>
-              <Text style={styles.pointerPlaceholder} importantForAccessibility="no">
+              <Text
+                style={styles.pointerPlaceholder}
+                importantForAccessibility="no"
+              >
                 {placeholderWide}
               </Text>
-              <Text style={styles.pointerPlaceholder} importantForAccessibility="no">
+              <Text
+                style={styles.pointerPlaceholder}
+                importantForAccessibility="no"
+              >
                 {placeholderWide}
               </Text>
             </>
@@ -216,6 +219,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     alignSelf: "flex-start",
     minHeight: Math.ceil(13 * 1.25),
+    width: 250,
+    justifyContent: "center",
   },
   pointerPnl: {
     fontSize: 13,
