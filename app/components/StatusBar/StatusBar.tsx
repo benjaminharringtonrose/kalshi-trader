@@ -204,7 +204,9 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
               style={styles.statusActionWide}
             />
             <ActionButton
-              label="Dry run"
+              iconName="sync"
+              iconSize={16}
+              accessibilityLabel="Dry run"
               onPress={handleDryRun}
               disabled={toggling}
               style={styles.statusActionWide}
