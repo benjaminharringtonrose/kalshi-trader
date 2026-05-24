@@ -31,6 +31,20 @@ export const fmtDateTime = (dateText: string) => {
   });
 };
 
+/** ISO timestamps in analysis copy (entry windows use Eastern civil time). */
+export const fmtAnalysisTimestampEt = (iso: string) => {
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return iso;
+  return date.toLocaleString(undefined, {
+    timeZone: "America/New_York",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+};
+
 /**
  * Buckets are `YYYY-MM-DD` civil entry dates (ET). Show as e.g. `Wed, Apr 9, 2026`.
  */

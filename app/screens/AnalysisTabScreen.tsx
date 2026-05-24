@@ -11,7 +11,20 @@ import {
   selectAiModelConfidenceGate,
   selectBotAiModel,
 } from "@/store/selectors";
-import AnalyticsModelView from "@/components/AnalyticsModelView/AnalyticsModelView";
+import { SettledSection } from "@/components/AnalyticsModelView/SettledSection";
+import { AiModelSection } from "@/components/AnalyticsModelView/AiModelSection";
+import AiLossAnalysisSection from "@/components/AiLossAnalysisSection/AiLossAnalysisSection";
+import { AiDrivenTradesSection } from "@/components/AnalyticsModelView/AiDrivenTradesSection";
+import { BestWorstHighlightsSection } from "@/components/AnalyticsModelView/BestWorstHighlightsSection";
+import { RankableBucketTable } from "@/components/AnalyticsModelView/RankableBucketTable";
+import {
+  filterRenderableTimeToCloseBuckets,
+  filterUnknownBucketRows,
+} from "@/components/AnalyticsModelView/utils";
+import { HourOfDayBucketTable } from "@/components/AnalyticsModelView/HourOfDayBucketTable";
+import { DayOfWeekBucketTable } from "@/components/AnalyticsModelView/DayOfWeekBucketTable";
+import { EntryDateBucketTable } from "@/components/AnalyticsModelView/EntryDateBucketTable";
+import { AssetPrefixSection } from "@/components/AnalyticsModelView/AssetPrefixSection";
 
 export default function AnalysisTabScreen() {
   const aiModelStatus = useSelector(selectBotAiModel);
@@ -38,26 +51,63 @@ export default function AnalysisTabScreen() {
     <TabScreenScroll title="ANALYTICS" contentContainerStyle={styles.container}>
       <ShowExternalTradesToggle />
       <View style={styles.toggleGap} />
-      <AnalyticsModelView
-        model={model}
-        trades={analyticsTrades}
-        aiModelStatus={aiModelStatus}
-        aiModelConfidenceThreshold={aiModelConfidenceThreshold}
-        aiModelConfidenceLowerBound={aiModelConfidenceLowerBound}
-        aiModelConfidenceUpperBound={aiModelConfidenceUpperBound}
+      <SettledSection
+        s={model.settled ?? null}
         onRefreshDataset={loadFullHistory}
         refreshDatasetLoading={fullHistoryLoading}
         isPartialDataset={isPartialDataset}
         fullHistoryStale={fullHistoryStale}
         datasetRefreshError={fullHistoryError}
       />
-
-      <View style={styles.lossesSection}>
-        <RecentLossesDiagnosticsSection
-          trades={analyticsTrades}
-          isPartialDataset={isPartialDataset}
+      <AiModelSection
+        trades={analyticsTrades}
+        aiModelStatus={aiModelStatus}
+        aiModelConfidenceThreshold={aiModelConfidenceThreshold}
+        aiModelConfidenceLowerBound={aiModelConfidenceLowerBound}
+        aiModelConfidenceUpperBound={aiModelConfidenceUpperBound}
+        onRefreshTrades={loadFullHistory}
+      />
+      <AiLossAnalysisSection
+        trades={analyticsTrades}
+        aiModelConfidenceThreshold={aiModelConfidenceThreshold}
+        aiModelConfidenceLowerBound={aiModelConfidenceLowerBound}
+        aiModelConfidenceUpperBound={aiModelConfidenceUpperBound}
+        isPartialDataset={isPartialDataset}
+      />
+      <AiDrivenTradesSection trades={analyticsTrades} />
+      {model.settled ? (
+        <BestWorstHighlightsSection
+          best5={model.settled.best5}
+          worst5={model.settled.worst5}
         />
-      </View>
+      ) : null}
+      <RankableBucketTable
+        title="By reported edge %"
+        rows={model.buckets.byReportedEdgePct}
+        showAvgEdge
+      />
+      <RankableBucketTable
+        title="By effective entry price"
+        rows={model.buckets.byEffectiveEntryPrice}
+      />
+      <RankableBucketTable
+        title="By time to close at entry"
+        rows={filterRenderableTimeToCloseBuckets(
+          model.buckets.byTimeToCloseAtEntry,
+        )}
+      />
+      <RankableBucketTable
+        title="By entry hour bucket"
+        rows={filterUnknownBucketRows(model.buckets.byEntryHourEt)}
+      />
+      <HourOfDayBucketTable rows={model.buckets.byEntryHourOfDayEt} />
+      <DayOfWeekBucketTable rows={model.buckets.byEntryDayOfWeekEt} />
+      <EntryDateBucketTable rows={model.buckets.byEntryDateEt} />
+      <AssetPrefixSection model={model} />
+      <RecentLossesDiagnosticsSection
+        trades={analyticsTrades}
+        isPartialDataset={isPartialDataset}
+      />
     </TabScreenScroll>
   );
 }

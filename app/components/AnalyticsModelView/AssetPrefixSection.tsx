@@ -11,7 +11,7 @@ import {
   assetPrefixStatsToBucketRows,
   sortedEntryDateRows,
 } from "./utils";
-import { fmtMoney, fmtPct } from "./formatting";
+import { fmtAnalysisTimestampEt, fmtMoney, fmtPct } from "./formatting";
 import { pnlColorStyle } from "./pnlColors";
 import { styles } from "./styles";
 
@@ -73,8 +73,9 @@ export const AssetPrefixSection = memo(function AssetPrefixSection({
       </View>
       {window === "last14" ? (
         <Text style={styles.meta}>
-          Window ≥ {meta.entryCreatedAtGte} · as of {meta.asOf} ·{" "}
-          {meta.settledTradesInWindow} settled in window
+          Window ≥ {fmtAnalysisTimestampEt(meta.entryCreatedAtGte)} · as of{" "}
+          {fmtAnalysisTimestampEt(meta.asOf)} · {meta.settledTradesInWindow}{" "}
+          settled in window
         </Text>
       ) : null}
       {!raw.length ? (
