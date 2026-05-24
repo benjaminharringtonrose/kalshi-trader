@@ -72,6 +72,7 @@ const ControlsDashboard: FC = () => {
     impliedAskSectionDirty,
     entryGuardsDirty,
     highEdgeDeferSectionDirty,
+    rsiExhaustionGateSectionDirty,
     positionSizingSectionDirty,
     topUpSectionDirty,
     scanMarketsDirty,
@@ -593,6 +594,80 @@ const ControlsDashboard: FC = () => {
             </>
           )}
         </View>
+        )}
+
+        {isGlobalScope && (
+          <View style={styles.groupCard}>
+            <View style={styles.scanMarketsFoldRow}>
+              <View style={styles.scanMarketsFoldTitle}>
+                <SectionFoldHeader
+                  title="RSI EXHAUSTION GATE"
+                  expanded={sectionsOpen.rsiExhaustionGate}
+                  onToggle={() => toggleSection("rsiExhaustionGate")}
+                />
+              </View>
+              {sectionsOpen.rsiExhaustionGate &&
+                rsiExhaustionGateSectionDirty && (
+                  <View style={styles.dirtyDot} />
+                )}
+            </View>
+            {sectionsOpen.rsiExhaustionGate && (
+              <>
+                <Text style={styles.scanMarketsHint}>
+                  When enabled, blocks YES entries when Coinbase RSI is above
+                  the cap (78 env default; stricter 15m YES cap per asset in
+                  Entry Guards). Blocks NO when RSI is below 100 − cap. Off by
+                  default so bull-market momentum is not filtered out.
+                </Text>
+                <View style={styles.sectionToggleRow}>
+                  <View style={styles.sectionTitleWithBadge}>
+                    <View style={styles.toggleTitleCol}>
+                      <Text style={styles.sectionHeaderInline}>
+                        Enable RSI exhaustion gate
+                      </Text>
+                      <Text style={styles.toggleRowSublabel}>
+                        Master switch for entry-path RSI blocks (tryFavorite +
+                        main trend path).
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.sectionToggleRight}>
+                    {local.rsiExhaustionGateEnabled !==
+                      savedValues.rsiExhaustionGateEnabled && (
+                      <View style={styles.dirtyDot} />
+                    )}
+                    <HapticPressable
+                      style={[
+                        styles.toggleTrack,
+                        styles.toggleTrackSmall,
+                        local.rsiExhaustionGateEnabled && styles.toggleTrackOn,
+                        locked && { opacity: 0.45 },
+                      ]}
+                      onPress={() => {
+                        if (locked) return;
+                        setUserEdited(true);
+                        setLocal((prev) => ({
+                          ...prev,
+                          rsiExhaustionGateEnabled:
+                            !prev.rsiExhaustionGateEnabled,
+                        }));
+                      }}
+                      disabled={locked}
+                    >
+                      <View
+                        style={[
+                          styles.toggleThumb,
+                          styles.toggleThumbSmall,
+                          local.rsiExhaustionGateEnabled &&
+                            styles.toggleThumbSmallOn,
+                        ]}
+                      />
+                    </HapticPressable>
+                  </View>
+                </View>
+              </>
+            )}
+          </View>
         )}
 
         {isGlobalScope && (

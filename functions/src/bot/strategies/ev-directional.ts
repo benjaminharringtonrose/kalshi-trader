@@ -1132,7 +1132,11 @@ export const custom: Strategy = {
           );
           return false;
         }
-        if (spot && mc.rsiExhaustionMaxEntry > 0) {
+        if (
+          spot &&
+          mc.rsiExhaustionGateEnabled &&
+          mc.rsiExhaustionMaxEntry > 0
+        ) {
           const yesRsiCap = yesRsiExhaustionMaxForTicker(
             ticker,
             mc.rsiExhaustionMaxEntry,
@@ -1537,7 +1541,11 @@ export const custom: Strategy = {
         }
       }
 
-      if (spot && mc.rsiExhaustionMaxEntry > 0) {
+      if (
+        spot &&
+        mc.rsiExhaustionGateEnabled &&
+        mc.rsiExhaustionMaxEntry > 0
+      ) {
         const yesRsiCap = yesRsiExhaustionMaxForTicker(
           ticker,
           mc.rsiExhaustionMaxEntry,

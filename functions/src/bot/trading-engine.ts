@@ -1366,6 +1366,7 @@ async function writeStatusDocs(
     stopLossPct: config.exit.stopLossPct,
     stopLossSpotProximityPct: config.exit.stopLossSpotProximityPct,
     cryptoEventPrefixes: [...config.markets.cryptoEventPrefixes],
+    rsiExhaustionGateEnabled: config.momentum.rsiExhaustionGateEnabled,
     highEdgeDeferEnabled: config.momentum.highEdgeDeferEnabled,
     highEdgeDeferMinEdgePct: config.momentum.highEdgeDeferMinEdgePct,
     highEdgeDeferMaxMarketAgeMinutes:

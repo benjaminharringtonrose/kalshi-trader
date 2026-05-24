@@ -72,6 +72,10 @@ function computeDirtyAndHasChanges(
     (local.highEdgeDeferEnabled !== savedValues.highEdgeDeferEnabled ||
       HIGH_EDGE_DEFER_SLIDER_KEYS.some((k) => local[k] !== savedValues[k]));
 
+  const rsiExhaustionGateSectionDirty =
+    isGlobalScope &&
+    local.rsiExhaustionGateEnabled !== savedValues.rsiExhaustionGateEnabled;
+
   const positionSizingSectionDirty =
     !isGlobalScope &&
     (local.positionSizingMode !== savedValues.positionSizingMode ||
@@ -173,6 +177,7 @@ function computeDirtyAndHasChanges(
       (local.positionSizingMode !== savedValues.positionSizingMode ||
         POSITION_SIZING_SLIDER_KEYS.some((k) => local[k] !== savedValues[k]))) ||
     highEdgeDeferSectionDirty ||
+    rsiExhaustionGateSectionDirty ||
     topUpSectionDirty ||
     (isGlobalScope &&
       (local.earlyTakeProfitEnabled !== savedValues.earlyTakeProfitEnabled ||
@@ -199,6 +204,7 @@ function computeDirtyAndHasChanges(
     impliedAskSectionDirty,
     entryGuardsDirty,
     highEdgeDeferSectionDirty,
+    rsiExhaustionGateSectionDirty,
     positionSizingSectionDirty,
     topUpSectionDirty,
     scanMarketsDirty,
@@ -267,6 +273,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
     impliedAskSectionDirty,
     entryGuardsDirty,
     highEdgeDeferSectionDirty,
+    rsiExhaustionGateSectionDirty,
     positionSizingSectionDirty,
     topUpSectionDirty,
     scanMarketsDirty,
@@ -337,6 +344,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
               aiDecisionMultiplier: _globalOnlyAiDecisionMultiplier,
               cryptoEventPrefixes: _globalOnlyScanMarkets,
               highEdgeDeferEnabled: _globalOnlyHighEdgeDeferEnabled,
+              rsiExhaustionGateEnabled: _globalOnlyRsiExhaustionGateEnabled,
               highEdgeDeferMinEdgePct: _globalOnlyHighEdgeDeferMinEdgePct,
               highEdgeDeferMaxMarketAgeMinutes:
                 _globalOnlyHighEdgeDeferMaxMarketAgeMinutes,
@@ -437,6 +445,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
     impliedAskSectionDirty,
     entryGuardsDirty,
     highEdgeDeferSectionDirty,
+    rsiExhaustionGateSectionDirty,
     positionSizingSectionDirty,
     topUpSectionDirty,
     scanMarketsDirty,

@@ -52,6 +52,8 @@ export interface RuntimeConfig {
   minTrendStrength?: number;
   /** Coinbase 3m/3m volume ratio gate; 0 = off (`MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY`). */
   volumeMinTrendForEntry?: number;
+  /** Global-only: block entries when Coinbase RSI is exhausted on the entry side. */
+  rsiExhaustionGateEnabled?: boolean;
   /** YES RSI cap on 15m crypto only; per-market override (`MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY_15M_YES`). */
   rsiExhaustionMaxEntry15mYes?: number;
   topUpEnabled: boolean;

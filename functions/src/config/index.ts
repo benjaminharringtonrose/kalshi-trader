@@ -211,6 +211,8 @@ type Config = {
     atrMaxSkipMultiple: number;
     /** When true, require Coinbase spot direction to agree with Kalshi trend. */
     spotConfirmationRequired: boolean;
+    /** When true, skip entries when Coinbase RSI is past exhaustion thresholds. */
+    rsiExhaustionGateEnabled: boolean;
     /** Skip entries when RSI is past this extreme on the entry side (0 = off). YES blocked when RSI > this; NO blocked when RSI < 100−this. */
     rsiExhaustionMaxEntry: number;
     /**
@@ -461,6 +463,10 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
     atrMaxSkipMultiple: optionalNum("MOMENTUM_ATR_MAX_SKIP_MULTIPLE", 0),
     spotConfirmationRequired: optionalBool(
       "MOMENTUM_SPOT_CONFIRMATION_REQUIRED",
+      false,
+    ),
+    rsiExhaustionGateEnabled: optionalBool(
+      "MOMENTUM_RSI_EXHAUSTION_GATE_ENABLED",
       false,
     ),
     rsiExhaustionMaxEntry: optionalNum("MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY", 78),
@@ -938,6 +944,7 @@ export function applyRiskOverrides(overrides: {
   highEdgeDeferMaxMarketAgeMinutes?: number;
   highEdgeDeferMinSpread?: number;
   highEdgeDeferThinHistoryExtraSnapshots?: number;
+  rsiExhaustionGateEnabled?: boolean;
   positionSizingMode?: "edge" | "trend_spread";
   positionSizingTrendWeight?: number;
   positionSizingSpreadRef?: number;
@@ -1089,6 +1096,9 @@ export function applyRiskOverrides(overrides: {
   if (overrides.highEdgeDeferThinHistoryExtraSnapshots !== undefined)
     _config.momentum.highEdgeDeferThinHistoryExtraSnapshots =
       overrides.highEdgeDeferThinHistoryExtraSnapshots;
+  if (overrides.rsiExhaustionGateEnabled !== undefined)
+    _config.momentum.rsiExhaustionGateEnabled =
+      overrides.rsiExhaustionGateEnabled;
   if (overrides.positionSizingMode !== undefined)
     _config.momentum.positionSizingMode = overrides.positionSizingMode;
   if (overrides.positionSizingTrendWeight !== undefined)

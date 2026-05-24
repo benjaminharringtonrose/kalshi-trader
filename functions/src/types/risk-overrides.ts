@@ -29,6 +29,8 @@ export interface GlobalRiskOverrides {
   entryHoursStrictMinStrikeDistancePct?: number;
   cryptoEventPrefixes?: string[];
   /** Global-only (not stored in per-market overrides). */
+  rsiExhaustionGateEnabled?: boolean;
+  /** Global-only (not stored in per-market overrides). */
   highEdgeDeferEnabled?: boolean;
   highEdgeDeferMinEdgePct?: number;
   highEdgeDeferMaxMarketAgeMinutes?: number;

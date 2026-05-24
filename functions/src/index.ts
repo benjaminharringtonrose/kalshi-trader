@@ -296,6 +296,7 @@ export const commandHandler = onCall(
               _ignoredLossStreakAutoResumeAfterHours,
             cryptoEventPrefixes: _ignoredCryptoEventPrefixes,
             highEdgeDeferEnabled: _ignoredHighEdgeDeferEnabled,
+            rsiExhaustionGateEnabled: _ignoredRsiExhaustionGateEnabled,
             highEdgeDeferMinEdgePct: _ignoredHighEdgeDeferMinEdgePct,
             highEdgeDeferMaxMarketAgeMinutes:
               _ignoredHighEdgeDeferMaxMarketAgeMinutes,

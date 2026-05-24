@@ -63,6 +63,7 @@ export function createDefaultLocal() {
     minDisplacement: 0.005,
     minTrendStrength: 0.6,
     volumeMinTrendForEntry: 0.2,
+    rsiExhaustionGateEnabled: false,
     rsiExhaustionMaxEntry15mYes: 72,
     topUpEnabled: false,
     topUpCooldownSec: 60,
@@ -137,6 +138,7 @@ export function localFromRuntimeConfig(
     minDisplacement: scopedCfg.minDisplacement ?? 0.005,
     minTrendStrength: scopedCfg.minTrendStrength ?? 0.6,
     volumeMinTrendForEntry: scopedCfg.volumeMinTrendForEntry ?? 0.2,
+    rsiExhaustionGateEnabled: scopedCfg.rsiExhaustionGateEnabled ?? false,
     rsiExhaustionMaxEntry15mYes: scopedCfg.rsiExhaustionMaxEntry15mYes ?? 72,
     topUpEnabled: scopedCfg.topUpEnabled ?? false,
     topUpCooldownSec: scopedCfg.topUpCooldownSec ?? 60,
@@ -216,5 +218,6 @@ export function applyGlobalOnlyEarlyExitFromRoot(
     aiModelConfidenceLowerBound: rootCfg.aiModelConfidenceLowerBound ?? 0.45,
     aiModelConfidenceUpperBound: rootCfg.aiModelConfidenceUpperBound ?? 0.95,
     aiDecisionMultiplier: rootCfg.aiDecisionMultiplier ?? 1,
+    rsiExhaustionGateEnabled: rootCfg.rsiExhaustionGateEnabled ?? false,
   };
 }

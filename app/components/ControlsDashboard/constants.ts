@@ -114,6 +114,7 @@ export const INITIAL_SECTIONS_OPEN: Record<SectionKey, boolean> = {
   impliedAsk: false,
   positionSizing: false,
   highEdgeDefer: false,
+  rsiExhaustionGate: false,
   scanMarkets: false,
   positionRules: false,
   topUp: false,
@@ -363,7 +364,7 @@ export const RISK_CONTROLS: ControlDef[] = [
     key: "rsiExhaustionMaxEntry15mYes",
     label: "15m YES RSI cap",
     sublabel:
-      "Blocks YES entries on 15m crypto when Coinbase RSI is above this (overbought). Non-15m YES still uses global cap (78). 0 = off.",
+      "Blocks YES entries on 15m crypto when Coinbase RSI is above this (overbought). Requires RSI exhaustion gate (global). Non-15m YES uses env cap (78). 0 = off.",
     min: 0,
     max: 95,
     step: 1,

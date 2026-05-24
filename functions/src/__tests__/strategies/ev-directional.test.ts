@@ -226,6 +226,130 @@ describe("custom strategy", () => {
     expect(data.strictEntryHoursApplied).toBe(true);
     expect(data.effectiveMinStrikeDistancePct).toBe(2);
   });
+
+  it("skips RSI exhaustion gate when rsiExhaustionGateEnabled is false", () => {
+    mockWarn.mockClear();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-15T15:00:00.000Z"));
+    resetConfigCacheForTests();
+    applyRiskOverrides({ rsiExhaustionGateEnabled: false });
+
+    const now = Date.now();
+    const market = buildBasicMarket(now);
+    const ctx: StrategyContext = {
+      ...emptyCtx(),
+      candidates: [
+        {
+          market,
+          orderbook: {
+            yesBids: [{ price: 0.72, count: 30 }],
+            noBids: [{ price: 0.25, count: 30 }],
+            bestYesBid: { price: 0.72, count: 30 },
+            bestNoBid: { price: 0.25, count: 30 },
+          },
+        },
+      ],
+      priceHistoryMap: new Map([
+        [
+          market.ticker,
+          [
+            {
+              bestYesBid: 0.72,
+              bestNoBid: 0.25,
+              impliedYesAsk: 0.75,
+              impliedNoAsk: 0.28,
+              timestamp: now - 15_000,
+            },
+          ],
+        ],
+      ]),
+      spotDataMap: new Map([
+        [
+          "KXBTC",
+          {
+            spotPrice: 100500,
+            atr: 40,
+            spotMomentumPct: 0.15,
+            rsi: 85,
+            ema5: 100520,
+            ema9: 100500,
+            emaCrossUp: true,
+            vwap: 100510,
+            volumeTrend: 1.2,
+            volumeWeightedMomentumPct: 0.16,
+            fetchedAt: now,
+          },
+        ],
+      ]),
+    };
+
+    custom.evaluate(ctx);
+    expect(
+      deferralMessages().some((m) => m.includes("RSI exhaustion")),
+    ).toBe(false);
+  });
+
+  it("blocks opening path on RSI exhaustion when gate is enabled", () => {
+    mockWarn.mockClear();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-15T15:00:00.000Z"));
+    resetConfigCacheForTests();
+    applyRiskOverrides({ rsiExhaustionGateEnabled: true });
+
+    const now = Date.now();
+    const market = buildBasicMarket(now);
+    const ctx: StrategyContext = {
+      ...emptyCtx(),
+      candidates: [
+        {
+          market,
+          orderbook: {
+            yesBids: [{ price: 0.72, count: 30 }],
+            noBids: [{ price: 0.25, count: 30 }],
+            bestYesBid: { price: 0.72, count: 30 },
+            bestNoBid: { price: 0.25, count: 30 },
+          },
+        },
+      ],
+      priceHistoryMap: new Map([
+        [
+          market.ticker,
+          [
+            {
+              bestYesBid: 0.72,
+              bestNoBid: 0.25,
+              impliedYesAsk: 0.75,
+              impliedNoAsk: 0.28,
+              timestamp: now - 15_000,
+            },
+          ],
+        ],
+      ]),
+      spotDataMap: new Map([
+        [
+          "KXBTC",
+          {
+            spotPrice: 100500,
+            atr: 40,
+            spotMomentumPct: 0.15,
+            rsi: 85,
+            ema5: 100520,
+            ema9: 100500,
+            emaCrossUp: true,
+            vwap: 100510,
+            volumeTrend: 1.2,
+            volumeWeightedMomentumPct: 0.16,
+            fetchedAt: now,
+          },
+        ],
+      ]),
+    };
+
+    custom.evaluate(ctx);
+    expect(
+      deferralMessages().some((m) => m.includes("RSI exhaustion (YES side)")),
+    ).toBe(true);
+  });
 });
 
 afterEach(() => {

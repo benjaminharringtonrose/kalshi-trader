@@ -9,6 +9,7 @@ export type SectionKey =
   | "impliedAsk"
   | "positionSizing"
   | "highEdgeDefer"
+  | "rsiExhaustionGate"
   | "scanMarkets"
   | "positionRules"
   | "topUp"
