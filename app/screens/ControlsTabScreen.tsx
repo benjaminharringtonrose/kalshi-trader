@@ -1,21 +1,15 @@
 import React from "react";
-import { Text, View, StyleSheet } from "react-native";
-import TabScreenWithStickyHeader, {
-  tabScreenLargeHeaderStyle,
-} from "../components/TabScreenWithStickyHeader/TabScreenWithStickyHeader";
+import { View, StyleSheet } from "react-native";
+import TabScreenScroll from "../components/TabScreenScroll/TabScreenScroll";
 import ControlsDashboard from "@/components/ControlsDashboard/ControlsDashboard";
 
 export default function ControlsTabScreen() {
   return (
-    <TabScreenWithStickyHeader
-      stickyTitle="CONTROLS"
-      contentContainerStyle={styles.container}
-    >
-      <Text style={tabScreenLargeHeaderStyle}>CONTROLS</Text>
+    <TabScreenScroll contentContainerStyle={styles.container}>
       <View style={styles.shell}>
         <ControlsDashboard />
       </View>
-    </TabScreenWithStickyHeader>
+    </TabScreenScroll>
   );
 }
 

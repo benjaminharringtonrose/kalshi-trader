@@ -1,10 +1,8 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
 import ShowExternalTradesToggle from "@/components/ShowExternalTradesToggle/ShowExternalTradesToggle";
 import RecentLossesDiagnosticsSection from "@/components/RecentLossesDiagnosticsSection/RecentLossesDiagnosticsSection";
-import TabScreenWithStickyHeader, {
-  tabScreenLargeHeaderStyle,
-} from "@/components/TabScreenWithStickyHeader/TabScreenWithStickyHeader";
+import TabScreenScroll from "@/components/TabScreenScroll/TabScreenScroll";
 import { useAnalyticsFilteredTrades } from "@/hooks/useAnalyticsFilteredTrades";
 import { useCliPrintModel } from "@/hooks/useCliPrintModel";
 import { useFullHistoryTrades } from "@/hooks/useFullHistoryTrades";
@@ -37,11 +35,7 @@ export default function AnalysisTabScreen() {
   const model = useCliPrintModel(analyticsTrades);
 
   return (
-    <TabScreenWithStickyHeader
-      stickyTitle="ANALYTICS"
-      contentContainerStyle={styles.container}
-    >
-      <Text style={tabScreenLargeHeaderStyle}>ANALYTICS</Text>
+    <TabScreenScroll contentContainerStyle={styles.container}>
       <ShowExternalTradesToggle />
       <View style={styles.toggleGap} />
       <AnalyticsModelView
@@ -64,7 +58,7 @@ export default function AnalysisTabScreen() {
           isPartialDataset={isPartialDataset}
         />
       </View>
-    </TabScreenWithStickyHeader>
+    </TabScreenScroll>
   );
 }
 

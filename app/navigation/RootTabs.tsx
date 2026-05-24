@@ -5,9 +5,11 @@ import type { BottomTabNavigationOptions } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import AnimatedTabBarButton from "../components/AnimatedTabBarButton/AnimatedTabBarButton";
 import TabBarBlurBackground from "../components/TabBarBlurBackground/TabBarBlurBackground";
-import DashboardScreen from "../screens/DashboardScreen";
-import ControlsTabScreen from "../screens/ControlsTabScreen";
-import AnalysisTabScreen from "../screens/AnalysisTabScreen";
+import {
+  AnalysisStackNavigator,
+  ControlsStackNavigator,
+  DashboardStackNavigator,
+} from "./TabStacks";
 import { theme } from "../utils/theme";
 
 export type RootTabParamList = {
@@ -190,7 +192,7 @@ export default function RootTabs() {
     <Tab.Navigator screenOptions={screenOptions}>
       <Tab.Screen
         name="Dashboard"
-        component={DashboardScreen}
+        component={DashboardStackNavigator}
         options={{
           title: "Dashboard",
           tabBarIcon: renderDashboardTabIcon,
@@ -198,7 +200,7 @@ export default function RootTabs() {
       />
       <Tab.Screen
         name="Controls"
-        component={ControlsTabScreen}
+        component={ControlsStackNavigator}
         options={{
           title: "Controls",
           tabBarIcon: renderControlsTabIcon,
@@ -206,7 +208,7 @@ export default function RootTabs() {
       />
       <Tab.Screen
         name="Analysis"
-        component={AnalysisTabScreen}
+        component={AnalysisStackNavigator}
         options={{
           title: "Analysis",
           tabBarIcon: renderAnalysisTabIcon,

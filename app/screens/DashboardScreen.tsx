@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
+import { View, StyleSheet, useWindowDimensions } from "react-native";
 import { useSelector } from "react-redux";
 import {
   selectBotConfig,
@@ -20,9 +20,7 @@ import AlertFeed from "../components/AlertFeed/AlertFeed";
 import TradeBlotter from "../components/TradeBlotter/TradeBlotter";
 import ShowExternalTradesToggle from "../components/ShowExternalTradesToggle/ShowExternalTradesToggle";
 import { useAnalyticsFilteredTrades } from "../hooks/useAnalyticsFilteredTrades";
-import TabScreenWithStickyHeader, {
-  tabScreenLargeHeaderStyle,
-} from "../components/TabScreenWithStickyHeader/TabScreenWithStickyHeader";
+import TabScreenScroll from "../components/TabScreenScroll/TabScreenScroll";
 import {
   DASHBOARD_COLUMN_SPACER,
   DASHBOARD_SECTION_GAP,
@@ -58,8 +56,7 @@ export default function DashboardScreen() {
   const showStatusBarActions = homeFirestoreReady && chartAndHistoryReady;
 
   return (
-    <TabScreenWithStickyHeader stickyTitle="DASHBOARD">
-      <Text style={tabScreenLargeHeaderStyle}>DASHBOARD</Text>
+    <TabScreenScroll>
       <StatusBar showActionButtons={showStatusBarActions} />
       <View style={styles.gap} />
       <ShowExternalTradesToggle />
@@ -96,7 +93,7 @@ export default function DashboardScreen() {
           <AlertFeed />
         </View>
       </View>
-    </TabScreenWithStickyHeader>
+    </TabScreenScroll>
   );
 }
 
