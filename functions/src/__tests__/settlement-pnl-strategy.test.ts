@@ -181,47 +181,92 @@ describe("buildTickerReconcilePlan", () => {
 });
 
 describe("fillOutcomeSide / fillIsBuy compat", () => {
-  it("reads outcome_side when present (new API)", () => {
-    const fill = {
-      fill_id: "f1",
-      trade_id: "f1",
-      order_id: "o1",
+  function makeFill(overrides: Record<string, unknown>): Fill {
+    return {
+      fill_id: "f",
+      trade_id: "f",
+      order_id: "o",
       ticker: "T",
       market_ticker: "T",
-      outcome_side: "no",
-      book_side: "ask",
-      side: "yes",
-      action: "buy",
-      count_fp: "10",
-      yes_price_dollars: "0.5",
-      no_price_dollars: "0.5",
+      count_fp: "1",
+      yes_price_dollars: "0.6",
+      no_price_dollars: "0.4",
       is_taker: true,
-      fee_cost: "0.01",
+      fee_cost: "0",
+      ...overrides,
     } as unknown as Fill;
+  }
 
+  // Per Kalshi v3.19 equivalence table:
+  //   action | side | outcome_side | book_side
+  //   buy    | yes  | yes          | bid
+  //   sell   | no   | yes          | bid
+  //   buy    | no   | no           | ask
+  //   sell   | yes  | no           | ask
+
+  it("classifies buy-yes (action=buy, side=yes)", () => {
+    const fill = makeFill({
+      action: "buy",
+      side: "yes",
+      outcome_side: "yes",
+      book_side: "bid",
+    });
+    expect(fillOutcomeSide(fill)).toBe("yes");
+    expect(fillIsBuy(fill)).toBe(true);
+    expect(fillIsSell(fill)).toBe(false);
+  });
+
+  it("classifies sell-no (action=sell, side=no) — must NOT be confused with buy-yes despite shared book_side=bid", () => {
+    const fill = makeFill({
+      action: "sell",
+      side: "no",
+      outcome_side: "yes",
+      book_side: "bid",
+    });
     expect(fillOutcomeSide(fill)).toBe("no");
     expect(fillIsBuy(fill)).toBe(false);
     expect(fillIsSell(fill)).toBe(true);
   });
 
-  it("falls back to side/action when new fields absent (legacy API)", () => {
-    const fill: Fill = {
-      fill_id: "f2",
-      trade_id: "f2",
-      order_id: "o2",
-      ticker: "T",
-      market_ticker: "T",
-      side: "yes",
+  it("classifies buy-no (action=buy, side=no) — must NOT be confused with sell-yes despite shared book_side=ask", () => {
+    const fill = makeFill({
       action: "buy",
-      count_fp: "5",
-      yes_price_dollars: "0.6",
-      no_price_dollars: "0.4",
-      is_taker: false,
-      fee_cost: "0",
-    };
-
-    expect(fillOutcomeSide(fill)).toBe("yes");
+      side: "no",
+      outcome_side: "no",
+      book_side: "ask",
+    });
+    expect(fillOutcomeSide(fill)).toBe("no");
     expect(fillIsBuy(fill)).toBe(true);
     expect(fillIsSell(fill)).toBe(false);
+  });
+
+  it("classifies sell-yes (action=sell, side=yes)", () => {
+    const fill = makeFill({
+      action: "sell",
+      side: "yes",
+      outcome_side: "no",
+      book_side: "ask",
+    });
+    expect(fillOutcomeSide(fill)).toBe("yes");
+    expect(fillIsBuy(fill)).toBe(false);
+    expect(fillIsSell(fill)).toBe(true);
+  });
+
+  it("falls back to book_side for outcome leg when legacy side is missing", () => {
+    const fill = makeFill({
+      action: "buy",
+      book_side: "ask",
+    });
+    expect(fillOutcomeSide(fill)).toBe("no");
+    expect(fillIsBuy(fill)).toBe(true);
+  });
+
+  it("throws when action is missing (no per-fill replacement on new API)", () => {
+    const fill = makeFill({
+      side: "yes",
+      outcome_side: "yes",
+      book_side: "bid",
+    });
+    expect(() => fillIsBuy(fill)).toThrow(/action/);
   });
 });
