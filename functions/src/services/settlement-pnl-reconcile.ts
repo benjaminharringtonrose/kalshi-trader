@@ -31,8 +31,14 @@ export {
 
 const log = createLogger("settlement-pnl-reconcile");
 
-/** Serial market lookups for computed P&L fallback (throttled in market-lookup). */
-const RECONCILE_SETTLEMENT_MARKET_CONCURRENCY = 1;
+/**
+ * Tickers that already have a Kalshi settlement row carry the result in
+ * `market_result`, so we don't need to fetch the market at all for them. Only
+ * the rare ticker without a settlement row falls back to GET /markets/{ticker}.
+ * Bumped from 1 because the shared throttle already enforces a min interval
+ * between request starts.
+ */
+const RECONCILE_SETTLEMENT_MARKET_CONCURRENCY = 6;
 
 /** @deprecated Prefer fill-aware {@link buildTickerReconcilePlan}. */
 export function firestoreCostMatchesKalshiSettlement(
@@ -157,6 +163,10 @@ export async function reconcileSettlementPnlAgainstMarkets(
     tickerGroups.set(t.ticker, group);
   }
 
+  // Fast path: for every ticker the Kalshi settlements row already carries
+  // `market_result`, so we can build per-trade plans without any extra
+  // GET /markets/{ticker} calls. Tickers without a settlement record fall back
+  // to a throttled GET /markets/{ticker} (rare in practice).
   type ReconcileChunk = {
     checked: number;
     skipped: number;
@@ -164,78 +174,92 @@ export async function reconcileSettlementPnlAgainstMarkets(
     details: SettlementReconcileResult["details"];
   };
 
-  const chunks = await mapWithConcurrency(
-    Array.from(tickerGroups.entries()),
-    RECONCILE_SETTLEMENT_MARKET_CONCURRENCY,
-    async ([ticker, tickerTrades]): Promise<ReconcileChunk> => {
-      const checked = tickerTrades.length;
-      const batch: Array<{ id: string; patch: Partial<TradeRecord> }> = [];
-      const details: SettlementReconcileResult["details"] = [];
+  async function reconcileTicker(
+    ticker: string,
+    tickerTrades: TradeRecord[],
+    real: RealSettlementPnl | null,
+    marketResultFromSettlement: "yes" | "no" | null,
+  ): Promise<ReconcileChunk> {
+    const checked = tickerTrades.length;
+    let plan = buildTickerReconcilePlan({
+      tickerTrades,
+      settlement: real,
+      marketResult: marketResultFromSettlement,
+      fillsByOrderId,
+    });
 
-      const real = await fetchReal(ticker);
-      let plan = buildTickerReconcilePlan({
-        tickerTrades,
-        settlement: real,
-        marketResult: null,
-        fillsByOrderId,
-      });
-
-      if (plan.needsMarketResult) {
-        try {
-          const market = await fetchMarket(ticker);
-          const result = market.result ?? null;
-          if (result === "yes" || result === "no") {
-            plan = buildTickerReconcilePlan({
-              tickerTrades,
-              settlement: real,
-              marketResult: result,
-              fillsByOrderId,
-            });
-          }
-        } catch (err) {
-          log.debug("Reconcile: failed to load market result", {
-            ticker,
-            error: err instanceof Error ? err.message : String(err),
+    // Slow path: only when settlement didn't have a result and we still need one.
+    if (plan.needsMarketResult && marketResultFromSettlement === null) {
+      try {
+        const market = await fetchMarket(ticker);
+        const result = market.result ?? null;
+        if (result === "yes" || result === "no") {
+          plan = buildTickerReconcilePlan({
+            tickerTrades,
+            settlement: real,
+            marketResult: result,
+            fillsByOrderId,
           });
         }
-      }
-
-      if (plan.pnlByTradeId.size > 0) {
-        log.debug("Reconcile: ticker plan", {
+      } catch (err) {
+        log.debug("Reconcile: failed to load market result", {
           ticker,
-          strategy: plan.strategy,
-          reason: plan.reason,
-          updates: plan.pnlByTradeId.size,
-        });
-      } else if (real) {
-        log.debug("Reconcile: no P&L updates for ticker", {
-          ticker,
-          strategy: plan.strategy,
-          reason: plan.reason,
+          error: err instanceof Error ? err.message : String(err),
         });
       }
+    }
 
-      const applied = applyPnlUpdates(
+    if (plan.pnlByTradeId.size > 0) {
+      log.debug("Reconcile: ticker plan", {
         ticker,
-        tickerTrades,
-        plan.pnlByTradeId,
-        plan.source,
-        plan.strategy,
-      );
-      batch.push(...applied.batch);
-      details.push(...applied.details);
+        strategy: plan.strategy,
+        reason: plan.reason,
+        updates: plan.pnlByTradeId.size,
+      });
+    }
 
-      if (batch.length > 0) {
-        await updateTradesBatch(batch);
-      }
+    const applied = applyPnlUpdates(
+      ticker,
+      tickerTrades,
+      plan.pnlByTradeId,
+      plan.source,
+      plan.strategy,
+    );
+    if (applied.batch.length > 0) {
+      await updateTradesBatch(applied.batch);
+    }
+    return {
+      checked,
+      skipped: checked - applied.batch.length,
+      updated: applied.batch.length,
+      details: applied.details,
+    };
+  }
 
-      return {
-        checked,
-        skipped: checked - batch.length,
-        updated: batch.length,
-        details,
-      };
-    },
+  // 1) Resolve settlement + market result up front (sync map lookup; no I/O).
+  type Prepared = {
+    ticker: string;
+    tickerTrades: TradeRecord[];
+    real: RealSettlementPnl | null;
+    marketResult: "yes" | "no" | null;
+  };
+  const prepared: Prepared[] = [];
+  for (const [ticker, tickerTrades] of tickerGroups) {
+    const real = await fetchReal(ticker);
+    prepared.push({
+      ticker,
+      tickerTrades,
+      real,
+      marketResult: real?.marketResult ?? null,
+    });
+  }
+
+  // 2) Process tickers concurrently. Tickers with a known market result run
+  //    purely in-memory; the rest fan out to throttled getMarket calls.
+  const chunks = await mapWithConcurrency(
+    prepared,
+    RECONCILE_SETTLEMENT_MARKET_CONCURRENCY,
+    (p) => reconcileTicker(p.ticker, p.tickerTrades, p.real, p.marketResult),
   );
 
   let checked = 0;

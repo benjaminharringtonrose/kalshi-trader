@@ -10,8 +10,12 @@ import { createLogger } from "../utils/logger";
 
 const log = createLogger("kalshi-settlement-pnl");
 
-/** Pause between paginated `getSettlements` pages during bulk load. */
-const SETTLEMENTS_PAGE_DELAY_MS = 250;
+/**
+ * Pause between paginated `getSettlements` pages during bulk load. The shared
+ * Kalshi REST throttle already enforces a min gap; this is just a tiny extra
+ * buffer so we don't queue 100s of pages instantly when bursting.
+ */
+const SETTLEMENTS_PAGE_DELAY_MS = 25;
 const SETTLEMENTS_PAGE_LIMIT = 100;
 const SETTLEMENTS_MAX_RATE_LIMIT_RETRIES = 5;
 
@@ -19,6 +23,14 @@ export type RealSettlementPnl = {
   pnl: number;
   revenueDollars: number;
   costDollars: number;
+  /**
+   * Market outcome reported by the settlements endpoint. Reconcile uses this
+   * directly so it does not have to round-trip GET /markets/{ticker} for every
+   * ticker (which is the dominant cost at scale). Optional because legacy
+   * fixtures (tests, older cached data) may not carry it; reconcile treats a
+   * missing value as "result unknown" and falls back to GET /markets.
+   */
+  marketResult?: "yes" | "no" | null;
 };
 
 export type FetchAllSettlementsOptions = {
@@ -41,6 +53,7 @@ type SettlementRow = {
   revenue?: number;
   yes_total_cost_dollars?: string | number;
   no_total_cost_dollars?: string | number;
+  market_result?: string | null;
 };
 
 function parseSettlementRow(row: SettlementRow): RealSettlementPnl | null {
@@ -60,7 +73,10 @@ function parseSettlementRow(row: SettlementRow): RealSettlementPnl | null {
   const costDollars = y + n;
   const pnl = Math.round((revenueDollars - costDollars) * 100) / 100;
   if (!Number.isFinite(pnl)) return null;
-  return { pnl, revenueDollars, costDollars };
+  const rawResult = (row.market_result ?? "").trim().toLowerCase();
+  const marketResult: "yes" | "no" | null =
+    rawResult === "yes" || rawResult === "no" ? rawResult : null;
+  return { pnl, revenueDollars, costDollars, marketResult };
 }
 
 /** Earliest settlement timestamp (Unix sec) for reconcile, with one-day buffer. */

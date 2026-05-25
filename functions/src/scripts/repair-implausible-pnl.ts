@@ -23,7 +23,6 @@ import {
 import { reconcileSettlementPnlAgainstMarkets } from "../services/settlement-pnl-reconcile";
 import { getMarketLiveOrHistorical } from "../services/kalshi-market-lookup";
 import { getPortfolioApi } from "../services/kalshi-client";
-import { loadTrades } from "../persistence/firestore-persistence";
 
 const DEFAULT_PROJECT = "kalshi-trader-1476b";
 
@@ -94,11 +93,16 @@ async function main(): Promise<void> {
   let reconcileUpdated = 0;
   try {
     const result = await reconcileSettlementPnlAgainstMarkets(
-      await loadTrades(),
+      trades,
       getMarketLiveOrHistorical,
       { fills },
     );
     reconcileUpdated = result.updated;
+    const byId = new Map(trades.map((t) => [t.id, t]));
+    for (const d of result.details) {
+      const t = byId.get(d.tradeId);
+      if (t) t.pnl = d.newPnl;
+    }
     console.log(
       `[repair:implausible] reconcile updated ${result.updated}/${result.checked}`,
     );
@@ -109,9 +113,9 @@ async function main(): Promise<void> {
     );
   }
 
-  const afterReconcile = (await admin.firestore().collection("trades").get()).docs.map(
-    (d) => asTrade(d.id, d.data()),
-  );
+  // Reuse the in-memory trades (already patched with reconciled pnl) instead
+  // of re-fetching from Firestore.
+  const afterReconcile = trades;
 
   let batch = admin.firestore().batch();
   let inferredUpdates = 0;
@@ -154,10 +158,7 @@ async function main(): Promise<void> {
     await batch.commit();
   }
 
-  const final = (await admin.firestore().collection("trades").get()).docs.map((d) =>
-    asTrade(d.id, d.data()),
-  );
-  const liveNet = final
+  const liveNet = trades
     .filter(
       (t) =>
         t.status === "settled" &&
