@@ -57,6 +57,23 @@ const OverviewPanel: FC = () => {
     };
   }, [trades]);
 
+  const netToday = useMemo(() => {
+    const fmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    const todayEt = fmt.format(new Date());
+    let sum = 0;
+    for (const t of trades) {
+      if (t.status !== "settled" || t.pnl == null || !t.settledAt) continue;
+      if (fmt.format(new Date(t.settledAt)) !== todayEt) continue;
+      sum += t.pnl;
+    }
+    return Math.round(sum * 100) / 100;
+  }, [trades]);
+
   return (
     <View style={styles.container}>
       <View style={styles.sectionHeader}>
@@ -76,14 +93,11 @@ const OverviewPanel: FC = () => {
             style={[
               styles.netPnl,
               {
-                color:
-                  risk.dailyNetRealizedPnl >= 0
-                    ? theme.success
-                    : theme.error,
+                color: netToday >= 0 ? theme.success : theme.error,
               },
             ]}
           >
-            Net today: ${risk.dailyNetRealizedPnl.toFixed(2)}
+            Net today: ${netToday.toFixed(2)}
           </Text>
           <GaugeBar
             label="Loss"
