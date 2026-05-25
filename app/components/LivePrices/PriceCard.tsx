@@ -58,11 +58,6 @@ const PriceCard: FC<PriceCardProps> = ({
               <View style={styles.symbolRow}>
                 <Text style={styles.symbol}>{symbol}</Text>
                 <View style={styles.badgeRow}>
-                  {isActive ? (
-                    <View style={styles.activeBadge}>
-                      <Text style={styles.activeBadgeText}>ACTIVE</Text>
-                    </View>
-                  ) : null}
                   {aiCopy ? (
                     <View
                       style={[
