@@ -14,6 +14,7 @@ import {
 import { throttleKalshiRest, withRateLimitRetries } from "./kalshi-rate-limit";
 import { createLogger } from "../utils/logger";
 import { config } from "../config";
+import { fillOutcomeSide, fillIsBuy, fillIsSell } from "../utils/fill-compat";
 import type { SettlementReconcileResult } from "./settlement-pnl-reconcile";
 import {
   finalizeSettlementReconcileState,
@@ -404,20 +405,20 @@ export function aggregateBuyFillsForOrder(fills: Fill[]): {
   fees: number;
   createdAt: string;
 } | null {
-  const buys = fills.filter((f) => f.action === "buy");
+  const buys = fills.filter((f) => fillIsBuy(f));
   if (buys.length === 0) return null;
   const first = buys[0]!;
   const ticker = first.ticker || first.market_ticker;
-  const side = first.side as "yes" | "no";
+  const side = fillOutcomeSide(first);
   let contracts = 0;
   let gross = 0;
   let fees = 0;
   let minTime = "";
   for (const f of buys) {
-    if (f.side !== side) continue;
+    if (fillOutcomeSide(f) !== side) continue;
     const c = toNum(f.count_fp);
     const price =
-      f.side === "yes" ? toNum(f.yes_price_dollars) : toNum(f.no_price_dollars);
+      fillOutcomeSide(f) === "yes" ? toNum(f.yes_price_dollars) : toNum(f.no_price_dollars);
     contracts += c;
     gross += c * price;
     fees += toNum(f.fee_cost);
@@ -615,7 +616,7 @@ export async function syncKalshiAppTradesFromApi(
   }
 
   const sellFills = fills
-    .filter((f) => f.action === "sell")
+    .filter((f) => fillIsSell(f))
     .sort((a, b) => {
       const at = a.created_time ?? "";
       const bt = b.created_time ?? "";
@@ -624,8 +625,8 @@ export async function syncKalshiAppTradesFromApi(
   const touchedTickerSide = new Set<string>();
   for (const fill of sellFills) {
     const ticker = (fill.ticker || fill.market_ticker || "").trim();
-    const side = fill.side === "yes" || fill.side === "no" ? fill.side : null;
-    if (!ticker || side === null) continue;
+    const side = fillOutcomeSide(fill);
+    if (!ticker || (side !== "yes" && side !== "no")) continue;
     const soldContracts = toNum(fill.count_fp);
     if (soldContracts <= 0) continue;
     const sellPrice =

@@ -8,6 +8,7 @@ import {
   fillEntryCostForTrade,
   tradeNeedsComputedMarketFallback,
 } from "../services/settlement-pnl-strategy";
+import { fillOutcomeSide, fillIsBuy, fillIsSell } from "../utils/fill-compat";
 
 function baseTrade(overrides: Partial<TradeRecord> = {}): TradeRecord {
   return {
@@ -125,5 +126,102 @@ describe("buildTickerReconcilePlan", () => {
 
     expect(plan.pnlByTradeId.get("t1")).toBe(-45.52);
     expect(plan.strategy).toBe("computed_per_trade");
+  });
+
+  it("includes external trades in Kalshi settlement allocation alongside bot trades", () => {
+    const bot = baseTrade({
+      id: "bot",
+      totalCost: 20,
+      yesContracts: 22,
+      pnl: 0.5,
+      yesOrderId: "ord-bot",
+    });
+    const ext = baseTrade({
+      id: "ext",
+      external: true,
+      strategy: "kalshi-app",
+      totalCost: 300,
+      yesContracts: 310,
+      pnl: 1.34,
+      yesOrderId: "ord-ext",
+    });
+    const plan = buildTickerReconcilePlan({
+      tickerTrades: [bot, ext],
+      settlement: { pnl: 11.18, revenueDollars: 331.7, costDollars: 320 },
+      marketResult: "yes",
+      fillsByOrderId: new Map(),
+    });
+
+    const botPnl = plan.pnlByTradeId.get("bot");
+    const extPnl = plan.pnlByTradeId.get("ext");
+    expect(botPnl).toBeDefined();
+    expect(extPnl).toBeDefined();
+    expect(extPnl!).toBeGreaterThan(botPnl!);
+    expect(Math.abs(botPnl! + extPnl! - 11.18)).toBeLessThan(0.02);
+  });
+
+  it("allocates Kalshi settlement to external-only ticker", () => {
+    const ext = baseTrade({
+      id: "ext",
+      external: true,
+      strategy: "kalshi-app",
+      totalCost: 300,
+      yesContracts: 310,
+      pnl: 1.34,
+    });
+    const plan = buildTickerReconcilePlan({
+      tickerTrades: [ext],
+      settlement: { pnl: 10.05, revenueDollars: 310, costDollars: 299.95 },
+      marketResult: "yes",
+      fillsByOrderId: new Map(),
+    });
+
+    expect(plan.pnlByTradeId.get("ext")).toBe(10.05);
+  });
+});
+
+describe("fillOutcomeSide / fillIsBuy compat", () => {
+  it("reads outcome_side when present (new API)", () => {
+    const fill = {
+      fill_id: "f1",
+      trade_id: "f1",
+      order_id: "o1",
+      ticker: "T",
+      market_ticker: "T",
+      outcome_side: "no",
+      book_side: "ask",
+      side: "yes",
+      action: "buy",
+      count_fp: "10",
+      yes_price_dollars: "0.5",
+      no_price_dollars: "0.5",
+      is_taker: true,
+      fee_cost: "0.01",
+    } as unknown as Fill;
+
+    expect(fillOutcomeSide(fill)).toBe("no");
+    expect(fillIsBuy(fill)).toBe(false);
+    expect(fillIsSell(fill)).toBe(true);
+  });
+
+  it("falls back to side/action when new fields absent (legacy API)", () => {
+    const fill: Fill = {
+      fill_id: "f2",
+      trade_id: "f2",
+      order_id: "o2",
+      ticker: "T",
+      market_ticker: "T",
+      side: "yes",
+      action: "buy",
+      count_fp: "5",
+      yes_price_dollars: "0.6",
+      no_price_dollars: "0.4",
+      is_taker: false,
+      fee_cost: "0",
+    };
+
+    expect(fillOutcomeSide(fill)).toBe("yes");
+    expect(fillIsBuy(fill)).toBe(true);
+    expect(fillIsSell(fill)).toBe(false);
   });
 });

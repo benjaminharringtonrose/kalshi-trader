@@ -456,6 +456,7 @@ async function checkSettlements(
 ): Promise<{ alerts: Alert[] }> {
   const positions = riskManager.getPositions();
   const alerts: Alert[] = [];
+  const settledTickerSet = new Set<string>();
 
   for (const pos of positions) {
     try {
@@ -504,14 +505,14 @@ async function checkSettlements(
         pnlSource,
       });
 
-      const openTrades = trades.filter(
+      const allOpenOnTicker = trades.filter(
         (t) =>
           t.ticker === pos.ticker &&
           (t.status === "open" ||
             t.status === "partial" ||
             t.status === "pending"),
       );
-      if (openTrades.length === 0) {
+      if (allOpenOnTicker.length === 0) {
         log.warn(
           "Settlement: market finalized but no open trades — removing orphan position",
           { ticker: pos.ticker, result },
@@ -520,21 +521,21 @@ async function checkSettlements(
         riskManager.removePosition(pos.ticker);
         continue;
       }
-      const totalTradesCost = openTrades.reduce(
+      const totalTradesCost = allOpenOnTicker.reduce(
         (sum, t) => sum + t.totalCost,
         0,
       );
 
       const settledAt = new Date().toISOString();
-      for (const trade of openTrades) {
+      for (const trade of allOpenOnTicker) {
         let tradePnl: number;
-        if (openTrades.length === 1) {
+        if (allOpenOnTicker.length === 1) {
           tradePnl = pnl;
         } else {
           const costShare =
             totalTradesCost > 0
               ? trade.totalCost / totalTradesCost
-              : 1 / openTrades.length;
+              : 1 / allOpenOnTicker.length;
           tradePnl = Math.round(pnl * costShare * 100) / 100;
         }
         await updateTrade(trade.id, {
@@ -547,6 +548,7 @@ async function checkSettlements(
         trade.settledAt = settledAt;
       }
 
+      settledTickerSet.add(pos.ticker);
       await deletePosition(pos.ticker);
       await riskManager.recordSettlement(pnl, pos.totalCost, trades);
       riskManager.removePosition(pos.ticker);
@@ -565,59 +567,8 @@ async function checkSettlements(
     }
   }
 
-  const positionTickers = new Set(
-    riskManager.getPositions().map((p) => p.ticker),
-  );
-  const externalOnlyByTicker = new Map<string, TradeRecord[]>();
+  const remainingOpenByTicker = new Map<string, TradeRecord[]>();
   for (const t of trades) {
-    if (t.status !== "open" || t.external !== true) continue;
-    if (positionTickers.has(t.ticker)) continue;
-    const arr = externalOnlyByTicker.get(t.ticker) ?? [];
-    arr.push(t);
-    externalOnlyByTicker.set(t.ticker, arr);
-  }
-
-  for (const [ticker, openList] of externalOnlyByTicker) {
-    try {
-      const market = await getMarketLiveOrHistorical(ticker);
-      if (!marketHasBinaryOutcome(market)) continue;
-      const result = market.result;
-      if (result !== "yes" && result !== "no") continue;
-
-      let totalTickerPnl = 0;
-      const settledAt = new Date().toISOString();
-      for (const trade of openList) {
-        const tradePnl = computeTradeSettlementPnl(trade, result);
-        totalTickerPnl += tradePnl;
-        await updateTrade(trade.id, {
-          status: "settled",
-          pnl: tradePnl,
-          settledAt,
-        });
-        trade.status = "settled";
-        trade.pnl = tradePnl;
-        trade.settledAt = settledAt;
-      }
-
-      await riskManager.recordSettlement(0, undefined, trades);
-
-      alerts.push({
-        id: uuidv4(),
-        severity: totalTickerPnl >= 0 ? "success" : "warning",
-        message: `External trade(s) settled: ${formatTickerShort(ticker)} → ${result.toUpperCase()} | P&L: $${totalTickerPnl.toFixed(2)}`,
-        timestamp: new Date().toISOString(),
-      });
-    } catch (err) {
-      log.warn("Failed to settle external Kalshi-app trades", {
-        ticker,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
-
-  const botOnlyByTicker = new Map<string, TradeRecord[]>();
-  for (const t of trades) {
-    if (t.external === true) continue;
     if (
       t.status !== "open" &&
       t.status !== "partial" &&
@@ -625,13 +576,13 @@ async function checkSettlements(
     ) {
       continue;
     }
-    if (positionTickers.has(t.ticker)) continue;
-    const arr = botOnlyByTicker.get(t.ticker) ?? [];
+    if (settledTickerSet.has(t.ticker)) continue;
+    const arr = remainingOpenByTicker.get(t.ticker) ?? [];
     arr.push(t);
-    botOnlyByTicker.set(t.ticker, arr);
+    remainingOpenByTicker.set(t.ticker, arr);
   }
 
-  for (const [ticker, openList] of botOnlyByTicker) {
+  for (const [ticker, openList] of remainingOpenByTicker) {
     try {
       const market = await getMarketLiveOrHistorical(ticker);
       if (!marketHasBinaryOutcome(market)) continue;
@@ -639,6 +590,48 @@ async function checkSettlements(
       if (result !== "yes" && result !== "no") continue;
 
       let totalTickerPnl = 0;
+      const hasExternal = openList.some((t) => t.external === true);
+
+      if (!config.paperTrade) {
+        const real = await fetchRealSettlementPnl(ticker);
+        if (real) {
+          totalTickerPnl = real.pnl;
+          const totalCost = openList.reduce((s, t) => s + t.totalCost, 0);
+          const settledAt = new Date().toISOString();
+          for (const trade of openList) {
+            let tradePnl: number;
+            if (openList.length === 1) {
+              tradePnl = totalTickerPnl;
+            } else {
+              const costShare =
+                totalCost > 0
+                  ? trade.totalCost / totalCost
+                  : 1 / openList.length;
+              tradePnl = Math.round(totalTickerPnl * costShare * 100) / 100;
+            }
+            await updateTrade(trade.id, {
+              status: "settled",
+              pnl: tradePnl,
+              settledAt,
+            });
+            trade.status = "settled";
+            trade.pnl = tradePnl;
+            trade.settledAt = settledAt;
+          }
+
+          const riskPnl = hasExternal ? 0 : totalTickerPnl;
+          await riskManager.recordSettlement(riskPnl, undefined, trades);
+
+          alerts.push({
+            id: uuidv4(),
+            severity: totalTickerPnl >= 0 ? "success" : "warning",
+            message: `Trade(s) settled (Kalshi): ${formatTickerShort(ticker)} → ${result.toUpperCase()} | P&L: $${totalTickerPnl.toFixed(2)}`,
+            timestamp: new Date().toISOString(),
+          });
+          continue;
+        }
+      }
+
       const settledAt = new Date().toISOString();
       for (const trade of openList) {
         const tradePnl = computeTradeSettlementPnl(trade, result);
@@ -653,16 +646,17 @@ async function checkSettlements(
         trade.settledAt = settledAt;
       }
 
-      await riskManager.recordSettlement(totalTickerPnl, undefined, trades);
+      const riskPnl = hasExternal ? 0 : totalTickerPnl;
+      await riskManager.recordSettlement(riskPnl, undefined, trades);
 
       alerts.push({
         id: uuidv4(),
         severity: totalTickerPnl >= 0 ? "success" : "warning",
-        message: `Trade(s) settled (no position row): ${formatTickerShort(ticker)} → ${result.toUpperCase()} | P&L: $${totalTickerPnl.toFixed(2)}`,
+        message: `Trade(s) settled: ${formatTickerShort(ticker)} → ${result.toUpperCase()} | P&L: $${totalTickerPnl.toFixed(2)}`,
         timestamp: new Date().toISOString(),
       });
     } catch (err) {
-      log.warn("Failed to settle bot trades without position", {
+      log.warn("Failed to settle trades without position", {
         ticker,
         error: err instanceof Error ? err.message : String(err),
       });

@@ -175,22 +175,75 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
     });
   });
 
-  it("does not assign ticker Kalshi P&L to external import rows", async () => {
+  it("assigns Kalshi settlement P&L to external import rows when costs align", async () => {
+    const ext = baseTrade({
+      id: "ext",
+      external: true,
+      pnl: 1.34,
+      totalCost: 5,
+    });
+    const settlementByTicker = new Map([
+      ["KX-TEST", { pnl: 4.5, revenueDollars: 10, costDollars: 5 }],
+    ]);
+
+    const result = await reconcileSettlementPnlAgainstMarkets(
+      [ext],
+      vi.fn(),
+      { settlementByTicker },
+    );
+
+    expect(result.updated).toBe(1);
+    expect(result.details[0]).toMatchObject({
+      tradeId: "ext",
+      newPnl: 4.5,
+      source: "kalshi",
+    });
+  });
+
+  it("allocates Kalshi settlement across mixed bot + external trades by cost share", async () => {
+    const bot = baseTrade({ id: "bot", pnl: 0.5, totalCost: 20 });
+    const ext = baseTrade({
+      id: "ext",
+      external: true,
+      pnl: 1.34,
+      totalCost: 300,
+      yesContracts: 310,
+    });
+    const settlementByTicker = new Map([
+      ["KX-TEST", { pnl: 11.18, revenueDollars: 331.7, costDollars: 320 }],
+    ]);
+
+    const result = await reconcileSettlementPnlAgainstMarkets(
+      [bot, ext],
+      vi.fn(),
+      { settlementByTicker },
+    );
+
+    expect(result.updated).toBe(2);
+    const botDetail = result.details.find((d) => d.tradeId === "bot");
+    const extDetail = result.details.find((d) => d.tradeId === "ext");
+    expect(botDetail).toBeDefined();
+    expect(extDetail).toBeDefined();
+    const totalAllocated = botDetail!.newPnl + extDetail!.newPnl;
+    expect(Math.abs(totalAllocated - 11.18)).toBeLessThan(0.02);
+    expect(extDetail!.newPnl).toBeGreaterThan(botDetail!.newPnl);
+  });
+
+  it("repairs external trade with implausible P&L via computed fallback when no settlement", async () => {
     const ext = baseTrade({
       id: "ext",
       external: true,
       pnl: -5000,
       totalCost: 5,
+      yesContracts: 10,
+      noContracts: 5,
     });
-    const settlementByTicker = new Map([
-      ["KX-TEST", { pnl: -5000, revenueDollars: 0, costDollars: 5000 }],
-    ]);
     const fetchMarket = vi.fn().mockResolvedValue({ result: "yes" });
 
     const result = await reconcileSettlementPnlAgainstMarkets(
       [ext],
       fetchMarket,
-      { settlementByTicker },
+      { settlementByTicker: new Map() },
     );
 
     expect(result.updated).toBe(1);

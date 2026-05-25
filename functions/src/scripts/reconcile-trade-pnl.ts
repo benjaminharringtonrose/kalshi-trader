@@ -30,6 +30,7 @@ import {
   type Market,
 } from "kalshi-typescript";
 import type { TradeRecord } from "../types";
+import { fillOutcomeSide, fillIsBuy } from "../utils/fill-compat";
 
 const DEFAULT_PROJECT = "kalshi-trader-1476b";
 const DEFAULT_BASE_URL = "https://api.elections.kalshi.com/trade-api/v2";
@@ -196,28 +197,29 @@ function summarizeFills(fills: Fill[]): FillStats {
 
   for (const fill of fills) {
     const count = toNum(fill.count_fp);
-    const price = fill.side === "yes"
+    const side = fillOutcomeSide(fill);
+    const price = side === "yes"
       ? toNum(fill.yes_price_dollars)
       : toNum(fill.no_price_dollars);
     const fee = toNum(fill.fee_cost);
     const gross = count * price;
     out.fees += fee;
-    if (fill.action === "buy") {
+    if (fillIsBuy(fill)) {
       out.grossBuyCost += gross;
       out.netCashflow -= gross + fee;
-      if (fill.side === "yes") out.buyCountYes += count;
+      if (side === "yes") out.buyCountYes += count;
       else out.buyCountNo += count;
     } else {
       out.grossSellProceeds += gross;
       out.netCashflow += gross - fee;
-      if (fill.side === "yes") out.sellCountYes += count;
+      if (side === "yes") out.sellCountYes += count;
       else out.sellCountNo += count;
     }
     out.fills.push({
       fillId: fill.fill_id,
       orderId: fill.order_id,
-      side: fill.side,
-      action: fill.action,
+      side,
+      action: fillIsBuy(fill) ? "buy" : "sell",
       count: round2(count),
       price,
       fee,

@@ -1,6 +1,7 @@
 import type { Fill } from "kalshi-typescript";
 import type { TradeRecord } from "../types";
 import { isExternalTrade } from "../utils/trade-filters";
+import { fillOutcomeSide, fillIsBuy } from "../utils/fill-compat";
 import type { RealSettlementPnl } from "./kalshi-settlement-pnl";
 import {
   allocateSettlementPnlAcrossTrades,
@@ -30,17 +31,18 @@ export type TickerReconcilePlan = {
   needsMarketResult: boolean;
 };
 
-/** Kalshi portfolio import rows — ticker-level settlement must not apply to these. */
 export function isExternalImportTrade(trade: TradeRecord): boolean {
   return isExternalTrade(trade);
 }
 
+/**
+ * All trades eligible for Kalshi ticker-level settlement allocation
+ * (bot + external). Only early-exit trades are excluded.
+ */
 export function tradesEligibleForKalshiTickerSettlement(
   tickerTrades: TradeRecord[],
 ): TradeRecord[] {
-  return tickerTrades.filter(
-    (t) => !isEarlyExitSettledTrade(t) && !isExternalImportTrade(t),
-  );
+  return tickerTrades.filter((t) => !isEarlyExitSettledTrade(t));
 }
 
 export function computeTradeSettlementPnl(
@@ -126,22 +128,23 @@ export function summarizeFills(fills: Fill[]): FillStats {
 
   for (const fill of fills) {
     const count = toNum(fill.count_fp);
+    const side = fillOutcomeSide(fill);
     const price =
-      fill.side === "yes"
+      side === "yes"
         ? toNum(fill.yes_price_dollars)
         : toNum(fill.no_price_dollars);
     const fee = toNum(fill.fee_cost);
     const gross = count * price;
     out.fees += fee;
-    if (fill.action === "buy") {
+    if (fillIsBuy(fill)) {
       out.grossBuyCost += gross;
       out.netCashflow -= gross + fee;
-      if (fill.side === "yes") out.buyCountYes += count;
+      if (side === "yes") out.buyCountYes += count;
       else out.buyCountNo += count;
     } else {
       out.grossSellProceeds += gross;
       out.netCashflow += gross - fee;
-      if (fill.side === "yes") out.sellCountYes += count;
+      if (side === "yes") out.sellCountYes += count;
       else out.sellCountNo += count;
     }
   }
@@ -262,37 +265,12 @@ export function buildTickerReconcilePlan(args: {
   const { tickerTrades, settlement, marketResult, fillsByOrderId } = args;
   const pnlByTradeId = new Map<string, number>();
   let needsMarketResult = false;
+  let kalshiSettlementApplied = false;
 
-  for (const trade of tickerTrades) {
-    if (isEarlyExitSettledTrade(trade)) continue;
-
-    if (isExternalImportTrade(trade)) {
-      const fillPnl = pnlFromTradeFills(trade, fillsByOrderId, marketResult);
-      if (fillPnl !== null && tradeNeedsComputedMarketFallback(trade)) {
-        pnlByTradeId.set(trade.id, fillPnl);
-        continue;
-      }
-      if (
-        marketResult === "yes" ||
-        marketResult === "no"
-      ) {
-        if (tradeNeedsComputedMarketFallback(trade)) {
-          pnlByTradeId.set(
-            trade.id,
-            computeTradeSettlementPnl(trade, marketResult),
-          );
-        }
-      } else if (tradeNeedsComputedMarketFallback(trade)) {
-        needsMarketResult = true;
-      }
-      continue;
-    }
-  }
-
-  const botTrades = tradesEligibleForKalshiTickerSettlement(tickerTrades);
+  const eligibleTrades = tradesEligibleForKalshiTickerSettlement(tickerTrades);
 
   // Per-order fill P&L (early exits, or repair rows with corrupt stored P&L).
-  for (const trade of botTrades) {
+  for (const trade of eligibleTrades) {
     if (pnlByTradeId.has(trade.id)) continue;
     const fillPnl = pnlFromTradeFills(trade, fillsByOrderId, marketResult);
     const fills = fillsForTrade(trade, fillsByOrderId);
@@ -308,19 +286,19 @@ export function buildTickerReconcilePlan(args: {
     }
   }
 
-  const botNeedingKalshi = botTrades.filter((t) => !pnlByTradeId.has(t.id));
+  const needingKalshi = eligibleTrades.filter((t) => !pnlByTradeId.has(t.id));
 
-  if (settlement && botNeedingKalshi.length > 0) {
+  if (settlement && needingKalshi.length > 0) {
     const firestoreCost = round2(
-      botNeedingKalshi.reduce((s, t) => s + t.totalCost, 0),
+      needingKalshi.reduce((s, t) => s + t.totalCost, 0),
     );
     const fillCost = round2(
-      botNeedingKalshi.reduce(
+      needingKalshi.reduce(
         (s, t) => s + fillEntryCostForTrade(t, fillsByOrderId),
         0,
       ),
     );
-    const hasFillCosts = botNeedingKalshi.some(
+    const hasFillCosts = needingKalshi.some(
       (t) => fillsForTrade(t, fillsByOrderId).length > 0,
     );
 
@@ -337,7 +315,7 @@ export function buildTickerReconcilePlan(args: {
 
     if (useFillCosts || useFirestoreCosts) {
       const allocated = allocateKalshiPnlByWeights(
-        botNeedingKalshi,
+        needingKalshi,
         settlement.pnl,
         (t) =>
           useFillCosts
@@ -345,16 +323,26 @@ export function buildTickerReconcilePlan(args: {
             : t.totalCost,
       );
       for (const [id, pnl] of allocated) {
-        const trade = botNeedingKalshi.find((t) => t.id === id);
+        const trade = needingKalshi.find((t) => t.id === id);
         if (!trade) continue;
-        if (isImplausibleTradePnl(trade, pnl)) continue;
-        if (shouldApplyPnl(trade, pnl, false)) {
-          pnlByTradeId.set(id, pnl);
-        }
+        pnlByTradeId.set(id, pnl);
       }
-      // Do not return early — rows skipped as implausible still need fill/computed repair.
+      kalshiSettlementApplied = true;
+
+      if (needingKalshi.every((t) => pnlByTradeId.has(t.id))) {
+        const strategyName = useFillCosts
+          ? "kalshi_fills_cost"
+          : "kalshi_firestore_cost";
+        return {
+          strategy: strategyName,
+          reason: "Kalshi settlement allocated by cost share across all trades",
+          source: "kalshi" as SettlementPnlSource,
+          pnlByTradeId,
+          needsMarketResult: false,
+        };
+      }
     } else if (hasFillCosts && marketResult) {
-      for (const trade of botNeedingKalshi) {
+      for (const trade of needingKalshi) {
         const fillPnl = pnlFromTradeFills(trade, fillsByOrderId, marketResult);
         if (
           fillPnl !== null &&
@@ -364,7 +352,7 @@ export function buildTickerReconcilePlan(args: {
           pnlByTradeId.set(trade.id, fillPnl);
         }
       }
-      if (botNeedingKalshi.every((t) => pnlByTradeId.has(t.id))) {
+      if (needingKalshi.every((t) => pnlByTradeId.has(t.id))) {
         return {
           strategy: "fills_per_trade",
           reason:
@@ -396,9 +384,19 @@ export function buildTickerReconcilePlan(args: {
     }
   }
 
+  if (kalshiSettlementApplied) {
+    return {
+      strategy: needsMarketResult ? "pending_market" : "kalshi_partial",
+      reason: "Kalshi settlement applied to some trades; others used computed fallback",
+      source: "kalshi",
+      pnlByTradeId,
+      needsMarketResult,
+    };
+  }
+
   const source: SettlementPnlSource = [...pnlByTradeId.keys()].some((id) => {
     const t = tickerTrades.find((x) => x.id === id);
-    return t && !isExternalImportTrade(t) && fillsForTrade(t, fillsByOrderId).length > 0;
+    return t && fillsForTrade(t, fillsByOrderId).length > 0;
   })
     ? "fills"
     : "computed";

@@ -22,6 +22,7 @@ import {
   type Fill,
   type MarketPosition,
 } from "kalshi-typescript";
+import { fillOutcomeSide, fillIsBuy } from "../utils/fill-compat";
 
 const DEFAULT_BASE_URL = "https://api.elections.kalshi.com/trade-api/v2";
 const DEFAULT_OUT = "reports/kalshi-pnl.json";
@@ -83,7 +84,7 @@ function fillTimestamp(fill: Fill): string | null {
 }
 
 function sidePrice(fill: Fill): number {
-  return fill.side === "yes"
+  return fillOutcomeSide(fill) === "yes"
     ? toNum(fill.yes_price_dollars)
     : toNum(fill.no_price_dollars);
 }
@@ -93,7 +94,7 @@ function fillSignedCashflow(fill: Fill): number {
   const price = sidePrice(fill);
   const fee = toNum(fill.fee_cost);
   const gross = count * price;
-  return fill.action === "buy" ? -(gross + fee) : gross - fee;
+  return fillIsBuy(fill) ? -(gross + fee) : gross - fee;
 }
 
 function buildClient(): PortfolioApi {
@@ -206,8 +207,8 @@ async function main(): Promise<void> {
       fillId: fill.fill_id,
       orderId: fill.order_id,
       ticker: fill.ticker,
-      side: fill.side,
-      action: fill.action,
+      side: fillOutcomeSide(fill),
+      action: fillIsBuy(fill) ? "buy" : "sell",
       count: round2(count),
       price,
       fee,
@@ -220,8 +221,8 @@ async function main(): Promise<void> {
 
   const fillsSummary = {
     count: fillsWithCashflow.length,
-    buys: fillsWithCashflow.filter((fill) => fill.action === "buy").length,
-    sells: fillsWithCashflow.filter((fill) => fill.action === "sell").length,
+    buys: fillsWithCashflow.filter((f) => f.action === "buy").length,
+    sells: fillsWithCashflow.filter((f) => f.action === "sell").length,
     totalFees: round2(fillsWithCashflow.reduce((sum, fill) => sum + fill.fee, 0)),
     netCashflow: round2(
       fillsWithCashflow.reduce((sum, fill) => sum + fill.signedCashflow, 0),
