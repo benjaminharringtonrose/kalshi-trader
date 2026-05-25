@@ -1,7 +1,10 @@
 import { v4 as uuidv4 } from "uuid";
 import type { Fill, Market } from "kalshi-typescript";
 import { getPortfolioApi } from "./kalshi-client";
-import { getMarketLiveOrHistorical } from "./kalshi-market-lookup";
+import {
+  getMarketLiveOrHistorical,
+  marketHasBinaryOutcome,
+} from "./kalshi-market-lookup";
 import type { TradeRecord } from "../types";
 import {
   loadKnownKalshiOrderIdsForSync,
@@ -15,6 +18,12 @@ import { throttleKalshiRest, withRateLimitRetries } from "./kalshi-rate-limit";
 import { createLogger } from "../utils/logger";
 import { config } from "../config";
 import { fillOutcomeSide, fillIsBuy, fillIsSell } from "../utils/fill-compat";
+import { mapWithConcurrency } from "../utils/concurrency";
+import {
+  hasPlaceholderMarketTitle,
+  marketDisplayTitle,
+} from "../utils/market-title";
+import { computeTradeSettlementPnl } from "./settlement-pnl-strategy";
 import type { SettlementReconcileResult } from "./settlement-pnl-reconcile";
 import {
   finalizeSettlementReconcileState,
@@ -31,23 +40,7 @@ const KALSHI_SYNC_MARKET_RECONCILE_CONCURRENCY = 1;
 
 type KalshiMarketFetcher = (ticker: string) => Promise<Market>;
 
-async function mapWithConcurrency<T>(
-  items: T[],
-  concurrency: number,
-  fn: (item: T) => Promise<void>,
-): Promise<void> {
-  if (items.length === 0) return;
-  let nextIndex = 0;
-  async function worker(): Promise<void> {
-    for (;;) {
-      const i = nextIndex++;
-      if (i >= items.length) return;
-      await fn(items[i]!);
-    }
-  }
-  const n = Math.max(1, Math.min(concurrency, items.length));
-  await Promise.all(Array.from({ length: n }, () => worker()));
-}
+export { hasPlaceholderMarketTitle };
 
 /** Lookback for one-shot `sync_kalshi_app_trades` (HTTPS / app button). Engine sync uses env default. */
 export const KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS = 24;
@@ -149,52 +142,6 @@ export function isFingerprintDuplicate(
   return false;
 }
 
-function marketHasBinaryResult(market: {
-  status?: string;
-  result?: string | null;
-}): market is typeof market & { result: "yes" | "no" } {
-  const settled =
-    market.status === "finalized" ||
-    market.status === "determined" ||
-    (market.result !== undefined &&
-      market.result !== null &&
-      market.result !== "");
-  const r = market.result;
-  return settled && (r === "yes" || r === "no");
-}
-
-function settlementPnlForTrade(
-  trade: Pick<
-    TradeRecord,
-    "yesContracts" | "noContracts" | "totalCost"
-  >,
-  result: "yes" | "no",
-): number {
-  const payout = result === "yes" ? trade.yesContracts : trade.noContracts;
-  return Math.round((payout - trade.totalCost) * 100) / 100;
-}
-
-/** Mirrors `trading-engine` placeholder detection so sync can refresh titles once Kalshi fills in strike text. */
-export function hasPlaceholderMarketTitle(
-  ticker: string,
-  title: string | null | undefined,
-): boolean {
-  const text = (title ?? "").trim();
-  if (!text) return true;
-  if (text === ticker) return true;
-  if (/target\s*price\s*:\s*tbd/i.test(text)) return true;
-  if (/\babove\s+tbd\b/i.test(text)) return true;
-  return false;
-}
-
-function titleFromMarket(market: Market, ticker: string): string {
-  const ys = (market.yes_sub_title ?? "").trim();
-  const ns = (market.no_sub_title ?? "").trim();
-  if (ys && ns) return `${market.yes_sub_title} / ${market.no_sub_title}`;
-  const generic = (market.title ?? "").trim();
-  return generic || ticker;
-}
-
 function findTradeByKalshiOrderId(
   trades: TradeRecord[],
   orderId: string,
@@ -216,7 +163,7 @@ async function reconcileKnownBuyOrderWithFills(
   getMarket: KalshiMarketFetcher,
 ): Promise<Partial<TradeRecord> | null> {
   const market = await getMarket(agg.ticker);
-  const nextTitle = titleFromMarket(market, agg.ticker);
+  const nextTitle = marketDisplayTitle(market, agg.ticker);
   const price = agg.gross / agg.contracts;
   const totalCost = Math.round((agg.gross + agg.fees) * 100) / 100;
   const totalFees = Math.round(agg.fees * 100) / 100;
@@ -250,9 +197,9 @@ async function reconcileKnownBuyOrderWithFills(
   }
 
   const effectiveCost = patch.totalCost ?? existing.totalCost;
-  if (marketHasBinaryResult(market) && isKalshiReconcilableStatus(existing.status)) {
+  if (marketHasBinaryOutcome(market) && isKalshiReconcilableStatus(existing.status)) {
     const result = market.result;
-    const pnl = settlementPnlForTrade(
+    const pnl = computeTradeSettlementPnl(
       {
         yesContracts: existing.yesContracts,
         noContracts: existing.noContracts,
@@ -279,7 +226,7 @@ function reconcileTradeFieldsFromMarket(
   trade: TradeRecord,
   market: Market,
 ): Partial<TradeRecord> | null {
-  const nextTitle = titleFromMarket(market, trade.ticker);
+  const nextTitle = marketDisplayTitle(market, trade.ticker);
   const patch: Partial<TradeRecord> = {};
 
   if (
@@ -296,9 +243,9 @@ function reconcileTradeFieldsFromMarket(
   }
 
   const effectiveCost = trade.totalCost;
-  if (marketHasBinaryResult(market) && isKalshiReconcilableStatus(trade.status)) {
+  if (marketHasBinaryOutcome(market) && isKalshiReconcilableStatus(trade.status)) {
     const result = market.result;
-    const pnl = settlementPnlForTrade(
+    const pnl = computeTradeSettlementPnl(
       {
         yesContracts: trade.yesContracts,
         noContracts: trade.noContracts,
@@ -314,9 +261,9 @@ function reconcileTradeFieldsFromMarket(
         : null) ?? new Date().toISOString();
   }
 
-  if (trade.status === "settled" && trade.pnl == null && marketHasBinaryResult(market)) {
+  if (trade.status === "settled" && trade.pnl == null && marketHasBinaryOutcome(market)) {
     const result = market.result;
-    patch.pnl = settlementPnlForTrade(
+    patch.pnl = computeTradeSettlementPnl(
       {
         yesContracts: trade.yesContracts,
         noContracts: trade.noContracts,
@@ -442,9 +389,7 @@ async function buildTradeRecordFromOrder(
   getMarket: KalshiMarketFetcher,
 ): Promise<TradeRecord> {
   const market = await getMarket(agg.ticker);
-  const title = market.yes_sub_title
-    ? `${market.yes_sub_title} / ${market.no_sub_title}`
-    : (market.title ?? agg.ticker);
+  const title = marketDisplayTitle(market, agg.ticker);
 
   const price = agg.gross / agg.contracts;
   const totalCost = Math.round((agg.gross + agg.fees) * 100) / 100;
@@ -478,9 +423,9 @@ async function buildTradeRecordFromOrder(
     external: true,
   };
 
-  if (marketHasBinaryResult(market)) {
+  if (marketHasBinaryOutcome(market)) {
     const result = market.result;
-    const pnl = settlementPnlForTrade(
+    const pnl = computeTradeSettlementPnl(
       { yesContracts, noContracts, totalCost },
       result,
     );

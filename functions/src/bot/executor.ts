@@ -73,6 +73,8 @@ export async function executeTrade(
     dailyLossLimit: number;
     totalCapitalLimit: number;
   },
+  /** Cycle-cached AI prior trades (avoids per-signal Firestore round-trip). */
+  aiPriorTradesOverride?: TradeRecord[],
 ): Promise<ExecutionResult> {
   const side = (signal as { side?: TradeSide }).side;
   if (side !== "yes" && side !== "no") {
@@ -92,6 +94,7 @@ export async function executeTrade(
     side,
     scanCountAtCycleStart,
     riskCfgOverride,
+    aiPriorTradesOverride,
   );
 }
 
@@ -106,6 +109,7 @@ async function executeDirectional(
     dailyLossLimit: number;
     totalCapitalLimit: number;
   },
+  aiPriorTradesOverride?: TradeRecord[],
 ): Promise<ExecutionResult> {
   const alerts: Alert[] = [];
   const positions = riskManager.getPositions();
@@ -165,9 +169,14 @@ async function executeDirectional(
   }
 
   const nowIso = new Date().toISOString();
-  const aiPriorTrades = await loadTradeTailForAiSequence(
-    Math.max(0, config.aiModel.sequenceLength - 1),
-  );
+  // Prefer the cycle-level cache populated by the engine so each signal
+  // doesn't re-query Firestore for the same trade tail. Fall back to a fresh
+  // load when called outside a cycle (e.g. CLI / one-off invocations).
+  const aiPriorTrades =
+    aiPriorTradesOverride ??
+    (await loadTradeTailForAiSequence(
+      Math.max(0, config.aiModel.sequenceLength - 1),
+    ));
   const aiPrediction = await predictTradeOutcome({
     signal,
     recentTrades: aiPriorTrades,
@@ -432,7 +441,7 @@ async function executeDirectionalPaper(
     riskManager.removePosition(position.ticker);
     riskManager.addPosition(position);
   }
-  await riskManager.recordTrade(totalCost);
+  riskManager.recordTrade(totalCost);
 
   const label = isTopUp ? "[PAPER] Top-up" : "[PAPER] Directional";
   log.info(`${label} ${side.toUpperCase()} trade simulated`, {
@@ -671,7 +680,7 @@ async function executeDirectionalLive(
       riskManager.removePosition(position.ticker);
       riskManager.addPosition(position);
     }
-    await riskManager.recordTrade(actualCost);
+    riskManager.recordTrade(actualCost);
 
     const maxWinPnl = actualContracts * 1.0 - actualCost;
     alerts.push({

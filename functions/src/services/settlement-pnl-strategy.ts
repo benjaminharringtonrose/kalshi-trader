@@ -52,7 +52,7 @@ export function tradesEligibleForKalshiTickerSettlement(
 }
 
 export function computeTradeSettlementPnl(
-  trade: TradeRecord,
+  trade: Pick<TradeRecord, "yesContracts" | "noContracts" | "totalCost">,
   result: "yes" | "no",
 ): number {
   const payout = result === "yes" ? trade.yesContracts : trade.noContracts;

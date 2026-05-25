@@ -15,8 +15,13 @@ const marketResultCache = new Map<string, Promise<Market>>();
 /**
  * True when the market has a final yes/no result (Kalshi may move settled contracts
  * to the historical DB — see GET /historical/markets/{ticker}).
+ *
+ * Narrows `result` to a literal `"yes" | "no"` so callers don't need a second
+ * cast at the call site.
  */
-export function marketHasBinaryOutcome(m: Market): boolean {
+export function marketHasBinaryOutcome<
+  M extends { status?: string; result?: string | null },
+>(m: M): m is M & { result: "yes" | "no" } {
   const settled =
     m.status === "finalized" ||
     m.status === "determined" ||

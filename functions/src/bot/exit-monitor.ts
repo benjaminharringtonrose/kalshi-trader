@@ -5,6 +5,7 @@ import { fetchOrderbookWithRetry } from "./scanner";
 import {
   deletePosition,
   updateTrade,
+  updateTradesBatch,
   saveTrade,
   savePosition,
   loadPriceHistoryDoc,
@@ -441,19 +442,20 @@ export async function checkExits(
       if (openTradesForTicker.length > 0) {
         const settledAt = new Date().toISOString();
         const allocations = allocatePnlAcrossTrades(openTradesForTicker, exitPnl);
+        await updateTradesBatch(
+          allocations.map(({ trade, pnl }) => ({
+            id: trade.id,
+            patch: { status: "settled", pnl, settledAt },
+          })),
+        );
         for (const { trade, pnl } of allocations) {
-          await updateTrade(trade.id, {
-            status: "settled",
-            pnl,
-            settledAt,
-          });
           trade.status = "settled";
           trade.pnl = pnl;
           trade.settledAt = settledAt;
         }
       }
 
-      await riskManager.recordSettlement(exitPnl, pos.totalCost, trades);
+      riskManager.recordSettlement(exitPnl, pos.totalCost, trades);
       riskManager.removePosition(pos.ticker);
       exitedPositions.push(pos);
 
@@ -706,7 +708,7 @@ async function executeHedge(
   await savePosition(updatedPos);
   riskManager.removePosition(pos.ticker);
   riskManager.addPosition(updatedPos);
-  await riskManager.recordTrade(hedgeTotalCost);
+  riskManager.recordTrade(hedgeTotalCost);
 
   const hedgeTrade: TradeRecord = {
     id: uuidv4(),

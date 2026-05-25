@@ -1,5 +1,4 @@
 import { config } from "../config";
-import { saveState } from "../persistence/firestore-persistence";
 import { etDayPrefix, sumSettledPnlForEtDay } from "../utils/pnl";
 import type {
   PersistedState,
@@ -143,18 +142,31 @@ export class RiskManager {
     return { allowed: true };
   }
 
-  async recordTrade(cost: number): Promise<void> {
+  /**
+   * Record a freshly opened trade. Mutates `state.paperBalance` in paper mode.
+   *
+   * Persistence is the caller's responsibility — Phase 4 hoisted `saveState`
+   * out of the risk manager so each cycle flushes state once via
+   * `CyclePersistence`.
+   */
+  recordTrade(cost: number): void {
     if (config.paperTrade && this.state.paperBalance !== null) {
       this.state.paperBalance -= cost;
     }
-    await saveState(this.state);
   }
 
-  async recordSettlement(
+  /**
+   * Record a settlement. Recomputes daily realized P&L (bot-only), trips the
+   * daily-loss auto-pause if hit, and updates paper balance.
+   *
+   * State persistence is again the caller's responsibility; the cycle flushes
+   * via `CyclePersistence` at the end.
+   */
+  recordSettlement(
     pnl: number,
     positionCost: number | undefined,
     trades: TradeRecord[],
-  ): Promise<void> {
+  ): void {
     this.maybeResetDailyLoss();
     // Bot risk metric: ignore Kalshi-app external trades — they aren't the
     // bot's losses to react to, and shouldn't trip the daily-loss pause.
@@ -176,7 +188,6 @@ export class RiskManager {
       const payout = positionCost + pnl;
       this.state.paperBalance += payout;
     }
-    await saveState(this.state);
   }
 
   getCapitalDeployed(): number {
@@ -207,19 +218,12 @@ export class RiskManager {
     return this.state.paused;
   }
 
-  async setPaused(paused: boolean): Promise<void> {
+  /**
+   * Toggle the bot's paused flag. Persistence is the caller's responsibility
+   * (cycle handlers flush `state` once via `CyclePersistence`).
+   */
+  setPaused(paused: boolean): void {
     this.state.paused = paused;
-    await saveState(this.state);
-  }
-
-  async resetPaperState(): Promise<void> {
-    this.state.paperBalance = config.paperInitialBalance;
-    this.state.dailyNetRealizedPnl = 0;
-    this.state.paused = false;
-    this.state.pausedByEntryHours = false;
-    this.state.lossStreakPausedAtMs = null;
-    this.state.lastResetDate = etDayPrefix();
-    await saveState(this.state);
   }
 
   getState(): PersistedState {

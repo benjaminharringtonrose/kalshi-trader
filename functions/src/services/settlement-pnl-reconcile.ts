@@ -11,6 +11,7 @@ import {
 import { RiskManager } from "../bot/risk";
 import { sumSettledPnlForEtDay } from "../utils/pnl";
 import { createLogger } from "../utils/logger";
+import { mapWithConcurrency } from "../utils/concurrency";
 import {
   fetchAllSettlementPnlByTicker,
   minSettlementTsFromTrades,
@@ -37,42 +38,10 @@ const log = createLogger("settlement-pnl-reconcile");
  * the rare ticker without a settlement row falls back to GET /markets/{ticker}.
  * Bumped from 1 because the shared throttle already enforces a min interval
  * between request starts.
+ *
+ * Exported so the engine doesn't need to keep a duplicate copy.
  */
-const RECONCILE_SETTLEMENT_MARKET_CONCURRENCY = 6;
-
-/** @deprecated Prefer fill-aware {@link buildTickerReconcilePlan}. */
-export function firestoreCostMatchesKalshiSettlement(
-  trades: TradeRecord[],
-  settlement: RealSettlementPnl,
-): boolean {
-  if (trades.length === 0) return false;
-  const firestoreCost = trades.reduce((sum, t) => sum + t.totalCost, 0);
-  const drift = Math.abs(firestoreCost - settlement.costDollars);
-  const tolerance = Math.max(0.25, settlement.costDollars * 0.02);
-  return drift <= tolerance;
-}
-
-async function mapWithConcurrency<T, R>(
-  items: T[],
-  concurrency: number,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-  if (items.length === 0) return [];
-  const results: R[] = new Array(items.length);
-  let nextIndex = 0;
-
-  async function worker(): Promise<void> {
-    for (;;) {
-      const i = nextIndex++;
-      if (i >= items.length) return;
-      results[i] = await fn(items[i]!);
-    }
-  }
-
-  const n = Math.max(1, Math.min(concurrency, items.length));
-  await Promise.all(Array.from({ length: n }, () => worker()));
-  return results;
-}
+export const RECONCILE_SETTLEMENT_MARKET_CONCURRENCY = 6;
 
 export type SettlementReconcileResult = {
   checked: number;

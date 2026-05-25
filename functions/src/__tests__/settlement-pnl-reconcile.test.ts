@@ -1,12 +1,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { TradeRecord } from "../types";
-import {
-  allocateSettlementPnlAcrossTrades,
-  isEarlyExitSettledTrade,
-} from "../services/kalshi-settlement-pnl";
+import { isEarlyExitSettledTrade } from "../services/kalshi-settlement-pnl";
 import {
   computeTradeSettlementPnl,
-  firestoreCostMatchesKalshiSettlement,
   reconcileSettlementPnlAgainstMarkets,
   tradeNeedsComputedMarketFallback,
   tradesEligibleForKalshiTickerSettlement,
@@ -59,16 +55,6 @@ describe("isEarlyExitSettledTrade", () => {
     expect(isEarlyExitSettledTrade(baseTrade({ entryReason: "momentum" }))).toBe(
       false,
     );
-  });
-});
-
-describe("allocateSettlementPnlAcrossTrades", () => {
-  it("allocates by cost share across multiple trades", () => {
-    const a = baseTrade({ id: "a", totalCost: 3 });
-    const b = baseTrade({ id: "b", totalCost: 1 });
-    const map = allocateSettlementPnlAcrossTrades([a, b], 8);
-    expect(map.get("a")).toBe(6);
-    expect(map.get("b")).toBe(2);
   });
 });
 
@@ -298,12 +284,6 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
     expect(result.updated).toBe(1);
     expect(result.details[0]).toMatchObject({ newPnl: 5, source: "computed" });
     expect(tradesEligibleForKalshiTickerSettlement([bot])).toHaveLength(1);
-    expect(
-      firestoreCostMatchesKalshiSettlement(
-        [bot],
-        settlementByTicker.get("KX-TEST")!,
-      ),
-    ).toBe(false);
   });
 
   it("does not overwrite existing P&L when market result is unavailable", async () => {

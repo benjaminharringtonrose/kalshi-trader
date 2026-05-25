@@ -199,25 +199,3 @@ export function isEarlyExitSettledTrade(trade: TradeRecord): boolean {
   );
 }
 
-/**
- * Split ticker-level Kalshi settlement P&L across trade rows by cost share
- * (same allocation as `checkSettlements` in the trading engine).
- */
-export function allocateSettlementPnlAcrossTrades(
-  trades: TradeRecord[],
-  totalPnl: number,
-): Map<string, number> {
-  const out = new Map<string, number>();
-  if (trades.length === 0) return out;
-  if (trades.length === 1) {
-    out.set(trades[0]!.id, Math.round(totalPnl * 100) / 100);
-    return out;
-  }
-  const totalCost = trades.reduce((sum, t) => sum + t.totalCost, 0);
-  for (const trade of trades) {
-    const costShare =
-      totalCost > 0 ? trade.totalCost / totalCost : 1 / trades.length;
-    out.set(trade.id, Math.round(totalPnl * costShare * 100) / 100);
-  }
-  return out;
-}
