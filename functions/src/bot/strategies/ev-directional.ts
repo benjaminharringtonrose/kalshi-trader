@@ -2,8 +2,7 @@ import type { Market } from "kalshi-typescript";
 import {
   marketContractVolume,
   marketEligibleForNewEntriesAfterOpen,
-  type MarketCandidate,
-} from "../scanner";
+} from "../market/scanner";
 import {
   clampCheapEntryMaxAsk,
   clampImpliedAskOverride,
@@ -19,10 +18,7 @@ import type {
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { takerFeePerContract } from "./types";
 import { impliedYesTrendStrength } from "./momentum-trend";
-import {
-  BuyDeferralCode,
-  BUY_DEFERRAL_CODE_COUNT,
-} from "./buy-deferral-codes";
+import { BuyDeferralCode, BUY_DEFERRAL_CODE_COUNT } from "./buy-deferral-codes";
 import { createLogger } from "../../utils/logger";
 import {
   directionalSpotMomentumPct,
@@ -778,12 +774,17 @@ export const custom: Strategy = {
           msSinceFirstOpen >= mc.topUpMinMsSinceFirstOpen;
         if (!cyclesOk && !timeSinceFirstOk) {
           skipped.topUpTooSoon++;
-          logBuyDeferral(ticker, BuyDeferralCode.TopUpTooSoon, "top-up too soon", {
-            cyclesSinceOpen,
-            minCycles: mc.topUpMinCyclesSinceOpen,
-            msSinceFirstOpen,
-            minMsSinceFirstOpen: mc.topUpMinMsSinceFirstOpen,
-          });
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.TopUpTooSoon,
+            "top-up too soon",
+            {
+              cyclesSinceOpen,
+              minCycles: mc.topUpMinCyclesSinceOpen,
+              msSinceFirstOpen,
+              minMsSinceFirstOpen: mc.topUpMinMsSinceFirstOpen,
+            },
+          );
           continue;
         }
         if (
@@ -797,8 +798,8 @@ export const custom: Strategy = {
             BuyDeferralCode.TopUpOutsideCloseWindow,
             "top-up outside close window",
             {
-            minsUntil,
-            maxMinutesToClose: mc.topUpMaxMinutesToClose,
+              minsUntil,
+              maxMinutesToClose: mc.topUpMaxMinutesToClose,
             },
           );
           continue;
@@ -811,7 +812,7 @@ export const custom: Strategy = {
             BuyDeferralCode.TopUpCooldownActive,
             "top-up cooldown active",
             {
-            topUpCooldownMs: mc.topUpCooldownMs,
+              topUpCooldownMs: mc.topUpCooldownMs,
             },
           );
           continue;
@@ -827,8 +828,8 @@ export const custom: Strategy = {
             BuyDeferralCode.TopUpSideMismatch,
             "top-up side mismatch",
             {
-            holdingSide,
-            candidateSide,
+              holdingSide,
+              candidateSide,
             },
           );
           continue;
@@ -870,8 +871,8 @@ export const custom: Strategy = {
             BuyDeferralCode.TooCloseToMarketClose,
             "too close to market close",
             {
-            minsUntil,
-            minMinutesBeforeClose: minB,
+              minsUntil,
+              minMinutesBeforeClose: minB,
             },
           );
           continue;
@@ -884,8 +885,8 @@ export const custom: Strategy = {
             BuyDeferralCode.TooFarFromMarketClose,
             "too far from market close",
             {
-            minsUntil,
-            maxMinutesToClose: maxC,
+              minsUntil,
+              maxMinutesToClose: maxC,
             },
           );
           continue;
@@ -904,8 +905,8 @@ export const custom: Strategy = {
           BuyDeferralCode.EntryHourDisabledEt,
           "entry hour disabled (ET)",
           {
-          hourEt,
-          disabledEntryHoursEt: signalCfg.disabledEntryHoursEt,
+            hourEt,
+            disabledEntryHoursEt: signalCfg.disabledEntryHoursEt,
           },
         );
         continue;
@@ -994,8 +995,8 @@ export const custom: Strategy = {
             BuyDeferralCode.OpeningDominanceTooLow,
             `${reason}: dominance too low`,
             {
-            dominance: dominance.toFixed(4),
-            minDominance: mc.openingMinDominance,
+              dominance: dominance.toFixed(4),
+              minDominance: mc.openingMinDominance,
             },
           );
           return false;
@@ -1019,24 +1020,24 @@ export const custom: Strategy = {
               BuyDeferralCode.OpeningMinStrikeDistanceNotMet,
               `${reason}: min strike distance not met`,
               {
-              side,
-              distPct: distPct.toFixed(4),
-              required,
-              minStrikeDistancePct: mc.minStrikeDistancePct,
-              effectiveMinStrikeDistancePct: strikeThresholdEff,
-              baseResolvedMinStrikeDistancePct: strikeDist.threshold,
-              autoStrikeDistance: mc.autoStrikeDistance,
-              strictEntryHoursModeEnabled:
-                signalCfg.entryHoursStrictModeEnabled,
-              strictEntryHoursApplied: strictHoursActive,
-              strictEntryHoursMinStrikeDistancePct:
-                signalCfg.entryHoursStrictMinStrikeDistancePct,
-              strictHourEt: hourEt ?? undefined,
-              atrPct:
-                strikeDist.atrPct !== null
-                  ? strikeDist.atrPct.toFixed(6)
-                  : undefined,
-              autoStrikeDistanceAtrMultiple: mc.autoStrikeDistanceAtrMultiple,
+                side,
+                distPct: distPct.toFixed(4),
+                required,
+                minStrikeDistancePct: mc.minStrikeDistancePct,
+                effectiveMinStrikeDistancePct: strikeThresholdEff,
+                baseResolvedMinStrikeDistancePct: strikeDist.threshold,
+                autoStrikeDistance: mc.autoStrikeDistance,
+                strictEntryHoursModeEnabled:
+                  signalCfg.entryHoursStrictModeEnabled,
+                strictEntryHoursApplied: strictHoursActive,
+                strictEntryHoursMinStrikeDistancePct:
+                  signalCfg.entryHoursStrictMinStrikeDistancePct,
+                strictHourEt: hourEt ?? undefined,
+                atrPct:
+                  strikeDist.atrPct !== null
+                    ? strikeDist.atrPct.toFixed(6)
+                    : undefined,
+                autoStrikeDistanceAtrMultiple: mc.autoStrikeDistanceAtrMultiple,
               },
             );
             return false;
@@ -1061,10 +1062,10 @@ export const custom: Strategy = {
             BuyDeferralCode.OpeningTopUpSpotVsStrikeGate,
             `${reason}: top-up spot vs strike gate`,
             {
-            side,
-            isTopUp,
-            distPct: distPctTop !== null ? distPctTop.toFixed(4) : undefined,
-            minSpotVsStrikePct: mc.topUpMinSpotVsStrikePct,
+              side,
+              isTopUp,
+              distPct: distPctTop !== null ? distPctTop.toFixed(4) : undefined,
+              minSpotVsStrikePct: mc.topUpMinSpotVsStrikePct,
             },
           );
           return false;
@@ -1078,8 +1079,8 @@ export const custom: Strategy = {
             BuyDeferralCode.OpeningLossCooldown,
             `${reason}: loss cooldown after prior loss`,
             {
-            side,
-            lossCooldownMs: mc.lossCooldownMs,
+              side,
+              lossCooldownMs: mc.lossCooldownMs,
             },
           );
           return false;
@@ -1101,9 +1102,9 @@ export const custom: Strategy = {
               BuyDeferralCode.OpeningRsiExhaustionYes,
               `${reason}: RSI exhaustion (YES side)`,
               {
-              rsi: spot.rsi.toFixed(2),
-              rsiExhaustionMaxEntry: yesRsiCap,
-              side,
+                rsi: spot.rsi.toFixed(2),
+                rsiExhaustionMaxEntry: yesRsiCap,
+                side,
               },
             );
             return false;
@@ -1115,9 +1116,9 @@ export const custom: Strategy = {
               BuyDeferralCode.OpeningRsiExhaustionNo,
               `${reason}: RSI exhaustion (NO side)`,
               {
-              rsi: spot.rsi.toFixed(2),
-              rsiExhaustionMinForNo: 100 - mc.rsiExhaustionMaxEntry,
-              side,
+                rsi: spot.rsi.toFixed(2),
+                rsiExhaustionMinForNo: 100 - mc.rsiExhaustionMaxEntry,
+                side,
               },
             );
             return false;
@@ -1168,9 +1169,9 @@ export const custom: Strategy = {
             BuyDeferralCode.OpeningEdgeTooLow,
             `${reason}: edge too low`,
             {
-            edgePct: edgePct.toFixed(2),
-            minEdge: minEdgeSnipe.toFixed(2),
-            side,
+              edgePct: edgePct.toFixed(2),
+              minEdge: minEdgeSnipe.toFixed(2),
+              side,
             },
           );
           return false;
@@ -1192,10 +1193,10 @@ export const custom: Strategy = {
             BuyDeferralCode.OpeningHighEdgeEarlyDefer,
             `${reason}: high-edge early-market defer`,
             {
-            edgePct: edgePct.toFixed(2),
-            spread: spreadVal.toFixed(4),
-            historyLen: history.length,
-            openingSnipePath: fromOpeningSnipe,
+              edgePct: edgePct.toFixed(2),
+              spread: spreadVal.toFixed(4),
+              historyLen: history.length,
+              openingSnipePath: fromOpeningSnipe,
             },
           );
           return false;
@@ -1270,8 +1271,8 @@ export const custom: Strategy = {
           BuyDeferralCode.InsufficientTrendHistory,
           "insufficient trend history",
           {
-          historyLen: history.length,
-          minSnapshots: mc.minSnapshots,
+            historyLen: history.length,
+            minSnapshots: mc.minSnapshots,
           },
         );
         continue;
@@ -1287,8 +1288,8 @@ export const custom: Strategy = {
           BuyDeferralCode.DisplacementTooLow,
           "displacement too low",
           {
-          displacement: trend.displacement.toFixed(4),
-          minDisplacement: mc.minDisplacement,
+            displacement: trend.displacement.toFixed(4),
+            minDisplacement: mc.minDisplacement,
           },
         );
         continue;
@@ -1315,9 +1316,9 @@ export const custom: Strategy = {
           BuyDeferralCode.TrendStrengthBelowThreshold,
           "trend strength below threshold",
           {
-          upStrength: trend.upStrength.toFixed(3),
-          downStrength: trend.downStrength.toFixed(3),
-          minTrend,
+            upStrength: trend.upStrength.toFixed(3),
+            downStrength: trend.downStrength.toFixed(3),
+            minTrend,
           },
         );
         continue;
@@ -1333,12 +1334,12 @@ export const custom: Strategy = {
           BuyDeferralCode.DirectionVsDisplacementMismatch,
           "direction vs displacement mismatch",
           {
-          side,
-          displacement: trend.displacement.toFixed(4),
-          upStrength: trend.upStrength.toFixed(4),
-          downStrength: trend.downStrength.toFixed(4),
-          minTrend,
-          note: "Step-count trend picked this side, but net implied-YES move over the window disagrees (displacement = last − first impliedYesAsk).",
+            side,
+            displacement: trend.displacement.toFixed(4),
+            upStrength: trend.upStrength.toFixed(4),
+            downStrength: trend.downStrength.toFixed(4),
+            minTrend,
+            note: "Step-count trend picked this side, but net implied-YES move over the window disagrees (displacement = last − first impliedYesAsk).",
           },
         );
         continue;
@@ -1362,23 +1363,24 @@ export const custom: Strategy = {
             BuyDeferralCode.MinStrikeDistanceNotMet,
             "min strike distance not met",
             {
-            side,
-            distPct: distPct.toFixed(4),
-            required,
-            minStrikeDistancePct: mc.minStrikeDistancePct,
-            effectiveMinStrikeDistancePct: strikeThresholdMainEff,
-            baseResolvedMinStrikeDistancePct: strikeDistMain.threshold,
-            autoStrikeDistance: mc.autoStrikeDistance,
-            strictEntryHoursModeEnabled: signalCfg.entryHoursStrictModeEnabled,
-            strictEntryHoursApplied: strictHoursActive,
-            strictEntryHoursMinStrikeDistancePct:
-              signalCfg.entryHoursStrictMinStrikeDistancePct,
-            strictHourEt: hourEt ?? undefined,
-            atrPct:
-              strikeDistMain.atrPct !== null
-                ? strikeDistMain.atrPct.toFixed(6)
-                : undefined,
-            autoStrikeDistanceAtrMultiple: mc.autoStrikeDistanceAtrMultiple,
+              side,
+              distPct: distPct.toFixed(4),
+              required,
+              minStrikeDistancePct: mc.minStrikeDistancePct,
+              effectiveMinStrikeDistancePct: strikeThresholdMainEff,
+              baseResolvedMinStrikeDistancePct: strikeDistMain.threshold,
+              autoStrikeDistance: mc.autoStrikeDistance,
+              strictEntryHoursModeEnabled:
+                signalCfg.entryHoursStrictModeEnabled,
+              strictEntryHoursApplied: strictHoursActive,
+              strictEntryHoursMinStrikeDistancePct:
+                signalCfg.entryHoursStrictMinStrikeDistancePct,
+              strictHourEt: hourEt ?? undefined,
+              atrPct:
+                strikeDistMain.atrPct !== null
+                  ? strikeDistMain.atrPct.toFixed(6)
+                  : undefined,
+              autoStrikeDistanceAtrMultiple: mc.autoStrikeDistanceAtrMultiple,
             },
           );
           continue;
@@ -1404,10 +1406,10 @@ export const custom: Strategy = {
           BuyDeferralCode.TopUpSpotVsStrikeGate,
           "top-up spot vs strike gate",
           {
-          side,
-          isTopUp,
-          distPct: distPctMain !== null ? distPctMain.toFixed(4) : undefined,
-          minSpotVsStrikePct: mc.topUpMinSpotVsStrikePct,
+            side,
+            isTopUp,
+            distPct: distPctMain !== null ? distPctMain.toFixed(4) : undefined,
+            minSpotVsStrikePct: mc.topUpMinSpotVsStrikePct,
           },
         );
         continue;
@@ -1422,8 +1424,8 @@ export const custom: Strategy = {
           BuyDeferralCode.LossCooldownAfterPriorLoss,
           "loss cooldown after prior loss",
           {
-          side,
-          lossCooldownMs: mc.lossCooldownMs,
+            side,
+            lossCooldownMs: mc.lossCooldownMs,
           },
         );
         continue;
@@ -1443,20 +1445,16 @@ export const custom: Strategy = {
             BuyDeferralCode.SpotMomentumConfirmationFailed,
             "spot momentum confirmation failed",
             {
-            kalshiSide: side,
-            spotSide: spotDir,
-            spotMomentumPct: spot.spotMomentumPct.toFixed(4),
+              kalshiSide: side,
+              spotSide: spotDir,
+              spotMomentumPct: spot.spotMomentumPct.toFixed(4),
             },
           );
           continue;
         }
       }
 
-      if (
-        spot &&
-        mc.rsiExhaustionGateEnabled &&
-        mc.rsiExhaustionMaxEntry > 0
-      ) {
+      if (spot && mc.rsiExhaustionGateEnabled && mc.rsiExhaustionMaxEntry > 0) {
         const yesRsiCap = yesRsiExhaustionMaxForTicker(
           ticker,
           mc.rsiExhaustionMaxEntry,
@@ -1469,9 +1467,9 @@ export const custom: Strategy = {
             BuyDeferralCode.RsiExhaustionYes,
             "RSI exhaustion (YES side)",
             {
-            rsi: spot.rsi.toFixed(2),
-            rsiExhaustionMaxEntry: yesRsiCap,
-            side,
+              rsi: spot.rsi.toFixed(2),
+              rsiExhaustionMaxEntry: yesRsiCap,
+              side,
             },
           );
           continue;
@@ -1483,9 +1481,9 @@ export const custom: Strategy = {
             BuyDeferralCode.RsiExhaustionNo,
             "RSI exhaustion (NO side)",
             {
-            rsi: spot.rsi.toFixed(2),
-            rsiExhaustionMinForNo: 100 - mc.rsiExhaustionMaxEntry,
-            side,
+              rsi: spot.rsi.toFixed(2),
+              rsiExhaustionMinForNo: 100 - mc.rsiExhaustionMaxEntry,
+              side,
             },
           );
           continue;
@@ -1503,9 +1501,9 @@ export const custom: Strategy = {
           BuyDeferralCode.VolumeTrendBelowMinimum,
           "volume trend below minimum",
           {
-          volumeTrend: spot.volumeTrend.toFixed(4),
-          volumeMinTrendForEntry: mc.volumeMinTrendForEntry,
-          side,
+            volumeTrend: spot.volumeTrend.toFixed(4),
+            volumeMinTrendForEntry: mc.volumeMinTrendForEntry,
+            side,
           },
         );
         continue;
@@ -1522,8 +1520,8 @@ export const custom: Strategy = {
             BuyDeferralCode.EmaCrossConfirmationFailed,
             "EMA cross confirmation failed",
             {
-            side,
-            emaCrossUp: spot.emaCrossUp,
+              side,
+              emaCrossUp: spot.emaCrossUp,
             },
           );
           continue;
@@ -1537,8 +1535,8 @@ export const custom: Strategy = {
           BuyDeferralCode.InvalidImpliedAskNonPositive,
           "invalid implied ask (non-positive)",
           {
-          impliedYesAsk,
-          impliedNoAsk,
+            impliedYesAsk,
+            impliedNoAsk,
           },
         );
         continue;
@@ -1628,11 +1626,11 @@ export const custom: Strategy = {
           BuyDeferralCode.HighEdgeEarlyMarketDefer,
           "high-edge early-market defer",
           {
-          edgePct: edgePct.toFixed(2),
-          spread: spreadVal.toFixed(4),
-          historyLen: history.length,
-          minEdgePct: mc.highEdgeDeferMinEdgePct,
-          maxMarketAgeMinutes: mc.highEdgeDeferMaxMarketAgeMinutes,
+            edgePct: edgePct.toFixed(2),
+            spread: spreadVal.toFixed(4),
+            historyLen: history.length,
+            minEdgePct: mc.highEdgeDeferMinEdgePct,
+            maxMarketAgeMinutes: mc.highEdgeDeferMaxMarketAgeMinutes,
           },
         );
         continue;

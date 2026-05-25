@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { selectCycleMode } from "../bot/cycle/mode-selector";
-import { RiskManager } from "../bot/risk";
+import { RiskManager } from "../bot/policy/risk";
 import type { OpenPosition, PersistedState } from "../types";
 import { etDayPrefix } from "../utils/pnl";
 

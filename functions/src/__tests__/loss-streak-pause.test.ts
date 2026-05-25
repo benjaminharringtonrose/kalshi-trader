@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { evaluateLossStreakPause } from "../bot/loss-streak-pause";
+import { evaluateLossStreakPause } from "../bot/policy/loss-streak-pause";
 import type { TradeRecord } from "../types";
 
 function trade(partial: Partial<TradeRecord> & Pick<TradeRecord, "id">): TradeRecord {

@@ -1,4 +1,4 @@
-import type { TradeRecord } from "../types";
+import type { TradeRecord } from "../../types";
 
 export type LossStreakEvalOptions = {
   nowMs: number;

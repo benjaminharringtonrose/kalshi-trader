@@ -18,7 +18,7 @@ import type {
   RiskOverrides,
   RiskOverridesByMarket,
 } from "../../persistence/firestore-persistence";
-import type { RiskManager } from "../risk";
+import type { RiskManager } from "../policy/risk";
 import {
   CyclePersistence,
   createCyclePersistence,

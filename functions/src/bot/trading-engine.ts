@@ -23,9 +23,9 @@ import {
 } from "../config";
 import { getMarketLiveOrHistorical } from "../services/kalshi-market-lookup";
 import { getPortfolioApi } from "../services/kalshi-client";
-import { isEntryHourBlockedNow } from "./entry-hours";
-import { computeTradesLowerBoundIso } from "./trading-cycle-trades";
-import { RiskManager } from "./risk";
+import { isEntryHourBlockedNow } from "./policy/entry-hours";
+import { computeTradesLowerBoundIso } from "./cycle/trades-window";
+import { RiskManager } from "./policy/risk";
 import type {
   PersistedState,
   RunTradingCycleOptions,

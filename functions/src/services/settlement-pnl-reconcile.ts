@@ -8,7 +8,7 @@ import {
   saveRisk,
   updateTradesBatch,
 } from "../persistence/firestore-persistence";
-import { RiskManager } from "../bot/risk";
+import { RiskManager } from "../bot/policy/risk";
 import { sumSettledPnlForEtDay } from "../utils/pnl";
 import { createLogger } from "../utils/logger";
 import { mapWithConcurrency } from "../utils/concurrency";

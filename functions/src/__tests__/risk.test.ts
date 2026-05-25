@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { applyRiskOverrides, config, resetConfigCacheForTests } from "../config";
-import { RiskManager } from "../bot/risk";
+import { RiskManager } from "../bot/policy/risk";
 import type { OpenPosition, PersistedState } from "../types";
 import { etDayPrefix } from "../utils/pnl";
 

@@ -3,7 +3,7 @@ import {
   impliedHeldLegStrictlyDecliningLastN,
   isWithinCloseDeadline,
   takerFee,
-} from "../bot/exit-monitor";
+} from "../bot/trade/exit-monitor";
 import { takerFeePerContract } from "../bot/strategies/types";
 import type { PriceSnapshot } from "../types";
 

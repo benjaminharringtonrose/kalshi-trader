@@ -21,9 +21,9 @@ import {
   fetchOrderbooksForMarkets,
   fetchOrderbookWithRetry,
   type MarketCandidate,
-} from "../scanner";
-import { evaluateLossStreakPause } from "../loss-streak-pause";
-import { buildScannedMarket } from "../scanned-market";
+} from "../market/scanner";
+import { evaluateLossStreakPause } from "../policy/loss-streak-pause";
+import { buildScannedMarket } from "../market/scanned-market";
 import { CoinbaseService } from "../../services/coinbase-service";
 import {
   loadPriceHistoryDoc,
@@ -52,7 +52,7 @@ import {
 } from "../../utils/pnl";
 import { isExternalTrade } from "../../utils/trade-filters";
 import { createLogger } from "../../utils/logger";
-import type { RiskManager } from "../risk";
+import type { RiskManager } from "../policy/risk";
 
 export { checkSettlements } from "../settlement/live-settlement";
 

@@ -1,5 +1,5 @@
 import { marketContractVolume, type MarketCandidate } from "./scanner";
-import type { ScannedMarket } from "../types";
+import type { ScannedMarket } from "../../types";
 
 const TAKER_FEE_RATE = 0.07;
 

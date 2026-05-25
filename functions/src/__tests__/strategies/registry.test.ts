@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { StrategyRegistry } from "../../bot/strategies/registry";
-import type { MarketCandidate } from "../../bot/scanner";
+import type { MarketCandidate } from "../../bot/market/scanner";
 
 describe("StrategyRegistry", () => {
   it("dedupes signals by ticker across strategies", () => {
@@ -9,11 +9,6 @@ describe("StrategyRegistry", () => {
       [] as MarketCandidate[],
       [],
       new Map(),
-      [],
-      new Map(),
-      new Map(),
-      {},
-      0,
       [],
     );
     expect(Array.isArray(signals)).toBe(true);

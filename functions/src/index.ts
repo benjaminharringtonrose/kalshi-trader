@@ -41,7 +41,7 @@ import {
   resetMomentumPositionSizingToEnvDefaults,
 } from "./config";
 import { stripEntryGuardKeysFromGlobalOverrides } from "./types/risk-overrides";
-import { isEntryHourBlockedNow } from "./bot/entry-hours";
+import { isEntryHourBlockedNow } from "./bot/policy/entry-hours";
 import { trainAndPersistGruModel } from "./ml/gru-trainer";
 import { etDayPrefix } from "./utils/pnl";
 import type { Signal, TradeRecord } from "./types";

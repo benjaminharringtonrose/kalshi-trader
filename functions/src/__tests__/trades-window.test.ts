@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeTradesLowerBoundIso } from "../bot/trading-cycle-trades";
+import { computeTradesLowerBoundIso } from "../bot/cycle/trades-window";
 
 describe("computeTradesLowerBoundIso", () => {
   it("uses UTC midnight when it is earlier than the rolling window start (afternoon)", () => {

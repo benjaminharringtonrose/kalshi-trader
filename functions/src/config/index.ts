@@ -1,4 +1,3 @@
-import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../bot/crypto-scan-prefixes";
 import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "../constants/fifteenMinuteScanner";
 
 function requireEnv(key: string): string {

@@ -41,7 +41,7 @@ import {
   computeTradeSettlementPnl,
   reconcileSettlementPnlAgainstMarkets,
 } from "../../services/settlement-pnl-reconcile";
-import type { RiskManager } from "../risk";
+import type { RiskManager } from "../policy/risk";
 
 const log = createLogger("trading-engine");
 

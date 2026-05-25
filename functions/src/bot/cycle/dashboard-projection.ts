@@ -21,7 +21,7 @@ import {
   type RiskOverridesByMarket,
 } from "../../persistence/firestore-persistence";
 import { stableJson } from "../../utils/stable-json";
-import type { RiskManager } from "../risk";
+import type { RiskManager } from "../policy/risk";
 
 /**
  * Snapshot of all runtime-tunable config that the dashboard mirrors. Adding a

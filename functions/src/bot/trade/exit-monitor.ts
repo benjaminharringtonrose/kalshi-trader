@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
-import { config } from "../config";
-import { getOrdersApi } from "../services/kalshi-client";
-import { fetchOrderbookWithRetry } from "./scanner";
+import { config } from "../../config";
+import { getOrdersApi } from "../../services/kalshi-client";
+import { fetchOrderbookWithRetry } from "../market/scanner";
 import {
   deletePosition,
   updateTrade,
@@ -11,19 +11,19 @@ import {
   loadPriceHistoryDoc,
   savePeakRoi,
   deletePeakRoi,
-} from "../persistence/firestore-persistence";
-import type { RiskOverridesByMarket } from "../persistence/firestore-persistence";
-import type { RiskManager } from "./risk";
-import type { OpenPosition, TradeRecord, Alert, ParsedOrderbook, PriceSnapshot, SpotSnapshot } from "../types";
-import { impliedYesTrendStrength } from "./strategies/momentum-trend";
-import { createLogger } from "../utils/logger";
-import { apiErrorLogFields, formatApiError } from "../services/kalshi-api-error";
+} from "../../persistence/firestore-persistence";
+import type { RiskOverridesByMarket } from "../../persistence/firestore-persistence";
+import type { RiskManager } from "../policy/risk";
+import type { OpenPosition, TradeRecord, Alert, ParsedOrderbook, PriceSnapshot, SpotSnapshot } from "../../types";
+import { impliedYesTrendStrength } from "../strategies/momentum-trend";
+import { createLogger } from "../../utils/logger";
+import { apiErrorLogFields, formatApiError } from "../../services/kalshi-api-error";
 import {
   kalshiSidePriceCentsError,
   parseKalshiOrderDollars,
   priceDollarsToKalshiCents,
-} from "../services/kalshi-order-params";
-import { formatTickerAssetAbbrev } from "../utils/ticker-display";
+} from "../../services/kalshi-order-params";
+import { formatTickerAssetAbbrev } from "../../utils/ticker-display";
 
 const log = createLogger("exit-monitor");
 

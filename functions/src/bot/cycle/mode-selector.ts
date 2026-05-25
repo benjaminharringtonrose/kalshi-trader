@@ -19,8 +19,8 @@
  * dry-run end-to-end for diagnostics.
  */
 import type { PersistedState } from "../../types";
-import type { RiskManager } from "../risk";
-import { isEntryHourBlockedNow } from "../entry-hours";
+import type { RiskManager } from "../policy/risk";
+import { isEntryHourBlockedNow } from "../policy/entry-hours";
 
 export type CycleMode = "manual-pause" | "idle-minimal" | "idle-heavy" | "full";
 

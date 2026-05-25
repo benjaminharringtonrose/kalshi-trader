@@ -17,10 +17,10 @@ import {
   fetchOpenMarkets,
   tradeableMarketsForActiveStrategies,
   fetchOrderbooksForMarkets,
-} from "../scanner";
-import { buildScannedMarket } from "../scanned-market";
-import { executeTrade } from "../executor";
-import { checkExits } from "../exit-monitor";
+} from "../market/scanner";
+import { buildScannedMarket } from "../market/scanned-market";
+import { executeTrade } from "../trade/executor";
+import { checkExits } from "../trade/exit-monitor";
 import { StrategyRegistry } from "../strategies/registry";
 import { createLogger } from "../../utils/logger";
 import type { Alert, ScannedMarket, Signal } from "../../types";

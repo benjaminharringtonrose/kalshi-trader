@@ -15,7 +15,7 @@ import {
   saveState,
 } from "../../persistence/firestore-persistence";
 import { config } from "../../config";
-import { checkExits } from "../exit-monitor";
+import { checkExits } from "../trade/exit-monitor";
 import { StrategyRegistry } from "../strategies/registry";
 import { createLogger } from "../../utils/logger";
 import type { Alert, PriceSnapshot, SpotSnapshot } from "../../types";

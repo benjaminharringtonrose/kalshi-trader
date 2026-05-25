@@ -1,4 +1,4 @@
-import type { MarketCandidate } from "../scanner";
+import type { MarketCandidate } from "../market/scanner";
 import type {
   OpenPosition,
   PriceSnapshot,

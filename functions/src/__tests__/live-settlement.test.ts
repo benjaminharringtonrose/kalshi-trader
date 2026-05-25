@@ -48,7 +48,7 @@ vi.mock("../services/settlement-pnl-reconcile", async () => {
 });
 
 import { checkSettlements } from "../bot/settlement/live-settlement";
-import { RiskManager } from "../bot/risk";
+import { RiskManager } from "../bot/policy/risk";
 
 function baseState(overrides: Partial<PersistedState> = {}): PersistedState {
   const today = etDayPrefix();
