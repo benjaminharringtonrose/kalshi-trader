@@ -4,6 +4,33 @@ import { CHART_HEIGHT, LABEL_COLOR, MS_DAY } from "./constants";
 import { formatEpochLocal, niceStep } from "./formatting";
 import type { GiftedLineChartConfig, PnlChartDataPoint } from "./types";
 
+const ET_TZ = "America/New_York";
+const etYmdFmt = new Intl.DateTimeFormat("en-CA", {
+  timeZone: ET_TZ,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/**
+ * Epoch ms for the most recent midnight in Eastern Time.
+ * Binary-searches for the UTC instant where the ET date flips to `today`.
+ */
+export function midnightEtMs(nowMs: number = Date.now()): number {
+  const todayYmd = etYmdFmt.format(new Date(nowMs));
+  let lo = nowMs - 24 * 60 * 60 * 1000;
+  let hi = nowMs;
+  while (hi - lo > 1000) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (etYmdFmt.format(new Date(mid)) === todayYmd) {
+      hi = mid;
+    } else {
+      lo = mid;
+    }
+  }
+  return hi;
+}
+
 export {
   niceStep,
   formatEpochLocal,

@@ -36,6 +36,7 @@ import type { TimeRange } from "./types";
 import {
   buildRollingWindowPnlSeries,
   computeGiftedLineChartConfig,
+  midnightEtMs,
 } from "./utils";
 
 const PnlChart: FC = () => {
@@ -75,6 +76,14 @@ const PnlChart: FC = () => {
   const visibleData = useMemo(() => {
     if (selectedRange === "all") {
       return allTimeData;
+    }
+    if (selectedRange === "1d") {
+      return buildRollingWindowPnlSeries(
+        chartTradesFiltered,
+        isPaper,
+        midnightEtMs(nowMs),
+        nowMs,
+      );
     }
     const rangeCfg = TIME_RANGES.find((r) => r.key === selectedRange)!;
     return buildRollingWindowPnlSeries(
