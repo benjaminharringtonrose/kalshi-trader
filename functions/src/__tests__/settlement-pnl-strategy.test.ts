@@ -56,7 +56,7 @@ describe("costsAlign", () => {
 });
 
 describe("buildTickerReconcilePlan", () => {
-  it("uses Kalshi settlement when fill costs match Kalshi (Firestore cost drift)", () => {
+  it("uses fill-based pnl (payout − fill cost) when fills + result are available", () => {
     const trade = baseTrade({ totalCost: 39.36, pnl: 3.5 });
     const fills = [buyFill("ord-1", 80, 0.475, 0.4)];
     const fillsByOrderId = buildFillsByOrderId(fills);
@@ -69,12 +69,12 @@ describe("buildTickerReconcilePlan", () => {
       fillsByOrderId,
     });
 
-    expect(plan.strategy).toBe("kalshi_fills_cost");
-    expect(plan.source).toBe("kalshi");
-    expect(plan.pnlByTradeId.get("t1")).toBe(4.2);
+    expect(plan.source).toBe("fills");
+    // payout(80 yes) − (38 grossBuyCost + 0.4 fee) = 80 − 38.4 = 41.6
+    expect(plan.pnlByTradeId.get("t1")).toBe(41.6);
   });
 
-  it("uses per-trade fill P&L when Kalshi settlement does not match this trade", () => {
+  it("backfills null pnl from fills + market result", () => {
     const trade = baseTrade({ totalCost: 15, yesContracts: 20, pnl: null });
     const fills = [buyFill("ord-1", 20, 0.5, 0.1)];
     const plan = buildTickerReconcilePlan({
@@ -84,11 +84,12 @@ describe("buildTickerReconcilePlan", () => {
       fillsByOrderId: buildFillsByOrderId(fills),
     });
 
+    // payout 20 − (10 grossBuyCost + 0.1 fee) = 9.9
     expect(plan.pnlByTradeId.get("t1")).toBe(9.9);
     expect(plan.source).toBe("fills");
   });
 
-  it("repairs bot row with ticker-bleed P&L using fills + market result", () => {
+  it("repairs implausible pnl with fills + market result", () => {
     const trade = baseTrade({
       ticker: "KXBTC15M-26APR141045-45",
       yesContracts: 62,
@@ -107,11 +108,11 @@ describe("buildTickerReconcilePlan", () => {
     expect(tradeNeedsComputedMarketFallback(trade)).toBe(true);
     const pnl = plan.pnlByTradeId.get("t1");
     expect(pnl).toBeDefined();
-    expect(pnl!).toBeGreaterThan(-50);
-    expect(pnl!).toBeLessThan(-44.5);
+    // result=no, no_contracts=0, payout 0 − (62*0.734 + 0.01) = -45.52
+    expect(Math.abs(pnl! - -45.52)).toBeLessThan(0.05);
   });
 
-  it("repairs bot row without Kalshi settlement via computed fallback", () => {
+  it("uses computeTradeSettlementPnl when fills are unavailable", () => {
     const trade = baseTrade({
       yesContracts: 62,
       totalCost: 45.52,
@@ -128,55 +129,90 @@ describe("buildTickerReconcilePlan", () => {
     expect(plan.strategy).toBe("computed_per_trade");
   });
 
-  it("includes external trades in Kalshi settlement allocation alongside bot trades", () => {
-    const bot = baseTrade({
-      id: "bot",
-      totalCost: 20,
-      yesContracts: 22,
-      pnl: 0.5,
-      yesOrderId: "ord-bot",
-    });
-    const ext = baseTrade({
-      id: "ext",
+  it("does NOT cost-share allocate ticker total: each trade gets its own per-leg pnl", () => {
+    // Same ticker, opposite sides: YES trade wins, NO trade loses.
+    // Kalshi reports a single ticker total (sum of both legs). Cost-share
+    // would put 3.8% on YES and 96.2% on NO of the negative ticker total —
+    // making the WINNING leg show as a tiny loss. The fix: per-trade math.
+    const yesTrade = baseTrade({
+      id: "yes-trade",
+      yesContracts: 861.98,
+      noContracts: 0,
+      totalCost: 39.4,
+      pnl: -38.96, // stored from buggy reconcile
+      yesOrderId: "",
+      noOrderId: "",
       external: true,
       strategy: "kalshi-app",
-      totalCost: 300,
-      yesContracts: 310,
-      pnl: 1.34,
-      yesOrderId: "ord-ext",
+    });
+    const noTrade = baseTrade({
+      id: "no-trade",
+      yesContracts: 0,
+      noContracts: 1140.4,
+      totalCost: 989.81,
+      pnl: -988.79, // stored from buggy reconcile
+      yesOrderId: "",
+      noOrderId: "",
+      external: true,
+      strategy: "kalshi-app",
     });
     const plan = buildTickerReconcilePlan({
-      tickerTrades: [bot, ext],
+      tickerTrades: [yesTrade, noTrade],
+      settlement: {
+        pnl: -1027.75,
+        revenueDollars: 0,
+        costDollars: 1027.75,
+      },
+      marketResult: "yes",
+      fillsByOrderId: new Map(),
+    });
+
+    // YES leg wins: payout 861.98 − cost 39.4 = +822.58
+    expect(plan.pnlByTradeId.get("yes-trade")).toBe(822.58);
+    // NO leg loses: payout 0 − cost 989.81 = -989.81
+    expect(plan.pnlByTradeId.get("no-trade")).toBe(-989.81);
+  });
+
+  it("does not allocate ticker-level Kalshi pnl across multiple trades on same side either", () => {
+    // Two bot trades both on YES, market wins: each gets its own per-trade pnl
+    // from contracts + cost, not a slice of Kalshi's ticker total.
+    const trade1 = baseTrade({
+      id: "t-small",
+      yesContracts: 22,
+      totalCost: 20,
+      pnl: null,
+    });
+    const trade2 = baseTrade({
+      id: "t-big",
+      yesContracts: 310,
+      totalCost: 300,
+      pnl: null,
+      external: true,
+      strategy: "kalshi-app",
+    });
+    const plan = buildTickerReconcilePlan({
+      tickerTrades: [trade1, trade2],
       settlement: { pnl: 11.18, revenueDollars: 331.7, costDollars: 320 },
       marketResult: "yes",
       fillsByOrderId: new Map(),
     });
-
-    const botPnl = plan.pnlByTradeId.get("bot");
-    const extPnl = plan.pnlByTradeId.get("ext");
-    expect(botPnl).toBeDefined();
-    expect(extPnl).toBeDefined();
-    expect(extPnl!).toBeGreaterThan(botPnl!);
-    expect(Math.abs(botPnl! + extPnl! - 11.18)).toBeLessThan(0.02);
+    expect(plan.pnlByTradeId.get("t-small")).toBe(2);
+    expect(plan.pnlByTradeId.get("t-big")).toBe(10);
   });
 
-  it("allocates Kalshi settlement to external-only ticker", () => {
-    const ext = baseTrade({
-      id: "ext",
-      external: true,
-      strategy: "kalshi-app",
-      totalCost: 300,
-      yesContracts: 310,
-      pnl: 1.34,
+  it("skips trades whose stored pnl already matches the computed value", () => {
+    const trade = baseTrade({
+      yesContracts: 80,
+      totalCost: 39.36,
+      pnl: 40.64, // 80 - 39.36 = 40.64
     });
     const plan = buildTickerReconcilePlan({
-      tickerTrades: [ext],
-      settlement: { pnl: 10.05, revenueDollars: 310, costDollars: 299.95 },
+      tickerTrades: [trade],
+      settlement: null,
       marketResult: "yes",
       fillsByOrderId: new Map(),
     });
-
-    expect(plan.pnlByTradeId.get("ext")).toBe(10.05);
+    expect(plan.pnlByTradeId.has("t1")).toBe(false);
   });
 });
 

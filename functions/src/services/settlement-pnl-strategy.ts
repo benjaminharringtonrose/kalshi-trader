@@ -3,13 +3,19 @@ import type { TradeRecord } from "../types";
 import { isExternalTrade } from "../utils/trade-filters";
 import { fillOutcomeSide, fillIsBuy } from "../utils/fill-compat";
 import type { RealSettlementPnl } from "./kalshi-settlement-pnl";
-import {
-  allocateSettlementPnlAcrossTrades,
-  isEarlyExitSettledTrade,
-} from "./kalshi-settlement-pnl";
+import { isEarlyExitSettledTrade } from "./kalshi-settlement-pnl";
 
 const PNL_EPSILON = 0.005;
 
+/**
+ * "kalshi" is no longer produced by {@link buildTickerReconcilePlan} — Kalshi's
+ * ticker-level pnl is used only as a sanity-check log because cost-share
+ * allocation across mixed yes/no trades on the same ticker is mathematically
+ * incorrect (it nets out the winning leg against the losing leg). Per-trade
+ * pnl is always derived from this trade's own fills or its own contracts +
+ * stored cost. We keep the literal in the union for backward compatibility
+ * with existing reconcile detail rows that may have been logged.
+ */
 export type SettlementPnlSource = "kalshi" | "fills" | "computed";
 
 export type FillStats = {
@@ -209,33 +215,6 @@ export function pnlFromTradeFills(
   return round2(stats.netCashflow + payout);
 }
 
-function allocateKalshiPnlByWeights(
-  trades: TradeRecord[],
-  totalPnl: number,
-  weightFor: (trade: TradeRecord) => number,
-): Map<string, number> {
-  const weights = trades.map((t) => Math.max(0, weightFor(t)));
-  const totalWeight = weights.reduce((s, w) => s + w, 0);
-  if (totalWeight <= 0) {
-    return allocateSettlementPnlAcrossTrades(trades, totalPnl);
-  }
-  const out = new Map<string, number>();
-  let allocated = 0;
-  for (let i = 0; i < trades.length; i++) {
-    const trade = trades[i]!;
-    const w = weights[i]!;
-    let tradePnl: number;
-    if (i === trades.length - 1) {
-      tradePnl = round2(totalPnl - allocated);
-    } else {
-      tradePnl = round2((totalPnl * w) / totalWeight);
-      allocated += tradePnl;
-    }
-    out.set(trade.id, tradePnl);
-  }
-  return out;
-}
-
 export function inferHoldToExpiryPnl(trade: TradeRecord): number | null {
   const yesPnl = computeTradeSettlementPnl(trade, "yes");
   const noPnl = computeTradeSettlementPnl(trade, "no");
@@ -246,146 +225,86 @@ export function inferHoldToExpiryPnl(trade: TradeRecord): number | null {
   return null;
 }
 
-function shouldApplyPnl(
-  trade: TradeRecord,
-  newPnl: number,
-  forceExternalRepair: boolean,
-): boolean {
-  if (forceExternalRepair) return true;
+/** True when applying a new pnl would change the stored value meaningfully. */
+function pnlChangedMeaningfully(trade: TradeRecord, newPnl: number): boolean {
   if (trade.pnl == null) return true;
   return Math.abs(trade.pnl - newPnl) > PNL_EPSILON;
 }
 
+/**
+ * Build a per-trade P&L reconciliation plan for every settled row on this
+ * ticker.
+ *
+ * Each trade gets its own P&L from the most authoritative source for THAT
+ * trade. We never split Kalshi's ticker-level P&L across trades — cost-share
+ * allocation is mathematically wrong for mixed yes/no positions on the same
+ * ticker because it nets the winning leg against the losing leg.
+ *
+ * Priority per trade:
+ *   1. `pnlFromTradeFills` (this trade's own fills + market result). Correctly
+ *      handles partial closes (realized cashflow + remaining-contract payout).
+ *   2. `computeTradeSettlementPnl(trade, result)` (this trade's stored contracts
+ *      + cost basis + market result). Assumes no partial closes.
+ *   3. `inferHoldToExpiryPnl(trade)` (no market result available — best-effort
+ *      from stored pnl sign).
+ *   4. `needsMarketResult = true` (need market result to proceed).
+ */
 export function buildTickerReconcilePlan(args: {
   tickerTrades: TradeRecord[];
+  /** Reserved for sanity-check logging; never used to override per-trade math. */
   settlement: RealSettlementPnl | null;
   marketResult: "yes" | "no" | null;
   fillsByOrderId: Map<string, Fill[]>;
 }): TickerReconcilePlan {
-  const { tickerTrades, settlement, marketResult, fillsByOrderId } = args;
+  const { tickerTrades, marketResult, fillsByOrderId } = args;
   const pnlByTradeId = new Map<string, number>();
   let needsMarketResult = false;
+  let usedFills = false;
 
   const eligibleTrades = tradesEligibleForKalshiTickerSettlement(tickerTrades);
 
-  // Per-order fill P&L (early exits, or repair rows with corrupt stored P&L).
   for (const trade of eligibleTrades) {
-    if (pnlByTradeId.has(trade.id)) continue;
-    const fillPnl = pnlFromTradeFills(trade, fillsByOrderId, marketResult);
     const fills = fillsForTrade(trade, fillsByOrderId);
-    if (fills.length === 0 || fillPnl === null) continue;
-    const stats = summarizeFills(fills);
-    const repair = tradeNeedsComputedMarketFallback(trade);
-    const holdToExpiry =
-      marketResult === "yes" || marketResult === "no";
-    if (hadSellFills(stats) || (repair && holdToExpiry)) {
-      if (shouldApplyPnl(trade, fillPnl, repair)) {
-        pnlByTradeId.set(trade.id, fillPnl);
-      }
-    }
-  }
-
-  const needingKalshi = eligibleTrades.filter((t) => !pnlByTradeId.has(t.id));
-
-  if (settlement && needingKalshi.length > 0) {
-    const firestoreCost = round2(
-      needingKalshi.reduce((s, t) => s + t.totalCost, 0),
-    );
-    const fillCost = round2(
-      needingKalshi.reduce(
-        (s, t) => s + fillEntryCostForTrade(t, fillsByOrderId),
-        0,
-      ),
-    );
-    const hasFillCosts = needingKalshi.some(
-      (t) => fillsForTrade(t, fillsByOrderId).length > 0,
-    );
-
-    const kalshiAnchor = settlement.costDollars;
-    const useFillCosts =
-      hasFillCosts &&
-      fillCost > 0 &&
-      costsAlign(fillCost, kalshiAnchor, kalshiAnchor);
-    const useFirestoreCosts = costsAlign(
-      firestoreCost,
-      kalshiAnchor,
-      kalshiAnchor,
-    );
-
-    if (useFillCosts || useFirestoreCosts) {
-      // allocateKalshiPnlByWeights always emits one entry per input trade,
-      // so this assigns pnl to every row in `needingKalshi`.
-      const allocated = allocateKalshiPnlByWeights(
-        needingKalshi,
-        settlement.pnl,
-        (t) =>
-          useFillCosts
-            ? fillEntryCostForTrade(t, fillsByOrderId) || t.totalCost
-            : t.totalCost,
-      );
-      for (const [id, pnl] of allocated) {
-        pnlByTradeId.set(id, pnl);
-      }
-      return {
-        strategy: useFillCosts ? "kalshi_fills_cost" : "kalshi_firestore_cost",
-        reason: "Kalshi settlement allocated by cost share across all trades",
-        source: "kalshi" as SettlementPnlSource,
-        pnlByTradeId,
-        needsMarketResult: false,
-      };
-    } else if (hasFillCosts && marketResult) {
-      for (const trade of needingKalshi) {
-        const fillPnl = pnlFromTradeFills(trade, fillsByOrderId, marketResult);
-        if (
-          fillPnl !== null &&
-          shouldApplyPnl(trade, fillPnl, tradeNeedsComputedMarketFallback(trade)) &&
-          fillsForTrade(trade, fillsByOrderId).length > 0
-        ) {
+    if (fills.length > 0) {
+      const fillPnl = pnlFromTradeFills(trade, fillsByOrderId, marketResult);
+      if (fillPnl !== null) {
+        usedFills = true;
+        if (pnlChangedMeaningfully(trade, fillPnl)) {
           pnlByTradeId.set(trade.id, fillPnl);
         }
-      }
-      if (needingKalshi.every((t) => pnlByTradeId.has(t.id))) {
-        return {
-          strategy: "fills_per_trade",
-          reason:
-            "Per-order Kalshi fills in this market window (Firestore/Kalshi totals diverged)",
-          source: "fills",
-          pnlByTradeId,
-          needsMarketResult: false,
-        };
+        continue;
       }
     }
-  }
 
-  // Computed hold-to-expiry for remaining rows (incl. inflated wins/losses).
-  for (const trade of tickerTrades) {
-    if (isEarlyExitSettledTrade(trade) || pnlByTradeId.has(trade.id)) continue;
-    if (!tradeNeedsComputedMarketFallback(trade)) continue;
     if (marketResult === "yes" || marketResult === "no") {
-      pnlByTradeId.set(
-        trade.id,
-        computeTradeSettlementPnl(trade, marketResult),
-      );
+      const computed = computeTradeSettlementPnl(trade, marketResult);
+      if (pnlChangedMeaningfully(trade, computed)) {
+        pnlByTradeId.set(trade.id, computed);
+      }
       continue;
     }
-    const inferred = inferHoldToExpiryPnl(trade);
-    if (inferred !== null) {
-      pnlByTradeId.set(trade.id, inferred);
-    } else {
-      needsMarketResult = true;
+
+    // No fills + no market result yet. We need the market result to recompute
+    // per-trade pnl correctly. Flag for the orchestrator's second pass.
+    needsMarketResult = true;
+
+    // If the row is also clearly broken (pnl out of bounds or missing), try
+    // to infer from the existing pnl sign as a last resort.
+    if (tradeNeedsComputedMarketFallback(trade)) {
+      const inferred = inferHoldToExpiryPnl(trade);
+      if (inferred !== null && pnlChangedMeaningfully(trade, inferred)) {
+        pnlByTradeId.set(trade.id, inferred);
+      }
     }
   }
 
-  const source: SettlementPnlSource = [...pnlByTradeId.keys()].some((id) => {
-    const t = tickerTrades.find((x) => x.id === id);
-    return t && fillsForTrade(t, fillsByOrderId).length > 0;
-  })
-    ? "fills"
-    : "computed";
+  const source: SettlementPnlSource = usedFills ? "fills" : "computed";
 
   return {
     strategy: needsMarketResult ? "pending_market" : "computed_per_trade",
-    reason: "Per-trade contract math for rows still missing trusted P&L",
+    reason: usedFills
+      ? "Per-trade P&L from Kalshi fills (handles partial closes via realized + remaining payout)"
+      : "Per-trade contract math: payout(contracts on winning side) − stored totalCost",
     source,
     pnlByTradeId,
     needsMarketResult,

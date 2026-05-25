@@ -111,9 +111,11 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
     updateTradesBatch.mockClear();
   });
 
-  it("uses Kalshi settlement API P&L when available", async () => {
+  it("recomputes pnl per-trade from market result + contracts (Kalshi ticker total is not cost-share allocated)", async () => {
     const trade = baseTrade({ pnl: 99 });
-    const fetchMarket = vi.fn();
+    const fetchMarket = vi
+      .fn()
+      .mockResolvedValue({ result: "yes", status: "finalized" });
     const settlementByTicker = new Map([
       [
         "KX-TEST",
@@ -127,14 +129,14 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
       { settlementByTicker },
     );
 
-    expect(fetchMarket).not.toHaveBeenCalled();
     expect(updateTradesBatch).toHaveBeenCalled();
     expect(result.updated).toBe(1);
+    // YES wins, 10 contracts at $1 each − totalCost 5 = +5
     expect(result.details[0]).toMatchObject({
       tradeId: "t1",
       oldPnl: 99,
-      newPnl: 4.5,
-      source: "kalshi",
+      newPnl: 5,
+      source: "computed",
     });
   });
 
@@ -175,7 +177,7 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
     });
   });
 
-  it("assigns Kalshi settlement P&L to external import rows when costs align", async () => {
+  it("recomputes pnl per-trade for external import rows (no cost-share)", async () => {
     const ext = baseTrade({
       id: "ext",
       external: true,
@@ -185,48 +187,68 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
     const settlementByTicker = new Map([
       ["KX-TEST", { pnl: 4.5, revenueDollars: 10, costDollars: 5 }],
     ]);
+    const fetchMarket = vi
+      .fn()
+      .mockResolvedValue({ result: "yes", status: "finalized" });
 
     const result = await reconcileSettlementPnlAgainstMarkets(
       [ext],
-      vi.fn(),
+      fetchMarket,
       { settlementByTicker },
     );
 
     expect(result.updated).toBe(1);
     expect(result.details[0]).toMatchObject({
       tradeId: "ext",
-      newPnl: 4.5,
-      source: "kalshi",
+      // yes wins: 10 yesContracts − 5 cost = 5
+      newPnl: 5,
+      source: "computed",
     });
   });
 
-  it("allocates Kalshi settlement across mixed bot + external trades by cost share", async () => {
-    const bot = baseTrade({ id: "bot", pnl: 0.5, totalCost: 20 });
-    const ext = baseTrade({
-      id: "ext",
+  it("on mixed yes/no trades on the same ticker: each trade gets its own per-leg pnl (no cost-share allocation)", async () => {
+    // This is the bug that produced phantom losses: same ticker, opposite
+    // legs, ticker total is small (net) but cost-share would put the bulk on
+    // the higher-cost trade — flipping the winning leg into a recorded loss.
+    const yesTrade = baseTrade({
+      id: "yes-trade",
+      yesContracts: 861.98,
+      noContracts: 0,
+      totalCost: 39.4,
+      pnl: -38.96, // stored from previous buggy cost-share allocation
       external: true,
-      pnl: 1.34,
-      totalCost: 300,
-      yesContracts: 310,
+      strategy: "kalshi-app",
+    });
+    const noTrade = baseTrade({
+      id: "no-trade",
+      yesContracts: 0,
+      noContracts: 1140.4,
+      totalCost: 989.81,
+      pnl: -988.79, // stored from previous buggy cost-share allocation
+      external: true,
+      strategy: "kalshi-app",
     });
     const settlementByTicker = new Map([
-      ["KX-TEST", { pnl: 11.18, revenueDollars: 331.7, costDollars: 320 }],
+      ["KX-TEST", { pnl: -1027.75, revenueDollars: 0, costDollars: 1027.75 }],
     ]);
+    const fetchMarket = vi
+      .fn()
+      .mockResolvedValue({ result: "yes", status: "finalized" });
 
     const result = await reconcileSettlementPnlAgainstMarkets(
-      [bot, ext],
-      vi.fn(),
+      [yesTrade, noTrade],
+      fetchMarket,
       { settlementByTicker },
     );
 
-    expect(result.updated).toBe(2);
-    const botDetail = result.details.find((d) => d.tradeId === "bot");
-    const extDetail = result.details.find((d) => d.tradeId === "ext");
-    expect(botDetail).toBeDefined();
-    expect(extDetail).toBeDefined();
-    const totalAllocated = botDetail!.newPnl + extDetail!.newPnl;
-    expect(Math.abs(totalAllocated - 11.18)).toBeLessThan(0.02);
-    expect(extDetail!.newPnl).toBeGreaterThan(botDetail!.newPnl);
+    const yesDetail = result.details.find((d) => d.tradeId === "yes-trade");
+    const noDetail = result.details.find((d) => d.tradeId === "no-trade");
+    expect(yesDetail).toBeDefined();
+    expect(noDetail).toBeDefined();
+    // YES won: 861.98 − 39.4 = +822.58
+    expect(yesDetail!.newPnl).toBe(822.58);
+    // NO lost: 0 − 989.81 = -989.81
+    expect(noDetail!.newPnl).toBe(-989.81);
   });
 
   it("repairs external trade with implausible P&L via computed fallback when no settlement", async () => {
@@ -255,19 +277,26 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
     });
   });
 
-  it("skips Kalshi ticker P&L when Firestore costs do not match settlement", async () => {
+  it("recomputes from market result even when Kalshi ticker total exists but is unrelated", async () => {
+    // Old behavior would skip-Kalshi-and-stop when costs misalign; new
+    // behavior always recomputes per-trade from market result.
     const bot = baseTrade({ id: "bot", pnl: 2, totalCost: 5 });
     const settlementByTicker = new Map([
       ["KX-TEST", { pnl: -5000, revenueDollars: 0, costDollars: 5000 }],
     ]);
+    const fetchMarket = vi
+      .fn()
+      .mockResolvedValue({ result: "yes", status: "finalized" });
 
     const result = await reconcileSettlementPnlAgainstMarkets(
       [bot],
-      vi.fn(),
+      fetchMarket,
       { settlementByTicker },
     );
 
-    expect(result.updated).toBe(0);
+    // 10 yesContracts − 5 cost = +5; should overwrite the 2 currently stored.
+    expect(result.updated).toBe(1);
+    expect(result.details[0]).toMatchObject({ newPnl: 5, source: "computed" });
     expect(tradesEligibleForKalshiTickerSettlement([bot])).toHaveLength(1);
     expect(
       firestoreCostMatchesKalshiSettlement(
@@ -277,9 +306,9 @@ describe("reconcileSettlementPnlAgainstMarkets", () => {
     ).toBe(false);
   });
 
-  it("does not overwrite existing P&L when Kalshi data missing", async () => {
+  it("does not overwrite existing P&L when market result is unavailable", async () => {
     const trade = baseTrade({ pnl: 3 });
-    const fetchMarket = vi.fn().mockResolvedValue({ result: "yes" });
+    const fetchMarket = vi.fn().mockResolvedValue({ result: null });
     const result = await reconcileSettlementPnlAgainstMarkets(
       [trade],
       fetchMarket,

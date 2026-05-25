@@ -470,44 +470,6 @@ async function checkSettlements(
       const result = market.result;
       if (result !== "yes" && result !== "no") continue;
 
-      const computedPnl = computePositionSettlementPnl(pos, result);
-
-      let pnl = computedPnl;
-      let pnlSource = "computed";
-
-      if (!config.paperTrade) {
-        const real = await fetchRealSettlementPnl(pos.ticker);
-        if (real) {
-          pnl = real.pnl;
-          pnlSource = "kalshi";
-          if (Math.abs(real.pnl - computedPnl) > 0.01) {
-            log.warn("Settlement P&L mismatch — using Kalshi value", {
-              ticker: pos.ticker,
-              kalshiPnl: real.pnl.toFixed(2),
-              computedPnl: computedPnl.toFixed(2),
-              kalshiRevenue: real.revenueDollars.toFixed(2),
-              kalshiCost: real.costDollars.toFixed(2),
-              storedCost: pos.totalCost.toFixed(2),
-            });
-          }
-        } else {
-          log.warn(
-            "Kalshi settlement data not available — falling back to computed P&L",
-            {
-              ticker: pos.ticker,
-              computedPnl: computedPnl.toFixed(2),
-            },
-          );
-        }
-      }
-
-      log.info("Position settled", {
-        ticker: pos.ticker,
-        result,
-        pnl: pnl.toFixed(2),
-        pnlSource,
-      });
-
       const allOpenOnTicker = trades.filter(
         (t) =>
           t.ticker === pos.ticker &&
@@ -524,23 +486,16 @@ async function checkSettlements(
         riskManager.removePosition(pos.ticker);
         continue;
       }
-      const totalTradesCost = allOpenOnTicker.reduce(
-        (sum, t) => sum + t.totalCost,
-        0,
-      );
 
+      // Per-trade contract math. Cost-share allocation of a ticker total is
+      // wrong for mixed yes/no rows: a winning leg + losing leg net out to a
+      // small ticker total that gets misattributed by cost weight.
       const settledAt = new Date().toISOString();
+      let computedTickerPnl = 0;
+      const botComputedPnl = computePositionSettlementPnl(pos, result);
       for (const trade of allOpenOnTicker) {
-        let tradePnl: number;
-        if (allOpenOnTicker.length === 1) {
-          tradePnl = pnl;
-        } else {
-          const costShare =
-            totalTradesCost > 0
-              ? trade.totalCost / totalTradesCost
-              : 1 / allOpenOnTicker.length;
-          tradePnl = Math.round(pnl * costShare * 100) / 100;
-        }
+        const tradePnl = computeTradeSettlementPnl(trade, result);
+        computedTickerPnl = Math.round((computedTickerPnl + tradePnl) * 100) / 100;
         await updateTrade(trade.id, {
           status: "settled",
           pnl: tradePnl,
@@ -551,15 +506,47 @@ async function checkSettlements(
         trade.settledAt = settledAt;
       }
 
+      // Sanity-check Kalshi's ticker total against our per-trade sum.
+      if (!config.paperTrade) {
+        try {
+          const real = await fetchRealSettlementPnl(pos.ticker);
+          if (real && Math.abs(real.pnl - computedTickerPnl) > 0.05) {
+            log.warn("Settlement P&L sanity-check: Kalshi total ≠ sum of per-trade computed", {
+              ticker: pos.ticker,
+              kalshiTickerPnl: real.pnl.toFixed(2),
+              computedSumAcrossTrades: computedTickerPnl.toFixed(2),
+              kalshiRevenue: real.revenueDollars.toFixed(2),
+              kalshiCost: real.costDollars.toFixed(2),
+              tradeCount: allOpenOnTicker.length,
+            });
+          }
+        } catch (err) {
+          log.debug("Kalshi settlement sanity-check fetch failed", {
+            ticker: pos.ticker,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      log.info("Position settled", {
+        ticker: pos.ticker,
+        result,
+        tradeCount: allOpenOnTicker.length,
+        computedTickerPnl: computedTickerPnl.toFixed(2),
+        botPositionComputedPnl: botComputedPnl.toFixed(2),
+      });
+
       settledTickerSet.add(pos.ticker);
       await deletePosition(pos.ticker);
-      await riskManager.recordSettlement(pnl, pos.totalCost, trades);
+      // Use the bot position's own pnl (single leg held by the bot) for risk
+      // accounting, not the ticker total — that may include external rows.
+      await riskManager.recordSettlement(botComputedPnl, pos.totalCost, trades);
       riskManager.removePosition(pos.ticker);
 
       alerts.push({
         id: uuidv4(),
-        severity: pnl >= 0 ? "success" : "warning",
-        message: `Position settled: ${formatTickerShort(pos.ticker)} → ${result.toUpperCase()} | P&L: $${pnl.toFixed(2)}`,
+        severity: botComputedPnl >= 0 ? "success" : "warning",
+        message: `Position settled: ${formatTickerShort(pos.ticker)} → ${result.toUpperCase()} | P&L: $${botComputedPnl.toFixed(2)}`,
         timestamp: new Date().toISOString(),
       });
     } catch (err) {
@@ -592,55 +579,18 @@ async function checkSettlements(
       const result = market.result;
       if (result !== "yes" && result !== "no") continue;
 
-      let totalTickerPnl = 0;
-      // Note: `pnl` passed to recordSettlement is unused when positionCost is
-      // undefined (it only feeds the paper-balance update). The bot's daily
-      // risk metric is derived from `trades` via sumSettledPnlForEtDay with
-      // excludeExternal, so external trades are already shielded there.
-
-      if (!config.paperTrade) {
-        const real = await fetchRealSettlementPnl(ticker);
-        if (real) {
-          totalTickerPnl = real.pnl;
-          const totalCost = openList.reduce((s, t) => s + t.totalCost, 0);
-          const settledAt = new Date().toISOString();
-          for (const trade of openList) {
-            let tradePnl: number;
-            if (openList.length === 1) {
-              tradePnl = totalTickerPnl;
-            } else {
-              const costShare =
-                totalCost > 0
-                  ? trade.totalCost / totalCost
-                  : 1 / openList.length;
-              tradePnl = Math.round(totalTickerPnl * costShare * 100) / 100;
-            }
-            await updateTrade(trade.id, {
-              status: "settled",
-              pnl: tradePnl,
-              settledAt,
-            });
-            trade.status = "settled";
-            trade.pnl = tradePnl;
-            trade.settledAt = settledAt;
-          }
-
-          await riskManager.recordSettlement(totalTickerPnl, undefined, trades);
-
-          alerts.push({
-            id: uuidv4(),
-            severity: totalTickerPnl >= 0 ? "success" : "warning",
-            message: `Trade(s) settled (Kalshi): ${formatTickerShort(ticker)} → ${result.toUpperCase()} | P&L: $${totalTickerPnl.toFixed(2)}`,
-            timestamp: new Date().toISOString(),
-          });
-          continue;
-        }
-      }
-
+      // Per-trade contract math: pnl = (contracts on winning side) − totalCost.
+      // We do NOT cost-share Kalshi's ticker total — it incorrectly nets
+      // winning legs against losing legs on the same ticker.
       const settledAt = new Date().toISOString();
+      let totalTickerPnl = 0;
+      let botTickerPnl = 0;
       for (const trade of openList) {
         const tradePnl = computeTradeSettlementPnl(trade, result);
-        totalTickerPnl += tradePnl;
+        totalTickerPnl = Math.round((totalTickerPnl + tradePnl) * 100) / 100;
+        if (!isExternalTrade(trade)) {
+          botTickerPnl = Math.round((botTickerPnl + tradePnl) * 100) / 100;
+        }
         await updateTrade(trade.id, {
           status: "settled",
           pnl: tradePnl,
@@ -651,7 +601,32 @@ async function checkSettlements(
         trade.settledAt = settledAt;
       }
 
-      await riskManager.recordSettlement(totalTickerPnl, undefined, trades);
+      // Sanity-check against Kalshi's ticker total. Off-by-fees is normal.
+      if (!config.paperTrade) {
+        try {
+          const real = await fetchRealSettlementPnl(ticker);
+          if (real && Math.abs(real.pnl - totalTickerPnl) > 0.05) {
+            log.warn("Settlement P&L sanity-check: Kalshi total ≠ sum of per-trade computed", {
+              ticker,
+              kalshiTickerPnl: real.pnl.toFixed(2),
+              computedSumAcrossTrades: totalTickerPnl.toFixed(2),
+              kalshiRevenue: real.revenueDollars.toFixed(2),
+              kalshiCost: real.costDollars.toFixed(2),
+              tradeCount: openList.length,
+            });
+          }
+        } catch (err) {
+          log.debug("Kalshi settlement sanity-check fetch failed", {
+            ticker,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      // The bot's risk metric uses bot-only pnl. External trades already
+      // flow through sumSettledPnlForEtDay with excludeExternal, so passing
+      // botTickerPnl here keeps the recordSettlement balance consistent.
+      await riskManager.recordSettlement(botTickerPnl, undefined, trades);
 
       alerts.push({
         id: uuidv4(),
