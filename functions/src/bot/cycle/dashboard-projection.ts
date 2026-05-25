@@ -58,9 +58,6 @@ export function buildRuntimeConfigMirror(
     lossStreakAutoResumeAfterHours: config.risk.lossStreakAutoResumeAfterHours,
     paperTrade: config.paperTrade,
     minStrikeDistancePct: config.momentum.minStrikeDistancePct,
-    autoStrikeDistance: config.momentum.autoStrikeDistance,
-    autoStrikeDistanceAtrMultiple:
-      config.momentum.autoStrikeDistanceAtrMultiple,
     positionSizingMode: config.momentum.positionSizingMode,
     positionSizingTrendWeight: config.momentum.positionSizingTrendWeight,
     positionSizingSpreadRef: config.momentum.positionSizingSpreadRef,

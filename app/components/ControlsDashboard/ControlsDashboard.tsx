@@ -411,57 +411,6 @@ const ControlsDashboard: FC = () => {
             </View>
             {sectionsOpen.entryGuards && (
               <>
-                <Text style={styles.scanMarketsHint}>
-                  Auto strike distance uses Coinbase 1m ATR as % of spot (recent
-                  volatility). Effective min distance = max(Min Strike Distance,
-                  ATR multiple × ATR%). Requires Coinbase enabled. Per-asset
-                  overrides below apply to this market prefix (including 15m
-                  series).
-                </Text>
-                <View style={styles.sectionToggleRow}>
-                  <View style={styles.sectionTitleWithBadge}>
-                    <View style={styles.toggleTitleCol}>
-                      <Text style={styles.sectionHeaderInline}>
-                        Auto strike distance
-                      </Text>
-                      <Text style={styles.toggleRowSublabel}>
-                        Off: fixed Min Strike Distance only. On: also scale with
-                        ATR.
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.sectionToggleRight}>
-                    {local.autoStrikeDistance !==
-                      savedValues.autoStrikeDistance && (
-                      <View style={styles.dirtyDot} />
-                    )}
-                    <HapticPressable
-                      style={[
-                        styles.toggleTrack,
-                        styles.toggleTrackSmall,
-                        local.autoStrikeDistance && styles.toggleTrackOn,
-                        locked && { opacity: 0.45 },
-                      ]}
-                      onPress={() => {
-                        if (locked) return;
-                        setUserEdited(true);
-                        setLocal((prev) => ({
-                          ...prev,
-                          autoStrikeDistance: !prev.autoStrikeDistance,
-                        }));
-                      }}
-                      disabled={locked}
-                    >
-                      <View
-                        style={[
-                          styles.toggleThumb,
-                          styles.toggleThumbSmall,
-                          local.autoStrikeDistance && styles.toggleThumbSmallOn,
-                        ]}
-                      />
-                    </HapticPressable>
-                  </View>
-                </View>
                 {ENTRY_GUARD_KEYS.map((key) => {
                   const def = RISK_CONTROL_MAP.get(key);
                   if (!def) return null;
@@ -472,11 +421,7 @@ const ControlsDashboard: FC = () => {
                       value={local[def.key]}
                       savedValue={savedValues[def.key]}
                       onChange={update(def.key)}
-                      disabled={
-                        locked ||
-                        (def.key === "autoStrikeDistanceAtrMultiple" &&
-                          !local.autoStrikeDistance)
-                      }
+                      disabled={locked}
                     />
                   );
                 })}

@@ -72,9 +72,6 @@ export interface GlobalRiskOverrides {
  */
 export interface ScopedRiskOverrides {
   minStrikeDistancePct?: number;
-  /** When true, strike-distance gate uses max(minStrikeDistancePct, ATR mult × ATR%). */
-  autoStrikeDistance?: boolean;
-  autoStrikeDistanceAtrMultiple?: number;
   maxSpread?: number;
   /** When > 0, directional leg spread gate replaces combined `maxSpread` for entries. */
   maxDirectionalSpread?: number;
@@ -120,8 +117,6 @@ export interface RiskOverrides
  */
 export const ENTRY_GUARD_OVERRIDE_FIELD_NAMES = [
   "minStrikeDistancePct",
-  "autoStrikeDistance",
-  "autoStrikeDistanceAtrMultiple",
   "maxSpread",
   "maxDirectionalSpread",
   "minDisplacement",

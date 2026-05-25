@@ -32,7 +32,6 @@ export const TIME_WINDOW_KEYS = [
 
 export const ENTRY_GUARD_KEYS = [
   "minStrikeDistancePct",
-  "autoStrikeDistanceAtrMultiple",
   "maxSpread",
   "maxDirectionalSpread",
   "minDisplacement",
@@ -296,17 +295,6 @@ export const RISK_CONTROLS: ControlDef[] = [
     step: 0.05,
     prefix: "",
     suffix: "%",
-    decimals: 2,
-  },
-  {
-    key: "autoStrikeDistanceAtrMultiple",
-    label: "Auto Strike Distance (ATR ×)",
-    sublabel:
-      "When Auto Strike Distance is on: effective min = max(Min Strike Distance, this × ATR%). Requires Coinbase.",
-    min: 0.25,
-    max: 3,
-    step: 0.05,
-    prefix: "",
     decimals: 2,
   },
   {

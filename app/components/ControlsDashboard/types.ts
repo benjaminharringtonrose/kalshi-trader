@@ -37,7 +37,6 @@ export interface ControlDef {
     | "minMinutesBeforeClose"
     | "maxMinutesToClose"
     | "minStrikeDistancePct"
-    | "autoStrikeDistanceAtrMultiple"
     | "maxSpread"
     | "maxDirectionalSpread"
     | "minDisplacement"

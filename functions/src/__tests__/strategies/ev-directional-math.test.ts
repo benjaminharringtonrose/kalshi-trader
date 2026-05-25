@@ -17,59 +17,11 @@ import type { Market } from "kalshi-typescript";
 const mc = (): typeof config.momentum => ({ ...config.momentum });
 
 describe("resolveMinStrikeDistancePct", () => {
-  it("uses fixed floor when auto is off", () => {
+  it("returns the fixed floor from config", () => {
     const m = mc();
     m.minStrikeDistancePct = 0.15;
-    m.autoStrikeDistance = false;
-    const spot = {
-      spotPrice: 100,
-      atr: 5,
-      spotMomentumPct: 0,
-      rsi: 50,
-      ema5: 1,
-      ema9: 1,
-      emaCrossUp: true,
-      vwap: 100,
-      volumeTrend: 1,
-      volumeWeightedMomentumPct: 0,
-      fetchedAt: Date.now(),
-    };
-    const r = resolveMinStrikeDistancePct(m, spot);
+    const r = resolveMinStrikeDistancePct(m);
     expect(r.threshold).toBe(0.15);
-    expect(r.atrPct).toBeNull();
-  });
-
-  it("uses max of floor and ATR-scaled distance when auto is on", () => {
-    const m = mc();
-    m.minStrikeDistancePct = 0.1;
-    m.autoStrikeDistance = true;
-    m.autoStrikeDistanceAtrMultiple = 1;
-    const spot = {
-      spotPrice: 100,
-      atr: 0.5,
-      spotMomentumPct: 0,
-      rsi: 50,
-      ema5: 1,
-      ema9: 1,
-      emaCrossUp: true,
-      vwap: 100,
-      volumeTrend: 1,
-      volumeWeightedMomentumPct: 0,
-      fetchedAt: Date.now(),
-    };
-    const r = resolveMinStrikeDistancePct(m, spot);
-    expect(r.atrPct).toBeCloseTo(0.5, 6);
-    expect(r.dynamicPct).toBeCloseTo(0.5, 6);
-    expect(r.threshold).toBeCloseTo(0.5, 6);
-  });
-
-  it("falls back to floor when auto on but no ATR", () => {
-    const m = mc();
-    m.minStrikeDistancePct = 0.2;
-    m.autoStrikeDistance = true;
-    const r = resolveMinStrikeDistancePct(m, undefined);
-    expect(r.threshold).toBe(0.2);
-    expect(r.atrPct).toBeNull();
   });
 });
 

@@ -39,8 +39,7 @@ export interface RuntimeConfig {
   lossStreakAutoResumeAfterHours?: number;
   paperTrade: boolean;
   minStrikeDistancePct: number;
-  autoStrikeDistance?: boolean;
-  autoStrikeDistanceAtrMultiple?: number;
+
   positionSizingMode?: "edge" | "trend_spread";
   positionSizingTrendWeight?: number;
   positionSizingSpreadRef?: number;

@@ -44,8 +44,6 @@ interface CommandPayload {
     entryHoursStrictModeEnabled?: boolean;
     entryHoursStrictMinStrikeDistancePct?: number;
     minStrikeDistancePct?: number;
-    autoStrikeDistance?: boolean;
-    autoStrikeDistanceAtrMultiple?: number;
     positionSizingMode?: "edge" | "trend_spread";
     positionSizingTrendWeight?: number;
     positionSizingSpreadRef?: number;

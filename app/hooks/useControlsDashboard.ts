@@ -35,7 +35,6 @@ export { DASHBOARD_SCOPE_OPTIONS };
 /** Strike / spread / trend entry gates — editable only for per-market scope. */
 const ENTRY_GUARD_FORM_KEYS = [
   ...ENTRY_GUARD_KEYS,
-  "autoStrikeDistance",
 ] as const;
 
 function computeDirtyAndHasChanges(
@@ -65,8 +64,7 @@ function computeDirtyAndHasChanges(
   );
   const entryGuardsDirty =
     !isGlobalScope &&
-    (ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]) ||
-      local.autoStrikeDistance !== savedValues.autoStrikeDistance);
+    ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]);
 
   const highEdgeDeferSectionDirty =
     isGlobalScope &&
@@ -157,9 +155,6 @@ function computeDirtyAndHasChanges(
         ))) ||
     (!isGlobalScope &&
       (local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
-        local.autoStrikeDistance !== savedValues.autoStrikeDistance ||
-        local.autoStrikeDistanceAtrMultiple !==
-          savedValues.autoStrikeDistanceAtrMultiple ||
         local.maxSpread !== savedValues.maxSpread ||
         local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
         local.minDisplacement !== savedValues.minDisplacement ||

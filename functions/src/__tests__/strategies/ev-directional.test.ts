@@ -223,7 +223,6 @@ describe("custom strategy", () => {
     expect(strikeIdx).toBeGreaterThanOrEqual(0);
     const data = mockWarn.mock.calls[strikeIdx]![1] as Record<string, unknown>;
     expect(data.strictEntryHoursApplied).toBe(true);
-    expect(data.effectiveMinStrikeDistancePct).toBe(2);
   });
 
   it("skips RSI exhaustion gate when rsiExhaustionGateEnabled is false", () => {

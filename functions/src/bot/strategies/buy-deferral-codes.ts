@@ -18,7 +18,7 @@ export const BuyDeferralCode = {
   DirectionalSpreadTooWideBothLegs: 13,
   CombinedSpreadTooWide: 14,
   // 15 reserved — PolymarketDisagreementTooHigh (removed)
-  AtrSkipGate: 16,
+  // 16 reserved — AtrSkipGate (removed)
   /** Opening / favorite path — message still includes `${reason}: …` prefix. */
   OpeningDominanceTooLow: 17,
   OpeningMinStrikeDistanceNotMet: 18,

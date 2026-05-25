@@ -84,9 +84,7 @@ flowchart TD
   B6 -->|No| SKIP
   B6 -->|Yes| LOAD[load history · spot · strike · depths · dominance]
 
-  LOAD --> B8{ATR skip gate?}
-  B8 -->|Yes| SKIP
-  B8 -->|No| OS{openingSnipe ON<br/>AND history length = 1?}
+  LOAD --> OS{openingSnipe ON<br/>AND history length = 1?}
   OS -->|Yes| TF[tryFavorite opening path]
   TF -->|signal emitted| SKIP
   TF -->|no signal| MAIN[main trend path]

@@ -325,11 +325,8 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `MOMENTUM_POSITION_SIZING_SPREAD_REF`             | `0.15`   |
 | `MOMENTUM_LOSS_COOLDOWN_MS`                       | `120000` |
 | `MOMENTUM_MIN_STRIKE_DISTANCE_PCT`                | `0.2`    |
-| `MOMENTUM_AUTO_STRIKE_DISTANCE`                   | `false`  |
-| `MOMENTUM_AUTO_STRIKE_DISTANCE_ATR_MULT`          | `1`      |
 | `MOMENTUM_SPOT_DISTANCE_WEIGHT`                   | `0.1`    |
 | `MOMENTUM_SPOT_MOMENTUM_WEIGHT`                   | `0.05`   |
-| `MOMENTUM_ATR_MAX_SKIP_MULTIPLE`                  | `0`      |
 | `MOMENTUM_SPOT_CONFIRMATION_REQUIRED`             | `false`  |
 | `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY`               | `78`     |
 | `MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY`             | `0.6`    |

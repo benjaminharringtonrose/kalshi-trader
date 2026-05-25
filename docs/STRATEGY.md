@@ -54,7 +54,6 @@ For each candidate, the strategy:
 2. computes trend from implied-YES history (`impliedYesTrendStrength`)
 3. optionally enriches with Coinbase spot features:
    - strike distance term
-   - ATR-based scaling/skip logic
    - spot momentum alignment
    - RSI exhaustion, EMA cross, volume trend filters
 4. computes adjusted probability and EV edge
@@ -70,7 +69,7 @@ Core gates (before signal build):
   - combined spread (`MOMENTUM_MAX_SPREAD`)
   - optional directional spread (`MOMENTUM_MAX_DIRECTIONAL_SPREAD`)
 - displacement + trend strength thresholds
-- optional strike-distance gates (including ATR auto-distance mode)
+- optional strike-distance gates
 - optional spot confirmation
 - high-edge early-cycle defer branch
 
@@ -86,7 +85,6 @@ Signal sizing uses:
 - mode:
   - `edge` (default)
   - `trend_spread`
-- optional ATR downscaling when spot exists
 
 Signals include `suggestedPositionSize`, used by execution.
 
@@ -184,11 +182,8 @@ Values below are from `functions/src/config/index.ts`.
 | Variable | Default |
 | --- | --- |
 | `MOMENTUM_MIN_STRIKE_DISTANCE_PCT` | `0.2` |
-| `MOMENTUM_AUTO_STRIKE_DISTANCE` | `false` |
-| `MOMENTUM_AUTO_STRIKE_DISTANCE_ATR_MULT` | `1` |
 | `MOMENTUM_SPOT_DISTANCE_WEIGHT` | `0.1` |
 | `MOMENTUM_SPOT_MOMENTUM_WEIGHT` | `0.05` |
-| `MOMENTUM_ATR_MAX_SKIP_MULTIPLE` | `0` |
 | `MOMENTUM_SPOT_CONFIRMATION_REQUIRED` | `false` |
 | `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY` | `78` (non-15m YES and NO) |
 | `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY_15M_YES` | `72` (YES on `*15M*` tickers only; **global** in Controls → RSI EXHAUSTION GATE; requires gate enabled) |

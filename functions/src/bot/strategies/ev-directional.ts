@@ -214,12 +214,6 @@ function withMarketOverrides(
       ...(ov.minStrikeDistancePct !== undefined
         ? { minStrikeDistancePct: ov.minStrikeDistancePct }
         : {}),
-      ...(ov.autoStrikeDistance !== undefined
-        ? { autoStrikeDistance: ov.autoStrikeDistance }
-        : {}),
-      ...(ov.autoStrikeDistanceAtrMultiple !== undefined
-        ? { autoStrikeDistanceAtrMultiple: ov.autoStrikeDistanceAtrMultiple }
-        : {}),
       ...(ov.maxSpread !== undefined ? { maxSpread: ov.maxSpread } : {}),
       ...(ov.maxDirectionalSpread !== undefined
         ? { maxDirectionalSpread: ov.maxDirectionalSpread }
@@ -524,32 +518,13 @@ function marketHasTbdTargetTitle(market: Market): boolean {
   return false;
 }
 
-/**
- * Effective min strike distance (% points): fixed `minStrikeDistancePct`, or when `autoStrikeDistance`
- * is on, max of that floor and (ATR / spot × 100) × `autoStrikeDistanceAtrMultiple` from Coinbase.
- */
+/** Effective min strike distance (% points): fixed `minStrikeDistancePct`. */
 export function resolveMinStrikeDistancePct(
   mc: typeof config.momentum,
-  spot: SpotSnapshot | undefined,
 ): {
   threshold: number;
-  atrPct: number | null;
-  dynamicPct: number | null;
 } {
-  const floor = mc.minStrikeDistancePct;
-  if (!mc.autoStrikeDistance) {
-    return { threshold: floor, atrPct: null, dynamicPct: null };
-  }
-  if (!spot || spot.spotPrice <= 0 || spot.atr <= 0) {
-    return { threshold: floor, atrPct: null, dynamicPct: null };
-  }
-  const atrPct = (spot.atr / spot.spotPrice) * 100;
-  const dynamicPct = mc.autoStrikeDistanceAtrMultiple * atrPct;
-  return {
-    threshold: Math.max(floor, dynamicPct),
-    atrPct,
-    dynamicPct,
-  };
+  return { threshold: mc.minStrikeDistancePct };
 }
 
 function buildDirectionalSignal(
@@ -693,7 +668,6 @@ export const custom: Strategy = {
       lowEdge: 0,
       buildFail: 0,
       spotConfirm: 0,
-      atrSkip: 0,
       strikeDistance: 0,
       rsiExhaustion: 0,
       volumeDecline: 0,
@@ -969,22 +943,6 @@ export const custom: Strategy = {
           ? ((spot.spotPrice - strikePrice) / strikePrice) * 100
           : undefined;
 
-      if (spot && mc.atrMaxSkipMultiple > 0 && spot.atr > 0) {
-        const buyEst = Math.min(impliedYesAsk, impliedNoAsk);
-        if (
-          buyEst > 0 &&
-          spot.atr / spot.spotPrice > mc.atrMaxSkipMultiple * buyEst
-        ) {
-          skipped.atrSkip++;
-          logBuyDeferral(ticker, BuyDeferralCode.AtrSkipGate, "atr skip gate", {
-            atrOverSpot: (spot.atr / spot.spotPrice).toFixed(4),
-            maxMultiple: mc.atrMaxSkipMultiple,
-            buyEst: buyEst.toFixed(4),
-          });
-          continue;
-        }
-      }
-
       const tryFavorite = (
         reason: string,
         fromOpeningSnipe: boolean,
@@ -1002,7 +960,7 @@ export const custom: Strategy = {
           return false;
         }
         const side: "yes" | "no" = impliedYesAsk >= impliedNoAsk ? "yes" : "no";
-        const strikeDist = resolveMinStrikeDistancePct(mc, spot);
+        const strikeDist = resolveMinStrikeDistancePct(mc);
         const strikeThresholdEff = strictHoursActive
           ? Math.max(
               strikeDist.threshold,
@@ -1024,20 +982,12 @@ export const custom: Strategy = {
                 distPct: distPct.toFixed(4),
                 required,
                 minStrikeDistancePct: mc.minStrikeDistancePct,
-                effectiveMinStrikeDistancePct: strikeThresholdEff,
-                baseResolvedMinStrikeDistancePct: strikeDist.threshold,
-                autoStrikeDistance: mc.autoStrikeDistance,
                 strictEntryHoursModeEnabled:
                   signalCfg.entryHoursStrictModeEnabled,
                 strictEntryHoursApplied: strictHoursActive,
                 strictEntryHoursMinStrikeDistancePct:
                   signalCfg.entryHoursStrictMinStrikeDistancePct,
                 strictHourEt: hourEt ?? undefined,
-                atrPct:
-                  strikeDist.atrPct !== null
-                    ? strikeDist.atrPct.toFixed(6)
-                    : undefined,
-                autoStrikeDistanceAtrMultiple: mc.autoStrikeDistanceAtrMultiple,
               },
             );
             return false;
@@ -1345,7 +1295,7 @@ export const custom: Strategy = {
         continue;
       }
 
-      const strikeDistMain = resolveMinStrikeDistancePct(mc, spot);
+      const strikeDistMain = resolveMinStrikeDistancePct(mc);
       const strikeThresholdMainEff = strictHoursActive
         ? Math.max(
             strikeDistMain.threshold,
@@ -1367,20 +1317,12 @@ export const custom: Strategy = {
               distPct: distPct.toFixed(4),
               required,
               minStrikeDistancePct: mc.minStrikeDistancePct,
-              effectiveMinStrikeDistancePct: strikeThresholdMainEff,
-              baseResolvedMinStrikeDistancePct: strikeDistMain.threshold,
-              autoStrikeDistance: mc.autoStrikeDistance,
               strictEntryHoursModeEnabled:
                 signalCfg.entryHoursStrictModeEnabled,
               strictEntryHoursApplied: strictHoursActive,
               strictEntryHoursMinStrikeDistancePct:
                 signalCfg.entryHoursStrictMinStrikeDistancePct,
               strictHourEt: hourEt ?? undefined,
-              atrPct:
-                strikeDistMain.atrPct !== null
-                  ? strikeDistMain.atrPct.toFixed(6)
-                  : undefined,
-              autoStrikeDistanceAtrMultiple: mc.autoStrikeDistanceAtrMultiple,
             },
           );
           continue;

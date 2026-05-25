@@ -193,19 +193,10 @@ type Config = {
     lossCooldownMs: number;
     /** Hard-block entries unless spot is this % past the strike in the trade direction (0 = off). */
     minStrikeDistancePct: number;
-    /**
-     * When true, required distance is max(minStrikeDistancePct, autoStrikeDistanceAtrMultiple × ATR%)
-     * where ATR% = (ATR / spot) × 100 from Coinbase (recent 1m volatility).
-     */
-    autoStrikeDistance: boolean;
-    /** Multiplier on ATR% when autoStrikeDistance is enabled (see `autoStrikeDistance`). */
-    autoStrikeDistanceAtrMultiple: number;
     /** How much strike-distance from Coinbase spot shifts probability (0–1). */
     spotDistanceWeight: number;
     /** How much Coinbase spot momentum shifts probability (0–1). */
     spotMomentumWeight: number;
-    /** Skip entries when ATR exceeds this multiple of buy price (0 = disabled). */
-    atrMaxSkipMultiple: number;
     /** When true, require Coinbase spot direction to agree with Kalshi trend. */
     spotConfirmationRequired: boolean;
     /** When true, skip entries when Coinbase RSI is past exhaustion thresholds. */
@@ -426,14 +417,8 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
     ),
     lossCooldownMs: optionalNum("MOMENTUM_LOSS_COOLDOWN_MS", 120_000),
     minStrikeDistancePct: optionalNum("MOMENTUM_MIN_STRIKE_DISTANCE_PCT", 0.2),
-    autoStrikeDistance: optionalBool("MOMENTUM_AUTO_STRIKE_DISTANCE", false),
-    autoStrikeDistanceAtrMultiple: optionalNum(
-      "MOMENTUM_AUTO_STRIKE_DISTANCE_ATR_MULT",
-      1,
-    ),
     spotDistanceWeight: optionalNum("MOMENTUM_SPOT_DISTANCE_WEIGHT", 0.1),
     spotMomentumWeight: optionalNum("MOMENTUM_SPOT_MOMENTUM_WEIGHT", 0.05),
-    atrMaxSkipMultiple: optionalNum("MOMENTUM_ATR_MAX_SKIP_MULTIPLE", 0),
     spotConfirmationRequired: optionalBool(
       "MOMENTUM_SPOT_CONFIRMATION_REQUIRED",
       false,
@@ -858,8 +843,6 @@ export function applyRiskOverrides(overrides: {
   entryHoursStrictModeEnabled?: boolean;
   entryHoursStrictMinStrikeDistancePct?: number;
   minStrikeDistancePct?: number;
-  autoStrikeDistance?: boolean;
-  autoStrikeDistanceAtrMultiple?: number;
   maxSpread?: number;
   maxDirectionalSpread?: number;
   minDisplacement?: number;
@@ -963,11 +946,6 @@ export function applyRiskOverrides(overrides: {
       overrides.entryHoursStrictMinStrikeDistancePct;
   if (overrides.minStrikeDistancePct !== undefined)
     _config.momentum.minStrikeDistancePct = overrides.minStrikeDistancePct;
-  if (overrides.autoStrikeDistance !== undefined)
-    _config.momentum.autoStrikeDistance = overrides.autoStrikeDistance;
-  if (overrides.autoStrikeDistanceAtrMultiple !== undefined)
-    _config.momentum.autoStrikeDistanceAtrMultiple =
-      overrides.autoStrikeDistanceAtrMultiple;
   if (overrides.maxSpread !== undefined)
     _config.momentum.maxSpread = overrides.maxSpread;
   if (overrides.maxDirectionalSpread !== undefined)
@@ -1149,9 +1127,6 @@ export function resetMomentumEntryGuardsToEnvDefaults(): void {
   if (!_config) _config = buildConfig();
   const envMom = buildConfig().momentum;
   _config.momentum.minStrikeDistancePct = envMom.minStrikeDistancePct;
-  _config.momentum.autoStrikeDistance = envMom.autoStrikeDistance;
-  _config.momentum.autoStrikeDistanceAtrMultiple =
-    envMom.autoStrikeDistanceAtrMultiple;
   _config.momentum.maxSpread = envMom.maxSpread;
   _config.momentum.maxDirectionalSpread = envMom.maxDirectionalSpread;
   _config.momentum.minDisplacement = envMom.minDisplacement;

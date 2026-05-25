@@ -56,8 +56,6 @@ export function createDefaultLocal() {
     entryHoursStrictModeEnabled: false,
     entryHoursStrictMinStrikeDistancePct: 0.5,
     minStrikeDistancePct: 0.15,
-    autoStrikeDistance: false,
-    autoStrikeDistanceAtrMultiple: 1,
     maxSpread: 0.06,
     maxDirectionalSpread: 0,
     minDisplacement: 0.005,
@@ -131,8 +129,6 @@ export function localFromRuntimeConfig(
     entryHoursStrictMinStrikeDistancePct:
       scopedCfg.entryHoursStrictMinStrikeDistancePct ?? 0.5,
     minStrikeDistancePct: scopedCfg.minStrikeDistancePct ?? 0.15,
-    autoStrikeDistance: scopedCfg.autoStrikeDistance ?? false,
-    autoStrikeDistanceAtrMultiple: scopedCfg.autoStrikeDistanceAtrMultiple ?? 1,
     maxSpread: scopedCfg.maxSpread ?? 0.06,
     maxDirectionalSpread: scopedCfg.maxDirectionalSpread ?? 0,
     minDisplacement: scopedCfg.minDisplacement ?? 0.005,
