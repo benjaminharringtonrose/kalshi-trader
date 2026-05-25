@@ -1,7 +1,6 @@
 # Backend — Firebase Cloud Functions
 
-The backend lives in `functions/` and runs on Firebase Cloud Functions (2nd gen, Node.js 22).
-It owns market scanning, strategy execution, exits/settlements, risk enforcement, and persistence.
+The backend lives in `functions/` and runs on Firebase Cloud Functions (2nd gen, Node.js 22). It owns market scanning, strategy execution, exits/settlements, risk enforcement, and persistence.
 
 ---
 
@@ -28,54 +27,129 @@ Firestore trigger (Eventarc)
       └─ new trades/{id} → Expo push to registered devices (see PUSH_NOTIFICATIONS.md)
 ```
 
-**`tradingEngine` inner loop** ([`functions/src/index.ts`](functions/src/index.ts)): each scheduled run executes **`runTradingCycle`** up to **`iterationsPerRun` (5)** times. After each iteration (except the last), the function sleeps so that **elapsed + sleep ≥ `SCAN_INTERVAL_MS`** (default 10s). That yields up to ~50s of trading activity per minute when each cycle is slow.
+**`tradingEngine` inner loop** ([`functions/src/index.ts`](../functions/src/index.ts)): each scheduled run executes **`runTradingCycle`** up to **`iterationsPerRun` (5)** times. After each iteration (except the last), the function sleeps so that **elapsed + sleep ≥ `SCAN_INTERVAL_MS`** (default 10s). That yields up to ~50s of trading activity per minute when each cycle is slow.
 
-**Optional Kalshi app trade sync:** On the **first** iteration of a run, `runTradingCycle` may call `syncKalshiAppTradesFromApi` when `SYNC_KALSHI_APP_TRADES` is true and the min-interval throttle allows ([`functions/src/bot/trading-engine.ts`](functions/src/bot/trading-engine.ts)). This backfills Firestore `trades` from Portfolio fills for orders not created by the bot. The dashboard **`refresh_trades_from_kalshi`** command runs the manual sync (`ignoreConfig`) with the longer fills lookback, **market reconciliation** (same as below), **then settlement P&L reconcile** (`reconcileSettlementPnlAgainstMarkets` + finalize), sharing one per-request **`getMarketCached`** for both reconcile passes ([`functions/src/services/kalshi-external-trade-sync.ts`](functions/src/services/kalshi-external-trade-sync.ts), [`functions/src/services/settlement-pnl-reconcile.ts`](functions/src/services/settlement-pnl-reconcile.ts)). The legacy **`sync_kalshi_app_trades`** command still runs fills + market reconciliation only (no standalone settlement pass). **`reconcile_pnl`** runs settlement reconcile alone. For all manual paths: it merges buy-fill totals when an order id is already linked, and refreshes title / `marketCloseAt` / settlement from the Kalshi market API when placeholders (e.g. “Target Price: TBD”) resolve or the market finalizes. Trades in **`pending`** status are treated like **`open`/`partial`** for market reconciliation.
+**Optional Kalshi app trade sync:** On the **first** iteration of a run, `runTradingCycle` may call `syncKalshiAppTradesFromApi` when `SYNC_KALSHI_APP_TRADES` is true and the min-interval throttle allows ([`functions/src/bot/trading-engine.ts`](../functions/src/bot/trading-engine.ts)). This backfills Firestore `trades` from Portfolio fills for orders not created by the bot. The dashboard **`refresh_trades_from_kalshi`** command runs the manual sync (`ignoreConfig`) with the longer fills lookback, **market reconciliation** (same as below), **then settlement P&L reconcile** (`reconcileSettlementPnlAgainstMarkets` + finalize), sharing one per-request **`getMarketCached`** for both reconcile passes ([`functions/src/services/kalshi-external-trade-sync.ts`](../functions/src/services/kalshi-external-trade-sync.ts), [`functions/src/services/settlement-pnl-reconcile.ts`](../functions/src/services/settlement-pnl-reconcile.ts)). The legacy **`sync_kalshi_app_trades`** command still runs fills + market reconciliation only (no standalone settlement pass). **`reconcile_pnl`** runs settlement reconcile alone. For all manual paths: it merges buy-fill totals when an order id is already linked, and refreshes title / `marketCloseAt` / settlement from the Kalshi market API when placeholders (e.g. "Target Price: TBD") resolve or the market finalizes. Trades in **`pending`** status are treated like **`open`/`partial`** for market reconciliation.
 
-Key execution path per cycle:
+---
 
-1. Load state + overrides + positions.
-2. Fetch/filter markets and orderbooks (unless restricted entry-hours path; see below).
-3. Build price history; load **Coinbase** and **recent trades** in parallel where applicable (see [Trading cycle performance](#trading-cycle-performance-and-latency)).
-4. Evaluate strategies and execute entries.
-5. Run exits and settlements.
-6. Persist state (`saveState`) and Kalshi balance refresh in parallel when live; then risk/config/signals status writes.
+## Trading cycle architecture
 
-**Restricted entry hours (idle mode):** If the current Eastern hour is listed in `DISABLED_ENTRY_HOURS_ET` **and** strict entry-hours mode is **off** (same rule as `resume`—strict mode uses in-strategy strike-distance gates instead), the cycle **skips the broad market scan and strategy execution**. On the **first** scheduler tick of each Eastern hour while blocked, it still loads trades, runs exits, settlements, loss-streak logic, and writes status (empty signals/scanned). **Later ticks in the same ET hour** skip the broad scan and exit monitor, but still run **settlements** (and loss-streak checks after settlement) when there are open positions or open trades, so markets that finalize after the first tick of the hour are not stuck until the next hour. `entryHoursHeavyIdleLastEtHour` on `bot/state` tracks which ET hour already ran the heavy pass. This differs from **manual pause**, which skips the entire cycle except syncing P&L and status.
+`bot/trading-engine.ts` is a **thin dispatcher** (~280 LOC). It loads state, runs cross-cutting prep work (auto-resume, spot-move push, Kalshi app sync, entry-hours schedule reconcile), then picks a **cycle mode** and hands off:
+
+```mermaid
+flowchart TD
+  TE[trading-engine<br/>runTradingCycle] --> PREP[Prep work<br/>state · overrides · auto-resume · sync · schedule]
+  PREP --> SEL[cycle/mode-selector<br/>selectCycleMode - pure]
+  SEL --> M{mode}
+
+  M -->|manual-pause| MP[cycle/idle-minimal<br/>runManualPauseCycle]
+  M -->|idle-minimal| IM[cycle/idle-minimal<br/>runIdleMinimalCycle]
+  M -->|idle-heavy| IH[cycle/idle-heavy<br/>runIdleHeavyCycle]
+  M -->|full| F[cycle/full-cycle<br/>runFullCycle]
+
+  MP --> ST[writeStatusDocs]
+  IM --> ST
+  IH --> ST
+  F --> ST
+```
+
+| Mode | Triggered when | What runs |
+| --- | --- | --- |
+| `manual-pause` | Operator pressed Pause (not entry-hours auto-pause) | Backfill placeholder titles + sync daily P&L + status writes |
+| `idle-minimal` | Restricted entry hour, heavy pass already ran this hour | Backfill + settle outstanding + status writes |
+| `idle-heavy` | Restricted entry hour, first tick of the hour | Exits + settlements + scanned-markets snapshot, no broad scan |
+| `full` | Normal operation | Scan → strategy → entries → exits → settlements |
+
+`state.entryHoursHeavyIdleLastEtHour` tracks which ET hour has already run the heavy pass so subsequent ticks within the same hour collapse to `idle-minimal`. Dry-run intentionally bypasses `manual-pause` so a paused bot can still be dry-run end-to-end. See [TRADE_DECISION_FLOW.md](./TRADE_DECISION_FLOW.md#cycle-mode-dispatcher) for the full flowchart.
+
+### Full cycle (the common path)
+
+1. Load state + overrides + positions ([`bot/trading-engine.ts`](../functions/src/bot/trading-engine.ts)).
+2. `fetchOpenMarkets` → `tradeableMarketsForActiveStrategies` → `fetchOrderbooksForMarkets` ([`bot/market/scanner.ts`](../functions/src/bot/market/scanner.ts)).
+3. `buildPriceHistoryMap`; load **Coinbase spot** and **`loadTradesForTradingCycle`** in parallel (`Promise.all`).
+4. **Preload AI sequence tail** once per cycle (`loadTradeTailForAiSequence`) — avoids N+1 reads inside the executor loop.
+5. `StrategyRegistry.evaluate` → signals.
+6. For each signal: `executeTrade` ([`bot/trade/executor.ts`](../functions/src/bot/trade/executor.ts)).
+7. `checkExits` ([`bot/trade/exit-monitor.ts`](../functions/src/bot/trade/exit-monitor.ts)).
+8. `checkSettlements` ([`bot/settlement/live-settlement.ts`](../functions/src/bot/settlement/live-settlement.ts)).
+9. Loss-streak auto-pause check.
+10. `Promise.all(saveState, refreshKalshiBalanceIfLive)`, then `writeStatusDocs` so `bot/risk` includes the up-to-date Kalshi balance.
 
 ---
 
 ## Trading cycle performance and latency
 
-Implemented in [`functions/src/bot/trading-engine.ts`](functions/src/bot/trading-engine.ts):
-
-- **Main path (full scan):** After `buildPriceHistoryMap`, **Coinbase spot map** and **`loadTradesForTradingCycle`** run concurrently (`Promise.all`). Helper: `fetchCoinbaseSpotMapForFullCycle`.
-- **Entry-hours idle path (open positions only):** Coinbase spot fetch for open-position tickers; `fetchMarketCandidatesForTickers` loads each ticker’s market + orderbook with **`ENTRY_HOURS_IDLE_TICKER_FETCH_CONCURRENCY`** (default 4) via `mapWithConcurrency`.
-- **Price history:** Per-ticker Firestore load/save uses **`PRICE_HISTORY_FIRESTORE_CONCURRENCY`** (default 8) and `mapWithConcurrency`.
+- **Main path (full scan):** [`bot/cycle/full-cycle.ts`](../functions/src/bot/cycle/full-cycle.ts). After `buildPriceHistoryMap`, **Coinbase spot map** and **`loadTradesForTradingCycle`** run concurrently (`Promise.all`). Helper: `fetchCoinbaseSpotMapForFullCycle` in [`bot/cycle/cycle-shared.ts`](../functions/src/bot/cycle/cycle-shared.ts).
+- **Idle-heavy path (open positions only):** [`bot/cycle/idle-heavy.ts`](../functions/src/bot/cycle/idle-heavy.ts). Coinbase spot fetch for open-position tickers; `fetchMarketCandidatesForTickers` loads each ticker's market + orderbook with **`ENTRY_HOURS_IDLE_TICKER_FETCH_CONCURRENCY`** (default 4) via `mapWithConcurrency`.
+- **Price history:** Per-ticker Firestore load/save uses **`PRICE_HISTORY_FIRESTORE_CONCURRENCY`** (default 8) and `mapWithConcurrency` ([`utils/concurrency.ts`](../functions/src/utils/concurrency.ts)).
+- **AI prior trades:** `loadTradeTailForAiSequence` runs **once per cycle** in `full-cycle.ts` and is passed into `executor.executeTrade` as `aiPriorTradesOverride`, eliminating N+1 Firestore reads inside the signal loop.
+- **Title backfill:** `backfillOpenTitlesFromMarketData` parallelizes market lookups with **`TITLE_BACKFILL_FETCH_CONCURRENCY`** (4) and flushes resolved titles via a single **`updateTradesBatch`**.
 - **End of cycle:** **`refreshKalshiBalanceIfLive`** (live only) runs in parallel with **`saveState`**; **`writeStatusDocs`** runs after both so `risk` status includes an up-to-date Kalshi balance.
 
-**Live IOC orders** ([`functions/src/bot/executor.ts`](functions/src/bot/executor.ts)): directional buys use `immediate_or_cancel` with **`retry`** up to **`IOC_ORDER_MAX_ATTEMPTS`** (2), with exponential backoff between attempts. Retries run when the API throws or when the fill is below the minimum contracts threshold.
+**Live IOC orders** ([`bot/trade/executor.ts`](../functions/src/bot/trade/executor.ts)): directional buys use `immediate_or_cancel` with **`retry`** up to **`IOC_ORDER_MAX_ATTEMPTS`** (2), with exponential backoff between attempts. Retries run when the API throws or when the fill is below the minimum contracts threshold.
 
 ### Further optimizations (not implemented)
 
-- Tune **`ORDERBOOK_MIN_INTERVAL_MS`** (default 120 ms) in [`functions/src/bot/scanner.ts`](functions/src/bot/scanner.ts) if Kalshi rate limits allow (fewer gaps between sequential orderbook fetches).
+- Tune **`ORDERBOOK_MIN_INTERVAL_MS`** (default 120 ms) in [`bot/market/scanner.ts`](../functions/src/bot/market/scanner.ts) if Kalshi rate limits allow (fewer gaps between sequential orderbook fetches).
 - Optional **bounded concurrency** for `getMarketOrderbook` (today: throttle + sequential) — higher throughput but easier to hit 429s.
 - **Firebase / Cloud Functions:** **min instances** (or similar) to reduce cold-start tail latency — infrastructure setting, not app code.
 
 ---
 
+## Folder layout (`functions/src/bot/`)
+
+```text
+bot/
+  trading-engine.ts        # thin dispatcher
+  cycle/                   # one handler per cycle mode + shared cycle helpers
+    mode-selector.ts       # pure: state + clock → CycleMode
+    context.ts             # CycleContext (shared per-cycle state)
+    full-cycle.ts          # scan → entries → exits → settlements
+    idle-heavy.ts          # exits + settlements + scan snapshot, no entries
+    idle-minimal.ts        # backfill + settle + status writes (also handles manual-pause)
+    cycle-shared.ts        # helpers used across cycle modes
+    dashboard-projection.ts# bot/risk + bot/config + bot/signals status writes
+    persistence.ts         # CyclePersistence Unit of Work (batched Firestore mutations)
+    trades-window.ts       # computeTradesLowerBoundIso
+  market/                  # Kalshi market discovery + scan-result projection
+    scanner.ts
+    scanned-market.ts
+    crypto-scan-prefixes.ts
+  policy/                  # pure pre-trade gates / schedules
+    risk.ts                # RiskManager (synchronous; persistence delegated to UoW)
+    entry-hours.ts
+    loss-streak-pause.ts
+  trade/                   # live order placement + exit lifecycle
+    executor.ts
+    exit-monitor.ts
+  settlement/              # open → settled transition + Kalshi sanity-check
+    live-settlement.ts
+  strategies/              # signal generation
+    registry.ts
+    ev-directional.ts
+    momentum-trend.ts
+    types.ts
+    buy-deferral-codes.ts
+```
+
 ## Core entry points
 
-| File                                     | Purpose                                                                    |
-| ---------------------------------------- | -------------------------------------------------------------------------- |
-| `functions/src/index.ts`                 | Exports `tradingEngine`, `prunePriceHistoryDaily`, `trainGruModel`, `commandHandler`, `onTradeCreatedPush`. |
-| `functions/src/services/push-notifications.ts` | Trade-taken push filter, copy, Expo send ([PUSH_NOTIFICATIONS.md](./PUSH_NOTIFICATIONS.md)). |
-| `functions/src/bot/`                     | Trading bot: cycle (`trading-engine`), execution (`executor`), exits (`exit-monitor`), `risk`, `scanner`, `strategies/`, entry hours, loss-streak pause, etc. |
-| `functions/src/config/index.ts`          | Env/default source of truth + runtime override application.                |
-| `functions/src/types/`                   | Shared domain types (`index.ts` barrel; split across `bot`, `state`, `trading`, …). |
-| `functions/src/utils/`                   | Shared helpers: `logger` (Firebase-structured `createLogger`), `stable-json`, `pnl`, `ticker-display`, `retry`, …). |
-| `functions/src/services/`                | External integrations: Kalshi SDK client, Coinbase, order/response helpers, app trade sync. |
-| `functions/src/persistence/firestore-persistence.ts` | All Firestore reads/writes/deletes/pruning helpers.                        |
+| File | Purpose |
+| --- | --- |
+| `functions/src/index.ts` | Exports `tradingEngine`, `prunePriceHistoryDaily`, `trainGruModel`, `commandHandler`, `onTradeCreatedPush` |
+| `functions/src/bot/trading-engine.ts` | Thin dispatcher: prep work, mode selection, delegate to handler |
+| `functions/src/bot/cycle/` | Cycle-mode handlers + per-cycle UoW persistence + dashboard projection |
+| `functions/src/bot/market/` | Market scanner, scanned-market projection, crypto prefix constants |
+| `functions/src/bot/policy/` | `RiskManager`, entry-hours predicate, loss-streak evaluator |
+| `functions/src/bot/trade/` | IOC executor + exit monitor (the two largest files) |
+| `functions/src/bot/settlement/` | `checkSettlements` (open → settled with per-trade P&L) |
+| `functions/src/bot/strategies/` | `StrategyRegistry`, `ev-directional`, `momentum-trend` helper |
+| `functions/src/services/` | Kalshi SDK client, Coinbase, settlement reconcile, app trade sync, push |
+| `functions/src/persistence/firestore-persistence.ts` | All Firestore reads/writes/deletes/pruning helpers |
+| `functions/src/config/index.ts` | Env/default source of truth + runtime override application |
+| `functions/src/types/` | Shared domain types (barrel) |
+| `functions/src/utils/` | `logger`, `concurrency`, `retry`, `fill-compat`, `market-title`, `pnl`, `stable-json`, `ticker-display`, … |
 
 ---
 
@@ -103,10 +177,10 @@ Implemented in [`functions/src/bot/trading-engine.ts`](functions/src/bot/trading
 
 Implemented across:
 
-- Training schedule + trigger: [`functions/src/index.ts`](functions/src/index.ts)
-- Trainer + persistence: [`functions/src/ml/gru-trainer.ts`](functions/src/ml/gru-trainer.ts)
-- Inference + model loading: [`functions/src/ml/gru-inference.ts`](functions/src/ml/gru-inference.ts)
-- Trade gating behavior: [`functions/src/bot/executor.ts`](functions/src/bot/executor.ts)
+- Training schedule + trigger: [`functions/src/index.ts`](../functions/src/index.ts)
+- Trainer + persistence: [`functions/src/ml/gru-trainer.ts`](../functions/src/ml/gru-trainer.ts)
+- Inference + model loading: [`functions/src/ml/gru-inference.ts`](../functions/src/ml/gru-inference.ts)
+- Trade gating behavior: [`functions/src/bot/trade/executor.ts`](../functions/src/bot/trade/executor.ts)
 
 ### Training lifecycle
 
@@ -162,9 +236,19 @@ Implemented across:
 
 ## Settlement / P&L notes
 
-- Settlement is position-level at market finalization, but **trade rows now receive allocated P&L**.
-- When multiple open trades share a ticker, total realized P&L is allocated by trade cost share (with final rounding remainder applied to last row).
-- This behavior is used both in normal settlement flow and reconciliation paths.
+Owned by [`bot/settlement/live-settlement.ts`](../functions/src/bot/settlement/live-settlement.ts) and [`services/settlement-pnl-strategy.ts`](../functions/src/services/settlement-pnl-strategy.ts).
+
+- Settlement is triggered when Kalshi reports a binary `yes`/`no` `result` on a market with an open position **or** open trades.
+- **P&L is computed per trade** (no cost-share allocation). Priority:
+  1. **Fills-based** if the row has fills (`pnlFromTradeFills`).
+  2. **Stored contracts × result** (`computeTradeSettlementPnl(yesContracts, noContracts, totalCost, result)`).
+  3. **Inferred hold-to-expiry** fallback.
+- Trade-row updates per ticker are flushed in **one `updateTradesBatch`** call.
+- The position doc is `deletePosition`-d after the ticker settles.
+- A sanity check sums the bot's per-trade P&L against Kalshi's ticker total (`fetchRealSettlementPnl`); mismatches are logged (off-by-fees is normal).
+- Null-PnL backfill (`settled` rows with `pnl == null`) is delegated to `reconcileSettlementPnlAgainstMarkets` in [`services/settlement-pnl-reconcile.ts`](../functions/src/services/settlement-pnl-reconcile.ts), which is fill-aware and batched.
+
+This replaces the prior cost-share allocation logic, which produced large per-row P&L errors when a single ticker had mixed YES/NO trades.
 
 ---
 
@@ -183,7 +267,7 @@ If either trigger is hit and auto-pause is enabled, the bot is paused and a crit
 
 ## Current defaults (from `functions/src/config/index.ts`)
 
-Defaults below match `optionalNum` / `optionalBool` fallbacks. Close-time window defaults for **`SHORT_TERM_MAX_CLOSE_HOURS`** and **`SHORT_TERM_MIN_CLOSE_MINUTES`** are seeded from [`functions/src/constants/fifteenMinuteScanner.ts`](functions/src/constants/fifteenMinuteScanner.ts) (currently **2** hours and **1** minute) unless overridden by env.
+Defaults below match `optionalNum` / `optionalBool` fallbacks. Close-time window defaults for **`SHORT_TERM_MAX_CLOSE_HOURS`** and **`SHORT_TERM_MIN_CLOSE_MINUTES`** are seeded from [`functions/src/constants/fifteenMinuteScanner.ts`](../functions/src/constants/fifteenMinuteScanner.ts) (currently **2** hours and **1** minute) unless overridden by env.
 
 ### Risk + signal (scanner filters)
 
@@ -361,7 +445,11 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 
 ## Source of truth
 
-- Runtime behavior: `functions/src/bot/trading-engine.ts`, `functions/src/bot/exit-monitor.ts`, `functions/src/bot/executor.ts`
+- Cycle dispatcher: `functions/src/bot/trading-engine.ts`
+- Cycle handlers: `functions/src/bot/cycle/{full-cycle,idle-heavy,idle-minimal,mode-selector}.ts`
+- Order placement / exits: `functions/src/bot/trade/{executor,exit-monitor}.ts`
+- Settlement: `functions/src/bot/settlement/live-settlement.ts`
+- Pre-trade gates: `functions/src/bot/policy/{risk,entry-hours,loss-streak-pause}.ts`
 - Commands and schedules: `functions/src/index.ts`
 - Firestore schema and override docs: `functions/src/persistence/firestore-persistence.ts`
 - Env names/defaults: `functions/src/config/index.ts`

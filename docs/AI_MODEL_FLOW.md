@@ -142,7 +142,7 @@ Inference lives in `functions/src/ml/gru-inference.ts`.
 
 ## Trade Gating Logic
 
-Trade execution logic is in `functions/src/bot/executor.ts`.
+Trade execution logic is in `functions/src/bot/trade/executor.ts`.
 
 Order of key gates:
 

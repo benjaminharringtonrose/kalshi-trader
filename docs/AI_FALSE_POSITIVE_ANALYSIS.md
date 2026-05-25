@@ -195,7 +195,7 @@ The Analysis tab **Loss analysis** section surfaces FP counts, buckets, and a fa
 | Area | Path |
 | --- | --- |
 | GRU features | `functions/src/ml/gru-features.ts` |
-| Inference / gate | `functions/src/ml/gru-inference.ts`, `functions/src/bot/executor.ts` |
+| Inference / gate | `functions/src/ml/gru-inference.ts`, `functions/src/bot/trade/executor.ts` |
 | Spot snapshot | `functions/src/services/coinbase-service.ts`, `functions/src/types/snapshots.ts` |
 | Strategy gates (RSI, volume, EMA) | `functions/src/bot/strategies/ev-directional.ts` |
 | FP spot context script | `functions/src/scripts/analyze-fp-spot-context.ts` |

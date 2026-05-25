@@ -13,7 +13,7 @@ From settled trades, each sequence step uses the feature vector for that trade; 
 
 Trades with very small |P&L| can be dropped when `labelDeadzonePnl` is configured (see `buildSequenceDataset` in `functions/src/ml/gru-features.ts`).
 
-So the model learns **P(trade ends profitable) | recent history + current inputs**, where “profitable” is **payout minus cost** on the stored position, consistent with `computeTradeSettlementPnl` in `functions/src/bot/trading-engine.ts` (`payout - trade.totalCost` using the market result `yes` / `no`).
+So the model learns **P(trade ends profitable) | recent history + current inputs**, where “profitable” is **payout minus cost** on the stored position, consistent with `computeTradeSettlementPnl` in `functions/src/services/settlement-pnl-strategy.ts` (`payout - trade.totalCost` using the market result `yes` / `no`).
 
 ### Why this is related to—but not the same as—strike
 

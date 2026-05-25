@@ -7,10 +7,14 @@ Kalshi trading bot with:
 
 ## Docs
 
-- `docs/BACKEND.md` — runtime, commands, Firestore model, defaults, scripts
-- `docs/STRATEGY.md` — entry model, execution, exits, defaults
-- `docs/FRONTEND.md` — dashboard architecture, command surface, UI behavior
-- `docs/PUSH_NOTIFICATIONS.md` — trade-taken iOS push (Expo + Firestore trigger)
+See [`docs/README.md`](docs/README.md) for the full index. The high-traffic ones:
+
+- [`docs/BACKEND.md`](docs/BACKEND.md) — runtime, cycle modes, Firestore model, defaults, scripts
+- [`docs/STRATEGY.md`](docs/STRATEGY.md) — entry model, execution, exits, defaults
+- [`docs/TRADE_DECISION_FLOW.md`](docs/TRADE_DECISION_FLOW.md) — high-level cycle flowchart
+- [`docs/ENTRY_LOGIC_FLOW.md`](docs/ENTRY_LOGIC_FLOW.md) — per-candidate entry pipeline
+- [`docs/FRONTEND.md`](docs/FRONTEND.md) — dashboard architecture, command surface, UI behavior
+- [`docs/PUSH_NOTIFICATIONS.md`](docs/PUSH_NOTIFICATIONS.md) — trade-taken iOS push
 
 ## Architecture Snapshot
 
@@ -23,9 +27,24 @@ Kalshi trading bot with:
 
 ```text
 kalshi-trader/
-  functions/        # Firebase Cloud Functions (TypeScript, Node 22)
-  app/              # Expo dashboard (React Native + web)
-  docs/             # Backend/strategy/frontend references
+  functions/                 # Firebase Cloud Functions (TypeScript, Node 22)
+    src/
+      bot/
+        trading-engine.ts    # thin dispatcher; selects cycle mode + dispatches
+        cycle/               # cycle modes: full / idle-heavy / idle-minimal / manual-pause
+        market/              # Kalshi market discovery + scan-result projection
+        policy/              # pre-trade gates (risk, entry-hours, loss-streak)
+        trade/               # live order placement + exit lifecycle
+        settlement/          # open → settled transition + Kalshi sanity-check
+        strategies/          # EV-directional + registry + momentum-trend helper
+      services/              # Kalshi/Coinbase clients, reconcile helpers
+      persistence/           # Firestore reads/writes
+      ml/                    # GRU trainer + inference
+      utils/                 # logger, retry, concurrency, fill-compat, ...
+      types/                 # shared domain types
+      config/                # env defaults + runtime overrides
+  app/                       # Expo dashboard (React Native + web)
+  docs/                      # Backend/strategy/frontend references
 ```
 
 ## Setup

@@ -1,20 +1,26 @@
 # Strategy Reference
 
-This document describes the active strategy and exit logic in `functions/src/bot/strategies/ev-directional.ts`, `functions/src/bot/executor.ts`, and `functions/src/bot/exit-monitor.ts`.
+This document describes the active strategy and exit logic in:
+
+- [`functions/src/bot/strategies/ev-directional.ts`](../functions/src/bot/strategies/ev-directional.ts)
+- [`functions/src/bot/trade/executor.ts`](../functions/src/bot/trade/executor.ts)
+- [`functions/src/bot/trade/exit-monitor.ts`](../functions/src/bot/trade/exit-monitor.ts)
+
+It is driven by the **full** cycle mode in [`functions/src/bot/cycle/full-cycle.ts`](../functions/src/bot/cycle/full-cycle.ts). See [TRADE_DECISION_FLOW.md](./TRADE_DECISION_FLOW.md) for cycle-mode dispatch and [ENTRY_LOGIC_FLOW.md](./ENTRY_LOGIC_FLOW.md) for the per-candidate entry pipeline.
 
 ---
 
 ## End-to-End Decision Flow
 
-```text
-bot/scanner.ts
-  -> market filters + orderbooks
-  -> price history snapshots
-  -> (main path) Coinbase + loadTrades in parallel
-  -> StrategyRegistry.evaluate (custom only)
-  -> executor (directional IOC + retry; see below)
-  -> exit-monitor (time/reversal/early TP/early CL/stop/trail/TP)
-  -> settlement + persistence
+```mermaid
+flowchart LR
+  S[market/scanner<br/>filters + orderbooks] --> H[priceHistoryMap]
+  H --> P[Promise.all<br/>Coinbase spot + loadTrades]
+  P --> R[strategies/registry<br/>StrategyRegistry.evaluate]
+  R --> E[trade/executor<br/>IOC + retry]
+  E --> X[trade/exit-monitor<br/>time / reversal / TP / CL / stop / trail]
+  X --> ST[settlement/live-settlement<br/>open → settled with per-trade P&L]
+  ST --> PS[persistence/firestore<br/>updateTradesBatch]
 ```
 
 ---
@@ -88,15 +94,16 @@ Signals include `suggestedPositionSize`, used by execution.
 
 ## 2) Execution Mechanics
 
-Execution is in `executor.ts`.
+Execution is in [`functions/src/bot/trade/executor.ts`](../functions/src/bot/trade/executor.ts).
 
 ### Directional orders
 
 - Mode: **immediate-or-cancel** buy orders (`time_in_force: immediate_or_cancel`), not FOK.
-- **`retry`** ([`functions/src/utils/retry.ts`](../functions/src/utils/retry.ts)) wraps `createOrder` with **`IOC_ORDER_MAX_ATTEMPTS`** (currently **2** in [`executor.ts`](../functions/src/bot/executor.ts)), exponential backoff (`baseDelayMs` 500), and optional `shouldAccept`: fill count must be at least **`min(5, requestedContracts)`** (see `IOC_MIN_FILLED_CONTRACTS`).
-- A new attempt runs if the API **throws** or if the returned order fails **`shouldAccept`** (e.g. partial/zero fill). There is no separate “probe” order beyond these attempts.
+- **`retry`** ([`functions/src/utils/retry.ts`](../functions/src/utils/retry.ts)) wraps `createOrder` with **`IOC_ORDER_MAX_ATTEMPTS`** (currently **2** in [`trade/executor.ts`](../functions/src/bot/trade/executor.ts)), exponential backoff (`baseDelayMs` 500), and optional `shouldAccept`: fill count must be at least **`min(5, requestedContracts)`** (see `IOC_MIN_FILLED_CONTRACTS`).
+- A new attempt runs if the API **throws** or if the returned order fails **`shouldAccept`** (e.g. partial/zero fill). There is no separate "probe" order beyond these attempts.
 - Position and trade rows are persisted on accepted fills.
 - In paper mode, fills are simulated with synthetic IDs.
+- The **AI sequence tail** for `predictTradeOutcome` is **preloaded once per cycle** by `cycle/full-cycle.ts` and passed in as `aiPriorTradesOverride`. The executor only falls back to per-signal `loadTradeTailForAiSequence` when called standalone (e.g. from tests).
 
 ### Legacy arb mode
 
@@ -106,8 +113,7 @@ Arb code path still exists for dual-leg signals but active strategy emits direct
 
 ## 3) Exit Logic
 
-Exit checks are in `exit-monitor.ts` and apply only to single-sided positions.
-If a position holds both legs (after hedge), it rides to settlement.
+Exit checks are in [`functions/src/bot/trade/exit-monitor.ts`](../functions/src/bot/trade/exit-monitor.ts) and apply only to single-sided positions. If a position holds both legs (after hedge), it rides to settlement.
 
 Evaluation order:
 1. time exit near close (losers only; with spot-based suppression)
@@ -134,9 +140,19 @@ When reversal fires and market is close to expiry:
 
 ### 3.3 Settlement and P&L writes
 
-- Settlement computes position-level realized P&L.
-- P&L is allocated to all open trade rows for that ticker (cost-weighted split with final remainder adjustment).
-- Position doc is deleted after settlement handling.
+Settlement is owned by [`bot/settlement/live-settlement.ts`](../functions/src/bot/settlement/live-settlement.ts):
+
+- For every open `RiskManager` position whose Kalshi market has finalized to a binary `yes`/`no` result, `checkSettlements` transitions all still-open trades on that ticker → `settled`.
+- **P&L is computed per trade**, not allocated by cost share. The math is:
+  1. **Fills-based** when fills are present on the row (`pnlFromTradeFills` in [`services/settlement-pnl-strategy.ts`](../functions/src/services/settlement-pnl-strategy.ts)).
+  2. **Stored contracts × result** when only the row's `yesContracts`/`noContracts`/`totalCost` are known (`computeTradeSettlementPnl`).
+  3. **Inferred hold-to-expiry** as a last resort.
+- The position doc is `deletePosition`-d after the ticker settles.
+- All trade rows for a ticker flush in **one `updateTradesBatch`** (no N+1 round-trips).
+- A sanity-check compares the bot's per-trade P&L sum against Kalshi's ticker total (`fetchRealSettlementPnl`) and logs a warning on mismatch (off-by-fees is normal).
+- Defensive null-PnL backfill (rows that are `settled` but `pnl == null` from older code paths) is delegated to `reconcileSettlementPnlAgainstMarkets` ([`services/settlement-pnl-reconcile.ts`](../functions/src/services/settlement-pnl-reconcile.ts)). The engine no longer carries its own copy.
+
+This replaces the prior cost-share allocation logic, which produced large per-row P&L errors when a single ticker had mixed YES/NO trades.
 
 ---
 
@@ -237,6 +253,10 @@ Values below are from `functions/src/config/index.ts`.
 - `functions/src/bot/strategies/ev-directional.ts`
 - `functions/src/bot/strategies/momentum-trend.ts`
 - `functions/src/bot/strategies/registry.ts`
-- `functions/src/bot/executor.ts`
-- `functions/src/bot/exit-monitor.ts`
+- `functions/src/bot/market/scanner.ts`
+- `functions/src/bot/trade/executor.ts`
+- `functions/src/bot/trade/exit-monitor.ts`
+- `functions/src/bot/settlement/live-settlement.ts`
+- `functions/src/services/settlement-pnl-strategy.ts` (per-trade P&L math)
+- `functions/src/services/settlement-pnl-reconcile.ts` (null-PnL backfill)
 - `functions/src/config/index.ts`

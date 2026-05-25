@@ -2,7 +2,7 @@
 
 How the bot decides **whether to enter** a new trade (or top-up). After a signal is emitted, the **executor** runs risk, AI, and order placement — see [TRADE_DECISION_FLOW.md](./TRADE_DECISION_FLOW.md).
 
-Entry strategy: **`custom.evaluate()`** in `functions/src/bot/strategies/ev-directional.ts` (EV directional). Scanner pre-filters: `functions/src/bot/scanner.ts`.
+Entry strategy: **`custom.evaluate()`** in `functions/src/bot/strategies/ev-directional.ts` (EV directional). Scanner pre-filters: `functions/src/bot/market/scanner.ts`. The strategy is invoked from the **full cycle mode** ([`functions/src/bot/cycle/full-cycle.ts`](../functions/src/bot/cycle/full-cycle.ts)); other cycle modes (idle / paused) never call it. See [TRADE_DECISION_FLOW.md](./TRADE_DECISION_FLOW.md#cycle-mode-dispatcher) for the mode-selector.
 
 ---
 
@@ -10,12 +10,13 @@ Entry strategy: **`custom.evaluate()`** in `functions/src/bot/strategies/ev-dire
 
 ```mermaid
 flowchart LR
-  TE[trading-engine runTradingCycle] --> SCAN[scanner: fetch + filter markets]
+  TE[trading-engine dispatcher] --> FC[cycle/full-cycle]
+  FC --> SCAN[market/scanner: fetch + filter]
   SCAN --> CTX[Build StrategyContext]
   CTX --> REG[StrategyRegistry.evaluate]
-  REG --> EV[ev-directional custom.evaluate]
+  REG --> EV[strategies/ev-directional custom.evaluate]
   EV --> SIGS[StrategySignal array]
-  SIGS --> EXEC[executor.executeTrade per signal]
+  SIGS --> EXEC[trade/executor.executeTrade per signal]
 ```
 
 ---
@@ -276,12 +277,14 @@ Use Cloud Functions logs to see why a market did not signal.
 
 | Piece | File |
 | ----- | ---- |
-| Cycle + call site | `functions/src/bot/trading-engine.ts` |
-| Scanner filters | `functions/src/bot/scanner.ts` |
+| Cycle dispatcher | `functions/src/bot/trading-engine.ts` |
+| Full-cycle handler (calls `evaluate`) | `functions/src/bot/cycle/full-cycle.ts` |
+| Scanner filters | `functions/src/bot/market/scanner.ts` |
+| Scanned-market projection | `functions/src/bot/market/scanned-market.ts` |
 | **`custom.evaluate()`** | `functions/src/bot/strategies/ev-directional.ts` |
 | Trend math | `functions/src/bot/strategies/momentum-trend.ts` |
 | Registry | `functions/src/bot/strategies/registry.ts` |
 | Context type | `functions/src/bot/strategies/types.ts` |
-| Order placement | `functions/src/bot/executor.ts` |
+| Order placement | `functions/src/bot/trade/executor.ts` |
 
 Per-asset dashboard overrides: entry guards, position sizing, RSI 15m YES — see [STRATEGY.md](./STRATEGY.md).

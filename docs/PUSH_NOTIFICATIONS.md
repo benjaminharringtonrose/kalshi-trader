@@ -61,7 +61,7 @@ This is a **personal ops notification** path: there is no in-app notification ce
 
 ## Notification copy
 
-Built by [`buildTradeTakenPushContent`](../functions/src/services/push-notifications.ts), aligned with executor alert text ([`functions/src/bot/executor.ts`](../functions/src/bot/executor.ts)):
+Built by [`buildTradeTakenPushContent`](../functions/src/services/push-notifications.ts), aligned with executor alert text ([`functions/src/bot/trade/executor.ts`](../functions/src/bot/trade/executor.ts)):
 
 | Case | Title | Body example |
 | ---- | ----- | ------------ |
