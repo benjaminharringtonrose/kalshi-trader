@@ -1,4 +1,5 @@
 import type { TradeRecord } from "../types";
+import { isExternalTrade } from "./trade-filters";
 
 /** US Eastern — daily risk / "net today" use this calendar (handles DST). */
 export const ET_TIMEZONE = "America/New_York";
@@ -40,15 +41,23 @@ export function sumSettledPnlForUtcDay(
   return Math.round(s * 100) / 100;
 }
 
-/** Sum `pnl` for trades whose `settledAt` falls on `dayYmd` in Eastern time. */
+/**
+ * Sum `pnl` for trades whose `settledAt` falls on `dayYmd` in Eastern time.
+ *
+ * Pass `excludeExternal: true` (used by the bot's daily-loss / pause logic)
+ * to keep Kalshi-app imports out of the bot's risk metric. Defaults to
+ * including all trades to preserve backwards-compatible totals for the UI.
+ */
 export function sumSettledPnlForEtDay(
   trades: TradeRecord[],
   dayYmd = etDayPrefix(),
+  opts: { excludeExternal?: boolean } = {},
 ): number {
   let s = 0;
   for (const t of trades) {
     if (t.status !== "settled" || t.pnl === null || !t.settledAt) continue;
     if (ymdInEastern(t.settledAt) !== dayYmd) continue;
+    if (opts.excludeExternal && isExternalTrade(t)) continue;
     s += t.pnl;
   }
   return Math.round(s * 100) / 100;

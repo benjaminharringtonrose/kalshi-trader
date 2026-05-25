@@ -262,7 +262,9 @@ export async function reconcileSettlementPnlAgainstMarkets(
 export async function finalizeSettlementReconcileState(): Promise<void> {
   const state = await loadState();
   const tradesAfter = await loadTrades();
-  state.dailyNetRealizedPnl = sumSettledPnlForEtDay(tradesAfter);
+  state.dailyNetRealizedPnl = sumSettledPnlForEtDay(tradesAfter, undefined, {
+    excludeExternal: true,
+  });
   await saveState(state);
   const openPositions = await loadPositions();
   await saveRisk(new RiskManager(state, openPositions).getStatus());

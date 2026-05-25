@@ -156,7 +156,11 @@ export class RiskManager {
     trades: TradeRecord[],
   ): Promise<void> {
     this.maybeResetDailyLoss();
-    this.state.dailyNetRealizedPnl = sumSettledPnlForEtDay(trades);
+    // Bot risk metric: ignore Kalshi-app external trades — they aren't the
+    // bot's losses to react to, and shouldn't trip the daily-loss pause.
+    this.state.dailyNetRealizedPnl = sumSettledPnlForEtDay(trades, undefined, {
+      excludeExternal: true,
+    });
 
     const used = lossBudgetUsed(this.state.dailyNetRealizedPnl);
     if (used >= config.risk.dailyLossLimit) {

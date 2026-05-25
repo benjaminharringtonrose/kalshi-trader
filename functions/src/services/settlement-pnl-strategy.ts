@@ -265,7 +265,6 @@ export function buildTickerReconcilePlan(args: {
   const { tickerTrades, settlement, marketResult, fillsByOrderId } = args;
   const pnlByTradeId = new Map<string, number>();
   let needsMarketResult = false;
-  let kalshiSettlementApplied = false;
 
   const eligibleTrades = tradesEligibleForKalshiTickerSettlement(tickerTrades);
 
@@ -314,6 +313,8 @@ export function buildTickerReconcilePlan(args: {
     );
 
     if (useFillCosts || useFirestoreCosts) {
+      // allocateKalshiPnlByWeights always emits one entry per input trade,
+      // so this assigns pnl to every row in `needingKalshi`.
       const allocated = allocateKalshiPnlByWeights(
         needingKalshi,
         settlement.pnl,
@@ -323,24 +324,15 @@ export function buildTickerReconcilePlan(args: {
             : t.totalCost,
       );
       for (const [id, pnl] of allocated) {
-        const trade = needingKalshi.find((t) => t.id === id);
-        if (!trade) continue;
         pnlByTradeId.set(id, pnl);
       }
-      kalshiSettlementApplied = true;
-
-      if (needingKalshi.every((t) => pnlByTradeId.has(t.id))) {
-        const strategyName = useFillCosts
-          ? "kalshi_fills_cost"
-          : "kalshi_firestore_cost";
-        return {
-          strategy: strategyName,
-          reason: "Kalshi settlement allocated by cost share across all trades",
-          source: "kalshi" as SettlementPnlSource,
-          pnlByTradeId,
-          needsMarketResult: false,
-        };
-      }
+      return {
+        strategy: useFillCosts ? "kalshi_fills_cost" : "kalshi_firestore_cost",
+        reason: "Kalshi settlement allocated by cost share across all trades",
+        source: "kalshi" as SettlementPnlSource,
+        pnlByTradeId,
+        needsMarketResult: false,
+      };
     } else if (hasFillCosts && marketResult) {
       for (const trade of needingKalshi) {
         const fillPnl = pnlFromTradeFills(trade, fillsByOrderId, marketResult);
@@ -382,16 +374,6 @@ export function buildTickerReconcilePlan(args: {
     } else {
       needsMarketResult = true;
     }
-  }
-
-  if (kalshiSettlementApplied) {
-    return {
-      strategy: needsMarketResult ? "pending_market" : "kalshi_partial",
-      reason: "Kalshi settlement applied to some trades; others used computed fallback",
-      source: "kalshi",
-      pnlByTradeId,
-      needsMarketResult,
-    };
   }
 
   const source: SettlementPnlSource = [...pnlByTradeId.keys()].some((id) => {

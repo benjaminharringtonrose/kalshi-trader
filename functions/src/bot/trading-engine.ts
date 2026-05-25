@@ -63,6 +63,7 @@ import {
   ymdInEastern,
 } from "../utils/pnl";
 import { formatTickerShort } from "../utils/ticker-display";
+import { isExternalTrade } from "../utils/trade-filters";
 import { evaluateLossStreakPause } from "./loss-streak-pause";
 import { syncKalshiAppTradesFromApi } from "../services/kalshi-external-trade-sync";
 import { maybeNotifySpotPriceMoves } from "../services/spot-move-push";
@@ -108,6 +109,8 @@ function dailyRealizedPnlByPrefix(trades: TradeRecord[]): Map<string, number> {
   for (const t of trades) {
     if (t.status !== "settled" || t.pnl === null || !t.settledAt) continue;
     if (ymdInEastern(t.settledAt) !== today) continue;
+    // Bot per-ticker loss gate; Kalshi-app external trades are not bot risk.
+    if (isExternalTrade(t)) continue;
     const p = assetPrefixFromTicker(t.ticker);
     out.set(p, (out.get(p) ?? 0) + t.pnl);
   }
@@ -590,7 +593,10 @@ async function checkSettlements(
       if (result !== "yes" && result !== "no") continue;
 
       let totalTickerPnl = 0;
-      const hasExternal = openList.some((t) => t.external === true);
+      // Note: `pnl` passed to recordSettlement is unused when positionCost is
+      // undefined (it only feeds the paper-balance update). The bot's daily
+      // risk metric is derived from `trades` via sumSettledPnlForEtDay with
+      // excludeExternal, so external trades are already shielded there.
 
       if (!config.paperTrade) {
         const real = await fetchRealSettlementPnl(ticker);
@@ -619,8 +625,7 @@ async function checkSettlements(
             trade.settledAt = settledAt;
           }
 
-          const riskPnl = hasExternal ? 0 : totalTickerPnl;
-          await riskManager.recordSettlement(riskPnl, undefined, trades);
+          await riskManager.recordSettlement(totalTickerPnl, undefined, trades);
 
           alerts.push({
             id: uuidv4(),
@@ -646,8 +651,7 @@ async function checkSettlements(
         trade.settledAt = settledAt;
       }
 
-      const riskPnl = hasExternal ? 0 : totalTickerPnl;
-      await riskManager.recordSettlement(riskPnl, undefined, trades);
+      await riskManager.recordSettlement(totalTickerPnl, undefined, trades);
 
       alerts.push({
         id: uuidv4(),
@@ -741,7 +745,9 @@ function syncDailyNetRealizedPnlFromTrades(
   state: PersistedState,
   trades: TradeRecord[],
 ): void {
-  state.dailyNetRealizedPnl = sumSettledPnlForEtDay(trades);
+  state.dailyNetRealizedPnl = sumSettledPnlForEtDay(trades, undefined, {
+    excludeExternal: true,
+  });
 }
 
 /** Clears loss-streak pause after configured delay (same entry-hour guard as manual resume). */

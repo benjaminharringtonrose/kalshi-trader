@@ -68,6 +68,53 @@ describe("sumSettledPnlForEtDay", () => {
     ];
     expect(sumSettledPnlForEtDay(trades, "2026-04-11")).toBe(3);
   });
+
+  it("includes external trades by default", () => {
+    const trades: TradeRecord[] = [
+      trade({
+        id: "bot",
+        pnl: 1,
+        settledAt: "2026-04-11T12:00:00.000Z",
+        status: "settled",
+      }),
+      trade({
+        id: "ext",
+        pnl: 5,
+        settledAt: "2026-04-11T12:00:00.000Z",
+        status: "settled",
+        external: true,
+      }),
+    ];
+    expect(sumSettledPnlForEtDay(trades, "2026-04-11")).toBe(6);
+  });
+
+  it("excludeExternal: true skips Kalshi-app import rows (bot risk metric)", () => {
+    const trades: TradeRecord[] = [
+      trade({
+        id: "bot",
+        pnl: 1,
+        settledAt: "2026-04-11T12:00:00.000Z",
+        status: "settled",
+      }),
+      trade({
+        id: "ext-flag",
+        pnl: 5,
+        settledAt: "2026-04-11T12:00:00.000Z",
+        status: "settled",
+        external: true,
+      }),
+      trade({
+        id: "ext-strategy",
+        pnl: 7,
+        settledAt: "2026-04-11T12:00:00.000Z",
+        status: "settled",
+        strategy: "kalshi-app",
+      }),
+    ];
+    expect(
+      sumSettledPnlForEtDay(trades, "2026-04-11", { excludeExternal: true }),
+    ).toBe(1);
+  });
 });
 
 describe("sumSettledPnlForUtcDay", () => {
