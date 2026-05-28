@@ -3,12 +3,12 @@ import { View, Text, StyleSheet, TextInput } from "react-native";
 import HapticPressable from "../HapticPressable/HapticPressable";
 import { theme } from "../../utils/theme";
 import { clamp, snapToStep } from "./utils";
-import type { ControlDef } from "./types";
+import type { ControlDef, SliderControlDef } from "./types";
 import CustomSlider from "./CustomSlider";
 import { C_ACCENT_DIM, C_BORDER, C_SURFACE_ELEVATED } from "./constants";
 
 interface ControlRowProps {
-  def: ControlDef;
+  def: ControlDef | SliderControlDef;
   value: number;
   savedValue: number;
   onChange: (v: number) => void;

@@ -3,6 +3,7 @@ import {
   buildSpotMovePushContent,
   isSpotMoveCooldownActive,
   spotMoveAssetLabel,
+  spotMoveMinMovePctForPrefix,
 } from "../services/spot-move-push";
 
 describe("spotMoveAssetLabel", () => {
@@ -30,6 +31,26 @@ describe("buildSpotMovePushContent", () => {
       title: "ETH moved -2.0%",
       body: "5m Coinbase spot move",
     });
+  });
+});
+
+describe("spotMoveMinMovePctForPrefix", () => {
+  it("uses per-prefix threshold when set", () => {
+    expect(
+      spotMoveMinMovePctForPrefix(
+        { defaultMinMovePct: 0.3, minMovePctByPrefix: { KXBTC: 1.2 } },
+        "KXBTC",
+      ),
+    ).toBe(1.2);
+  });
+
+  it("falls back to default when prefix is missing", () => {
+    expect(
+      spotMoveMinMovePctForPrefix(
+        { defaultMinMovePct: 0.3, minMovePctByPrefix: {} },
+        "KXETH",
+      ),
+    ).toBe(0.3);
   });
 });
 

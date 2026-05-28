@@ -16,6 +16,7 @@ import {
 } from "../../hooks/useControlsDashboard";
 import {
   SCAN_MARKET_ROWS,
+  DEFAULT_SPOT_MOVE_MIN_MOVE_PCT,
   normalizeCryptoPrefixes,
 } from "../../utils/scanMarkets";
 import { theme } from "../../utils/theme";
@@ -48,7 +49,7 @@ import {
   STOP_LOSS_CONTROLS,
   TOP_UP_CONTROLS,
   EARLY_CL_CONTROLS,
-  NOTIFICATIONS_PUSH_CONTROLS,
+  NOTIFICATIONS_MIN_MOVE_DEF,
 } from "./constants";
 
 const ControlsDashboard: FC = () => {
@@ -853,74 +854,91 @@ const ControlsDashboard: FC = () => {
                     </HapticPressable>
                   </View>
                 </View>
-                {NOTIFICATIONS_PUSH_CONTROLS.map((def) => (
-                  <ControlRow
-                    key={def.key}
-                    def={def}
-                    value={local[def.key]}
-                    savedValue={savedValues[def.key]}
-                    onChange={update(def.key)}
-                    disabled={locked || !local.spotMovePushEnabled}
-                  />
-                ))}
                 <Text style={[styles.scanMarketsHint, { marginTop: 8 }]}>
-                  Assets to watch for spot-move alerts. Uncheck to skip an
+                  Choose assets and set a min move % for each. Uncheck to skip an
                   asset entirely.
                 </Text>
                 {SCAN_MARKET_ROWS.map(({ prefix, label }, idx) => {
                   const on = local.spotMovePushWatchPrefixes.includes(prefix);
                   const savedOn =
                     savedValues.spotMovePushWatchPrefixes.includes(prefix);
+                  const minMoveValue =
+                    local.spotMovePushMinMovePctByPrefix[prefix] ??
+                    DEFAULT_SPOT_MOVE_MIN_MOVE_PCT;
+                  const savedMinMoveValue =
+                    savedValues.spotMovePushMinMovePctByPrefix[prefix] ??
+                    DEFAULT_SPOT_MOVE_MIN_MOVE_PCT;
                   return (
                     <View
                       key={prefix}
                       style={[
-                        styles.scanMarketRow,
-                        SCAN_MARKET_ROWS.length - 1 === idx && {
-                          borderBottomWidth: 0,
-                        },
+                        styles.notificationAssetBlock,
+                        idx === SCAN_MARKET_ROWS.length - 1 &&
+                          styles.notificationAssetBlockLast,
                         (locked || !local.spotMovePushEnabled) && {
                           opacity: 0.45,
                         },
                       ]}
                     >
-                      <View style={styles.scanMarketLabelCol}>
-                        <Text style={styles.scanMarketLabel}>{label}</Text>
-                        <Text style={styles.scanMarketPrefix}>{prefix}</Text>
+                      <View style={[styles.scanMarketRow, { borderBottomWidth: 0 }]}>
+                        <View style={styles.scanMarketLabelCol}>
+                          <Text style={styles.scanMarketLabel}>{label}</Text>
+                          <Text style={styles.scanMarketPrefix}>{prefix}</Text>
+                        </View>
+                        <View style={styles.sectionToggleRight}>
+                          {on !== savedOn && <View style={styles.dirtyDot} />}
+                          <HapticPressable
+                            style={[
+                              styles.toggleTrack,
+                              styles.toggleTrackSmall,
+                              on && styles.toggleTrackOn,
+                            ]}
+                            onPress={() => {
+                              if (locked || !local.spotMovePushEnabled) return;
+                              setUserEdited(true);
+                              setLocal((prev) => {
+                                const next = new Set(
+                                  prev.spotMovePushWatchPrefixes,
+                                );
+                                if (next.has(prefix)) next.delete(prefix);
+                                else next.add(prefix);
+                                return {
+                                  ...prev,
+                                  spotMovePushWatchPrefixes:
+                                    normalizeCryptoPrefixes(next),
+                                };
+                              });
+                            }}
+                            disabled={locked || !local.spotMovePushEnabled}
+                          >
+                            <View
+                              style={[
+                                styles.toggleThumb,
+                                styles.toggleThumbSmall,
+                                on && styles.toggleThumbSmallOn,
+                              ]}
+                            />
+                          </HapticPressable>
+                        </View>
                       </View>
-                      <View style={styles.sectionToggleRight}>
-                        {on !== savedOn && <View style={styles.dirtyDot} />}
-                        <HapticPressable
-                          style={[
-                            styles.toggleTrack,
-                            styles.toggleTrackSmall,
-                            on && styles.toggleTrackOn,
-                          ]}
-                          onPress={() => {
-                            if (locked || !local.spotMovePushEnabled) return;
+                      {on && (
+                        <ControlRow
+                          def={NOTIFICATIONS_MIN_MOVE_DEF}
+                          value={minMoveValue}
+                          savedValue={savedMinMoveValue}
+                          onChange={(v) => {
                             setUserEdited(true);
-                            setLocal((prev) => {
-                              const next = new Set(prev.spotMovePushWatchPrefixes);
-                              if (next.has(prefix)) next.delete(prefix);
-                              else next.add(prefix);
-                              return {
-                                ...prev,
-                                spotMovePushWatchPrefixes:
-                                  normalizeCryptoPrefixes(next),
-                              };
-                            });
+                            setLocal((prev) => ({
+                              ...prev,
+                              spotMovePushMinMovePctByPrefix: {
+                                ...prev.spotMovePushMinMovePctByPrefix,
+                                [prefix]: v,
+                              },
+                            }));
                           }}
                           disabled={locked || !local.spotMovePushEnabled}
-                        >
-                          <View
-                            style={[
-                              styles.toggleThumb,
-                              styles.toggleThumbSmall,
-                              on && styles.toggleThumbSmallOn,
-                            ]}
-                          />
-                        </HapticPressable>
-                      </View>
+                        />
+                      )}
                     </View>
                   );
                 })}
@@ -1763,6 +1781,13 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: C_BORDER_STRONG,
+  },
+  notificationAssetBlock: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C_BORDER_STRONG,
+  },
+  notificationAssetBlockLast: {
+    borderBottomWidth: 0,
   },
   scanMarketLabelCol: {
     flex: 1,

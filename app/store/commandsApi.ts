@@ -87,7 +87,9 @@ interface CommandPayload {
     highEdgeDeferMinSpread?: number;
     highEdgeDeferThinHistoryExtraSnapshots?: number;
     spotMovePushEnabled?: boolean;
+    /** @deprecated Use `spotMovePushMinMovePctByPrefix`. */
     spotMovePushMinMovePct?: number;
+    spotMovePushMinMovePctByPrefix?: Record<string, number>;
     spotMovePushWatchPrefixes?: string[];
   };
 }

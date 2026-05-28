@@ -1,8 +1,11 @@
 import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "@/utils/fifteenMinuteDefaults";
 import {
   DEFAULT_CRYPTO_EVENT_PREFIXES,
+  DEFAULT_SPOT_MOVE_MIN_MOVE_PCT,
   DEFAULT_SPOT_MOVE_PUSH_WATCH_PREFIXES,
+  buildDefaultSpotMoveMinMovePctByPrefix,
   normalizeCryptoPrefixes,
+  normalizeSpotMoveMinMovePctByPrefix,
 } from "@/utils/scanMarkets";
 import { RuntimeConfig } from "@/utils/types";
 import { MAX_LOSS_STREAK_AUTO_RESUME_HOURS } from "./constants";
@@ -41,6 +44,19 @@ export function clamp(v: number, lo: number, hi: number): number {
 
 export function snapToStep(v: number, step: number, min: number): number {
   return Math.round((v - min) / step) * step + min;
+}
+
+function resolveSpotMoveMinMovePctByPrefix(
+  scopedCfg: RuntimeConfig,
+): Record<string, number> {
+  if (scopedCfg.spotMovePushMinMovePctByPrefix) {
+    return normalizeSpotMoveMinMovePctByPrefix(
+      scopedCfg.spotMovePushMinMovePctByPrefix,
+    );
+  }
+  const fallback =
+    scopedCfg.spotMovePushMinMovePct ?? DEFAULT_SPOT_MOVE_MIN_MOVE_PCT;
+  return buildDefaultSpotMoveMinMovePctByPrefix(fallback);
 }
 
 export function createDefaultLocal() {
@@ -103,7 +119,7 @@ export function createDefaultLocal() {
     aiModelConfidenceUpperBound: 0.95,
     aiDecisionMultiplier: 1,
     spotMovePushEnabled: true,
-    spotMovePushMinMovePct: 0.3,
+    spotMovePushMinMovePctByPrefix: buildDefaultSpotMoveMinMovePctByPrefix(),
     spotMovePushWatchPrefixes: [...DEFAULT_SPOT_MOVE_PUSH_WATCH_PREFIXES],
     minEntryImpliedAsk: 0.55,
     maxEntryImpliedAsk: 0.88,
@@ -189,7 +205,7 @@ export function localFromRuntimeConfig(
     aiModelConfidenceUpperBound: scopedCfg.aiModelConfidenceUpperBound ?? 0.95,
     aiDecisionMultiplier: scopedCfg.aiDecisionMultiplier ?? 1,
     spotMovePushEnabled: scopedCfg.spotMovePushEnabled ?? true,
-    spotMovePushMinMovePct: scopedCfg.spotMovePushMinMovePct ?? 0.3,
+    spotMovePushMinMovePctByPrefix: resolveSpotMoveMinMovePctByPrefix(scopedCfg),
     spotMovePushWatchPrefixes: normalizeCryptoPrefixes(
       scopedCfg.spotMovePushWatchPrefixes?.length
         ? scopedCfg.spotMovePushWatchPrefixes
@@ -228,7 +244,7 @@ export function applyGlobalOnlyEarlyExitFromRoot(
     rsiExhaustionGateEnabled: rootCfg.rsiExhaustionGateEnabled ?? false,
     rsiExhaustionMaxEntry15mYes: rootCfg.rsiExhaustionMaxEntry15mYes ?? 72,
     spotMovePushEnabled: rootCfg.spotMovePushEnabled ?? true,
-    spotMovePushMinMovePct: rootCfg.spotMovePushMinMovePct ?? 0.3,
+    spotMovePushMinMovePctByPrefix: resolveSpotMoveMinMovePctByPrefix(rootCfg),
     spotMovePushWatchPrefixes: normalizeCryptoPrefixes(
       rootCfg.spotMovePushWatchPrefixes?.length
         ? rootCfg.spotMovePushWatchPrefixes

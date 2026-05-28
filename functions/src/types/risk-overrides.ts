@@ -69,6 +69,8 @@ export interface GlobalRiskOverrides {
   spotMovePushEnabled?: boolean;
   /** Global-only: absolute % move over the spot window required to alert. */
   spotMovePushMinMovePct?: number;
+  /** Global-only: per-asset min move % thresholds for spot-move pushes. */
+  spotMovePushMinMovePctByPrefix?: Record<string, number>;
   /** Global-only: Kalshi prefixes to watch for spot-move pushes. */
   spotMovePushWatchPrefixes?: string[];
 }

@@ -1,5 +1,5 @@
 import { theme } from "../../utils/theme";
-import type { ControlDef, DashboardScope, SectionKey } from "./types";
+import type { ControlDef, DashboardScope, SectionKey, SliderControlDef } from "./types";
 
 export const MAX_LOSS_STREAK_AUTO_RESUME_HOURS = 12;
 
@@ -91,8 +91,6 @@ export const LOSS_STREAK_SLIDER_KEYS = [
   "lossStreakMaxLossAmount",
   "lossStreakAutoResumeAfterHours",
 ] as const;
-
-export const NOTIFICATIONS_PUSH_KEYS = ["spotMovePushMinMovePct"] as const;
 
 export const DASHBOARD_SCOPE_OPTIONS: Array<{
   scope: DashboardScope;
@@ -439,20 +437,17 @@ export const RISK_CONTROL_MAP = new Map(
 
 export const ET_HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => h);
 
-export const NOTIFICATIONS_PUSH_CONTROLS: ControlDef[] = [
-  {
-    key: "spotMovePushMinMovePct",
-    label: "Min move %",
-    sublabel:
-      "Absolute Coinbase spot % change over the alert window required to send a push.",
-    min: 0.1,
-    max: 10,
-    step: 0.1,
-    prefix: "",
-    suffix: "%",
-    decimals: 1,
-  },
-];
+export const NOTIFICATIONS_MIN_MOVE_DEF: SliderControlDef = {
+  label: "Min move %",
+  sublabel:
+    "Absolute Coinbase spot % change over the alert window required to send a push.",
+  min: 0.1,
+  max: 10,
+  step: 0.1,
+  prefix: "",
+  suffix: "%",
+  decimals: 1,
+};
 
 export const RSI_EXHAUSTION_GATE_CONTROLS: ControlDef[] = [
   {

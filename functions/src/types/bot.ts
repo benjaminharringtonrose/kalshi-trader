@@ -102,8 +102,10 @@ export interface RuntimeConfig {
   aiDecisionMultiplier?: number;
   /** Global-only: Coinbase spot-move Expo push alerts. */
   spotMovePushEnabled?: boolean;
-  /** Global-only: absolute % move over the spot window required to alert. */
+  /** @deprecated Use `spotMovePushMinMovePctByPrefix`. */
   spotMovePushMinMovePct?: number;
+  /** Global-only: per-asset min move % thresholds for spot-move pushes. */
+  spotMovePushMinMovePctByPrefix?: Record<string, number>;
   /** Global-only: Kalshi prefixes watched for spot-move pushes. */
   spotMovePushWatchPrefixes?: string[];
   /** Market-specific dashboard overrides keyed by market prefix. */

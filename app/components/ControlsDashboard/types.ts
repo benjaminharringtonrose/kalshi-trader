@@ -78,8 +78,7 @@ export interface ControlDef {
     | "aiModelConfidenceThreshold"
     | "aiModelConfidenceLowerBound"
     | "aiModelConfidenceUpperBound"
-    | "aiDecisionMultiplier"
-    | "spotMovePushMinMovePct";
+    | "aiDecisionMultiplier";
   label: string;
   sublabel?: string;
   min: number;
@@ -89,3 +88,6 @@ export interface ControlDef {
   suffix?: string;
   decimals?: number;
 }
+
+/** Slider row metadata without a form-state key (e.g. per-asset notification thresholds). */
+export type SliderControlDef = Omit<ControlDef, "key">;

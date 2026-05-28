@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RuntimeConfig } from "../utils/types";
 import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "../utils/fifteenMinuteDefaults";
-import { cryptoPrefixesEqual } from "../utils/scanMarkets";
+import { cryptoPrefixesEqual, spotMoveMinMovePctByPrefixEqual } from "../utils/scanMarkets";
 import { useSendCommandMutation } from "../store/commandsApi";
 import {
   CASH_LIMIT_KEYS,
@@ -11,7 +11,6 @@ import {
   HIGH_EDGE_DEFER_SLIDER_KEYS,
   RSI_EXHAUSTION_GATE_KEYS,
   INITIAL_SECTIONS_OPEN,
-  NOTIFICATIONS_PUSH_KEYS,
   POSITION_LIMIT_KEYS,
   POSITION_SIZING_SLIDER_KEYS,
   POSITION_SIZING_OVERRIDE_KEYS,
@@ -112,7 +111,10 @@ function computeDirtyAndHasChanges(
   const notificationsSectionDirty =
     isGlobalScope &&
     (local.spotMovePushEnabled !== savedValues.spotMovePushEnabled ||
-      NOTIFICATIONS_PUSH_KEYS.some((k) => local[k] !== savedValues[k]) ||
+      !spotMoveMinMovePctByPrefixEqual(
+        local.spotMovePushMinMovePctByPrefix,
+        savedValues.spotMovePushMinMovePctByPrefix,
+      ) ||
       !cryptoPrefixesEqual(
         local.spotMovePushWatchPrefixes,
         savedValues.spotMovePushWatchPrefixes,
@@ -370,7 +372,8 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
               earlyCutLossPrice: _globalOnlyEarlyClPrice,
               earlyCutLossMinMinutesLeft: _globalOnlyEarlyClMinLeft,
               spotMovePushEnabled: _globalOnlySpotMovePushEnabled,
-              spotMovePushMinMovePct: _globalOnlySpotMovePushMinMovePct,
+              spotMovePushMinMovePctByPrefix:
+                _globalOnlySpotMovePushMinMovePctByPrefix,
               spotMovePushWatchPrefixes: _globalOnlySpotMovePushWatchPrefixes,
               ...rest
             } = local;
@@ -388,6 +391,12 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
           return !cryptoPrefixesEqual(
             value as unknown as string[],
             savedValues.spotMovePushWatchPrefixes,
+          );
+        }
+        if (key === "spotMovePushMinMovePctByPrefix") {
+          return !spotMoveMinMovePctByPrefixEqual(
+            value as unknown as Record<string, number>,
+            savedValues.spotMovePushMinMovePctByPrefix,
           );
         }
         if (key === "disabledEntryHoursEt") {

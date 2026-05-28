@@ -255,8 +255,10 @@ type Config = {
   /** Expo push when Coinbase spot moves sharply over a short window (trading engine). */
   spotMovePush: {
     enabled: boolean;
-    /** Absolute % move over `windowMinutes` required to alert. */
-    minMovePct: number;
+    /** Fallback % when a watched prefix has no entry in `minMovePctByPrefix`. */
+    defaultMinMovePct: number;
+    /** Absolute % move over `windowMinutes` required to alert, keyed by Kalshi prefix. */
+    minMovePctByPrefix: Record<string, number>;
     windowMinutes: number;
     cooldownMinutes: number;
     /** Kalshi asset prefixes (e.g. KXBTC) with Coinbase spot mapping. */
@@ -710,19 +712,26 @@ function buildConfig(): Config {
       apiSecret: optionalEnv("COINBASE_API_SECRET", ""),
     },
 
-    spotMovePush: {
-      enabled: optionalBool("SPOT_MOVE_PUSH_ENABLED", true),
-      minMovePct: optionalNum("SPOT_MOVE_PUSH_MIN_PCT", 0.3),
-      windowMinutes: optionalNum("SPOT_MOVE_PUSH_WINDOW_MINUTES", 5),
-      cooldownMinutes: optionalNum("SPOT_MOVE_PUSH_COOLDOWN_MINUTES", 10),
-      watchPrefixes: optionalCommaList("SPOT_MOVE_PUSH_WATCH_PREFIXES", [
+    spotMovePush: (() => {
+      const defaultMinMovePct = optionalNum("SPOT_MOVE_PUSH_MIN_PCT", 0.3);
+      const watchPrefixes = optionalCommaList("SPOT_MOVE_PUSH_WATCH_PREFIXES", [
         "KXBTC",
         "KXETH",
         "KXSOL",
         "KXXRP",
         "KXDOGE",
-      ]),
-    },
+      ]);
+      return {
+        enabled: optionalBool("SPOT_MOVE_PUSH_ENABLED", true),
+        defaultMinMovePct,
+        minMovePctByPrefix: Object.fromEntries(
+          watchPrefixes.map((prefix) => [prefix, defaultMinMovePct]),
+        ),
+        windowMinutes: optionalNum("SPOT_MOVE_PUSH_WINDOW_MINUTES", 5),
+        cooldownMinutes: optionalNum("SPOT_MOVE_PUSH_COOLDOWN_MINUTES", 10),
+        watchPrefixes,
+      };
+    })(),
 
     scanIntervalMs: optionalNum("SCAN_INTERVAL_MS", 10_000),
 
@@ -892,7 +901,9 @@ export function applyRiskOverrides(overrides: {
   aiModelConfidenceUpperBound?: number;
   aiDecisionMultiplier?: number;
   spotMovePushEnabled?: boolean;
+  /** @deprecated Use `spotMovePushMinMovePctByPrefix`. */
   spotMovePushMinMovePct?: number;
+  spotMovePushMinMovePctByPrefix?: Record<string, number>;
   spotMovePushWatchPrefixes?: string[];
 }): void {
   if (!_config) _config = buildConfig();
@@ -1117,9 +1128,24 @@ export function applyRiskOverrides(overrides: {
     _config.spotMovePush.enabled = overrides.spotMovePushEnabled;
   if (overrides.spotMovePushMinMovePct !== undefined) {
     const pct = overrides.spotMovePushMinMovePct;
-    _config.spotMovePush.minMovePct = Number.isFinite(pct)
-      ? Math.max(0.05, Math.min(25, pct))
-      : _config.spotMovePush.minMovePct;
+    if (Number.isFinite(pct)) {
+      const clamped = Math.max(0.05, Math.min(25, pct));
+      _config.spotMovePush.defaultMinMovePct = clamped;
+      for (const prefix of _config.spotMovePush.watchPrefixes) {
+        _config.spotMovePush.minMovePctByPrefix[prefix] = clamped;
+      }
+    }
+  }
+  if (overrides.spotMovePushMinMovePctByPrefix !== undefined) {
+    const merged = { ..._config.spotMovePush.minMovePctByPrefix };
+    for (const [prefix, pct] of Object.entries(
+      overrides.spotMovePushMinMovePctByPrefix,
+    )) {
+      if (Number.isFinite(pct)) {
+        merged[prefix] = Math.max(0.05, Math.min(25, pct));
+      }
+    }
+    _config.spotMovePush.minMovePctByPrefix = merged;
   }
   if (overrides.spotMovePushWatchPrefixes !== undefined)
     _config.spotMovePush.watchPrefixes = [

@@ -20,6 +20,38 @@ export const DEFAULT_SPOT_MOVE_PUSH_WATCH_PREFIXES: string[] = [
   "KXDOGE",
 ];
 
+export const DEFAULT_SPOT_MOVE_MIN_MOVE_PCT = 0.3;
+
+export function buildDefaultSpotMoveMinMovePctByPrefix(
+  fallbackPct = DEFAULT_SPOT_MOVE_MIN_MOVE_PCT,
+): Record<string, number> {
+  return Object.fromEntries(
+    SCAN_MARKET_ROWS.map(({ prefix }) => [prefix, fallbackPct]),
+  );
+}
+
+export function normalizeSpotMoveMinMovePctByPrefix(
+  map: Record<string, number> | undefined,
+  fallbackPct = DEFAULT_SPOT_MOVE_MIN_MOVE_PCT,
+): Record<string, number> {
+  const out = buildDefaultSpotMoveMinMovePctByPrefix(fallbackPct);
+  if (!map) return out;
+  for (const { prefix } of SCAN_MARKET_ROWS) {
+    const v = map[prefix];
+    if (Number.isFinite(v)) {
+      out[prefix] = Math.min(10, Math.max(0.1, v));
+    }
+  }
+  return out;
+}
+
+export function spotMoveMinMovePctByPrefixEqual(
+  a: Record<string, number>,
+  b: Record<string, number>,
+): boolean {
+  return SCAN_MARKET_ROWS.every(({ prefix }) => a[prefix] === b[prefix]);
+}
+
 /** Canonical order, only prefixes present in `enabledSet`. */
 export function normalizeCryptoPrefixes(enabled: Iterable<string>): string[] {
   const set = new Set(enabled);

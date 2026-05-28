@@ -57,6 +57,19 @@ export function isSpotMoveCooldownActive(
   return nowMs - lastPushAtMs < cooldownMs;
 }
 
+export function spotMoveMinMovePctForPrefix(
+  cfg: {
+    defaultMinMovePct: number;
+    minMovePctByPrefix: Record<string, number>;
+  },
+  prefix: string,
+): number {
+  const v = cfg.minMovePctByPrefix[prefix];
+  return Number.isFinite(v)
+    ? Math.max(0.05, Math.min(25, v))
+    : cfg.defaultMinMovePct;
+}
+
 /**
  * Checks watched assets for large short-window moves and sends at most one push
  * per asset per cooldown window. Mutates `state.spotMovePushLastByPrefix` when
@@ -86,7 +99,8 @@ export async function maybeNotifySpotPriceMoves(
     const candleCount = Math.max(cfg.windowMinutes + 2, 6);
     const candles = await coinbase.getRecentCandles(productId, candleCount);
     const movePct = candleWindowMovePct(candles, cfg.windowMinutes);
-    if (!Number.isFinite(movePct) || Math.abs(movePct) < cfg.minMovePct) {
+    const minMovePct = spotMoveMinMovePctForPrefix(cfg, prefix);
+    if (!Number.isFinite(movePct) || Math.abs(movePct) < minMovePct) {
       continue;
     }
 
