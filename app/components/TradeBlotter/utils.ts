@@ -20,7 +20,10 @@ export function formatBlotterLeg(contracts: number, price: number): string {
 }
 
 export function formatBlotterMoney(amount: number): string {
-  return roundToDecimals(amount, 2).toFixed(2);
+  return roundToDecimals(amount, 2).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }
 
 /** Kalshi prefix stripped for SYM column (e.g. KXSOL15M-… → SOL). */

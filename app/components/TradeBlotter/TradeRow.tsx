@@ -62,7 +62,7 @@ const TradeRow: FC<TradeRowProps> = ({
       <View style={[col("ticker"), styles.symCol]}>
         <SymbolBadge symbol={formatBlotterSymbol(trade.ticker)} />
       </View>
-      <Text style={[styles.cellNum, col("strike")]} numberOfLines={1}>
+      <Text style={[styles.cellStrike, col("strike")]} numberOfLines={1}>
         {formatBlotterStrike(trade.title)}
       </Text>
       <Text
@@ -161,6 +161,11 @@ const styles = StyleSheet.create({
     color: theme.textMuted,
     fontSize: 10,
     textAlign: "right",
+    fontFamily: "monospace",
+  },
+  cellStrike: {
+    color: theme.textMuted,
+    fontSize: 10,
     fontFamily: "monospace",
   },
   cellEdge: {

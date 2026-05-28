@@ -23,7 +23,7 @@ const ColumnHeaders: FC = () => {
       >
         SYM
       </Text>
-      <Text style={[styles.headerLabel, col("strike"), styles.right]}>
+      <Text style={[styles.headerLabel, col("strike")]}>
         Strike
       </Text>
       <Text style={[styles.headerLabel, col("close")]}>

@@ -27,6 +27,7 @@ import {
   isOpenSectionTrade,
   isPendingTrade,
   predictedMaxWinPnl,
+  formatBlotterMoney,
 } from "./utils";
 import { BLOTTER_SECTION_MAX_HEIGHT } from "./constants";
 
@@ -106,7 +107,7 @@ const BlotterTableSection = memo(function BlotterTableSection({
               <View style={styles.totalStrip}>
                 <Text style={styles.totalStripMeta}>TOTAL</Text>
                 <Text style={styles.totalStripValue} numberOfLines={1}>
-                  {`${aggregateMaxWinPnl! >= 0 ? "+" : ""}$${aggregateMaxWinPnl!.toFixed(2)}`}
+                  {`${aggregateMaxWinPnl! >= 0 ? "+" : ""}$${formatBlotterMoney(aggregateMaxWinPnl!)}`}
                 </Text>
               </View>
             ) : null}
