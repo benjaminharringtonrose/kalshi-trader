@@ -1129,7 +1129,7 @@ export function applyRiskOverrides(overrides: {
   if (overrides.spotMovePushMinMovePct !== undefined) {
     const pct = overrides.spotMovePushMinMovePct;
     if (Number.isFinite(pct)) {
-      const clamped = Math.max(0.05, Math.min(25, pct));
+      const clamped = Math.max(0.05, Math.min(10, pct));
       _config.spotMovePush.defaultMinMovePct = clamped;
       for (const prefix of _config.spotMovePush.watchPrefixes) {
         _config.spotMovePush.minMovePctByPrefix[prefix] = clamped;
@@ -1142,7 +1142,7 @@ export function applyRiskOverrides(overrides: {
       overrides.spotMovePushMinMovePctByPrefix,
     )) {
       if (Number.isFinite(pct)) {
-        merged[prefix] = Math.max(0.05, Math.min(25, pct));
+        merged[prefix] = Math.max(0.05, Math.min(10, pct));
       }
     }
     _config.spotMovePush.minMovePctByPrefix = merged;

@@ -66,7 +66,7 @@ export function spotMoveMinMovePctForPrefix(
 ): number {
   const v = cfg.minMovePctByPrefix[prefix];
   return Number.isFinite(v)
-    ? Math.max(0.05, Math.min(25, v))
+    ? Math.max(0.05, Math.min(10, v))
     : cfg.defaultMinMovePct;
 }
 

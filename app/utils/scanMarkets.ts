@@ -22,6 +22,10 @@ export const DEFAULT_SPOT_MOVE_PUSH_WATCH_PREFIXES: string[] = [
 
 export const DEFAULT_SPOT_MOVE_MIN_MOVE_PCT = 0.3;
 
+/** Matches dashboard + engine clamp for spot-move alert thresholds. */
+export const SPOT_MOVE_MIN_MOVE_PCT_MIN = 0.05;
+export const SPOT_MOVE_MIN_MOVE_PCT_MAX = 10;
+
 export function buildDefaultSpotMoveMinMovePctByPrefix(
   fallbackPct = DEFAULT_SPOT_MOVE_MIN_MOVE_PCT,
 ): Record<string, number> {
@@ -39,7 +43,10 @@ export function normalizeSpotMoveMinMovePctByPrefix(
   for (const { prefix } of SCAN_MARKET_ROWS) {
     const v = map[prefix];
     if (Number.isFinite(v)) {
-      out[prefix] = Math.min(10, Math.max(0.1, v));
+      out[prefix] = Math.min(
+        SPOT_MOVE_MIN_MOVE_PCT_MAX,
+        Math.max(SPOT_MOVE_MIN_MOVE_PCT_MIN, v),
+      );
     }
   }
   return out;

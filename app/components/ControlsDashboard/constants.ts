@@ -441,12 +441,12 @@ export const NOTIFICATIONS_MIN_MOVE_DEF: SliderControlDef = {
   label: "Min move %",
   sublabel:
     "Absolute Coinbase spot % change over the alert window required to send a push.",
-  min: 0.1,
+  min: 0.05,
   max: 10,
-  step: 0.1,
+  step: 0.01,
   prefix: "",
   suffix: "%",
-  decimals: 1,
+  decimals: 2,
 };
 
 export const RSI_EXHAUSTION_GATE_CONTROLS: ControlDef[] = [

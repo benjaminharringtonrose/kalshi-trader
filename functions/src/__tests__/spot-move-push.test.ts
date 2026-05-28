@@ -52,6 +52,15 @@ describe("spotMoveMinMovePctForPrefix", () => {
       ),
     ).toBe(0.3);
   });
+
+  it("supports sub-0.1% thresholds", () => {
+    expect(
+      spotMoveMinMovePctForPrefix(
+        { defaultMinMovePct: 0.3, minMovePctByPrefix: { KXBNB: 0.07 } },
+        "KXBNB",
+      ),
+    ).toBe(0.07);
+  });
 });
 
 describe("isSpotMoveCooldownActive", () => {
