@@ -23,8 +23,8 @@ const ColumnHeaders: FC = () => {
       >
         SYM
       </Text>
-      <Text style={[styles.headerLabel, col("title")]}>
-        Market
+      <Text style={[styles.headerLabel, col("strike"), styles.right]}>
+        Strike
       </Text>
       <Text style={[styles.headerLabel, col("close")]}>
         Closes
@@ -48,9 +48,9 @@ const ColumnHeaders: FC = () => {
         Cost
       </Text>
       <Text
-        style={[styles.headerLabel, col("fees"), styles.right]}
+        style={[styles.headerLabel, col("source"), styles.right]}
       >
-        Fee
+        Src
       </Text>
       <Text
         style={[styles.headerLabel, col("pnl"), styles.right]}

@@ -5,11 +5,15 @@ import {
   StyleSheet,
 } from "react-native";
 import StatusBadge from "./StatusBadge";
+import SourceBadge from "./SourceBadge";
+import SymbolBadge from "./SymbolBadge";
 import { theme } from "@/utils/theme";
 import type { TradeRecord } from "@/utils/types";
 import {
   formatBlotterLeg,
   formatBlotterMoney,
+  formatBlotterStrike,
+  formatBlotterSymbol,
   formatClose,
   formatShortTime,
   predictedMaxWinPnl,
@@ -55,20 +59,11 @@ const TradeRow: FC<TradeRowProps> = ({
       <Text style={[styles.cellMuted, col("opened")]}>
         {formatShortTime(trade.createdAt)}
       </Text>
-      <Text
-        style={[styles.tradeTicker, col("ticker")]}
-        numberOfLines={2}
-      >
-        {trade.ticker.replace(/^KX/, "").replace(/\d.*$/, "")}
-      </Text>
-      <Text
-        style={[styles.cellTitle, col("title")]}
-        numberOfLines={2}
-      >
-        {(trade.title || "—")
-          .replace(/\s*\/\s*[Tt]arget [Pp]rice:\s*TBD/g, "")
-          .replace(/[Tt]arget [Pp]rice:\s*/g, "Above ")
-          .replace(/(\$[\d,]+\.?\d*)$/, "$1?")}
+      <View style={[col("ticker"), styles.symCol]}>
+        <SymbolBadge symbol={formatBlotterSymbol(trade.ticker)} />
+      </View>
+      <Text style={[styles.cellNum, col("strike")]} numberOfLines={1}>
+        {formatBlotterStrike(trade.title)}
       </Text>
       <Text
         style={[styles.cellMuted, col("close")]}
@@ -101,9 +96,9 @@ const TradeRow: FC<TradeRowProps> = ({
       <Text style={[styles.cellNum, col("cost")]}>
         ${formatBlotterMoney(trade.totalCost)}
       </Text>
-      <Text style={[styles.cellNum, col("fees")]}>
-        ${formatBlotterMoney(trade.totalFees)}
-      </Text>
+      <View style={[col("source"), styles.badgeCol]}>
+        <SourceBadge source={trade.external === true ? "ext" : "bot"} />
+      </View>
       <Text
         style={[
           styles.cellNum,
@@ -136,6 +131,14 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     justifyContent: "center",
   },
+  badgeCol: {
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  symCol: {
+    alignItems: "flex-start",
+    justifyContent: "center",
+  },
   tradeRow: {
     paddingVertical: 8,
     paddingHorizontal: 10,
@@ -148,18 +151,6 @@ const styles = StyleSheet.create({
   },
   tradeRowLast: {
     borderBottomWidth: 0,
-  },
-  tradeTicker: {
-    color: theme.textMuted,
-    fontSize: 10,
-    fontWeight: "600",
-    fontFamily: "monospace",
-  },
-  cellTitle: {
-    color: theme.textSecondary,
-    fontSize: 10,
-    fontFamily: "monospace",
-    lineHeight: 14,
   },
   cellMuted: {
     color: theme.textSubtle,

@@ -23,6 +23,11 @@ export function formatBlotterMoney(amount: number): string {
   return roundToDecimals(amount, 2).toFixed(2);
 }
 
+/** Kalshi prefix stripped for SYM column (e.g. KXSOL15M-… → SOL). */
+export function formatBlotterSymbol(ticker: string): string {
+  return ticker.replace(/^KX/, "").replace(/\d.*$/, "");
+}
+
 /** Open / partial only — used for the OPEN section of the blotter. */
 export function isOpenSectionTrade(t: TradeRecord): boolean {
   return t.status === "open" || t.status === "partial";
@@ -69,17 +74,32 @@ export function formatClose(iso: string | null | undefined): string {
   });
 }
 
+/** Strike price parsed from Kalshi market title (e.g. "Above $639.22?"). */
+export function parseBlotterStrike(title: string | undefined | null): number | null {
+  if (!title) return null;
+  const m = title.match(/\$([\d,]+\.?\d*)/);
+  if (!m) return null;
+  const val = parseFloat(m[1].replace(/,/g, ""));
+  return Number.isFinite(val) && val > 0 ? val : null;
+}
+
+export function formatBlotterStrike(title: string | undefined | null): string {
+  const strike = parseBlotterStrike(title);
+  if (strike === null) return "—";
+  return `$${formatBlotterMoney(strike)}`;
+}
+
 /** Flex proportions for each column (applied on a row with explicit total width). */
 export const tradeBlotterCol = {
   opened: 3,
   ticker: 2.5,
-  title: 7,
+  strike: 4,
   close: 5,
   yes: 4,
   no: 4,
   edge: 3.5,
   cost: 3.5,
-  fees: 3,
+  source: 3.5,
   pnl: 3.5,
   status: 4,
 } as const;
@@ -87,14 +107,14 @@ export const tradeBlotterCol = {
 /** Minimum pixel widths so numeric/time columns stay readable; title can shrink. */
 export const tradeBlotterColMin = {
   opened: 52,
-  ticker: 38,
-  title: 100,
+  ticker: 44,
+  strike: 72,
   close: 82,
   yes: 56,
   no: 56,
   edge: 46,
   cost: 54,
-  fees: 44,
+  source: 44,
   pnl: 56,
   status: 72,
 } as const;
@@ -115,6 +135,6 @@ export function tradeBlotterColLayout(
   return {
     flex,
     minWidth,
-    flexShrink: key === "title" ? 1 : 0,
+    flexShrink: key === "strike" ? 1 : 0,
   };
 }
