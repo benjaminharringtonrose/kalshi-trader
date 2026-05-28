@@ -116,6 +116,7 @@ export function buildRuntimeConfigMirror(
     aiDecisionMultiplier: config.aiModel.aiDecisionMultiplier,
     spotMovePushEnabled: config.spotMovePush.enabled,
     spotMovePushMinMovePct: config.spotMovePush.minMovePct,
+    spotMovePushWatchPrefixes: [...config.spotMovePush.watchPrefixes],
     perMarketOverrides: riskOverridesByMarket,
   };
 }

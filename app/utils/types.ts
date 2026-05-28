@@ -91,6 +91,7 @@ export interface RuntimeConfig {
   aiDecisionMultiplier?: number;
   spotMovePushEnabled?: boolean;
   spotMovePushMinMovePct?: number;
+  spotMovePushWatchPrefixes?: string[];
   perMarketOverrides?: Record<string, Partial<RuntimeConfig>>;
 }
 

@@ -863,6 +863,67 @@ const ControlsDashboard: FC = () => {
                     disabled={locked || !local.spotMovePushEnabled}
                   />
                 ))}
+                <Text style={[styles.scanMarketsHint, { marginTop: 8 }]}>
+                  Assets to watch for spot-move alerts. Uncheck to skip an
+                  asset entirely.
+                </Text>
+                {SCAN_MARKET_ROWS.map(({ prefix, label }, idx) => {
+                  const on = local.spotMovePushWatchPrefixes.includes(prefix);
+                  const savedOn =
+                    savedValues.spotMovePushWatchPrefixes.includes(prefix);
+                  return (
+                    <View
+                      key={prefix}
+                      style={[
+                        styles.scanMarketRow,
+                        SCAN_MARKET_ROWS.length - 1 === idx && {
+                          borderBottomWidth: 0,
+                        },
+                        (locked || !local.spotMovePushEnabled) && {
+                          opacity: 0.45,
+                        },
+                      ]}
+                    >
+                      <View style={styles.scanMarketLabelCol}>
+                        <Text style={styles.scanMarketLabel}>{label}</Text>
+                        <Text style={styles.scanMarketPrefix}>{prefix}</Text>
+                      </View>
+                      <View style={styles.sectionToggleRight}>
+                        {on !== savedOn && <View style={styles.dirtyDot} />}
+                        <HapticPressable
+                          style={[
+                            styles.toggleTrack,
+                            styles.toggleTrackSmall,
+                            on && styles.toggleTrackOn,
+                          ]}
+                          onPress={() => {
+                            if (locked || !local.spotMovePushEnabled) return;
+                            setUserEdited(true);
+                            setLocal((prev) => {
+                              const next = new Set(prev.spotMovePushWatchPrefixes);
+                              if (next.has(prefix)) next.delete(prefix);
+                              else next.add(prefix);
+                              return {
+                                ...prev,
+                                spotMovePushWatchPrefixes:
+                                  normalizeCryptoPrefixes(next),
+                              };
+                            });
+                          }}
+                          disabled={locked || !local.spotMovePushEnabled}
+                        >
+                          <View
+                            style={[
+                              styles.toggleThumb,
+                              styles.toggleThumbSmall,
+                              on && styles.toggleThumbSmallOn,
+                            ]}
+                          />
+                        </HapticPressable>
+                      </View>
+                    </View>
+                  );
+                })}
               </>
             )}
           </View>

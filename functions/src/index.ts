@@ -332,6 +332,7 @@ export const commandHandler = onCall(
             aiDecisionMultiplier: _ignoredAiDecisionMultiplier,
             spotMovePushEnabled: _ignoredSpotMovePushEnabled,
             spotMovePushMinMovePct: _ignoredSpotMovePushMinMovePct,
+            spotMovePushWatchPrefixes: _ignoredSpotMovePushWatchPrefixes,
             ...marketOverrides
           } = overrides;
           await saveConfigOverridesForMarket(scope, marketOverrides);

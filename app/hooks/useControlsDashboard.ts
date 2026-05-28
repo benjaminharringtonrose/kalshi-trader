@@ -112,7 +112,11 @@ function computeDirtyAndHasChanges(
   const notificationsSectionDirty =
     isGlobalScope &&
     (local.spotMovePushEnabled !== savedValues.spotMovePushEnabled ||
-      NOTIFICATIONS_PUSH_KEYS.some((k) => local[k] !== savedValues[k]));
+      NOTIFICATIONS_PUSH_KEYS.some((k) => local[k] !== savedValues[k]) ||
+      !cryptoPrefixesEqual(
+        local.spotMovePushWatchPrefixes,
+        savedValues.spotMovePushWatchPrefixes,
+      ));
 
   const stopLossSectionDirty =
     isGlobalScope &&
@@ -367,6 +371,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
               earlyCutLossMinMinutesLeft: _globalOnlyEarlyClMinLeft,
               spotMovePushEnabled: _globalOnlySpotMovePushEnabled,
               spotMovePushMinMovePct: _globalOnlySpotMovePushMinMovePct,
+              spotMovePushWatchPrefixes: _globalOnlySpotMovePushWatchPrefixes,
               ...rest
             } = local;
             return rest;
@@ -377,6 +382,12 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
           return !cryptoPrefixesEqual(
             value as unknown as string[],
             savedValues.cryptoEventPrefixes,
+          );
+        }
+        if (key === "spotMovePushWatchPrefixes") {
+          return !cryptoPrefixesEqual(
+            value as unknown as string[],
+            savedValues.spotMovePushWatchPrefixes,
           );
         }
         if (key === "disabledEntryHoursEt") {

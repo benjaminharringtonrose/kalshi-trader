@@ -11,6 +11,15 @@ export const DEFAULT_CRYPTO_EVENT_PREFIXES = SCAN_MARKET_ROWS.map(
   (r) => r.prefix,
 );
 
+/** Default spot-move push watch list (matches `SPOT_MOVE_PUSH_WATCH_PREFIXES` env). */
+export const DEFAULT_SPOT_MOVE_PUSH_WATCH_PREFIXES: string[] = [
+  "KXBTC",
+  "KXETH",
+  "KXSOL",
+  "KXXRP",
+  "KXDOGE",
+];
+
 /** Canonical order, only prefixes present in `enabledSet`. */
 export function normalizeCryptoPrefixes(enabled: Iterable<string>): string[] {
   const set = new Set(enabled);

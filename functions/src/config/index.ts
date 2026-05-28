@@ -893,6 +893,7 @@ export function applyRiskOverrides(overrides: {
   aiDecisionMultiplier?: number;
   spotMovePushEnabled?: boolean;
   spotMovePushMinMovePct?: number;
+  spotMovePushWatchPrefixes?: string[];
 }): void {
   if (!_config) _config = buildConfig();
   if (overrides.maxPositionSize !== undefined)
@@ -1120,6 +1121,10 @@ export function applyRiskOverrides(overrides: {
       ? Math.max(0.05, Math.min(25, pct))
       : _config.spotMovePush.minMovePct;
   }
+  if (overrides.spotMovePushWatchPrefixes !== undefined)
+    _config.spotMovePush.watchPrefixes = [
+      ...overrides.spotMovePushWatchPrefixes,
+    ];
 }
 
 export function applyPaperTradeOverride(override: boolean | undefined): void {

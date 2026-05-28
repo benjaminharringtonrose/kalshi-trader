@@ -88,6 +88,7 @@ interface CommandPayload {
     highEdgeDeferThinHistoryExtraSnapshots?: number;
     spotMovePushEnabled?: boolean;
     spotMovePushMinMovePct?: number;
+    spotMovePushWatchPrefixes?: string[];
   };
 }
 

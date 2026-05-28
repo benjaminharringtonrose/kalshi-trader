@@ -1,6 +1,7 @@
 import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "@/utils/fifteenMinuteDefaults";
 import {
   DEFAULT_CRYPTO_EVENT_PREFIXES,
+  DEFAULT_SPOT_MOVE_PUSH_WATCH_PREFIXES,
   normalizeCryptoPrefixes,
 } from "@/utils/scanMarkets";
 import { RuntimeConfig } from "@/utils/types";
@@ -103,6 +104,7 @@ export function createDefaultLocal() {
     aiDecisionMultiplier: 1,
     spotMovePushEnabled: true,
     spotMovePushMinMovePct: 0.3,
+    spotMovePushWatchPrefixes: [...DEFAULT_SPOT_MOVE_PUSH_WATCH_PREFIXES],
     minEntryImpliedAsk: 0.55,
     maxEntryImpliedAsk: 0.88,
     cheapEntryMaxImpliedAsk: 0.65,
@@ -188,6 +190,11 @@ export function localFromRuntimeConfig(
     aiDecisionMultiplier: scopedCfg.aiDecisionMultiplier ?? 1,
     spotMovePushEnabled: scopedCfg.spotMovePushEnabled ?? true,
     spotMovePushMinMovePct: scopedCfg.spotMovePushMinMovePct ?? 0.3,
+    spotMovePushWatchPrefixes: normalizeCryptoPrefixes(
+      scopedCfg.spotMovePushWatchPrefixes?.length
+        ? scopedCfg.spotMovePushWatchPrefixes
+        : DEFAULT_SPOT_MOVE_PUSH_WATCH_PREFIXES,
+    ),
     minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
     maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
     cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
@@ -222,5 +229,10 @@ export function applyGlobalOnlyEarlyExitFromRoot(
     rsiExhaustionMaxEntry15mYes: rootCfg.rsiExhaustionMaxEntry15mYes ?? 72,
     spotMovePushEnabled: rootCfg.spotMovePushEnabled ?? true,
     spotMovePushMinMovePct: rootCfg.spotMovePushMinMovePct ?? 0.3,
+    spotMovePushWatchPrefixes: normalizeCryptoPrefixes(
+      rootCfg.spotMovePushWatchPrefixes?.length
+        ? rootCfg.spotMovePushWatchPrefixes
+        : DEFAULT_SPOT_MOVE_PUSH_WATCH_PREFIXES,
+    ),
   };
 }

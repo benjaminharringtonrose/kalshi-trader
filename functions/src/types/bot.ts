@@ -104,6 +104,8 @@ export interface RuntimeConfig {
   spotMovePushEnabled?: boolean;
   /** Global-only: absolute % move over the spot window required to alert. */
   spotMovePushMinMovePct?: number;
+  /** Global-only: Kalshi prefixes watched for spot-move pushes. */
+  spotMovePushWatchPrefixes?: string[];
   /** Market-specific dashboard overrides keyed by market prefix. */
   perMarketOverrides?: Record<string, Partial<RuntimeConfig>>;
 }
