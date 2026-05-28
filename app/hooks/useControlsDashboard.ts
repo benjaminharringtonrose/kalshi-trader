@@ -11,6 +11,7 @@ import {
   HIGH_EDGE_DEFER_SLIDER_KEYS,
   RSI_EXHAUSTION_GATE_KEYS,
   INITIAL_SECTIONS_OPEN,
+  NOTIFICATIONS_PUSH_KEYS,
   POSITION_LIMIT_KEYS,
   POSITION_SIZING_SLIDER_KEYS,
   POSITION_SIZING_OVERRIDE_KEYS,
@@ -108,6 +109,11 @@ function computeDirtyAndHasChanges(
         savedValues.aiModelConfidenceUpperBound ||
       local.aiDecisionMultiplier !== savedValues.aiDecisionMultiplier);
 
+  const notificationsSectionDirty =
+    isGlobalScope &&
+    (local.spotMovePushEnabled !== savedValues.spotMovePushEnabled ||
+      NOTIFICATIONS_PUSH_KEYS.some((k) => local[k] !== savedValues[k]));
+
   const stopLossSectionDirty =
     isGlobalScope &&
     (local.exitMonitorEnabled !== savedValues.exitMonitorEnabled ||
@@ -187,7 +193,8 @@ function computeDirtyAndHasChanges(
     stopLossSectionDirty ||
     (isGlobalScope && scanMarketsDirty) ||
     lossStreakDirty ||
-    aiModelDirty;
+    aiModelDirty ||
+    notificationsSectionDirty;
 
   return {
     cashLimitsDirty,
@@ -204,6 +211,7 @@ function computeDirtyAndHasChanges(
     scanMarketsDirty,
     lossStreakDirty,
     aiModelDirty,
+    notificationsSectionDirty,
     stopLossSectionDirty,
     positionRulesSectionDirty,
     hasChanges,
@@ -273,6 +281,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
     scanMarketsDirty,
     lossStreakDirty,
     aiModelDirty,
+    notificationsSectionDirty,
     stopLossSectionDirty,
     positionRulesSectionDirty,
     hasChanges,
@@ -356,6 +365,8 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
               earlyCutLossEnabled: _globalOnlyEarlyClEn,
               earlyCutLossPrice: _globalOnlyEarlyClPrice,
               earlyCutLossMinMinutesLeft: _globalOnlyEarlyClMinLeft,
+              spotMovePushEnabled: _globalOnlySpotMovePushEnabled,
+              spotMovePushMinMovePct: _globalOnlySpotMovePushMinMovePct,
               ...rest
             } = local;
             return rest;
@@ -446,6 +457,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
     scanMarketsDirty,
     lossStreakDirty,
     aiModelDirty,
+    notificationsSectionDirty,
     stopLossSectionDirty,
     positionRulesSectionDirty,
     hasChanges,

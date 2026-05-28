@@ -65,6 +65,10 @@ export interface GlobalRiskOverrides {
   aiModelConfidenceUpperBound?: number;
   /** Global-only: scales contracts on in-band predicted wins (1 = no scaling). */
   aiDecisionMultiplier?: number;
+  /** Global-only: Coinbase spot-move Expo push alerts. */
+  spotMovePushEnabled?: boolean;
+  /** Global-only: absolute % move over the spot window required to alert. */
+  spotMovePushMinMovePct?: number;
 }
 
 /**

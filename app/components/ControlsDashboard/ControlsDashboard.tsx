@@ -48,6 +48,7 @@ import {
   STOP_LOSS_CONTROLS,
   TOP_UP_CONTROLS,
   EARLY_CL_CONTROLS,
+  NOTIFICATIONS_PUSH_CONTROLS,
 } from "./constants";
 
 const ControlsDashboard: FC = () => {
@@ -77,6 +78,7 @@ const ControlsDashboard: FC = () => {
     positionSizingSectionDirty,
     topUpSectionDirty,
     scanMarketsDirty,
+    notificationsSectionDirty,
     stopLossSectionDirty,
     aiModelDirty,
     positionRulesSectionDirty,
@@ -782,6 +784,87 @@ const ControlsDashboard: FC = () => {
                   </View>
                 );
               })}
+          </View>
+        )}
+
+        {isGlobalScope && (
+          <View style={styles.groupCard}>
+            <View style={styles.scanMarketsFoldRow}>
+              <View style={styles.scanMarketsFoldTitle}>
+                <SectionFoldHeader
+                  title="NOTIFICATIONS"
+                  expanded={sectionsOpen.notifications}
+                  onToggle={() => toggleSection("notifications")}
+                />
+              </View>
+              {sectionsOpen.notifications && notificationsSectionDirty && (
+                <View style={styles.dirtyDot} />
+              )}
+            </View>
+            {sectionsOpen.notifications && (
+              <>
+                <Text style={styles.scanMarketsHint}>
+                  Expo push alerts when Coinbase spot moves sharply over a short
+                  window. Trade-taken pushes are always on when devices are
+                  registered.
+                </Text>
+                <View style={styles.sectionToggleRow}>
+                  <View style={styles.sectionTitleWithBadge}>
+                    <View style={styles.toggleTitleCol}>
+                      <Text style={styles.sectionHeaderInline}>
+                        Spot move push alerts
+                      </Text>
+                      <Text style={styles.toggleRowSublabel}>
+                        Sends at most one push per watched asset per cooldown
+                        window.
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.sectionToggleRight}>
+                    {local.spotMovePushEnabled !==
+                      savedValues.spotMovePushEnabled && (
+                      <View style={styles.dirtyDot} />
+                    )}
+                    <HapticPressable
+                      style={[
+                        styles.toggleTrack,
+                        styles.toggleTrackSmall,
+                        local.spotMovePushEnabled && styles.toggleTrackOn,
+                        locked && { opacity: 0.45 },
+                      ]}
+                      onPress={() => {
+                        if (locked) return;
+                        setUserEdited(true);
+                        setLocal((prev) => ({
+                          ...prev,
+                          spotMovePushEnabled: !prev.spotMovePushEnabled,
+                        }));
+                      }}
+                      disabled={locked}
+                    >
+                      <View
+                        style={[
+                          styles.toggleThumb,
+                          styles.toggleThumbSmall,
+                          local.spotMovePushEnabled &&
+                            styles.toggleThumbSmallOn,
+                        ]}
+                      />
+                    </HapticPressable>
+                  </View>
+                </View>
+                {NOTIFICATIONS_PUSH_CONTROLS.map((def) => (
+                  <ControlRow
+                    key={def.key}
+                    def={def}
+                    value={local[def.key]}
+                    savedValue={savedValues[def.key]}
+                    onChange={update(def.key)}
+                    disabled={locked || !local.spotMovePushEnabled}
+                  />
+                ))}
+              </>
+            )}
           </View>
         )}
 

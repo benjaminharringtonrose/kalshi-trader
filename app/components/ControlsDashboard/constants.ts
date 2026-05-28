@@ -92,6 +92,8 @@ export const LOSS_STREAK_SLIDER_KEYS = [
   "lossStreakAutoResumeAfterHours",
 ] as const;
 
+export const NOTIFICATIONS_PUSH_KEYS = ["spotMovePushMinMovePct"] as const;
+
 export const DASHBOARD_SCOPE_OPTIONS: Array<{
   scope: DashboardScope;
   label: string;
@@ -124,6 +126,7 @@ export const INITIAL_SECTIONS_OPEN: Record<SectionKey, boolean> = {
   stopLoss: false,
   earlyTp: false,
   earlyCl: false,
+  notifications: false,
 };
 
 export const RISK_CONTROLS: ControlDef[] = [
@@ -435,6 +438,21 @@ export const RISK_CONTROL_MAP = new Map(
 );
 
 export const ET_HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => h);
+
+export const NOTIFICATIONS_PUSH_CONTROLS: ControlDef[] = [
+  {
+    key: "spotMovePushMinMovePct",
+    label: "Min move %",
+    sublabel:
+      "Absolute Coinbase spot % change over the alert window required to send a push.",
+    min: 0.1,
+    max: 10,
+    step: 0.1,
+    prefix: "",
+    suffix: "%",
+    decimals: 1,
+  },
+];
 
 export const RSI_EXHAUSTION_GATE_CONTROLS: ControlDef[] = [
   {

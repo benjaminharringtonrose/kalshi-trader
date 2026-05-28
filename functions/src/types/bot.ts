@@ -100,6 +100,10 @@ export interface RuntimeConfig {
   aiModelConfidenceUpperBound?: number;
   /** Global-only: multiplies size when the model predicts an in-band win. */
   aiDecisionMultiplier?: number;
+  /** Global-only: Coinbase spot-move Expo push alerts. */
+  spotMovePushEnabled?: boolean;
+  /** Global-only: absolute % move over the spot window required to alert. */
+  spotMovePushMinMovePct?: number;
   /** Market-specific dashboard overrides keyed by market prefix. */
   perMarketOverrides?: Record<string, Partial<RuntimeConfig>>;
 }

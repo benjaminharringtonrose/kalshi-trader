@@ -101,6 +101,8 @@ export function createDefaultLocal() {
     aiModelConfidenceLowerBound: 0.45,
     aiModelConfidenceUpperBound: 0.95,
     aiDecisionMultiplier: 1,
+    spotMovePushEnabled: true,
+    spotMovePushMinMovePct: 0.3,
     minEntryImpliedAsk: 0.55,
     maxEntryImpliedAsk: 0.88,
     cheapEntryMaxImpliedAsk: 0.65,
@@ -184,6 +186,8 @@ export function localFromRuntimeConfig(
     aiModelConfidenceLowerBound: scopedCfg.aiModelConfidenceLowerBound ?? 0.45,
     aiModelConfidenceUpperBound: scopedCfg.aiModelConfidenceUpperBound ?? 0.95,
     aiDecisionMultiplier: scopedCfg.aiDecisionMultiplier ?? 1,
+    spotMovePushEnabled: scopedCfg.spotMovePushEnabled ?? true,
+    spotMovePushMinMovePct: scopedCfg.spotMovePushMinMovePct ?? 0.3,
     minEntryImpliedAsk: scopedCfg.minEntryImpliedAsk ?? 0.55,
     maxEntryImpliedAsk: scopedCfg.maxEntryImpliedAsk ?? 0.88,
     cheapEntryMaxImpliedAsk: scopedCfg.cheapEntryMaxImpliedAsk ?? 0.65,
@@ -216,5 +220,7 @@ export function applyGlobalOnlyEarlyExitFromRoot(
     aiDecisionMultiplier: rootCfg.aiDecisionMultiplier ?? 1,
     rsiExhaustionGateEnabled: rootCfg.rsiExhaustionGateEnabled ?? false,
     rsiExhaustionMaxEntry15mYes: rootCfg.rsiExhaustionMaxEntry15mYes ?? 72,
+    spotMovePushEnabled: rootCfg.spotMovePushEnabled ?? true,
+    spotMovePushMinMovePct: rootCfg.spotMovePushMinMovePct ?? 0.3,
   };
 }

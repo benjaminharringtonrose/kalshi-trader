@@ -891,6 +891,8 @@ export function applyRiskOverrides(overrides: {
   aiModelConfidenceLowerBound?: number;
   aiModelConfidenceUpperBound?: number;
   aiDecisionMultiplier?: number;
+  spotMovePushEnabled?: boolean;
+  spotMovePushMinMovePct?: number;
 }): void {
   if (!_config) _config = buildConfig();
   if (overrides.maxPositionSize !== undefined)
@@ -1109,6 +1111,14 @@ export function applyRiskOverrides(overrides: {
     _config.aiModel.aiDecisionMultiplier = clampAiDecisionMultiplier(
       overrides.aiDecisionMultiplier,
     );
+  }
+  if (overrides.spotMovePushEnabled !== undefined)
+    _config.spotMovePush.enabled = overrides.spotMovePushEnabled;
+  if (overrides.spotMovePushMinMovePct !== undefined) {
+    const pct = overrides.spotMovePushMinMovePct;
+    _config.spotMovePush.minMovePct = Number.isFinite(pct)
+      ? Math.max(0.05, Math.min(25, pct))
+      : _config.spotMovePush.minMovePct;
   }
 }
 

@@ -89,6 +89,8 @@ export interface RuntimeConfig {
   aiModelConfidenceLowerBound?: number;
   aiModelConfidenceUpperBound?: number;
   aiDecisionMultiplier?: number;
+  spotMovePushEnabled?: boolean;
+  spotMovePushMinMovePct?: number;
   perMarketOverrides?: Record<string, Partial<RuntimeConfig>>;
 }
 

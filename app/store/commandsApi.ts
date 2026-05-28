@@ -86,6 +86,8 @@ interface CommandPayload {
     highEdgeDeferMaxMarketAgeMinutes?: number;
     highEdgeDeferMinSpread?: number;
     highEdgeDeferThinHistoryExtraSnapshots?: number;
+    spotMovePushEnabled?: boolean;
+    spotMovePushMinMovePct?: number;
   };
 }
 

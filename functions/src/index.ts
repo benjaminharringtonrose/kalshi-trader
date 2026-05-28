@@ -330,6 +330,8 @@ export const commandHandler = onCall(
             aiModelConfidenceLowerBound: _ignoredAiModelConfidenceLowerBound,
             aiModelConfidenceUpperBound: _ignoredAiModelConfidenceUpperBound,
             aiDecisionMultiplier: _ignoredAiDecisionMultiplier,
+            spotMovePushEnabled: _ignoredSpotMovePushEnabled,
+            spotMovePushMinMovePct: _ignoredSpotMovePushMinMovePct,
             ...marketOverrides
           } = overrides;
           await saveConfigOverridesForMarket(scope, marketOverrides);

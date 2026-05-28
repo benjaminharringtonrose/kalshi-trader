@@ -15,7 +15,8 @@ export type SectionKey =
   | "topUp"
   | "stopLoss"
   | "earlyTp"
-  | "earlyCl";
+  | "earlyCl"
+  | "notifications";
 
 export type DashboardScope =
   | "global"
@@ -77,7 +78,8 @@ export interface ControlDef {
     | "aiModelConfidenceThreshold"
     | "aiModelConfidenceLowerBound"
     | "aiModelConfidenceUpperBound"
-    | "aiDecisionMultiplier";
+    | "aiDecisionMultiplier"
+    | "spotMovePushMinMovePct";
   label: string;
   sublabel?: string;
   min: number;
