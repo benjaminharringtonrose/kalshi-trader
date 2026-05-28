@@ -11,6 +11,7 @@ import {
 import { isLiveTradeStatus } from "../../../utils/mergeLiveTrades";
 import { isOpenSectionTrade } from "../../TradeBlotter/utils";
 import {
+  pickPriceCardAiSourceTrade,
   priceCardAiEntryLabelFromTrade,
   type PriceCardAiEntryLabel,
 } from "../aiEntryLabel";
@@ -52,9 +53,7 @@ export const useCryptoPriceStrikeAndActive = (
       );
       active[p.symbol] = hasOpenTrade || hasPosition;
       const trade = openTrades.find((t) => t.ticker.startsWith(prefix));
-      const liveTrade = liveTradesForAi.find((t) =>
-        t.ticker.startsWith(prefix),
-      );
+      const liveTrade = pickPriceCardAiSourceTrade(liveTradesForAi, prefix);
       if (liveTradesHydrated) {
         const aiLabel =
           priceCardAiEntryLabelFromTrade(liveTrade) ??

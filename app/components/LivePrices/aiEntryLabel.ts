@@ -24,6 +24,30 @@ export const PRICE_CARD_AI_ENTRY_COPY: Record<
   },
 };
 
+function tradeHasAiPrediction(trade: TradeRecord): boolean {
+  if (trade.aiPredLabel === "win" || trade.aiPredLabel === "loss") return true;
+  return trade.aiPredWinProb != null && Number.isFinite(trade.aiPredWinProb);
+}
+
+/**
+ * Pick which open/live trade should drive the price-card AI badge for a prefix.
+ * Newer external imports must not mask an older bot entry that already has AI fields.
+ * Expects `trades` newest-first (see `mergeLiveTrades` / `liveTradesFromRecent`).
+ */
+export function pickPriceCardAiSourceTrade(
+  trades: TradeRecord[],
+  prefix: string,
+): TradeRecord | undefined {
+  const prefixTrades = trades.filter((t) => t.ticker.startsWith(prefix));
+  if (prefixTrades.length === 0) return undefined;
+
+  const withAi = prefixTrades.filter(tradeHasAiPrediction);
+  if (withAi.length > 0) return withAi[0];
+
+  const nonExternal = prefixTrades.find((t) => !t.external);
+  return nonExternal ?? prefixTrades[0];
+}
+
 /** Latest live trade for a symbol prefix, or null when none. */
 export function priceCardAiEntryLabelFromTrade(
   trade: TradeRecord | undefined,
