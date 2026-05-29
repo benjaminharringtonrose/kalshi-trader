@@ -7,6 +7,7 @@ import {
   brierScore,
   computeConfusion,
   computeConfusionPnl,
+  computeInBoundsTrustPnl,
   confidenceThresholdSweepGrid,
   prAucLoss,
   thresholdSweep,
@@ -85,18 +86,11 @@ export const AiModelSection = memo(function AiModelSection({
   );
   const trustPnl = useMemo(
     () =>
-      trustSuggestionPnl(
-        settledWithPredTrades,
-        activeLowerBound,
-        activeUpperBound,
+      computeInBoundsTrustPnl(
+        settledWithinDecisionBounds,
         activeThreshold,
       ),
-    [
-      settledWithPredTrades,
-      activeLowerBound,
-      activeUpperBound,
-      activeThreshold,
-    ],
+    [settledWithinDecisionBounds, activeThreshold],
   );
   const brier = useMemo(
     () => brierScore(settledWithinDecisionBounds),

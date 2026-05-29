@@ -188,6 +188,18 @@ export function computeTpTnAmount(
   return total;
 }
 
+/** In-band trust P&L: realized P&L only when model would take (p >= threshold). */
+export function computeInBoundsTrustPnl(
+  rows: AiScoredTrade[],
+  threshold: number,
+): number {
+  let total = 0;
+  for (const r of rows) {
+    if (r.prob >= threshold) total += r.pnl;
+  }
+  return total;
+}
+
 export interface ThresholdSweepRow {
   threshold: number;
   samples: number;
