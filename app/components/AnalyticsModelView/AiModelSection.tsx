@@ -7,7 +7,6 @@ import {
   brierScore,
   computeConfusion,
   computeConfusionPnl,
-  computeLiveGatePnl,
   confidenceThresholdSweepGrid,
   prAucLoss,
   thresholdSweep,
@@ -60,6 +59,14 @@ export const AiModelSection = memo(function AiModelSection({
   const activeUpperBound =
     aiModelConfidenceUpperBound ?? DEFAULT_AI_UPPER_BOUND;
   const settledWithPred = useMemo(() => toAiScoredTrades(trades), [trades]);
+  const settledWithPredTrades = useMemo(
+    () =>
+      trades.filter(
+        (t) =>
+          t.status === "settled" && t.pnl !== null && t.aiPredWinProb != null,
+      ),
+    [trades],
+  );
   const settledWithinDecisionBounds = useMemo(
     () =>
       settledWithPred.filter(
@@ -76,9 +83,20 @@ export const AiModelSection = memo(function AiModelSection({
     () => computeConfusionPnl(settledWithinDecisionBounds, activeThreshold),
     [settledWithinDecisionBounds, activeThreshold],
   );
-  const liveGatePnl = useMemo(
-    () => computeLiveGatePnl(settledWithinDecisionBounds, activeThreshold),
-    [settledWithinDecisionBounds, activeThreshold],
+  const trustPnl = useMemo(
+    () =>
+      trustSuggestionPnl(
+        settledWithPredTrades,
+        activeLowerBound,
+        activeUpperBound,
+        activeThreshold,
+      ),
+    [
+      settledWithPredTrades,
+      activeLowerBound,
+      activeUpperBound,
+      activeThreshold,
+    ],
   );
   const brier = useMemo(
     () => brierScore(settledWithinDecisionBounds),
@@ -94,15 +112,6 @@ export const AiModelSection = memo(function AiModelSection({
       confidenceThresholdSweepGrid(activeLowerBound),
     );
   }, [settledWithinDecisionBounds, activeLowerBound]);
-  const settledWithPredTrades = useMemo(
-    () =>
-      trades.filter(
-        (t) =>
-          t.status === "settled" && t.pnl !== null && t.aiPredWinProb != null,
-      ),
-    [trades],
-  );
-
   const bucketRows = useMemo(() => {
     return AI_PRED_WIN_PROB_BUCKETS.map((b) => {
       const rows = settledWithPredTrades.filter((t) => {
@@ -301,11 +310,7 @@ export const AiModelSection = memo(function AiModelSection({
             value={`${confusion.total} / ${settledWithPred.length}`}
             compact
           />
-          <MetricPnlRow
-            label="Live gate P&L"
-            amount={liveGatePnl}
-            compact
-          />
+          <MetricPnlRow label="Trust P&L" amount={trustPnl} compact />
         </View>
       </AiSubSection>
 
