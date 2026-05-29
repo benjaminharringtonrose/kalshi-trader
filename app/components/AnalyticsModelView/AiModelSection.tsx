@@ -7,6 +7,7 @@ import {
   brierScore,
   computeConfusion,
   computeConfusionPnl,
+  computeLiveGatePnl,
   confidenceThresholdSweepGrid,
   prAucLoss,
   thresholdSweep,
@@ -73,6 +74,10 @@ export const AiModelSection = memo(function AiModelSection({
   );
   const confusionPnl = useMemo(
     () => computeConfusionPnl(settledWithinDecisionBounds, activeThreshold),
+    [settledWithinDecisionBounds, activeThreshold],
+  );
+  const liveGatePnl = useMemo(
+    () => computeLiveGatePnl(settledWithinDecisionBounds, activeThreshold),
     [settledWithinDecisionBounds, activeThreshold],
   );
   const brier = useMemo(
@@ -294,6 +299,11 @@ export const AiModelSection = memo(function AiModelSection({
           <MetricRow
             label="In-bounds samples"
             value={`${confusion.total} / ${settledWithPred.length}`}
+            compact
+          />
+          <MetricPnlRow
+            label="Live gate P&L"
+            amount={liveGatePnl}
             compact
           />
         </View>

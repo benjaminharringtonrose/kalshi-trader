@@ -171,6 +171,44 @@ export function computeConfusionPnl(
   };
 }
 
+/** Sum of TP win P&L plus TN avoided-loss P&L (matches training `tpTnAmount`). */
+export function computeTpTnAmount(
+  rows: AiScoredTrade[],
+  threshold: number,
+): number {
+  let total = 0;
+  for (const r of rows) {
+    const predWin = r.prob >= threshold;
+    if (predWin && r.actualWin) {
+      total += Math.max(0, r.pnl);
+    } else if (!predWin && !r.actualWin) {
+      total += Math.max(0, -r.pnl);
+    }
+  }
+  return total;
+}
+
+/** TP wins + TN avoided loss − FP loss + FN wins (book P&L adjusted for gate errors). */
+export function computeLiveGatePnl(
+  rows: AiScoredTrade[],
+  threshold: number,
+): number {
+  let total = 0;
+  for (const r of rows) {
+    const predWin = r.prob >= threshold;
+    if (predWin && r.actualWin) {
+      total += Math.max(0, r.pnl);
+    } else if (!predWin && !r.actualWin) {
+      total += Math.max(0, -r.pnl);
+    } else if (predWin && !r.actualWin) {
+      total -= Math.max(0, -r.pnl);
+    } else {
+      total += Math.max(0, r.pnl);
+    }
+  }
+  return total;
+}
+
 export interface ThresholdSweepRow {
   threshold: number;
   samples: number;
