@@ -94,7 +94,21 @@ flowchart TD
   M1 -->|null| SKIP
   M1 --> M2{displacement ≥ min?}
   M2 -->|No| SKIP
-  M2 --> M3[pick side from up/down trend strength]
+  M2 --> DMODE{dualLegEdgeSelectionEnabled?}
+
+  DMODE -->|Yes| DL0{implied asks > 0?}
+  DL0 -->|No| SKIP
+  DL0 --> DL1{volume trend ≥ min?}
+  DL1 -->|No| SKIP
+  DL1 --> DL2[scoreLegCandidate YES + NO<br/>per-leg gates + edge + build prechecks]
+  DL2 --> DL3[pickBestLeg — max edgePct<br/>tie: trend strength]
+  DL3 -->|no eligible leg| SKIP
+  DL3 -->|winner| DL4[resolvePositionSize]
+  DL4 --> DL5[buildDirectionalSignal]
+  DL5 -->|null| SKIP
+  DL5 -->|OK| PUSH
+
+  DMODE -->|No| M3[pick side from up/down trend strength]
   M3 -->|neither qualifies| SKIP
   M3 --> M4{side agrees with displacement?}
   M4 -->|No| SKIP
@@ -124,14 +138,15 @@ flowchart TD
   M15 --> M16[resolvePositionSize]
   M16 --> BUILD[buildDirectionalSignal]
   BUILD -->|null| SKIP
-  BUILD -->|OK| PUSH[signals.push]
+  BUILD -->|OK| PUSH
   PUSH --> NEXT([next candidate])
   SKIP --> NEXT
 ```
 
 **Important branch behavior**
 
-- **`openingSnipe`** (first snapshot only): runs `tryFavorite`; **only skips** main path if a signal was emitted. If snipe fails, evaluation **falls through** to the main trend path.
+- **`openingSnipe`** (first snapshot only): runs `tryFavorite`; **only skips** main path if a signal was emitted. If snipe fails, evaluation **falls through** to the main trend path (dual-leg or legacy depending on flag).
+- **`dualLegEdgeSelectionEnabled`** (default off): after trend + displacement, scores **both** legs and picks max `edgePct` among eligible sides. Per-asset toggle: Controls → Entry Guards → **Dual-leg edge pick**.
 
 ---
 
@@ -167,9 +182,9 @@ flowchart TD
 
 ---
 
-## Main path — pick YES or NO
+## Main path — pick YES or NO (legacy, flag off)
 
-Uses `impliedYesTrendStrength()` on Kalshi implied-YES history (`momentum-trend.ts`):
+When **`dualLegEdgeSelectionEnabled`** is **off** (default), leg selection uses trend-first logic on Kalshi implied-YES history (`momentum-trend.ts`):
 
 ```mermaid
 flowchart LR
@@ -189,13 +204,16 @@ flowchart LR
   DISP -->|Yes| GATES[remaining spot / edge gates]
 ```
 
-When **`dualLegEdgeSelectionEnabled`** is on (dashboard / `MOMENTUM_DUAL_LEG_EDGE_ENABLED`, default off), the main path **replaces** trend-first leg pick with dual scoring:
+## Main path — dual-leg edge pick (flag on)
+
+When **`dualLegEdgeSelectionEnabled`** is on (dashboard / `MOMENTUM_DUAL_LEG_EDGE_ENABLED`, per-asset in Controls → Entry Guards), the main path **replaces** trend-first leg pick with dual scoring:
 
 ```mermaid
 flowchart TD
-  TS[Trend + min displacement OK] --> SC[scoreLegCandidate YES and NO]
+  TS[Trend + min displacement OK] --> MV[market checks:<br/>implied asks + volume trend]
+  MV --> SC[scoreLegCandidate YES and NO]
   SC --> PICK[pickBestLeg: max edgePct among eligible]
-  PICK -->|none| DEF[DualLegNoEligibleSide defer]
+  PICK -->|none| DEF[DualLegNoEligibleSide defer<br/>logs edgeYes / edgeNo + reject reasons]
   PICK -->|winner| EMIT[resolvePositionSize + buildDirectionalSignal]
 ```
 
@@ -237,7 +255,7 @@ Optional ATR shrink when Coinbase spot is available.
 
 ## `buildDirectionalSignal()` — final emit checks
 
-Even after all gates pass, the signal is only pushed if:
+Even after all gates pass, the signal is only pushed if `directionalSignalBlockReason` returns null (same checks as leg scoring in dual-leg mode):
 
 | Check | Default / notes |
 | ----- | ---------------- |
@@ -245,6 +263,8 @@ Even after all gates pass, the signal is only pushed if:
 | **Price band** | `minEntryImpliedAsk` – `maxEntryImpliedAsk` on **chosen leg** |
 | **Counterparty depth** | ≥ `minCounterpartyDepth` on resting bid |
 | **Spread re-check** | Same combined or directional max as earlier |
+
+On failure, deferral code **47** (`BuildDirectionalSignalFailed`) includes a **`buildBlock`** reason string (e.g. buy price above `maxEntryImpliedAsk`).
 
 On success: returns `StrategySignal` with `suggestedPositionSize`, `edgePct`, entry feature fields (RSI, spot vs strike, trend stats, etc.).
 
@@ -273,7 +293,7 @@ Details: [TRADE_DECISION_FLOW.md](./TRADE_DECISION_FLOW.md), [AI_MODEL_FLOW.md](
 
 ## Deferral logging
 
-Failed gates log `[BUY-DEFERRAL-REASON]` with a `BuyDeferralCode` (e.g. `EdgeTooLow`, `CombinedSpreadTooWide`, `InsufficientTrendHistory`). At end of cycle:
+Failed gates log `[BUY-DEFERRAL-REASON]` with a `BuyDeferralCode` (e.g. `EdgeTooLow`, `CombinedSpreadTooWide`, `InsufficientTrendHistory`, `DualLegNoEligibleSide`). At end of cycle:
 
 ```text
 Evaluated N/M candidates → K signals  { skipped counters... }

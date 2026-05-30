@@ -345,6 +345,7 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `MOMENTUM_HIGH_EDGE_DEFER_MIN_SPREAD`             | `0.04`   |
 | `MOMENTUM_HIGH_EDGE_DEFER_THIN_HISTORY_EXTRA`     | `0`      |
 | `MOMENTUM_HIGH_EDGE_DEFER_ENABLED`                | `true`   |
+| `MOMENTUM_DUAL_LEG_EDGE_ENABLED`                  | `false`  |
 
 ### Exit
 

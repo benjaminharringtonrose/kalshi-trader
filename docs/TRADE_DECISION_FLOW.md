@@ -101,7 +101,7 @@ The dispatcher picks a cycle mode (above). In `manual-pause` / `idle-minimal` / 
 
 ### 3. Strategy says "buy YES", "buy NO", or nothing
 
-For each market, the **EV directional** strategy runs a chain of gates (spread, trend, strike distance, RSI, spot, edge, price band, etc.). If everything passes it emits a **signal** with side, edge, and suggested size. Special paths: **opening snipe** (first snapshot, pick favorite) and **top-up** (add to an existing position).
+For each market, the **EV directional** strategy runs a chain of gates (spread, trend, strike distance, RSI, spot, edge, price band, etc.). If everything passes it emits a **signal** with side, edge, and suggested size. Special paths: **opening snipe** (first snapshot, pick favorite) and **top-up** (add to an existing position). When **`dualLegEdgeSelectionEnabled`** is on (per-asset), the main path scores **both** YES and NO and picks the side with highest eligible `edgePct` instead of trend-first leg pick.
 
 ### 4. Executor places the order (or skips)
 
@@ -123,9 +123,9 @@ Each cycle, `checkExits` evaluates open positions for stop loss, reversal, early
 ```text
 Market open & liquid?
   → spread OK?
-  → trend strong enough (Kalshi implied-YES history)?
-  → spot vs strike OK? (Coinbase, when enabled)
-  → edge ≥ min?
+  → trend + displacement OK?
+  → [dual-leg ON] score YES + NO → pick max edge among eligible legs
+  → [dual-leg OFF] pick side from Kalshi trend → spot / strike / edge gates
   → implied ask in price band?
   → emit signal with suggested size
 ```

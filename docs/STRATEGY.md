@@ -56,8 +56,11 @@ For each candidate, the strategy:
    - strike distance term
    - spot momentum alignment
    - RSI exhaustion, EMA cross, volume trend filters
-4. computes adjusted probability and EV edge
-5. emits directional signal (`side: yes|no`) when edge + execution filters pass
+4. picks **YES** or **NO**:
+   - **default (legacy):** trend-first leg pick, then per-side gates
+   - **dual-leg mode** (`MOMENTUM_DUAL_LEG_EDGE_ENABLED` / dashboard toggle): `scoreLegCandidate` on both legs → `pickBestLeg` (max `edgePct`)
+5. computes adjusted probability and EV edge for the chosen side
+6. emits directional signal when edge + execution filters pass
 
 ### 1.4 Active entry gates
 
@@ -76,6 +79,7 @@ Core gates (before signal build):
 Special entry paths:
 - opening snipe path (`MOMENTUM_OPENING_SNIPE_ENABLED`)
 - top-up path (`MOMENTUM_TOP_UP_*`)
+- dual-leg edge pick (`MOMENTUM_DUAL_LEG_EDGE_ENABLED`, default off; per-asset in Controls → Entry Guards)
 
 ### 1.5 Position sizing
 
@@ -210,6 +214,7 @@ Values below are from `functions/src/config/index.ts`.
 | `MOMENTUM_HIGH_EDGE_DEFER_MAX_MARKET_AGE_MINUTES` | `1` |
 | `MOMENTUM_HIGH_EDGE_DEFER_MIN_SPREAD` | `0.04` |
 | `MOMENTUM_HIGH_EDGE_DEFER_THIN_HISTORY_EXTRA` | `0` |
+| `MOMENTUM_DUAL_LEG_EDGE_ENABLED` | `false` (main path: score both legs, pick max edge) |
 | `MOMENTUM_LOSS_COOLDOWN_MS` | `120000` |
 
 ### Exit defaults
