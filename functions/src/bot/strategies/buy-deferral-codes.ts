@@ -51,6 +51,8 @@ export const BuyDeferralCode = {
   EdgeTooLow: 45,
   HighEdgeEarlyMarketDefer: 46,
   BuildDirectionalSignalFailed: 47,
+  /** Dual-leg mode: neither YES nor NO passed all per-leg gates. */
+  DualLegNoEligibleSide: 48,
 } as const;
 
 export type BuyDeferralCode =

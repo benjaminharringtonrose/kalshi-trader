@@ -37,6 +37,7 @@ export interface GlobalRiskOverrides {
   rsiExhaustionMaxEntry15mYes?: number;
   /** Global-only (not stored in per-market overrides). */
   highEdgeDeferEnabled?: boolean;
+  dualLegEdgeSelectionEnabled?: boolean;
   highEdgeDeferMinEdgePct?: number;
   highEdgeDeferMaxMarketAgeMinutes?: number;
   highEdgeDeferMinSpread?: number;

@@ -102,6 +102,7 @@ export function buildRuntimeConfigMirror(
     rsiExhaustionGateEnabled: config.momentum.rsiExhaustionGateEnabled,
     rsiExhaustionMaxEntry15mYes: config.momentum.rsiExhaustionMaxEntry15mYes,
     highEdgeDeferEnabled: config.momentum.highEdgeDeferEnabled,
+    dualLegEdgeSelectionEnabled: config.momentum.dualLegEdgeSelectionEnabled,
     highEdgeDeferMinEdgePct: config.momentum.highEdgeDeferMinEdgePct,
     highEdgeDeferMaxMarketAgeMinutes:
       config.momentum.highEdgeDeferMaxMarketAgeMinutes,

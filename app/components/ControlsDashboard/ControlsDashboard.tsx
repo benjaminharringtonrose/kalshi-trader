@@ -414,6 +414,54 @@ const ControlsDashboard: FC = () => {
             </View>
             {sectionsOpen.entryGuards && (
               <>
+                <View style={styles.sectionToggleRow}>
+                  <View style={styles.sectionTitleWithBadge}>
+                    <View style={styles.toggleTitleCol}>
+                      <Text style={styles.sectionHeaderInline}>
+                        Dual-leg edge pick
+                      </Text>
+                      <Text style={styles.toggleRowSublabel}>
+                        Main path only: score YES and NO, enter the side with
+                        highest edge among legs that pass gates. Opening snipe
+                        unchanged.
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.sectionToggleRight}>
+                    {local.dualLegEdgeSelectionEnabled !==
+                      savedValues.dualLegEdgeSelectionEnabled && (
+                      <View style={styles.dirtyDot} />
+                    )}
+                    <HapticPressable
+                      style={[
+                        styles.toggleTrack,
+                        styles.toggleTrackSmall,
+                        local.dualLegEdgeSelectionEnabled &&
+                          styles.toggleTrackOn,
+                        locked && { opacity: 0.45 },
+                      ]}
+                      onPress={() => {
+                        if (locked) return;
+                        setUserEdited(true);
+                        setLocal((prev) => ({
+                          ...prev,
+                          dualLegEdgeSelectionEnabled:
+                            !prev.dualLegEdgeSelectionEnabled,
+                        }));
+                      }}
+                      disabled={locked}
+                    >
+                      <View
+                        style={[
+                          styles.toggleThumb,
+                          styles.toggleThumbSmall,
+                          local.dualLegEdgeSelectionEnabled &&
+                            styles.toggleThumbSmallOn,
+                        ]}
+                      />
+                    </HapticPressable>
+                  </View>
+                </View>
                 {ENTRY_GUARD_KEYS.map((key) => {
                   const def = RISK_CONTROL_MAP.get(key);
                   if (!def) return null;

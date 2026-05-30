@@ -80,6 +80,7 @@ export interface RuntimeConfig {
   cryptoEventPrefixes?: string[];
   /** Defer one cycle on very high edge early in market life (see momentum high-edge defer). */
   highEdgeDeferEnabled?: boolean;
+  dualLegEdgeSelectionEnabled?: boolean;
   /** Min model edge (%) to qualify for deferral; 0 disables the edge gate. */
   highEdgeDeferMinEdgePct?: number;
   /** Only defer when minutes since open is strictly below this. */

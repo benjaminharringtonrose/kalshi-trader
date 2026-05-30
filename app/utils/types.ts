@@ -78,6 +78,7 @@ export interface RuntimeConfig {
   cryptoEventPrefixes?: string[];
   /** When true, may defer high-edge entries in the first minutes after market open. */
   highEdgeDeferEnabled?: boolean;
+  dualLegEdgeSelectionEnabled?: boolean;
   highEdgeDeferMinEdgePct?: number;
   highEdgeDeferMaxMarketAgeMinutes?: number;
   highEdgeDeferMinSpread?: number;

@@ -17,7 +17,10 @@ import type {
 } from "../../types";
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { takerFeePerContract } from "./types";
-import { impliedYesTrendStrength } from "./momentum-trend";
+import {
+  impliedYesTrendStrength,
+  type TrendResult,
+} from "./momentum-trend";
 import { BuyDeferralCode, BUY_DEFERRAL_CODE_COUNT } from "./buy-deferral-codes";
 import { createLogger } from "../../utils/logger";
 import {
@@ -265,6 +268,9 @@ function withMarketOverrides(
         : {}),
       ...(ov.highEdgeDeferEnabled !== undefined
         ? { highEdgeDeferEnabled: ov.highEdgeDeferEnabled }
+        : {}),
+      ...(ov.dualLegEdgeSelectionEnabled !== undefined
+        ? { dualLegEdgeSelectionEnabled: ov.dualLegEdgeSelectionEnabled }
         : {}),
       ...(ov.highEdgeDeferMinEdgePct !== undefined
         ? { highEdgeDeferMinEdgePct: ov.highEdgeDeferMinEdgePct }
@@ -527,6 +533,309 @@ export function resolveMinStrikeDistancePct(
   return { threshold: mc.minStrikeDistancePct };
 }
 
+export type LegScore = {
+  side: "yes" | "no";
+  eligible: boolean;
+  edgePct: number;
+  strength: number;
+  rejectCode?: BuyDeferralCode;
+  rejectReason?: string;
+  buildBlock?: string;
+};
+
+/** First failing build precheck for the chosen leg (price band, depth, spread). */
+export function directionalSignalBlockReason(
+  orderbook: ParsedOrderbook,
+  mc: typeof config.momentum,
+  side: "yes" | "no",
+): string | null {
+  const { bestYesBid, bestNoBid } = orderbook;
+  if (!bestYesBid || !bestNoBid) return "missing best bid(s)";
+
+  const impliedYesAsk = 1.0 - bestNoBid.price;
+  const impliedNoAsk = 1.0 - bestYesBid.price;
+  if (impliedYesAsk <= 0 || impliedNoAsk <= 0) {
+    return "invalid implied ask (non-positive)";
+  }
+
+  const buyPrice = side === "yes" ? impliedYesAsk : impliedNoAsk;
+  if (buyPrice > mc.maxEntryImpliedAsk) {
+    return `buyPrice ${buyPrice.toFixed(4)} above maxEntryImpliedAsk ${mc.maxEntryImpliedAsk}`;
+  }
+  if (buyPrice < mc.minEntryImpliedAsk) {
+    return `buyPrice ${buyPrice.toFixed(4)} below minEntryImpliedAsk ${mc.minEntryImpliedAsk}`;
+  }
+
+  const counterDepth = side === "yes" ? bestNoBid.count : bestYesBid.count;
+  if (counterDepth < mc.minCounterpartyDepth) {
+    return `counterparty depth ${counterDepth} below min ${mc.minCounterpartyDepth}`;
+  }
+
+  const spreadCombined = combinedSpread(impliedYesAsk, impliedNoAsk);
+  const legSpread = directionalLegSpread(
+    side,
+    orderbook,
+    impliedYesAsk,
+    impliedNoAsk,
+  );
+  if (legSpread === null) return "directional leg spread unavailable";
+
+  if (mc.maxDirectionalSpread > 0) {
+    if (legSpread - mc.maxDirectionalSpread > SPREAD_MAX_EPS) {
+      return `leg spread ${legSpread.toFixed(4)} above maxDirectionalSpread ${mc.maxDirectionalSpread}`;
+    }
+  } else if (
+    mc.maxSpread > 0 &&
+    spreadCombined - mc.maxSpread > SPREAD_MAX_EPS
+  ) {
+    return `combined spread ${spreadCombined.toFixed(4)} above maxSpread ${mc.maxSpread}`;
+  }
+
+  return null;
+}
+
+export interface ScoreLegCandidateArgs {
+  side: "yes" | "no";
+  trend: TrendResult;
+  minTrend: number;
+  mc: typeof config.momentum;
+  orderbook: ParsedOrderbook;
+  impliedYesAsk: number;
+  impliedNoAsk: number;
+  yesDepth: number;
+  noDepth: number;
+  spreadVal: number;
+  spot: SpotSnapshot | undefined;
+  strikePrice: number | null;
+  strikeThresholdEff: number;
+  spotInputs: SpotEdgeInputs | undefined;
+  recentTrades: TradeRecord[];
+  ticker: string;
+  isTopUp: boolean;
+  market: Market;
+  historyLen: number;
+  nowMs: number;
+}
+
+export function scoreLegCandidate(args: ScoreLegCandidateArgs): LegScore {
+  const {
+    side,
+    trend,
+    minTrend,
+    mc,
+    orderbook,
+    impliedYesAsk,
+    impliedNoAsk,
+    yesDepth,
+    noDepth,
+    spreadVal,
+    spot,
+    strikePrice,
+    strikeThresholdEff,
+    spotInputs,
+    recentTrades,
+    ticker,
+    isTopUp,
+    market,
+    historyLen,
+    nowMs,
+  } = args;
+
+  const strength =
+    side === "yes" ? trend.upStrength : trend.downStrength;
+  let eligible = true;
+  let rejectCode: BuyDeferralCode | undefined;
+  let rejectReason: string | undefined;
+  let buildBlock: string | undefined;
+
+  const fail = (code: BuyDeferralCode, reason: string): void => {
+    if (!eligible) return;
+    eligible = false;
+    rejectCode = code;
+    rejectReason = reason;
+  };
+
+  if (side === "yes") {
+    if (strength < minTrend) {
+      fail(
+        BuyDeferralCode.TrendStrengthBelowThreshold,
+        "trend strength below threshold for YES",
+      );
+    }
+    if (trend.displacement < 0) {
+      fail(
+        BuyDeferralCode.DirectionVsDisplacementMismatch,
+        "displacement disagrees with YES",
+      );
+    }
+  } else {
+    if (strength < minTrend) {
+      fail(
+        BuyDeferralCode.TrendStrengthBelowThreshold,
+        "trend strength below threshold for NO",
+      );
+    }
+    if (trend.displacement > 0) {
+      fail(
+        BuyDeferralCode.DirectionVsDisplacementMismatch,
+        "displacement disagrees with NO",
+      );
+    }
+  }
+
+  if (spot && strikePrice && strikeThresholdEff > 0) {
+    const distPct = ((spot.spotPrice - strikePrice) / strikePrice) * 100;
+    const required =
+      side === "yes" ? strikeThresholdEff : -strikeThresholdEff;
+    if (side === "yes" ? distPct < required : distPct > required) {
+      fail(BuyDeferralCode.MinStrikeDistanceNotMet, "min strike distance not met");
+    }
+  }
+
+  if (
+    topUpBlockedBySpotVsStrike(
+      isTopUp,
+      side,
+      spot,
+      strikePrice,
+      mc.topUpMinSpotVsStrikePct,
+    )
+  ) {
+    fail(BuyDeferralCode.TopUpSpotVsStrikeGate, "top-up spot vs strike gate");
+  }
+
+  if (lossCooldownBlocksSide(recentTrades, ticker, side, mc.lossCooldownMs)) {
+    fail(
+      BuyDeferralCode.LossCooldownAfterPriorLoss,
+      "loss cooldown after prior loss",
+    );
+  }
+
+  if (mc.spotConfirmationRequired && spot) {
+    const spotDir =
+      spot.spotMomentumPct > 0
+        ? "yes"
+        : spot.spotMomentumPct < 0
+          ? "no"
+          : null;
+    if (spotDir !== null && spotDir !== side) {
+      fail(
+        BuyDeferralCode.SpotMomentumConfirmationFailed,
+        "spot momentum confirmation failed",
+      );
+    }
+  }
+
+  if (spot && mc.rsiExhaustionGateEnabled && mc.rsiExhaustionMaxEntry > 0) {
+    const yesRsiCap = yesRsiExhaustionMaxForTicker(
+      ticker,
+      mc.rsiExhaustionMaxEntry,
+      mc.rsiExhaustionMaxEntry15mYes,
+    );
+    if (side === "yes" && spot.rsi > yesRsiCap) {
+      fail(BuyDeferralCode.RsiExhaustionYes, "RSI exhaustion (YES side)");
+    }
+    if (side === "no" && spot.rsi < 100 - mc.rsiExhaustionMaxEntry) {
+      fail(BuyDeferralCode.RsiExhaustionNo, "RSI exhaustion (NO side)");
+    }
+  }
+
+  if (spot && mc.emaCrossConfirmEnabled) {
+    if (
+      (side === "yes" && !spot.emaCrossUp) ||
+      (side === "no" && spot.emaCrossUp)
+    ) {
+      fail(
+        BuyDeferralCode.EmaCrossConfirmationFailed,
+        "EMA cross confirmation failed",
+      );
+    }
+  }
+
+  const buyPrice = side === "yes" ? impliedYesAsk : impliedNoAsk;
+  if (
+    mc.cheapEntryMaxImpliedAsk > 0 &&
+    buyPrice < mc.cheapEntryMaxImpliedAsk &&
+    mc.cheapEntryMinTrendStrengthMultiplier > 1 &&
+    strength < minTrend * mc.cheapEntryMinTrendStrengthMultiplier
+  ) {
+    fail(
+      BuyDeferralCode.CheapEntryTrendStrengthTooWeak,
+      "cheap entry: trend strength too weak vs multiplier",
+    );
+  }
+
+  const block = directionalSignalBlockReason(orderbook, mc, side);
+  if (block) {
+    buildBlock = block;
+    fail(BuyDeferralCode.BuildDirectionalSignalFailed, block);
+  }
+
+  const { edgePct } = computeEvEdge(
+    side,
+    impliedYesAsk,
+    impliedNoAsk,
+    yesDepth,
+    noDepth,
+    strength,
+    mc,
+    spotInputs,
+  );
+
+  let minEdge = isTopUp
+    ? mc.minEdgePct * mc.topUpEdgeMultiplier
+    : mc.minEdgePct;
+  if (
+    mc.cheapEntryMaxImpliedAsk > 0 &&
+    buyPrice < mc.cheapEntryMaxImpliedAsk
+  ) {
+    minEdge *= mc.cheapEntryMinEdgeMultiplier;
+  }
+  if (edgePct < minEdge) {
+    fail(BuyDeferralCode.EdgeTooLow, "edge too low");
+  }
+
+  if (
+    shouldDeferHighEdgeEarlyCycle(mc, {
+      edgePct,
+      spreadVal,
+      historyLen,
+      openingSnipePath: false,
+      market,
+      nowMs,
+    })
+  ) {
+    fail(
+      BuyDeferralCode.HighEdgeEarlyMarketDefer,
+      "high-edge early-market defer",
+    );
+  }
+
+  return {
+    side,
+    eligible,
+    edgePct,
+    strength,
+    rejectCode,
+    rejectReason,
+    buildBlock,
+  };
+}
+
+/** Pick the eligible leg with highest edge; tie-break on trend strength. */
+export function pickBestLeg(
+  yesScore: LegScore,
+  noScore: LegScore,
+): LegScore | null {
+  const candidates = [yesScore, noScore].filter((s) => s.eligible);
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => {
+    if (b.edgePct !== a.edgePct) return b.edgePct - a.edgePct;
+    return b.strength - a.strength;
+  });
+  return candidates[0] ?? null;
+}
+
 function buildDirectionalSignal(
   market: Market,
   orderbook: ParsedOrderbook,
@@ -547,20 +856,13 @@ function buildDirectionalSignal(
     entrySpotMomentumPct?: number;
   },
 ): StrategySignal | null {
+  const block = directionalSignalBlockReason(orderbook, mc, side);
+  if (block) return null;
+
   const { bestYesBid, bestNoBid } = orderbook;
-  if (!bestYesBid || !bestNoBid) return null;
-
-  const impliedYesAsk = 1.0 - bestNoBid.price;
-  const impliedNoAsk = 1.0 - bestYesBid.price;
-  if (impliedYesAsk <= 0 || impliedNoAsk <= 0) return null;
-
+  const impliedYesAsk = 1.0 - bestNoBid!.price;
+  const impliedNoAsk = 1.0 - bestYesBid!.price;
   const buyPrice = side === "yes" ? impliedYesAsk : impliedNoAsk;
-  if (buyPrice > mc.maxEntryImpliedAsk || buyPrice < mc.minEntryImpliedAsk) {
-    return null;
-  }
-
-  const counterDepth = side === "yes" ? bestNoBid.count : bestYesBid.count;
-  if (counterDepth < mc.minCounterpartyDepth) return null;
 
   const spreadCombined = combinedSpread(impliedYesAsk, impliedNoAsk);
   const legSpread = directionalLegSpread(
@@ -568,17 +870,7 @@ function buildDirectionalSignal(
     orderbook,
     impliedYesAsk,
     impliedNoAsk,
-  );
-  if (legSpread === null) return null;
-
-  if (mc.maxDirectionalSpread > 0) {
-    if (legSpread - mc.maxDirectionalSpread > SPREAD_MAX_EPS) return null;
-  } else if (
-    mc.maxSpread > 0 &&
-    spreadCombined - mc.maxSpread > SPREAD_MAX_EPS
-  ) {
-    return null;
-  }
+  )!;
 
   const fee = takerFeePerContract(buyPrice);
   const title = market.yes_sub_title
@@ -605,16 +897,16 @@ function buildDirectionalSignal(
     side,
     ticker: market.ticker,
     title,
-    bestYesBidPrice: bestYesBid.price,
-    bestNoBidPrice: bestNoBid.price,
+    bestYesBidPrice: bestYesBid!.price,
+    bestNoBidPrice: bestNoBid!.price,
     impliedYesAsk,
     impliedNoAsk,
     takerFeeYes: side === "yes" ? fee : 0,
     takerFeeNo: side === "no" ? fee : 0,
     totalCostPerContract: buyPrice + fee,
     edgePct,
-    yesDepth: bestNoBid.count,
-    noDepth: bestYesBid.count,
+    yesDepth: bestNoBid!.count,
+    noDepth: bestYesBid!.count,
     volume,
     detectedAt: new Date().toISOString(),
     marketCloseAt: market.close_time,
@@ -676,6 +968,7 @@ export const custom: Strategy = {
       cheapEntryWeakTrend: 0,
       highEdgeEarlyDefer: 0,
       invalidImplied: 0,
+      dualLegNoEligible: 0,
     };
     const logBuyDeferral = (
       ticker: string,
@@ -1248,6 +1541,168 @@ export const custom: Strategy = {
       const minTrend = isTopUp
         ? mc.minTrendStrength * mc.topUpTrendMultiplier
         : mc.minTrendStrength;
+      const strikeDistMain = resolveMinStrikeDistancePct(mc);
+      const strikeThresholdMainEff = strictHoursActive
+        ? Math.max(
+            strikeDistMain.threshold,
+            signalCfg.entryHoursStrictMinStrikeDistancePct,
+          )
+        : strikeDistMain.threshold;
+
+      if (mc.dualLegEdgeSelectionEnabled) {
+        if (impliedYesAsk <= 0 || impliedNoAsk <= 0) {
+          skipped.invalidImplied++;
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.InvalidImpliedAskNonPositive,
+            "invalid implied ask (non-positive)",
+            {
+              impliedYesAsk,
+              impliedNoAsk,
+            },
+          );
+          continue;
+        }
+
+        if (
+          spot &&
+          mc.volumeMinTrendForEntry > 0 &&
+          spot.volumeTrend < mc.volumeMinTrendForEntry
+        ) {
+          skipped.volumeDecline++;
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.VolumeTrendBelowMinimum,
+            "volume trend below minimum",
+            {
+              volumeTrend: spot.volumeTrend.toFixed(4),
+              volumeMinTrendForEntry: mc.volumeMinTrendForEntry,
+            },
+          );
+          continue;
+        }
+
+        const legScoreArgs = {
+          trend,
+          minTrend,
+          mc,
+          orderbook,
+          impliedYesAsk,
+          impliedNoAsk,
+          yesDepth,
+          noDepth,
+          spreadVal,
+          spot,
+          strikePrice,
+          strikeThresholdEff: strikeThresholdMainEff,
+          spotInputs,
+          recentTrades,
+          ticker,
+          isTopUp,
+          market,
+          historyLen: history.length,
+          nowMs: Date.now(),
+        };
+        const yesScore = scoreLegCandidate({ side: "yes", ...legScoreArgs });
+        const noScore = scoreLegCandidate({ side: "no", ...legScoreArgs });
+        const winner = pickBestLeg(yesScore, noScore);
+
+        if (!winner) {
+          skipped.dualLegNoEligible++;
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.DualLegNoEligibleSide,
+            "dual-leg: no eligible side",
+            {
+              edgeYes: yesScore.edgePct.toFixed(2),
+              edgeNo: noScore.edgePct.toFixed(2),
+              eligibleYes: yesScore.eligible,
+              eligibleNo: noScore.eligible,
+              rejectYes: yesScore.rejectReason,
+              rejectNo: noScore.rejectReason,
+              buildBlockYes: yesScore.buildBlock,
+              buildBlockNo: noScore.buildBlock,
+            },
+          );
+          continue;
+        }
+
+        log.info("Dual-leg edge pick", {
+          legPickMode: "dual_edge",
+          ticker,
+          side: winner.side,
+          edgeYes: yesScore.edgePct.toFixed(2),
+          edgeNo: noScore.edgePct.toFixed(2),
+          edgePct: winner.edgePct.toFixed(2),
+        });
+
+        const side = winner.side;
+        const edgePct = winner.edgePct;
+        const strength = winner.strength;
+        const atrFactor = spot ? spot.atr / spot.spotPrice : undefined;
+        const posSize = resolvePositionSize(
+          mc,
+          edgePct,
+          strength,
+          spreadVal,
+          mc.minPositionSize,
+          riskCfg.maxPositionSize,
+          atrFactor,
+        );
+        const spotTag = spotInputs
+          ? ` spot=${spotInputs.spot.spotPrice.toFixed(0)} strike=${spotInputs.strikePrice.toFixed(0)}`
+          : "";
+        const trendLabel =
+          side === "yes"
+            ? `dual-edge YES edge=${edgePct.toFixed(2)} trend up=${trend.upStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}`
+            : `dual-edge NO edge=${edgePct.toFixed(2)} trend dn=${trend.downStrength.toFixed(2)} disp=${trend.displacement.toFixed(3)}${spotTag}`;
+        const sig = buildDirectionalSignal(
+          market,
+          orderbook,
+          mc,
+          side,
+          edgePct,
+          trendLabel,
+          strength,
+          posSize,
+          isTopUp,
+          {
+            trendDisplacement: trend.displacement,
+            trendVolatility: trendStats.volatility,
+            spotVsStrikePct,
+            trendUpStrength: trend.upStrength,
+            trendDownStrength: trend.downStrength,
+            ...(spot
+              ? {
+                  entryRsi: spot.rsi,
+                  entrySpotMomentumPct: directionalSpotMomentumPct(
+                    spot.spotMomentumPct,
+                    side,
+                  ),
+                }
+              : {}),
+          },
+        );
+        if (sig) {
+          signals.push(sig);
+        } else {
+          skipped.buildFail++;
+          const buildBlock = directionalSignalBlockReason(orderbook, mc, side);
+          logBuyDeferral(
+            ticker,
+            BuyDeferralCode.BuildDirectionalSignalFailed,
+            "buildDirectionalSignal failed",
+            {
+              side,
+              edgePct: edgePct.toFixed(2),
+              trendLabel,
+              buildBlock,
+            },
+          );
+        }
+        continue;
+      }
+
       let side: "yes" | "no" | null = null;
       const upOk = trend.upStrength >= minTrend;
       const dnOk = trend.downStrength >= minTrend;
@@ -1295,13 +1750,6 @@ export const custom: Strategy = {
         continue;
       }
 
-      const strikeDistMain = resolveMinStrikeDistancePct(mc);
-      const strikeThresholdMainEff = strictHoursActive
-        ? Math.max(
-            strikeDistMain.threshold,
-            signalCfg.entryHoursStrictMinStrikeDistancePct,
-          )
-        : strikeDistMain.threshold;
       if (spot && strikePrice && strikeThresholdMainEff > 0) {
         const distPct = ((spot.spotPrice - strikePrice) / strikePrice) * 100;
         const required =
@@ -1627,6 +2075,7 @@ export const custom: Strategy = {
         signals.push(sig);
       } else {
         skipped.buildFail++;
+        const buildBlock = directionalSignalBlockReason(orderbook, mc, side);
         logBuyDeferral(
           ticker,
           BuyDeferralCode.BuildDirectionalSignalFailed,
@@ -1635,6 +2084,7 @@ export const custom: Strategy = {
             side,
             edgePct: edgePct.toFixed(2),
             trendLabel,
+            buildBlock,
           },
         );
       }

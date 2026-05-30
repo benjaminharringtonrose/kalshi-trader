@@ -189,6 +189,18 @@ flowchart LR
   DISP -->|Yes| GATES[remaining spot / edge gates]
 ```
 
+When **`dualLegEdgeSelectionEnabled`** is on (dashboard / `MOMENTUM_DUAL_LEG_EDGE_ENABLED`, default off), the main path **replaces** trend-first leg pick with dual scoring:
+
+```mermaid
+flowchart TD
+  TS[Trend + min displacement OK] --> SC[scoreLegCandidate YES and NO]
+  SC --> PICK[pickBestLeg: max edgePct among eligible]
+  PICK -->|none| DEF[DualLegNoEligibleSide defer]
+  PICK -->|winner| EMIT[resolvePositionSize + buildDirectionalSignal]
+```
+
+Each leg must pass its own trend/displacement, strike, spot gates, build prechecks (price band, depth, spread), `minEdge`, and high-edge early defer. Tie-break: higher trend strength on that side. Opening snipe and top-ups unchanged.
+
 ---
 
 ## `computeEvEdge()` → `edgePct`

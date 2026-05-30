@@ -246,6 +246,11 @@ type Config = {
     highEdgeDeferThinHistoryExtraSnapshots: number;
     /** Dashboard/runtime: when false, never defer on high-edge early-open rules. */
     highEdgeDeferEnabled: boolean;
+    /**
+     * Main path only: score YES and NO independently and pick highest edgePct among
+     * legs that pass per-side gates. Opening snipe unchanged. Default off.
+     */
+    dualLegEdgeSelectionEnabled: boolean;
   };
   coinbase: {
     enabled: boolean;
@@ -482,6 +487,10 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
     highEdgeDeferEnabled: optionalBool(
       "MOMENTUM_HIGH_EDGE_DEFER_ENABLED",
       true,
+    ),
+    dualLegEdgeSelectionEnabled: optionalBool(
+      "MOMENTUM_DUAL_LEG_EDGE_ENABLED",
+      false,
     ),
   };
 }
@@ -879,6 +888,7 @@ export function applyRiskOverrides(overrides: {
   /** When set, replaces active crypto event/series prefixes for scanning. */
   cryptoEventPrefixes?: string[];
   highEdgeDeferEnabled?: boolean;
+  dualLegEdgeSelectionEnabled?: boolean;
   highEdgeDeferMinEdgePct?: number;
   highEdgeDeferMaxMarketAgeMinutes?: number;
   highEdgeDeferMinSpread?: number;
@@ -1025,6 +1035,9 @@ export function applyRiskOverrides(overrides: {
     _config.markets.cryptoEventPrefixes = [...overrides.cryptoEventPrefixes];
   if (overrides.highEdgeDeferEnabled !== undefined)
     _config.momentum.highEdgeDeferEnabled = overrides.highEdgeDeferEnabled;
+  if (overrides.dualLegEdgeSelectionEnabled !== undefined)
+    _config.momentum.dualLegEdgeSelectionEnabled =
+      overrides.dualLegEdgeSelectionEnabled;
   if (overrides.highEdgeDeferMinEdgePct !== undefined)
     _config.momentum.highEdgeDeferMinEdgePct =
       overrides.highEdgeDeferMinEdgePct;

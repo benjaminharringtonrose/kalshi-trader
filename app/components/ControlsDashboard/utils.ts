@@ -126,6 +126,7 @@ export function createDefaultLocal() {
     cheapEntryMaxImpliedAsk: 0.65,
     cheapEntryMinEdgeMultiplier: 1.5,
     cheapEntryMinTrendStrengthMultiplier: 1.2,
+    dualLegEdgeSelectionEnabled: false,
   };
 }
 
@@ -217,6 +218,7 @@ export function localFromRuntimeConfig(
     cheapEntryMinEdgeMultiplier: scopedCfg.cheapEntryMinEdgeMultiplier ?? 1.5,
     cheapEntryMinTrendStrengthMultiplier:
       scopedCfg.cheapEntryMinTrendStrengthMultiplier ?? 1.2,
+    dualLegEdgeSelectionEnabled: scopedCfg.dualLegEdgeSelectionEnabled ?? false,
   };
 }
 

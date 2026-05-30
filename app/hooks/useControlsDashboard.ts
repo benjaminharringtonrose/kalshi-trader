@@ -64,7 +64,9 @@ function computeDirtyAndHasChanges(
   );
   const entryGuardsDirty =
     !isGlobalScope &&
-    ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]);
+    (ENTRY_GUARD_KEYS.some((k) => local[k] !== savedValues[k]) ||
+      local.dualLegEdgeSelectionEnabled !==
+        savedValues.dualLegEdgeSelectionEnabled);
 
   const highEdgeDeferSectionDirty =
     isGlobalScope &&

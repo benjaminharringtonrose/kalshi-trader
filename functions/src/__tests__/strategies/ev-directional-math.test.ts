@@ -6,7 +6,9 @@ import {
   currentEtHour,
   computeEvEdge,
   directionalLegSpread,
+  directionalSignalBlockReason,
   lossCooldownBlocksSide,
+  pickBestLeg,
   resolveMinStrikeDistancePct,
   resolvePositionSize,
   shouldDeferHighEdgeEarlyCycle,
@@ -112,8 +114,6 @@ describe("computeEvEdge", () => {
       100,
       0.7,
       mc(),
-      undefined,
-      undefined,
     );
     expect(Number.isFinite(out.edgePct)).toBe(true);
     expect(out.adjustedProb).toBeGreaterThan(0);
@@ -203,5 +203,81 @@ describe("spread helpers", () => {
       ino - 0.42,
       5,
     );
+  });
+});
+
+describe("pickBestLeg", () => {
+  it("returns null when neither leg is eligible", () => {
+    expect(
+      pickBestLeg(
+        {
+          side: "yes",
+          eligible: false,
+          edgePct: 10,
+          strength: 0.8,
+        },
+        {
+          side: "no",
+          eligible: false,
+          edgePct: 5,
+          strength: 0.7,
+        },
+      ),
+    ).toBeNull();
+  });
+
+  it("picks higher edge among eligible legs", () => {
+    const winner = pickBestLeg(
+      {
+        side: "yes",
+        eligible: true,
+        edgePct: 4,
+        strength: 0.9,
+      },
+      {
+        side: "no",
+        eligible: true,
+        edgePct: 7,
+        strength: 0.6,
+      },
+    );
+    expect(winner?.side).toBe("no");
+    expect(winner?.edgePct).toBe(7);
+  });
+
+  it("breaks edge ties with trend strength", () => {
+    const winner = pickBestLeg(
+      {
+        side: "yes",
+        eligible: true,
+        edgePct: 5,
+        strength: 0.55,
+      },
+      {
+        side: "no",
+        eligible: true,
+        edgePct: 5,
+        strength: 0.8,
+      },
+    );
+    expect(winner?.side).toBe("no");
+  });
+});
+
+describe("directionalSignalBlockReason", () => {
+  it("reports buy price above max entry implied ask", () => {
+    const m = mc();
+    m.maxEntryImpliedAsk = 0.88;
+    const reason = directionalSignalBlockReason(
+      {
+        yesBids: [{ price: 0.89, count: 20 }],
+        noBids: [{ price: 0.1, count: 20 }],
+        bestYesBid: { price: 0.89, count: 20 },
+        bestNoBid: { price: 0.1, count: 20 },
+      } as any,
+      m,
+      "yes",
+    );
+    expect(reason).toMatch(/above maxEntryImpliedAsk/);
   });
 });

@@ -13,7 +13,7 @@ vi.mock("../../utils/logger", () => ({
   }),
 }));
 
-import { applyRiskOverrides, resetConfigCacheForTests } from "../../config";
+import { applyRiskOverrides, config, resetConfigCacheForTests } from "../../config";
 import { custom, mergeStrategyConfigsForTicker } from "../../bot/strategies/ev-directional";
 import type { StrategyContext } from "../../bot/strategies/types";
 import type { Market } from "kalshi-typescript";
@@ -346,6 +346,119 @@ describe("custom strategy", () => {
     custom.evaluate(ctx);
     expect(
       deferralMessages().some((m) => m.includes("RSI exhaustion (YES side)")),
+    ).toBe(true);
+  });
+
+  it("dual-leg mode picks NO when YES fails price band but NO has edge", () => {
+    mockWarn.mockClear();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-15T15:00:00.000Z"));
+    resetConfigCacheForTests();
+    applyRiskOverrides({
+      dualLegEdgeSelectionEnabled: true,
+      minTrendStrength: 0.25,
+      minDisplacement: 0,
+      minStrikeDistancePct: 0,
+      maxEntryImpliedAsk: 0.88,
+      minEntryImpliedAsk: 0.05,
+      maxSpread: 0.5,
+      highEdgeDeferEnabled: false,
+      rsiExhaustionGateEnabled: false,
+      volumeMinTrendForEntry: 0,
+    });
+    config.momentum.minCounterpartyDepth = 5;
+    config.momentum.openingSnipeEnabled = false;
+    config.momentum.minSnapshots = 4;
+    config.momentum.minEdgePct = -100;
+    config.momentum.emaCrossConfirmEnabled = false;
+    config.momentum.spotConfirmationRequired = false;
+
+    const now = Date.now();
+    const market = buildBasicMarket(now);
+    const history = [
+      { impliedYesAsk: 0.55, bestYesBid: 0.52, bestNoBid: 0.43 },
+      { impliedYesAsk: 0.57, bestYesBid: 0.54, bestNoBid: 0.41 },
+      { impliedYesAsk: 0.55, bestYesBid: 0.52, bestNoBid: 0.43 },
+      { impliedYesAsk: 0.55, bestYesBid: 0.52, bestNoBid: 0.43 },
+    ].map((row, i) => ({
+      ...row,
+      impliedNoAsk: 1 - row.bestYesBid,
+      timestamp: now - (4 - i) * 15_000,
+    }));
+
+    const ctx: StrategyContext = {
+      ...emptyCtx(),
+      candidates: [
+        {
+          market,
+          orderbook: {
+            yesBids: [{ price: 0.89, count: 20 }],
+            noBids: [{ price: 0.1, count: 20 }],
+            bestYesBid: { price: 0.89, count: 20 },
+            bestNoBid: { price: 0.1, count: 20 },
+          },
+        },
+      ],
+      priceHistoryMap: new Map([[market.ticker, history]]),
+    };
+
+    const out = custom.evaluate(ctx);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.side).toBe("no");
+  });
+
+  it("dual-leg mode defers when neither leg is eligible", () => {
+    mockWarn.mockClear();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-15T15:00:00.000Z"));
+    resetConfigCacheForTests();
+    applyRiskOverrides({
+      dualLegEdgeSelectionEnabled: true,
+      minTrendStrength: 0.9,
+      minDisplacement: 0,
+      minStrikeDistancePct: 0,
+      maxEntryImpliedAsk: 0.88,
+      highEdgeDeferEnabled: false,
+      rsiExhaustionGateEnabled: false,
+      volumeMinTrendForEntry: 0,
+    });
+    config.momentum.openingSnipeEnabled = false;
+    config.momentum.minSnapshots = 4;
+    config.momentum.minEdgePct = 100;
+
+    const now = Date.now();
+    const market = buildBasicMarket(now);
+    const history = [
+      { impliedYesAsk: 0.55, bestYesBid: 0.52, bestNoBid: 0.43 },
+      { impliedYesAsk: 0.57, bestYesBid: 0.54, bestNoBid: 0.41 },
+      { impliedYesAsk: 0.55, bestYesBid: 0.52, bestNoBid: 0.43 },
+      { impliedYesAsk: 0.55, bestYesBid: 0.52, bestNoBid: 0.43 },
+    ].map((row, i) => ({
+      ...row,
+      impliedNoAsk: 1 - row.bestYesBid,
+      timestamp: now - (4 - i) * 15_000,
+    }));
+
+    const ctx: StrategyContext = {
+      ...emptyCtx(),
+      candidates: [
+        {
+          market,
+          orderbook: {
+            yesBids: [{ price: 0.5, count: 20 }],
+            noBids: [{ price: 0.5, count: 20 }],
+            bestYesBid: { price: 0.5, count: 20 },
+            bestNoBid: { price: 0.5, count: 20 },
+          },
+        },
+      ],
+      priceHistoryMap: new Map([[market.ticker, history]]),
+    };
+
+    const out = custom.evaluate(ctx);
+    expect(out).toHaveLength(0);
+    expect(
+      deferralMessages().some((m) => m.includes("dual-leg: no eligible side")),
     ).toBe(true);
   });
 });
