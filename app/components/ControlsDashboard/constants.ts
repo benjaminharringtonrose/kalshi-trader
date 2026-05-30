@@ -349,7 +349,7 @@ export const RISK_CONTROLS: ControlDef[] = [
       "Recent 3m vs prior 3m spot volume ratio; entries skip when below this. 0 = off.",
     min: 0,
     max: 3,
-    step: 0.05,
+    step: 0.01,
     prefix: "",
     decimals: 2,
   },
