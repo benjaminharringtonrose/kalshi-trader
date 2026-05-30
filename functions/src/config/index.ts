@@ -506,7 +506,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
   return {
     enabled: optionalBool("AI_MODEL_ENABLED", true),
     blockInBandLosses: optionalBool("AI_MODEL_BLOCK_IN_BAND_LOSSES", false),
-    sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 64)),
+    sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 32)),
     validationSplit: Math.min(
       0.5,
       Math.max(0.1, optionalNum("AI_MODEL_VALIDATION_SPLIT", 0.25)),

@@ -14,9 +14,9 @@ Use this skill to enable or disable AI model features in `functions/` so `npm ru
 Use env vars when you want a temporary run:
 
 - Disable groups:
-  - `AI_MODEL_DISABLE_FEATURE_GROUPS=strategy,time,topup,targetmovez npm run train:gru -- --iterations=1`
+  - `AI_MODEL_DISABLE_FEATURE_GROUPS=strategy,time,topup,targetmovez npm run train:gru -- --i=1`
 - Disable individual features:
-  - `AI_MODEL_DISABLE_FEATURES=targetMoveZ,edgePct npm run train:gru -- --iterations=1`
+  - `AI_MODEL_DISABLE_FEATURES=targetMoveZ,edgePct npm run train:gru -- --i=1`
 - Combine both:
   - `AI_MODEL_DISABLE_FEATURE_GROUPS=strategy,time,topup AI_MODEL_DISABLE_FEATURES=targetMoveZ npm run train:gru`
 
@@ -68,7 +68,7 @@ Or, if you need code-level default behavior, add a project env default pattern i
    - `cd functions && ./node_modules/.bin/tsc --noEmit -p tsconfig.json`
    - `cd functions && npm run build`
 4. If validating behavior, run:
-   - `cd functions && npm run train:gru -- --iterations=1`
+   - `cd functions && npm run train:gru -- --i=1`
    - optionally run `npm run train:ablation` for impact checks.
 
 ## Response Format for Toggle Requests

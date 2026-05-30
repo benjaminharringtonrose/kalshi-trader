@@ -2,11 +2,8 @@ import { writeFileSync } from "fs";
 import { resolve } from "path";
 import { trainAndPersistGruModel } from "../ml/gru-trainer";
 import { saveAiModelStatus } from "../persistence/firestore-persistence";
+import { parseTrainGruCliArgs } from "./train-gru-cli";
 
-const DEFAULT_RUN_COUNT = 5;
-const SAVE_MODEL_FLAG = "--save";
-const RANDOM_FLAG = "--random";
-const ITERATIONS_FLAG_PREFIX = "--iterations=";
 const LATEST_SAVED_MODEL_METRICS_FILE = "latest-saved-model-metrics.json";
 const MIN_VAL_RECALL = 0.25;
 const MIN_VAL_SPECIFICITY = 0.05;
@@ -227,34 +224,8 @@ function pickBestRun(
 
 async function main(): Promise<void> {
   const rawArgs = process.argv.slice(2);
-  const args = new Set(rawArgs);
-  const iterationsArg = rawArgs.find((arg) =>
-    arg.startsWith(ITERATIONS_FLAG_PREFIX),
-  );
-  const parsedIterations = iterationsArg
-    ? Number.parseInt(iterationsArg.slice(ITERATIONS_FLAG_PREFIX.length), 10)
-    : Number.NaN;
-  const runCount =
-    Number.isFinite(parsedIterations) && parsedIterations > 0
-      ? parsedIterations
-      : DEFAULT_RUN_COUNT;
-  if (
-    iterationsArg &&
-    (!Number.isFinite(parsedIterations) || parsedIterations <= 0)
-  ) {
-    throw new Error(
-      `Invalid --iterations value: "${iterationsArg}". Expected a positive integer.`,
-    );
-  }
-  const hasNpmSaveFlag = Object.prototype.hasOwnProperty.call(
-    process.env,
-    "npm_config_save",
-  );
-  const npmSaveValue = process.env["npm_config_save"];
-  const saveFromNpmConfig =
-    hasNpmSaveFlag && npmSaveValue !== "false" && npmSaveValue !== "0";
-  const persistModelToStorage = args.has(SAVE_MODEL_FLAG) || saveFromNpmConfig;
-  const randomSeeds = args.has(RANDOM_FLAG);
+  const { runCount, persistModelToStorage, randomSeeds } =
+    parseTrainGruCliArgs(rawArgs);
   const baseSeed = Math.floor(Date.now() % 2_147_483_647);
   const trainedRuns: TrainedRun[] = [];
 

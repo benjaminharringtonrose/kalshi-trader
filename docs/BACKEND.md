@@ -435,8 +435,10 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `npm run dump:trades`         | Dump trades JSON                                |
 | `npm run fetch:kalshi:pnl`    | Pull account-side Kalshi P&L data               |
 | `npm run reconcile:trade:pnl` | Reconcile settled trade P&L rows                |
-| `npm run train:gru`          | Run manual GRU training script (metrics-only default) |
-| `npm run train:gru -- --save`| Run manual GRU training and persist model artifacts; writes `functions/latest-saved-model-metrics.json` |
+| `npm run train:gru`          | Run manual GRU training script (metrics-only default; 5 runs) |
+| `npm run train:gru -- --i=1` | Single training run (metrics-only) |
+| `npm run train:gru -- --save`| Persist model artifacts; writes `functions/latest-saved-model-metrics.json` |
+| `npm run train:gru -- --i=1 --save` | Single run + promote best to `bot/aiModel` |
 
 ---
 

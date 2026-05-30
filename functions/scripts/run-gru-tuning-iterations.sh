@@ -2,7 +2,7 @@
 # Run 10 env-var experiments (metrics-only), append one JSON summary line per iteration.
 # The /train skill: user supplies a baseline; the agent replaces the run_iter blocks below
 # with hypotheses derived from that baseline, then runs this script.
-# Each iteration uses --iterations=1 (single training pass per bundle, not the CLI default 5).
+# Each iteration uses --i=1 (single training pass per bundle, not the CLI default 5).
 #
 # Usage (from repo root or functions/):
 #   cd functions && bash scripts/run-gru-tuning-iterations.sh
@@ -22,7 +22,7 @@ run_iter() {
   local log
   log="$(mktemp)"
   # shellcheck disable=SC2048,SC2086
-  env "$@" npm run train:gru -- --iterations=1 >"$log" 2>&1 || {
+  env "$@" npm run train:gru -- --i=1 >"$log" 2>&1 || {
     echo "iter $id failed" >&2
     cat "$log" >&2
     rm -f "$log"

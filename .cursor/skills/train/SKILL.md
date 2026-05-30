@@ -37,7 +37,7 @@ The user **always** provides a baseline; **do not** start by running `npm run tr
    - High loss or unstable fit → `AI_MODEL_LEARNING_RATE`, `AI_MODEL_BATCH_SIZE`, `AI_MODEL_DROPOUT_RATE`.
    - Capacity vs generalization → `AI_MODEL_SEQUENCE_LENGTH`, `AI_MODEL_GRU_UNITS`, `AI_MODEL_DENSE_UNITS`, `AI_MODEL_DENSE_UNITS_2`.
    - Calibration / Brier → `AI_MODEL_CALIBRATION_ENABLED`, training regularity.
-   - Speed / iteration cost → keep bundles focused; tuning script uses **`--iterations=1`** per bundle (single train pass per experiment).
+   - Speed / iteration cost → keep bundles focused; tuning script uses **`--i=1`** per bundle (single train pass per experiment).
 
 3. **Edit `functions/scripts/run-gru-tuning-iterations.sh`**  
    - Replace the **10** `export ITER_ENV_DESC=...` + `run_iter N ...` blocks with bundles that **directly test** those hypotheses.

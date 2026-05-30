@@ -57,7 +57,7 @@ function runSingleTrain(args: {
   };
   const result = spawnSync(
     "npm",
-    ["run", "train:gru", "--", `--iterations=${args.iterations}`],
+    ["run", "train:gru", "--", `--i=${args.iterations}`],
     {
     env,
     encoding: "utf8",

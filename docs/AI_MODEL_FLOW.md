@@ -120,7 +120,7 @@ Hypothetical **YES** trades on **settled** crypto markets (same universe filters
 | Stage | What is optimized / compared |
 | ----- | ---------------------------- |
 | **Per-epoch checkpoint (single train)** | Same composite as above on **raw** epoch validation predictions (temperature not refit each epoch for speed). |
-| **`pickBestRun` (CLI `--iterations`)** | Compares **completed** runs using each run’s final summary `valPrAucLoss`, `valFnPnlWeightedCost`, `valLoss` — now aligned with the checkpoint objective on the metrics holdout. |
+| **`pickBestRun` (CLI `--i` / `--iterations`)** | Compares **completed** runs using each run’s final summary `valPrAucLoss`, `valFnPnlWeightedCost`, `valLoss` — now aligned with the checkpoint objective on the metrics holdout. |
 | **Live executor** | Uses **runtime** `confidenceLowerBound` / `confidenceUpperBound` / `confidenceThreshold`: if AI is enabled and `p` is in-band, entry requires `aiPredLabel === "win"` (`p >= confidenceThreshold`). Analytics “would take” without a stored label matches **out-of-band always take** and **in-band take iff** `p >= threshold`; see `functions/src/ml/ai-gate.ts` and `ai-gate-parity.test.ts`. |
 
 ## Inference Flow
@@ -160,9 +160,9 @@ Order of key gates:
 - Bounds control **when AI is allowed to influence** decisions.
 - Threshold controls **win vs loss classification**.
 - Training can run metrics-only by default (`npm run train:gru`) and only persist with `npm run train:gru -- --save`.
-- Iteration count for train script can be changed with `--iterations=N` (default stays `5`).
+- Iteration count: `--i=N` (alias `--iterations=N`; default `5`).
 - Randomized multi-run seeds can be enabled with `--random`:
-  - `cd functions && npm run train:gru -- --random --iterations=5`
+  - `cd functions && npm run train:gru -- --random --i=5`
   - each iteration uses a different seed and logs it in the run header.
 
 ## Individual Feature Ablation
@@ -170,7 +170,7 @@ Order of key gates:
 Use `train:ablation` to run a one-pass flip test over all individual features:
 
 - command: `cd functions && npm run train:ablation`
-- per run: `train-gru --iterations=1`
+- per run: `train-gru --i=1`
 - baseline: default feature config
 - then for each feature in `AI_FEATURE_NAMES`:
   - if enabled by default, disable that feature
@@ -249,7 +249,7 @@ Primary ranking metric: **lower `valFpFnWeightedLoss` is better**.
 
 ### Suggested short list for confirmation
 
-Before changing defaults, rerun top candidates with repeated seeds (e.g. `--random --iterations=5`) and compare means/variance:
+Before changing defaults, rerun top candidates with repeated seeds (e.g. `--random --i=5`) and compare means/variance:
 
 - disable: `regimeVolatilityProxy`, `isNoSide`, `adverseDriftProxy`, `directionalSpreadAtEntry`
 - enable: `dowCos`, `isStrategyMomentum`
