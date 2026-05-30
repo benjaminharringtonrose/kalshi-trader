@@ -2,10 +2,13 @@ import React, { memo, useRef, type FC } from "react";
 import {
   Platform,
   StyleSheet,
+  Text,
   View,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import HapticPressable from "../HapticPressable/HapticPressable";
 import { useScrollToTop } from "@react-navigation/native";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -39,12 +42,17 @@ import {
 } from "../../constants/tabScreenLayout";
 import { theme } from "../../utils/theme";
 
+const BACK_ICON_SIZE_LARGE = 24;
+const BACK_ICON_SIZE_COMPACT = 16;
+
 export type TabScreenScrollProps = {
   /** Large title shown at top; collapses to compact sticky header on scroll. */
   title: string;
   children: React.ReactNode;
   /** Appended to base `contentContainerStyle` (e.g. `{ flexGrow: 1 }`). */
   contentContainerStyle?: StyleProp<ViewStyle>;
+  /** When set, shows a back control (stack detail screens). */
+  onBackPress?: () => void;
 };
 
 const collapseThreshold = TAB_SCREEN_COMPACT_HEADER_SCROLL_THRESHOLD;
@@ -135,6 +143,7 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
   title,
   children,
   contentContainerStyle,
+  onBackPress,
 }) => {
   const tabBarHeight = useBottomTabBarHeight();
   const insets = useSafeAreaInsets();
@@ -206,12 +215,35 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
           ]}
         >
           <View style={styles.column}>
-            <Animated.Text
-              style={[styles.compactTitle, compactTitleStyle]}
-              numberOfLines={1}
-            >
-              {title}
-            </Animated.Text>
+            <View style={styles.compactTitleRow}>
+              {onBackPress ? (
+                <Animated.View style={compactTitleStyle}>
+                  <HapticPressable
+                    onPress={onBackPress}
+                    style={styles.backBtn}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
+                  >
+                    <Ionicons
+                      name="chevron-back"
+                      size={BACK_ICON_SIZE_COMPACT}
+                      color={theme.accent}
+                    />
+                  </HapticPressable>
+                </Animated.View>
+              ) : null}
+              <Animated.Text
+                style={[
+                  styles.compactTitle,
+                  compactTitleStyle,
+                  onBackPress && styles.compactTitleWithBack,
+                ]}
+                numberOfLines={1}
+              >
+                {title}
+              </Animated.Text>
+            </View>
           </View>
         </View>
       </View>
@@ -232,6 +264,23 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
           contentContainerStyle,
         ]}
       >
+        {onBackPress ? (
+          <Animated.View style={largeTitleStyle}>
+            <HapticPressable
+              onPress={onBackPress}
+              style={styles.backBtnLarge}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
+              <Ionicons
+                name="chevron-back"
+                size={BACK_ICON_SIZE_LARGE}
+                color={theme.accent}
+              />
+            </HapticPressable>
+          </Animated.View>
+        ) : null}
         <Animated.Text
           style={[styles.largeTitle, largeTitleStyle]}
           accessibilityRole="header"
@@ -301,13 +350,35 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: TAB_SCREEN_HORIZONTAL_PADDING,
   },
-  compactTitle: {
+  compactTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
     width: "100%",
+    gap: 4,
+  },
+  compactTitle: {
+    flex: 1,
     fontSize: TAB_SCREEN_COMPACT_TITLE_FONT_SIZE,
     fontWeight: "600",
     fontFamily: "monospace",
     color: theme.textPrimary,
     letterSpacing: 1,
     textAlign: "left",
+  },
+  compactTitleWithBack: {
+    paddingRight: 8,
+  },
+  backBtn: {
+    width: 24,
+    height: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 2,
+  },
+  backBtnLarge: {
+    alignSelf: "flex-start",
+    paddingVertical: 4,
+    paddingRight: 8,
+    marginBottom: 4,
   },
 });

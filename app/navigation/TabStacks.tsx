@@ -1,12 +1,19 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import DashboardScreen from "../screens/DashboardScreen";
+import AssetDetailScreen from "../screens/AssetDetailScreen";
 import ControlsTabScreen from "../screens/ControlsTabScreen";
 import AnalysisTabScreen from "../screens/AnalysisTabScreen";
 import { tabNativeStackScreenOptions } from "./nativeStackScreenOptions";
 
 export type DashboardStackParamList = {
   DashboardMain: undefined;
+  AssetDetail: {
+    coinbaseProductId: string;
+    symbol: string;
+    kalshiPrefix: string;
+    label: string;
+  };
 };
 
 export type ControlsStackParamList = {
@@ -28,6 +35,11 @@ export function DashboardStackNavigator() {
         name="DashboardMain"
         component={DashboardScreen}
         options={{ title: "DASHBOARD" }}
+      />
+      <DashboardStack.Screen
+        name="AssetDetail"
+        component={AssetDetailScreen}
+        options={{ title: "ASSET" }}
       />
     </DashboardStack.Navigator>
   );

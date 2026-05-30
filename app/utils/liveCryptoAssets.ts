@@ -12,6 +12,14 @@ export const LIVE_CRYPTO_ASSETS = [
   { coinbaseId: "HYPE-USD", symbol: "HYPE", kalshiPrefix: "KXHYPE", label: "Hyperliquid" },
 ] as const;
 
+export type LiveCryptoAsset = (typeof LIVE_CRYPTO_ASSETS)[number];
+
+export function getLiveCryptoAssetBySymbol(
+  symbol: string,
+): LiveCryptoAsset | undefined {
+  return LIVE_CRYPTO_ASSETS.find((a) => a.symbol === symbol);
+}
+
 /** For `CryptoPrices` cards (Coinbase websocket + display symbol). */
 export const LIVE_PRICE_PRODUCTS: { id: string; symbol: string }[] =
   LIVE_CRYPTO_ASSETS.map((a) => ({ id: a.coinbaseId, symbol: a.symbol }));

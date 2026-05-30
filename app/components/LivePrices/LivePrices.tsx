@@ -1,6 +1,10 @@
-import React, { FC, memo, useMemo } from "react";
+import React, { FC, memo, useCallback, useMemo } from "react";
 import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSelector } from "react-redux";
+import type { DashboardStackParamList } from "../../navigation/TabStacks";
+import { getLiveCryptoAssetBySymbol } from "../../utils/liveCryptoAssets";
 import {
   selectBotConfig,
   selectCryptoPricesState,
@@ -24,6 +28,23 @@ import {
 import { chunkIntoRows } from "./utils";
 
 const LivePrices: FC = () => {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<DashboardStackParamList>>();
+
+  const openAssetDetail = useCallback(
+    (productId: string, symbol: string) => {
+      const asset = getLiveCryptoAssetBySymbol(symbol);
+      if (!asset) return;
+      navigation.navigate("AssetDetail", {
+        coinbaseProductId: productId,
+        symbol,
+        kalshiPrefix: asset.kalshiPrefix,
+        label: asset.label,
+      });
+    },
+    [navigation],
+  );
+
   const {
     tickers,
     rsiByProductId,
@@ -127,6 +148,7 @@ const LivePrices: FC = () => {
                       distanceStrike={distanceStrikeBySymbol[p.symbol] ?? null}
                       isActive={activeBySymbol[p.symbol] ?? false}
                       aiEntryLabel={aiEntryLabelBySymbol[p.symbol] ?? null}
+                      onPress={() => openAssetDetail(p.id, p.symbol)}
                     />
                   </View>
                 ))}

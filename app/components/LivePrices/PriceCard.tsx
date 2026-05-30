@@ -1,5 +1,6 @@
 import React, { FC, memo } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import ScalePressable from "../ScalePressable/ScalePressable";
 import type { TickerData } from "../../store/cryptoPricesSlice";
 import { theme } from "../../utils/theme";
 import RollingNumber from "../RollingNumber/RollingNumber";
@@ -20,6 +21,8 @@ interface PriceCardProps {
   distanceStrike: number | null;
   isActive: boolean;
   aiEntryLabel?: PriceCardAiEntryLabel | null;
+  onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
 }
 
 const PriceCard: FC<PriceCardProps> = ({
@@ -31,6 +34,8 @@ const PriceCard: FC<PriceCardProps> = ({
   distanceStrike,
   isActive,
   aiEntryLabel = null,
+  onPress,
+  style,
 }) => {
   const aiCopy =
     aiEntryLabel != null ? PRICE_CARD_AI_ENTRY_COPY[aiEntryLabel] : null;
@@ -44,13 +49,14 @@ const PriceCard: FC<PriceCardProps> = ({
   const rsiColorStyle =
     rsi != null ? { color: rsiZoneColor(rsiZone(rsi)) } : undefined;
 
-  return (
-    <View
-      style={[
-        priceTileChrome.surface,
-        isActive && priceTileChrome.surfaceActive,
-      ]}
-    >
+  const surfaceStyle = [
+    priceTileChrome.surface,
+    isActive && priceTileChrome.surfaceActive,
+    style,
+  ];
+
+  const body = (
+    <>
       {ticker ? (
         <>
           <View style={styles.headlineRow}>
@@ -153,8 +159,24 @@ const PriceCard: FC<PriceCardProps> = ({
       ) : (
         <Text style={styles.waiting}>—</Text>
       )}
-    </View>
+    </>
   );
+
+  if (onPress) {
+    return (
+      <ScalePressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${symbol} price details`}
+        style={{ flex: 1 }}
+        contentStyle={surfaceStyle}
+      >
+        {body}
+      </ScalePressable>
+    );
+  }
+
+  return <View style={surfaceStyle}>{body}</View>;
 };
 
 const styles = StyleSheet.create({
