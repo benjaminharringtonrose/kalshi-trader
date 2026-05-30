@@ -167,13 +167,7 @@ function computeDirtyAndHasChanges(
           local.disabledEntryHoursEt,
           savedValues.disabledEntryHoursEt,
         ))) ||
-    (!isGlobalScope &&
-      (local.minStrikeDistancePct !== savedValues.minStrikeDistancePct ||
-        local.maxSpread !== savedValues.maxSpread ||
-        local.maxDirectionalSpread !== savedValues.maxDirectionalSpread ||
-        local.minDisplacement !== savedValues.minDisplacement ||
-        local.minTrendStrength !== savedValues.minTrendStrength ||
-        local.volumeMinTrendForEntry !== savedValues.volumeMinTrendForEntry)) ||
+    entryGuardsDirty ||
     local.minEntryImpliedAsk !== savedValues.minEntryImpliedAsk ||
     local.maxEntryImpliedAsk !== savedValues.maxEntryImpliedAsk ||
     local.cheapEntryMaxImpliedAsk !== savedValues.cheapEntryMaxImpliedAsk ||
