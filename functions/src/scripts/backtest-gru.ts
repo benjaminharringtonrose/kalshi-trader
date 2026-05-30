@@ -20,9 +20,11 @@ import * as fs from "fs";
 import * as path from "path";
 import * as dotenv from "dotenv";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
-import { loadTrades } from "../persistence/firestore-persistence";
+import { loadTrades, loadAiModelStatus } from "../persistence/firestore-persistence";
 import { buildAiModelConfigFromEnv } from "../config";
+import { buildGruBacktestArchivePayload } from "../ml/gru-backtest-config-snapshot";
 import { loadLatestGruInferenceModel } from "../ml/gru-inference";
+import { writeBacktestingResultsMetricsFile } from "./backtest-gru-results";
 import {
   buildTrainingParityBacktestRows,
   countRowsAfterDeadzone,
@@ -200,13 +202,22 @@ async function main(): Promise<void> {
   const confidenceThreshold =
     thresholdArg !== null ? thresholdArg : aiCfg.confidenceThreshold;
 
-  const loaded = await loadLatestGruInferenceModel();
+  const [loaded, aiModelStatus] = await Promise.all([
+    loadLatestGruInferenceModel(),
+    loadAiModelStatus(),
+  ]);
   if (!loaded) {
     console.error(
       "No persisted GRU found (Firestore aiModelStatus.latest missing or incomplete).",
     );
     process.exit(1);
   }
+  const latestRun = aiModelStatus?.latest ?? null;
+  const modelStoragePrefix =
+    latestRun?.modelStoragePrefix && latestRun.modelStoragePrefix !== "not-persisted"
+      ? latestRun.modelStoragePrefix
+      : latestRun?.modelStoragePrefix ?? "unknown";
+  const modelFeatures = latestRun?.features ?? [];
 
   const trades = await loadTrades();
   const rowCount = countRowsAfterDeadzone(trades, aiCfg.labelDeadzonePnl);
@@ -299,17 +310,41 @@ async function main(): Promise<void> {
   console.log(`  FN  TN     ${result.confusion.fn}  ${result.confusion.tn}`);
   console.log("");
 
+  const generatedAt = new Date().toISOString();
+  const archivePayload = buildGruBacktestArchivePayload({
+    capturedAt: generatedAt,
+    aiCfg,
+    loaded,
+    modelStoragePrefix,
+    features: modelFeatures,
+    trainingRunSummary: latestRun,
+    cli: {
+      oos,
+      limit,
+      confidenceThreshold,
+      thresholdOverridden: thresholdArg !== null,
+    },
+    slice: {
+      settledRowsAfterDeadzone: rowCount,
+      minSequenceIndex,
+      sequencesEvaluated: rows.length,
+      oos,
+      limit,
+    },
+    result,
+  });
+
+  const archivePath = writeBacktestingResultsMetricsFile(archivePayload, {
+    at: new Date(generatedAt),
+  });
+  console.log(`Wrote backtest archive to ${archivePath}`);
+
   if (jsonOut) {
     const abs = path.isAbsolute(jsonOut)
       ? jsonOut
       : path.resolve(process.cwd(), jsonOut);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
-    const payload = {
-      generatedAt: new Date().toISOString(),
-      slice: { oos, limit, minSequenceIndex },
-      result,
-    };
-    fs.writeFileSync(abs, JSON.stringify(payload, null, 2), "utf8");
+    fs.writeFileSync(abs, JSON.stringify(archivePayload, null, 2), "utf8");
     console.log(`Wrote ${abs}`);
   }
 }

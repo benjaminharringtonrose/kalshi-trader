@@ -61,8 +61,12 @@ Use full history for **overall** fit; use **`--oos`** for a **held-out-style** s
 | `--oos` | Restrict to validation-style tail (see above). |
 | `--threshold=0.68` | Decision threshold for predicted win (overrides config default). |
 | `--limit=500` | Keep only the **last** N sequences after filters (quick runs). |
-| `--json-out=PATH` | Write a full JSON report (metrics, confusion, diagnostics). |
+| `--json-out=PATH` | Optional extra copy of the full JSON report (same payload as the archive). |
 | `--help` | Short usage. |
+
+Every completed backtest also writes  
+`functions/backtesting-results/{M-D-YYYY}/backtest-metrics-{H-MM}.json` (US/Eastern).  
+The archive includes `backtestConfig` (model artifact, training env parity, CLI flags, slice), `restore` (model prefix + env + suggested flags), and full `result` metrics/diagnostics.
 
 ## Output (console)
 

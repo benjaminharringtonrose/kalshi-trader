@@ -1,4 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { resolveBacktestingResultsMetricsPath } from "../scripts/backtest-gru-results";
+import {
+  formatTrainingResultsDateFolder,
+  formatTrainingResultsTimeStem,
+  resolveTrainingResultsMetricsPath,
+} from "../scripts/train-gru-results";
 import {
   DEFAULT_RUN_COUNT,
   findIterationsArg,
@@ -38,5 +44,35 @@ describe("train-gru CLI", () => {
     const parsed = parseTrainGruCliArgs(["--i=1", "--save", "--random"]);
     expect(parsed.persistModelToStorage).toBe(true);
     expect(parsed.randomSeeds).toBe(true);
+  });
+});
+
+describe("training-results paths", () => {
+  it("formats date folder and time stem in America/New_York", () => {
+    const at = new Date("2026-05-30T16:19:00.000Z");
+    expect(formatTrainingResultsDateFolder(at)).toBe("5-30-2026");
+    expect(formatTrainingResultsTimeStem(at)).toBe("12-19");
+  });
+
+  it("resolves path under training-results", () => {
+    const at = new Date("2026-05-30T16:19:00.000Z");
+    const p = resolveTrainingResultsMetricsPath({
+      cwd: "/tmp/gru-test",
+      at,
+    });
+    expect(p).toBe(
+      "/tmp/gru-test/training-results/5-30-2026/model-metrics-12-19.json",
+    );
+  });
+
+  it("resolves path under backtesting-results", () => {
+    const at = new Date("2026-05-30T16:19:00.000Z");
+    const p = resolveBacktestingResultsMetricsPath({
+      cwd: "/tmp/gru-test",
+      at,
+    });
+    expect(p).toBe(
+      "/tmp/gru-test/backtesting-results/5-30-2026/backtest-metrics-12-19.json",
+    );
   });
 });

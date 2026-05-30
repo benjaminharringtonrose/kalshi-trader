@@ -440,6 +440,8 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `npm run train:gru -- --save`| Persist model artifacts; writes `functions/latest-saved-model-metrics.json` |
 | `npm run train:gru -- --i=1 --save` | Single run + promote best to `bot/aiModel` |
 
+Every completed `train:gru` invocation also writes a JSON snapshot under `functions/training-results/{M-D-YYYY}/model-metrics-{H-MM}.json` (US/Eastern clock). A second run in the same minute gets `-2`, `-3`, … suffixes. With `--save`, the same payload is copied to `functions/latest-saved-model-metrics.json`. Each archive includes `trainingConfig` (resolved `AI_MODEL_*` + feature toggles + `envRestore`), per-run `runContexts` (seed, backend, data sources), and `restore` (model prefix + env map) so you can reproduce or re-promote a run.
+
 ---
 
 ## Source of truth

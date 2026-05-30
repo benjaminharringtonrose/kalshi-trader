@@ -72,6 +72,8 @@ export interface GruTrainingDataLoadResult {
   syntheticCount: number;
   syntheticPath: string | null;
   syntheticCapped: boolean;
+  /** Kalshi import rows excluded from training merge. */
+  externalTradesExcluded: number;
 }
 
 export interface LoadSettledTradesForGruTrainingOptions {
@@ -173,5 +175,6 @@ export async function loadSettledTradesForGruTraining(
     syntheticCount: synthetic.length,
     syntheticPath: synPath ?? null,
     syntheticCapped,
+    externalTradesExcluded: externalExcluded,
   };
 }

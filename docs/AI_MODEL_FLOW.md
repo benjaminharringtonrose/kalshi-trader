@@ -159,7 +159,7 @@ Order of key gates:
 - Strike / spot context: the model is trained on **settlement P&L sign**, not a standalone “spot above/below strike” label; strike distance is an **input feature**. See [AI_TRADE_OUTCOME_AND_STRIKE.md](./AI_TRADE_OUTCOME_AND_STRIKE.md).
 - Bounds control **when AI is allowed to influence** decisions.
 - Threshold controls **win vs loss classification**.
-- Training can run metrics-only by default (`npm run train:gru`) and only persist with `npm run train:gru -- --save`.
+- Training can run metrics-only by default (`npm run train:gru`) and only persist with `npm run train:gru -- --save`. Each run archives metrics to `functions/training-results/{M-D-YYYY}/model-metrics-{H-MM}.json` (Eastern time).
 - Iteration count: `--i=N` (alias `--iterations=N`; default `5`).
 - Randomized multi-run seeds can be enabled with `--random`:
   - `cd functions && npm run train:gru -- --random --i=5`

@@ -163,6 +163,18 @@ export interface AiModelRunSummary {
   valThresholdSweepJson?: string;
   valReliabilityBucketsJson?: string;
   valInBoundsSweepSamples?: number;
+  trainingSeed?: number;
+  tensorflowBackend?: string;
+  trainingDataSources?: {
+    trainingSyntheticJsonl: string;
+    trainingSyntheticMaxRows: number | null;
+    syntheticPathUsed: string | null;
+    syntheticCapped: boolean;
+    realSettledCount: number;
+    syntheticCount: number;
+    mergedSettledCount: number;
+    externalTradesExcluded: number;
+  };
 }
 
 export interface AiModelStatus {

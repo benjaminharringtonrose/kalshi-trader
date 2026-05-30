@@ -169,6 +169,21 @@ export interface AiModelRunSummary {
   valReliabilityBucketsJson?: string;
   /** Count of in-bounds rows used for threshold sweep. */
   valInBoundsSweepSamples?: number;
+  /** Manual/CLI seed when `train-gru --random` supplied one for this run. */
+  trainingSeed?: number;
+  /** TensorFlow backend used during fit (`tfjs-node` or `tfjs`). */
+  tensorflowBackend?: string;
+  /** Firestore + synthetic JSONL merge stats for this training pass. */
+  trainingDataSources?: {
+    trainingSyntheticJsonl: string;
+    trainingSyntheticMaxRows: number | null;
+    syntheticPathUsed: string | null;
+    syntheticCapped: boolean;
+    realSettledCount: number;
+    syntheticCount: number;
+    mergedSettledCount: number;
+    externalTradesExcluded: number;
+  };
 }
 
 export interface AiModelStatus {

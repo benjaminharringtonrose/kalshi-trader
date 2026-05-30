@@ -1,8 +1,11 @@
 import { writeFileSync } from "fs";
 import { resolve } from "path";
+import type { AiModelRunSummary } from "../types";
+import { buildGruTrainingConfigSnapshot } from "../ml/gru-training-config-snapshot";
 import { trainAndPersistGruModel } from "../ml/gru-trainer";
 import { saveAiModelStatus } from "../persistence/firestore-persistence";
 import { parseTrainGruCliArgs } from "./train-gru-cli";
+import { writeTrainingResultsMetricsFile } from "./train-gru-results";
 
 const LATEST_SAVED_MODEL_METRICS_FILE = "latest-saved-model-metrics.json";
 const MIN_VAL_RECALL = 0.25;
@@ -174,6 +177,38 @@ function writeLatestSavedModelMetricsFile(payload: unknown): string {
   return outPath;
 }
 
+function buildMetricsArchivePayload(args: {
+  savedAt: string;
+  persistModelToStorage: boolean;
+  randomSeeds: boolean;
+  bestRun: AiModelRunSummary;
+  trainedRuns: TrainedRun[];
+  metricsSummary: ReturnType<typeof buildTrainingMetricsSummary>;
+}) {
+  const { bestRun, trainedRuns, metricsSummary, ...meta } = args;
+  const trainingConfig = buildGruTrainingConfigSnapshot(args.savedAt);
+  const runContexts = trainedRuns.map((run, index) => ({
+    runIndex: index + 1,
+    modelVersion: run.modelVersion,
+    trainingSeed: run.trainingSeed,
+    tensorflowBackend: run.tensorflowBackend ?? "unknown",
+    trainingData: run.trainingDataSources,
+  }));
+  return {
+    ...meta,
+    trainingConfig,
+    runContexts,
+    restore: {
+      modelVersion: bestRun.modelVersion,
+      modelStoragePrefix: bestRun.modelStoragePrefix,
+      trainingSeed: bestRun.trainingSeed,
+      envRestore: trainingConfig.envRestore,
+    },
+    promotedRun: bestRun,
+    ...metricsSummary,
+  };
+}
+
 function pickBestRun(
   runs: TrainedRun[],
 ): { run: TrainedRun; index: number } {
@@ -275,6 +310,21 @@ async function main(): Promise<void> {
     bestRun,
   );
 
+  const savedAt = new Date().toISOString();
+  const metricsArchive = buildMetricsArchivePayload({
+    savedAt,
+    persistModelToStorage,
+    randomSeeds,
+    bestRun: bestRun.run,
+    trainedRuns,
+    metricsSummary,
+  });
+
+  const trainingResultsPath = writeTrainingResultsMetricsFile(metricsArchive, {
+    at: new Date(savedAt),
+  });
+  console.log(`Wrote training metrics to ${trainingResultsPath}`);
+
   if (persistModelToStorage) {
     await saveAiModelStatus({
       enabled: true,
@@ -284,11 +334,7 @@ async function main(): Promise<void> {
     console.log(
       `Promoted best run ${bestRun.index + 1}/${runCount} as active model (${bestRun.run.modelVersion}).`,
     );
-    const metricsPath = writeLatestSavedModelMetricsFile({
-      savedAt: new Date().toISOString(),
-      promotedRun: bestRun.run,
-      ...metricsSummary,
-    });
+    const metricsPath = writeLatestSavedModelMetricsFile(metricsArchive);
     console.log(`Wrote saved-model metrics to ${metricsPath}`);
   }
 

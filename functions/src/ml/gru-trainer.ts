@@ -13,6 +13,7 @@ import {
   loadAiModelStatus,
   saveAiModelStatus,
 } from "../persistence/firestore-persistence";
+import { buildGruTrainingDataSourcesSnapshot } from "./gru-training-config-snapshot";
 import { loadSettledTradesForGruTraining } from "./training-data";
 import { createLogger } from "../utils/logger";
 import {
@@ -821,6 +822,12 @@ export async function trainAndPersistGruModel(
       modelStoragePrefix,
       source: options.source,
       trainedAt,
+      trainingSeed: seedInt ?? undefined,
+      tensorflowBackend: backend,
+      trainingDataSources: buildGruTrainingDataSourcesSnapshot({
+        trainingSyntheticJsonl: aiCfg.trainingSyntheticJsonl,
+        load: trainingLoad,
+      }),
       sequenceLength: dataset.sequenceLength,
       features: [...dataset.featureNames],
       trainSamples: dataset.trainXs.length,

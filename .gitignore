@@ -5,6 +5,8 @@ functions/service-account.json
 functions/reports/
 functions/.gru-tuning-results.jsonl
 functions/.gru-ablation-results.jsonl
+functions/training-results/
+functions/backtesting-results/
 **/dist/
 .expo/
 *.local
