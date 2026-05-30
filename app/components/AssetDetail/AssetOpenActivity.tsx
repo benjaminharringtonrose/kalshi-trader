@@ -8,12 +8,9 @@ import {
 } from "../../store/selectors";
 import { theme } from "../../utils/theme";
 import { isOpenSectionTrade } from "../TradeBlotter/utils";
-import {
-  dashboardPanelContainer,
-  dashboardPanelHeaderRow,
-  dashboardSectionTitleText,
-} from "../../constants/dashboardChrome";
 import { formatPrice } from "../LivePrices/utils";
+import AssetDetailSection from "./AssetDetailSection";
+import { assetDetailStyles } from "./assetDetailStyles";
 
 interface AssetOpenActivityProps {
   kalshiPrefix: string;
@@ -55,20 +52,20 @@ const AssetOpenActivity: FC<AssetOpenActivityProps> = ({
   if (!hasContent) return null;
 
   return (
-    <View style={styles.panel}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Activity</Text>
-      </View>
-
+    <AssetDetailSection title="Activity" icon="list">
       {position != null ? (
         <View style={styles.block}>
           <Text style={styles.blockLabel}>Position</Text>
-          <Text style={styles.rowText}>
-            {position.yesContracts > 0
-              ? `${position.yesContracts} YES`
-              : `${position.noContracts} NO`}{" "}
-            · {position.ticker}
-          </Text>
+          <View style={styles.rowCard}>
+            <Text style={styles.rowText}>
+              {position.yesContracts > 0
+                ? `${position.yesContracts} YES`
+                : `${position.noContracts} NO`}
+            </Text>
+            <Text style={styles.meta} numberOfLines={1}>
+              {position.ticker}
+            </Text>
+          </View>
         </View>
       ) : null}
 
@@ -76,7 +73,7 @@ const AssetOpenActivity: FC<AssetOpenActivityProps> = ({
         <View style={styles.block}>
           <Text style={styles.blockLabel}>Open trades</Text>
           {openTrades.map((t) => (
-            <View key={t.id} style={styles.tradeRow}>
+            <View key={t.id} style={styles.rowCard}>
               <Text style={styles.rowText} numberOfLines={1}>
                 {t.yesContracts > 0 ? "YES" : "NO"} · {t.title ?? t.ticker}
               </Text>
@@ -94,7 +91,7 @@ const AssetOpenActivity: FC<AssetOpenActivityProps> = ({
         <View style={styles.block}>
           <Text style={styles.blockLabel}>Recent settled</Text>
           {recentSettled.map((t) => (
-            <View key={t.id} style={styles.tradeRow}>
+            <View key={t.id} style={styles.rowCard}>
               <Text style={styles.rowText} numberOfLines={1}>
                 {t.title ?? t.ticker}
               </Text>
@@ -102,8 +99,8 @@ const AssetOpenActivity: FC<AssetOpenActivityProps> = ({
                 style={[
                   styles.meta,
                   {
-                    color:
-                      (t.pnl ?? 0) >= 0 ? theme.success : theme.error,
+                    color: (t.pnl ?? 0) >= 0 ? theme.success : theme.error,
+                    fontWeight: "600",
                   },
                 ]}
               >
@@ -115,43 +112,30 @@ const AssetOpenActivity: FC<AssetOpenActivityProps> = ({
           ))}
         </View>
       ) : null}
-    </View>
+    </AssetDetailSection>
   );
 };
 
 const styles = StyleSheet.create({
-  panel: {
-    ...dashboardPanelContainer,
-  },
-  header: {
-    ...dashboardPanelHeaderRow,
-    marginBottom: 6,
-    paddingBottom: 4,
-  },
-  title: {
-    ...dashboardSectionTitleText,
-  },
   block: {
-    marginBottom: 12,
-    gap: 6,
+    marginBottom: 14,
+    gap: 8,
   },
   blockLabel: {
-    color: theme.textFaint,
-    fontSize: 8,
-    fontWeight: "600",
-    fontFamily: "monospace",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
+    ...assetDetailStyles.statLabel,
   },
-  tradeRow: {
-    gap: 2,
-    paddingVertical: 4,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.borderDivider,
+  rowCard: {
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: theme.cardInset,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.border,
+    gap: 3,
   },
   rowText: {
     color: theme.textPrimary,
-    fontSize: 11,
+    fontSize: 12,
+    fontWeight: "600",
     fontFamily: "monospace",
   },
   meta: {

@@ -14,10 +14,10 @@ import {
   PRICE_CARD_AI_ENTRY_COPY,
   type PriceCardAiEntryLabel,
 } from "../LivePrices/aiEntryLabel";
-import { priceTileChrome } from "../LivePrices/styles";
-import {
-  dashboardPanelContainer,
-} from "../../constants/dashboardChrome";
+import AssetDetailSection from "./AssetDetailSection";
+import AssetStatTile from "./AssetStatTile";
+import AssetDistanceBanner from "./AssetDistanceBanner";
+import { assetDetailStyles } from "./assetDetailStyles";
 
 interface AssetDetailHeroProps {
   symbol: string;
@@ -56,100 +56,116 @@ const AssetDetailHero: FC<AssetDetailHeroProps> = ({
   const rsiColorStyle =
     rsi != null ? { color: rsiZoneColor(rsiZone(rsi)) } : undefined;
 
+  const livePill = (
+    <View style={[assetDetailStyles.pill, connected && styles.livePillOn]}>
+      <View
+        style={[
+          styles.dot,
+          { backgroundColor: connected ? theme.success : theme.error },
+        ]}
+      />
+      <Text style={[assetDetailStyles.pillText, connected && styles.liveTextOn]}>
+        {connected ? "LIVE" : "CONNECTING"}
+      </Text>
+    </View>
+  );
+
   return (
-    <View
-      style={[
-        styles.panel,
-        priceTileChrome.surface,
-        isActive && priceTileChrome.surfaceActive,
-      ]}
+    <AssetDetailSection
+      variant="hero"
+      title={label}
+      icon="stats-chart"
+      right={livePill}
     >
-      <View style={styles.topRow}>
-        <View style={styles.titleBlock}>
-          <Text style={styles.label}>{label}</Text>
-          <View style={styles.symbolRow}>
-            <Text style={styles.symbol}>{symbol}</Text>
-            {isActive ? (
-              <View style={styles.activeBadge}>
-                <Text style={styles.activeBadgeText}>ACTIVE</Text>
-              </View>
-            ) : null}
-            {aiCopy ? (
-              <View
+      <View style={styles.titleRow}>
+        <Text style={styles.symbol}>{symbol}</Text>
+        <View style={styles.badgeRow}>
+          {isActive ? (
+            <View style={styles.activeBadge}>
+              <Text style={styles.activeBadgeText}>ACTIVE</Text>
+            </View>
+          ) : null}
+          {aiCopy ? (
+            <View
+              style={[
+                styles.aiBadge,
+                aiEntryLabel === "predicted_win" && styles.aiBadgeWin,
+                aiEntryLabel === "predicted_loss" && styles.aiBadgeLoss,
+                aiEntryLabel === "not_applied" && styles.aiBadgeMuted,
+              ]}
+            >
+              <Text
                 style={[
-                  styles.aiBadge,
-                  aiEntryLabel === "predicted_win" && styles.aiBadgeWin,
-                  aiEntryLabel === "predicted_loss" && styles.aiBadgeLoss,
-                  aiEntryLabel === "not_applied" && styles.aiBadgeMuted,
+                  styles.aiBadgeText,
+                  aiEntryLabel === "predicted_win" && styles.aiBadgeTextWin,
+                  aiEntryLabel === "predicted_loss" && styles.aiBadgeTextLoss,
+                  aiEntryLabel === "not_applied" && styles.aiBadgeTextMuted,
                 ]}
               >
-                <Text
-                  style={[
-                    styles.aiBadgeText,
-                    aiEntryLabel === "predicted_win" && styles.aiBadgeTextWin,
-                    aiEntryLabel === "predicted_loss" && styles.aiBadgeTextLoss,
-                    aiEntryLabel === "not_applied" && styles.aiBadgeTextMuted,
-                  ]}
-                >
-                  {aiCopy.short}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        </View>
-        <View style={styles.livePill}>
-          <View
-            style={[
-              styles.dot,
-              {
-                backgroundColor: connected ? theme.success : theme.error,
-              },
-            ]}
-          />
-          <Text style={styles.liveText}>
-            {connected ? "LIVE" : "CONNECTING"}
-          </Text>
+                {aiCopy.short}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </View>
 
       {ticker ? (
         <>
-          <View style={styles.priceRow}>
-            <Text style={styles.priceDollar}>$</Text>
-            <RollingNumber
-              value={formatPrice(ticker.price, symbol)}
-              rowHeight={28}
-              durationMs={250}
-              textStyle={styles.price}
-            />
+          <View style={styles.priceBlock}>
+            <View style={styles.priceMain}>
+              <Text style={styles.priceDollar}>$</Text>
+              <RollingNumber
+                value={formatPrice(ticker.price, symbol)}
+                rowHeight={36}
+                durationMs={250}
+                textStyle={styles.price}
+              />
+            </View>
             {sparklinePrices.length >= 2 ? (
               <View style={styles.sparkWrap}>
                 <PriceSparkline prices={sparklinePrices} />
               </View>
             ) : null}
           </View>
-          <Text style={[styles.change, { color: changeColor }]}>
+
+          <Text style={[styles.changeLine, { color: changeColor }]}>
             {distPct !== null
               ? `${distPct >= 0 ? "+" : ""}${distPct.toFixed(2)}% from strike`
-              : `${ticker.changePct >= 0 ? "+" : ""}${ticker.changePct.toFixed(2)}% 24h`}
+              : `${ticker.changePct >= 0 ? "+" : ""}${ticker.changePct.toFixed(2)}% · 24h`}
           </Text>
 
-          <View style={styles.metricsGrid}>
-            <Metric label="24h low" value={`$${formatPrice(ticker.low24h, symbol)}`} />
-            <Metric label="24h high" value={`$${formatPrice(ticker.high24h, symbol)}`} />
-            <Metric
+          <AssetDistanceBanner
+            distPct={distPct}
+            strike={distanceStrike}
+            spotLabel={
+              ticker ? `$${formatPrice(ticker.price, symbol)}` : null
+            }
+          />
+
+          <View style={assetDetailStyles.statGrid}>
+            <AssetStatTile
+              label="24h low"
+              value={`$${formatPrice(ticker.low24h, symbol)}`}
+            />
+            <AssetStatTile
+              label="24h high"
+              value={`$${formatPrice(ticker.high24h, symbol)}`}
+            />
+            <AssetStatTile
               label="RSI"
               value={rsi != null ? rsiZone(rsi) : "—"}
               valueStyle={rsiColorStyle}
             />
-            <Metric
-              label="5m mom"
+            <AssetStatTile
+              label="5m momentum"
               value={
-                momentum5mPct != null ? formatMomentum5m(momentum5mPct) : "—"
+                momentum5mPct != null
+                  ? formatMomentum5m(momentum5mPct)
+                  : "—"
               }
             />
             {distanceStrike !== null ? (
-              <Metric
+              <AssetStatTile
                 label="Strike"
                 value={`$${formatPrice(distanceStrike, symbol)}`}
                 wide
@@ -158,86 +174,51 @@ const AssetDetailHero: FC<AssetDetailHeroProps> = ({
           </View>
         </>
       ) : (
-        <Text style={styles.waiting}>Waiting for ticker…</Text>
+        <Text style={assetDetailStyles.emptyText}>Waiting for ticker…</Text>
       )}
-    </View>
+    </AssetDetailSection>
   );
 };
 
-function Metric({
-  label,
-  value,
-  valueStyle,
-  wide,
-}: {
-  label: string;
-  value: string;
-  valueStyle?: { color: string };
-  wide?: boolean;
-}) {
-  return (
-    <View style={[styles.metricCell, wide && styles.metricCellWide]}>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={[styles.metricValue, valueStyle]} numberOfLines={2}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  panel: {
-    ...dashboardPanelContainer,
-    padding: 14,
-  },
-  topRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 10,
-    gap: 8,
-  },
-  titleBlock: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  label: {
-    color: theme.textSubtle,
-    fontSize: 11,
-    fontFamily: "monospace",
-  },
-  symbolRow: {
+  titleRow: {
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
-    gap: 6,
+    gap: 8,
+    marginBottom: 4,
   },
   symbol: {
     color: theme.textPrimary,
-    fontSize: 22,
+    fontSize: 28,
     fontWeight: "700",
     fontFamily: "monospace",
-    letterSpacing: 1,
+    letterSpacing: 2,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexWrap: "wrap",
   },
   activeBadge: {
     backgroundColor: theme.accentMutedBg,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.accentBorderStrong,
   },
   activeBadgeText: {
     color: theme.accent,
-    fontSize: 8,
+    fontSize: 9,
     fontWeight: "800",
     fontFamily: "monospace",
-    letterSpacing: 0.75,
+    letterSpacing: 0.8,
   },
   aiBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
   },
@@ -254,97 +235,61 @@ const styles = StyleSheet.create({
     borderColor: theme.border,
   },
   aiBadgeText: {
-    fontSize: 8,
+    fontSize: 9,
     fontWeight: "800",
     fontFamily: "monospace",
   },
   aiBadgeTextWin: { color: theme.success },
   aiBadgeTextLoss: { color: theme.error },
   aiBadgeTextMuted: { color: theme.textMuted },
-  livePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.border,
-    backgroundColor: theme.cardInset,
-  },
   dot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
-  liveText: {
-    fontSize: 8,
-    fontWeight: "700",
-    fontFamily: "monospace",
-    letterSpacing: 1,
-    color: theme.textMuted,
+  livePillOn: {
+    borderColor: theme.successBorderMuted,
+    backgroundColor: theme.successMutedBg,
   },
-  priceRow: {
+  liveTextOn: {
+    color: theme.successMuted,
+  },
+  priceBlock: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginBottom: 6,
+    alignItems: "flex-end",
+    gap: 12,
+    marginBottom: 4,
+  },
+  priceMain: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    flex: 1,
+    minWidth: 0,
   },
   priceDollar: {
     color: theme.textPrimary,
-    fontSize: 26,
-    fontWeight: "700",
+    fontSize: 30,
+    fontWeight: "300",
     fontFamily: "monospace",
-    lineHeight: 28,
+    lineHeight: 36,
+    opacity: 0.7,
   },
   price: {
     color: theme.textPrimary,
-    fontSize: 26,
+    fontSize: 34,
     fontWeight: "700",
     fontFamily: "monospace",
+    letterSpacing: -0.5,
   },
   sparkWrap: {
-    marginLeft: "auto",
-    transform: [{ scale: 1.35 }],
+    transform: [{ scale: 1.5 }],
+    marginBottom: 4,
   },
-  change: {
-    fontSize: 12,
+  changeLine: {
+    fontSize: 13,
     fontWeight: "600",
     fontFamily: "monospace",
-    marginBottom: 12,
-  },
-  metricsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: theme.borderDivider,
-  },
-  metricCell: {
-    width: "47%",
-    gap: 2,
-  },
-  metricCellWide: {
-    width: "100%",
-  },
-  metricLabel: {
-    color: theme.textFaint,
-    fontSize: 8,
-    fontWeight: "600",
-    fontFamily: "monospace",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-  },
-  metricValue: {
-    color: theme.textMuted,
-    fontSize: 11,
-    fontFamily: "monospace",
-  },
-  waiting: {
-    color: theme.textFaint,
-    fontSize: 12,
-    fontFamily: "monospace",
+    marginBottom: 4,
   },
 });
 

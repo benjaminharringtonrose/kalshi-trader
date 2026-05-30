@@ -16,11 +16,8 @@ import { LineChart } from "react-native-gifted-charts";
 import HapticPressable from "../HapticPressable/HapticPressable";
 import { theme } from "../../utils/theme";
 import { useAssetCandleSeries } from "../../hooks/useAssetCandleSeries";
-import {
-  dashboardPanelContainer,
-  dashboardPanelHeaderRow,
-  dashboardSectionTitleText,
-} from "../../constants/dashboardChrome";
+import AssetDetailSection from "./AssetDetailSection";
+import { assetDetailStyles } from "./assetDetailStyles";
 import {
   ASSET_CHART_HEIGHT,
   ASSET_CHART_Y_AXIS_WIDTH,
@@ -95,26 +92,29 @@ const AssetPriceChart: FC<AssetPriceChartProps> = ({
   const rangeLabel =
     ASSET_PRICE_RANGES.find((r) => r.key === range)?.label ?? "";
 
-  return (
-    <View style={styles.panel} onLayout={onContainerLayout}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Price chart</Text>
-        {rangeChangePct != null ? (
-          <Text
-            style={[
-              styles.rangeDelta,
-              {
-                color:
-                  rangeChangePct >= 0 ? theme.success : theme.error,
-              },
-            ]}
-          >
-            {rangeChangePct >= 0 ? "+" : ""}
-            {rangeChangePct.toFixed(2)}% ({rangeLabel})
-          </Text>
-        ) : null}
-      </View>
+  const headerRight =
+    rangeChangePct != null ? (
+      <Text
+        style={[
+          styles.rangeDelta,
+          {
+            color: rangeChangePct >= 0 ? theme.success : theme.error,
+          },
+        ]}
+      >
+        {rangeChangePct >= 0 ? "+" : ""}
+        {rangeChangePct.toFixed(2)}% ({rangeLabel})
+      </Text>
+    ) : null;
 
+  return (
+    <AssetDetailSection
+      title="Price chart"
+      icon="trending-up"
+      right={headerRight}
+      subtitle="Coinbase spot history"
+    >
+      <View onLayout={onContainerLayout}>
       <View style={styles.rangeRow}>
         {ASSET_PRICE_RANGES.map((r) => (
           <HapticPressable
@@ -209,22 +209,12 @@ const AssetPriceChart: FC<AssetPriceChartProps> = ({
       ) : (
         <Text style={styles.status}>Not enough data for this range</Text>
       )}
-    </View>
+      </View>
+    </AssetDetailSection>
   );
 };
 
 const styles = StyleSheet.create({
-  panel: {
-    ...dashboardPanelContainer,
-  },
-  header: {
-    ...dashboardPanelHeaderRow,
-    marginBottom: 6,
-    paddingBottom: 4,
-  },
-  title: {
-    ...dashboardSectionTitleText,
-  },
   rangeDelta: {
     fontSize: 10,
     fontWeight: "600",
@@ -237,15 +227,16 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   rangeBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: theme.borderStrong,
-    backgroundColor: theme.accentMutedBgAlt,
+    backgroundColor: theme.cardInset,
   },
   rangeBtnActive: {
     borderColor: theme.accentBorderStrong,
+    backgroundColor: theme.accentMutedBg,
   },
   rangeBtnText: {
     color: theme.textSubtle,
@@ -272,12 +263,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: theme.card,
-    borderRadius: theme.radiusCard,
+    backgroundColor: theme.cardInset,
+    borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.border,
+    borderColor: theme.borderStrong,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 8,
     alignSelf: "flex-start",
   },
   pointerBarPlaceholder: {

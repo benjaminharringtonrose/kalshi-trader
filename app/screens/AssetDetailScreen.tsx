@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { View, StyleSheet } from "react-native";
+import { View } from "react-native";
 import {
   useNavigation,
   useRoute,
@@ -16,7 +16,7 @@ import { useAssetMarketLive } from "../components/AssetDetail/useAssetMarketLive
 import { useCryptoPriceStrikeAndActive } from "../components/LivePrices/hooks/useCryptoPriceStrikeAndActive";
 import { selectCryptoPricesState } from "../store/selectors";
 import type { DashboardStackParamList } from "../navigation/TabStacks";
-import { DASHBOARD_SECTION_GAP } from "../constants/dashboardChrome";
+import { assetDetailStyles } from "../components/AssetDetail/assetDetailStyles";
 
 export default function AssetDetailScreen() {
   const navigation = useNavigation();
@@ -66,7 +66,7 @@ export default function AssetDetailScreen() {
         aiEntryLabel={aiEntryLabelBySymbol[symbol] ?? null}
         connected={connected}
       />
-      <View style={styles.gap} />
+      <View style={assetDetailStyles.sectionGap} />
       <AssetDetailLiveSection
         symbol={symbol}
         liveSpot={livePrice}
@@ -74,27 +74,21 @@ export default function AssetDetailScreen() {
         momentum5mPct={liveMom}
         live={liveMarket}
       />
-      <View style={styles.gap} />
+      <View style={assetDetailStyles.sectionGap} />
       <AssetAiCheckIn
         symbol={symbol}
         rsi={liveRsi}
         momentum5mPct={liveMom}
         live={liveMarket}
       />
-      <View style={styles.gap} />
+      <View style={assetDetailStyles.sectionGap} />
       <AssetPriceChart
         productId={coinbaseProductId}
         symbol={symbol}
         livePrice={livePrice}
       />
-      <View style={styles.gap} />
+      <View style={assetDetailStyles.sectionGap} />
       <AssetOpenActivity kalshiPrefix={kalshiPrefix} symbol={symbol} />
     </TabScreenScroll>
   );
 }
-
-const styles = StyleSheet.create({
-  gap: {
-    height: DASHBOARD_SECTION_GAP,
-  },
-});

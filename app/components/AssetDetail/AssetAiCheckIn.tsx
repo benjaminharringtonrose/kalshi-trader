@@ -7,14 +7,11 @@ import React, {
   useState,
 } from "react";
 import { View, Text, StyleSheet } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import HapticPressable from "../HapticPressable/HapticPressable";
-import ActionButton from "../ActionButton/ActionButton";
+import ScalePressable from "../ScalePressable/ScalePressable";
 import { theme } from "../../utils/theme";
-import {
-  dashboardPanelContainer,
-  dashboardPanelHeaderRow,
-  dashboardSectionTitleText,
-} from "../../constants/dashboardChrome";
 import {
   useAiStrikePreviewMutation,
   formatCommandError,
@@ -25,6 +22,8 @@ import {
   type PreviewSide,
 } from "./assetMarketLiveUtils";
 import type { useAssetMarketLive } from "./useAssetMarketLive";
+import AssetDetailSection from "./AssetDetailSection";
+import { assetDetailStyles } from "./assetDetailStyles";
 
 type LiveCtx = ReturnType<typeof useAssetMarketLive>;
 
@@ -137,33 +136,37 @@ const AssetAiCheckIn: FC<AssetAiCheckInProps> = ({
   }, [checkIn, settled, marketKey]);
 
   const canRun = primaryMarket != null && !settled && !isLoading;
+  const isWin =
+    displayResult?.ok && displayResult.prediction.aiPredLabel === "win";
 
   return (
-    <View style={styles.panel}>
-      <View style={styles.header}>
-        <Text style={styles.title}>AI check-in</Text>
-      </View>
-      <Text style={styles.subtitle}>
-        One-off preview against current spot and scan data. Not saved to trades
-        or Analytics metrics — clears when this market settles.
-      </Text>
-
+    <AssetDetailSection
+      title="AI check-in"
+      icon="sparkles"
+      variant="default"
+      subtitle="Ephemeral preview only — not saved to Analytics. Clears when this market settles."
+    >
       {!primaryMarket ? (
-        <Text style={styles.hint}>
-          Need an active scanned market for {symbol} to run a check-in.
-        </Text>
+        <View style={styles.emptyBlock}>
+          <Ionicons name="hourglass-outline" size={22} color={theme.textFaint} />
+          <Text style={assetDetailStyles.emptyText}>
+            Need an active scanned market for {symbol} to run a check-in.
+          </Text>
+        </View>
       ) : settled ? (
-        <Text style={styles.hint}>
-          This market has settled. Check-in will be available on the next
-          interval.
-        </Text>
+        <View style={styles.emptyBlock}>
+          <Ionicons name="checkmark-done" size={22} color={theme.textFaint} />
+          <Text style={assetDetailStyles.emptyText}>
+            This market has settled. Check-in unlocks on the next interval.
+          </Text>
+        </View>
       ) : (
         <>
           {!activeSignal ||
           activeSignal.side === "both" ||
           !activeSignal.side ? (
             <View style={styles.sideRow}>
-              <Text style={styles.sideLabel}>Side</Text>
+              <Text style={styles.sideLabel}>Preview side</Text>
               <View style={styles.sidePills}>
                 {(["yes", "no"] as const).map((s) => (
                   <HapticPressable
@@ -187,21 +190,44 @@ const AssetAiCheckIn: FC<AssetAiCheckInProps> = ({
               </View>
             </View>
           ) : (
-            <Text style={styles.hint}>
-              Using live signal side:{" "}
-              <Text style={styles.hintAccent}>
-                {activeSignal.side.toUpperCase()}
+            <View style={styles.signalHint}>
+              <Ionicons name="flash" size={14} color={theme.accent} />
+              <Text style={styles.signalHintText}>
+                Using live signal ·{" "}
+                <Text style={styles.signalHintAccent}>
+                  {activeSignal.side.toUpperCase()}
+                </Text>
               </Text>
-            </Text>
+            </View>
           )}
 
-          <ActionButton
-            label="Run AI check-in"
+          <ScalePressable
             onPress={() => void runCheckIn()}
-            loading={isLoading}
             disabled={!canRun}
-            style={styles.runBtn}
-          />
+            style={[styles.ctaOuter, !canRun && styles.ctaDisabled]}
+            accessibilityRole="button"
+            accessibilityLabel="Run AI check-in"
+          >
+            <LinearGradient
+              colors={
+                canRun
+                  ? ["rgba(129, 140, 248, 0.45)", "rgba(99, 102, 241, 0.28)"]
+                  : ["rgba(60, 60, 70, 0.3)", "rgba(40, 40, 50, 0.2)"]
+              }
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.ctaGradient}
+            >
+              {isLoading ? (
+                <Text style={styles.ctaText}>Running model…</Text>
+              ) : (
+                <>
+                  <Ionicons name="sparkles" size={16} color={theme.accent} />
+                  <Text style={styles.ctaText}>Run AI check-in</Text>
+                </>
+              )}
+            </LinearGradient>
+          </ScalePressable>
 
           {previewError ? (
             <Text style={styles.error}>{previewError}</Text>
@@ -212,27 +238,37 @@ const AssetAiCheckIn: FC<AssetAiCheckInProps> = ({
           ) : null}
 
           {displayResult?.ok ? (
-            <View style={styles.resultCard}>
+            <View
+              style={[
+                styles.resultCard,
+                isWin ? styles.resultCardWin : styles.resultCardLoss,
+              ]}
+            >
               <View style={styles.resultHead}>
-                <Text
+                <View
                   style={[
-                    styles.verdict,
-                    displayResult.prediction.aiPredLabel === "win"
-                      ? styles.verdictWin
-                      : styles.verdictLoss,
+                    styles.verdictPill,
+                    isWin ? styles.verdictPillWin : styles.verdictPillLoss,
                   ]}
                 >
-                  {displayResult.prediction.aiPredLabel === "win"
-                    ? "WIN"
-                    : "LOSS"}
-                </Text>
+                  <Text
+                    style={[
+                      styles.verdict,
+                      isWin ? styles.verdictWin : styles.verdictLoss,
+                    ]}
+                  >
+                    {isWin ? "WIN" : "LOSS"}
+                  </Text>
+                </View>
                 <Text style={styles.prob}>
-                  {fmtPct(displayResult.prediction.aiPredWinProb)} win prob
+                  {fmtPct(displayResult.prediction.aiPredWinProb)}
                 </Text>
               </View>
+              <Text style={styles.probCaption}>win probability</Text>
+              <View style={styles.resultDivider} />
               <Text style={styles.resultMeta}>
                 Confidence {fmtPct(displayResult.prediction.aiPredConfidence)}{" "}
-                · model {displayResult.prediction.aiModelVersion}
+                · {displayResult.prediction.aiModelVersion}
               </Text>
               <Text style={styles.resultMeta}>
                 Spot ${displayResult.spotPrice.toLocaleString()} · strike $
@@ -245,55 +281,29 @@ const AssetAiCheckIn: FC<AssetAiCheckInProps> = ({
                   displayResult.confidenceLowerBound &&
                 displayResult.prediction.aiPredWinProb <=
                   displayResult.confidenceUpperBound
-                  ? `In gate band (${displayResult.confidenceLowerBound}–${displayResult.confidenceUpperBound}); live threshold ${displayResult.confidenceThreshold}`
-                  : `Out of gate band (${displayResult.confidenceLowerBound}–${displayResult.confidenceUpperBound}) — bot would not apply the AI gate`}
-              </Text>
-              <Text style={styles.resultFoot}>
-                Sequence {displayResult.sequenceTradesUsed}/
-                {displayResult.sequenceLengthRequired - 1} prior trades
+                  ? `In gate band (${displayResult.confidenceLowerBound}–${displayResult.confidenceUpperBound}) · threshold ${displayResult.confidenceThreshold}`
+                  : `Out of gate band — bot would not apply the AI gate`}
               </Text>
             </View>
           ) : null}
         </>
       )}
-    </View>
+    </AssetDetailSection>
   );
 };
 
 const styles = StyleSheet.create({
-  panel: {
-    ...dashboardPanelContainer,
-  },
-  header: {
-    ...dashboardPanelHeaderRow,
-    marginBottom: 4,
-    paddingBottom: 0,
-  },
-  title: {
-    ...dashboardSectionTitleText,
-  },
-  subtitle: {
-    color: theme.textSubtle,
-    fontSize: 10,
-    fontFamily: "monospace",
-    lineHeight: 14,
-    marginBottom: 12,
-  },
-  hint: {
-    color: theme.textMuted,
-    fontSize: 11,
-    fontFamily: "monospace",
-    lineHeight: 15,
-  },
-  hintAccent: {
-    color: theme.accent,
-    fontWeight: "700",
+  emptyBlock: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 8,
   },
   sideRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginBottom: 10,
+    gap: 12,
+    marginBottom: 14,
   },
   sideLabel: {
     color: theme.textFaint,
@@ -305,21 +315,24 @@ const styles = StyleSheet.create({
   },
   sidePills: {
     flexDirection: "row",
-    gap: 6,
+    gap: 8,
+    flex: 1,
   },
   sidePill: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 4,
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: theme.borderStrong,
-    backgroundColor: theme.accentMutedBgAlt,
+    backgroundColor: theme.cardInset,
+    alignItems: "center",
   },
   sidePillActive: {
     borderColor: theme.accentBorderStrong,
+    backgroundColor: theme.accentMutedBg,
   },
   sidePillText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "700",
     fontFamily: "monospace",
     color: theme.textSubtle,
@@ -327,36 +340,94 @@ const styles = StyleSheet.create({
   sidePillTextActive: {
     color: theme.accent,
   },
-  runBtn: {
-    alignSelf: "flex-start",
-    marginBottom: 10,
+  signalHint: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 14,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: theme.accentMutedBgAlt,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.accentBorderStrong,
+  },
+  signalHintText: {
+    flex: 1,
+    fontSize: 11,
+    fontFamily: "monospace",
+    color: theme.textMuted,
+  },
+  signalHintAccent: {
+    color: theme.accent,
+    fontWeight: "700",
+  },
+  ctaOuter: {
+    borderRadius: 10,
+    overflow: "hidden",
+    marginBottom: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.accentBorderStrong,
+  },
+  ctaDisabled: {
+    opacity: 0.55,
+    borderColor: theme.border,
+  },
+  ctaGradient: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  ctaText: {
+    color: theme.textPrimary,
+    fontSize: 13,
+    fontWeight: "700",
+    fontFamily: "monospace",
+    letterSpacing: 0.5,
   },
   error: {
     color: theme.error,
     fontSize: 11,
     fontFamily: "monospace",
-    marginTop: 4,
+    marginBottom: 8,
   },
   resultCard: {
-    marginTop: 4,
-    padding: 12,
-    borderRadius: theme.radiusCard,
-    backgroundColor: theme.cardInset,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: theme.borderDivider,
+    padding: 14,
+    borderRadius: 10,
+    borderWidth: 1,
     gap: 6,
+  },
+  resultCardWin: {
+    backgroundColor: theme.successMutedBg,
+    borderColor: theme.successBorderMuted,
+  },
+  resultCardLoss: {
+    backgroundColor: theme.errorMutedBg,
+    borderColor: theme.errorBorderSoft,
   },
   resultHead: {
     flexDirection: "row",
-    alignItems: "baseline",
+    alignItems: "center",
     justifyContent: "space-between",
-    gap: 8,
+  },
+  verdictPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  verdictPillWin: {
+    backgroundColor: "rgba(79, 168, 114, 0.2)",
+  },
+  verdictPillLoss: {
+    backgroundColor: "rgba(220, 107, 107, 0.2)",
   },
   verdict: {
-    fontSize: 18,
+    fontSize: 14,
     fontWeight: "800",
     fontFamily: "monospace",
-    letterSpacing: 1,
+    letterSpacing: 1.5,
   },
   verdictWin: {
     color: theme.success,
@@ -365,22 +436,29 @@ const styles = StyleSheet.create({
     color: theme.error,
   },
   prob: {
-    fontSize: 12,
-    fontWeight: "600",
+    fontSize: 22,
+    fontWeight: "700",
     fontFamily: "monospace",
     color: theme.textPrimary,
+  },
+  probCaption: {
+    fontSize: 9,
+    fontFamily: "monospace",
+    color: theme.textFaint,
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+    marginTop: -4,
+  },
+  resultDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: theme.borderDivider,
+    marginVertical: 6,
   },
   resultMeta: {
     fontSize: 10,
     fontFamily: "monospace",
     color: theme.textMuted,
-    lineHeight: 14,
-  },
-  resultFoot: {
-    fontSize: 9,
-    fontFamily: "monospace",
-    color: theme.textFaint,
-    marginTop: 2,
+    lineHeight: 15,
   },
 });
 
