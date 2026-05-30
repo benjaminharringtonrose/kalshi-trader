@@ -182,8 +182,27 @@ export async function saveSignalsAndScanned(
 
 // ── AI Model ──
 
+/** Firestore rejects document fields whose value is `undefined`. */
+export function stripUndefinedForFirestore<T>(value: T): T {
+  if (value === undefined) {
+    return value;
+  }
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefinedForFirestore(item)) as T;
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+    if (val === undefined) continue;
+    out[key] = stripUndefinedForFirestore(val);
+  }
+  return out as T;
+}
+
 export async function saveAiModelStatus(status: AiModelStatus): Promise<void> {
-  await botAiModelRef().set(status, { merge: true });
+  await botAiModelRef().set(stripUndefinedForFirestore(status), { merge: true });
 }
 
 export async function loadAiModelStatus(): Promise<AiModelStatus | null> {
@@ -193,7 +212,7 @@ export async function loadAiModelStatus(): Promise<AiModelStatus | null> {
 }
 
 export async function addAiModelRun(run: AiModelRunSummary): Promise<void> {
-  await aiModelRunsCol().doc(run.runId).set(run);
+  await aiModelRunsCol().doc(run.runId).set(stripUndefinedForFirestore(run));
 }
 
 // ── Trades ──

@@ -816,13 +816,20 @@ export async function trainAndPersistGruModel(
       });
     }
 
+    const checkpointSelectionEpoch =
+      bestCompositeEpoch > 0
+        ? bestCompositeEpoch
+        : bestValLossEpoch > 0
+          ? bestValLossEpoch
+          : undefined;
+
     const run: AiModelRunSummary = {
       runId,
       modelVersion,
       modelStoragePrefix,
       source: options.source,
       trainedAt,
-      trainingSeed: seedInt ?? undefined,
+      ...(seedInt !== null ? { trainingSeed: seedInt } : {}),
       tensorflowBackend: backend,
       trainingDataSources: buildGruTrainingDataSourcesSnapshot({
         trainingSyntheticJsonl: aiCfg.trainingSyntheticJsonl,
@@ -858,15 +865,16 @@ export async function trainAndPersistGruModel(
       valTpPnlAmount: valTpTnAmount,
       valTrustPnl,
       calibrationTemperature,
-      checkpointSelectionEpoch:
-        bestCompositeEpoch > 0
-          ? bestCompositeEpoch
-          : bestValLossEpoch > 0
-            ? bestValLossEpoch
-            : undefined,
+      ...(checkpointSelectionEpoch !== undefined
+        ? { checkpointSelectionEpoch }
+        : {}),
       valMetricsHoldoutBrier,
-      recommendedValThreshold: bestSweep?.threshold,
-      recommendedValTrustPnl: bestSweep?.trustPnl,
+      ...(bestSweep?.threshold !== undefined
+        ? { recommendedValThreshold: bestSweep.threshold }
+        : {}),
+      ...(bestSweep?.trustPnl !== undefined
+        ? { recommendedValTrustPnl: bestSweep.trustPnl }
+        : {}),
       valThresholdSweepJson: JSON.stringify(sweepRows),
       valReliabilityBucketsJson: JSON.stringify(reliabilityRows),
       valInBoundsSweepSamples: probsIn.length,
