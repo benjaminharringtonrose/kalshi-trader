@@ -8,8 +8,11 @@ import {
 import { useSelector } from "react-redux";
 import TabScreenScroll from "../components/TabScreenScroll/TabScreenScroll";
 import AssetDetailHero from "../components/AssetDetail/AssetDetailHero";
+import AssetDetailLiveSection from "../components/AssetDetail/AssetDetailLiveSection";
+import AssetAiCheckIn from "../components/AssetDetail/AssetAiCheckIn";
 import AssetPriceChart from "../components/AssetDetail/AssetPriceChart";
 import AssetOpenActivity from "../components/AssetDetail/AssetOpenActivity";
+import { useAssetMarketLive } from "../components/AssetDetail/useAssetMarketLive";
 import { useCryptoPriceStrikeAndActive } from "../components/LivePrices/hooks/useCryptoPriceStrikeAndActive";
 import { selectCryptoPricesState } from "../store/selectors";
 import type { DashboardStackParamList } from "../navigation/TabStacks";
@@ -38,6 +41,13 @@ export default function AssetDetailScreen() {
 
   const ticker = tickers[coinbaseProductId];
   const livePrice = ticker?.price ?? null;
+  const liveRsi = rsiByProductId[coinbaseProductId] ?? ticker?.rsi ?? null;
+  const liveMom =
+    momentum5mByProductId[coinbaseProductId] ??
+    ticker?.momentum5mPct ??
+    null;
+
+  const liveMarket = useAssetMarketLive(kalshiPrefix, livePrice);
 
   return (
     <TabScreenScroll
@@ -49,16 +59,27 @@ export default function AssetDetailScreen() {
         label={label}
         ticker={ticker}
         sparklinePrices={sparklineByProductId[coinbaseProductId] ?? []}
-        rsi={rsiByProductId[coinbaseProductId] ?? ticker?.rsi ?? null}
-        momentum5mPct={
-          momentum5mByProductId[coinbaseProductId] ??
-          ticker?.momentum5mPct ??
-          null
-        }
+        rsi={liveRsi}
+        momentum5mPct={liveMom}
         distanceStrike={distanceStrikeBySymbol[symbol] ?? null}
         isActive={activeBySymbol[symbol] ?? false}
         aiEntryLabel={aiEntryLabelBySymbol[symbol] ?? null}
         connected={connected}
+      />
+      <View style={styles.gap} />
+      <AssetDetailLiveSection
+        symbol={symbol}
+        liveSpot={livePrice}
+        rsi={liveRsi}
+        momentum5mPct={liveMom}
+        live={liveMarket}
+      />
+      <View style={styles.gap} />
+      <AssetAiCheckIn
+        symbol={symbol}
+        rsi={liveRsi}
+        momentum5mPct={liveMom}
+        live={liveMarket}
       />
       <View style={styles.gap} />
       <AssetPriceChart

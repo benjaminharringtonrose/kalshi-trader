@@ -1,6 +1,7 @@
 import { createApi, fakeBaseQuery } from "@reduxjs/toolkit/query/react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../utils/firebase";
+import type { AiStrikePreviewResult, Signal } from "../utils/types";
 
 interface CommandPayload {
   command:
@@ -110,6 +111,14 @@ const LONG_RUNNING_COMMANDS = new Set<CommandPayload["command"]>([
   "reconcile_pnl",
 ]);
 
+const AI_PREVIEW_TIMEOUT_MS = 120_000;
+
+type AiStrikePreviewPayload = {
+  command: "ai_preview_strike";
+  signal: Signal;
+  strikePrice?: number;
+};
+
 export const commandsApi = createApi({
   reducerPath: "commandsApi",
   baseQuery: fakeBaseQuery(),
@@ -136,10 +145,38 @@ export const commandsApi = createApi({
         }
       },
     }),
+    aiStrikePreview: builder.mutation<
+      AiStrikePreviewResult,
+      { signal: Signal; strikePrice?: number }
+    >({
+      queryFn: async ({ signal, strikePrice }) => {
+        try {
+          const fn = httpsCallable<AiStrikePreviewPayload, AiStrikePreviewResult>(
+            functions,
+            "commandHandler",
+            { timeout: AI_PREVIEW_TIMEOUT_MS },
+          );
+          const result = await fn({
+            command: "ai_preview_strike",
+            signal,
+            ...(strikePrice !== undefined ? { strikePrice } : {}),
+          });
+          return { data: result.data };
+        } catch (error) {
+          return {
+            error: {
+              status: "CUSTOM_ERROR",
+              error: error instanceof Error ? error.message : String(error),
+            },
+          };
+        }
+      },
+    }),
   }),
 });
 
-export const { useSendCommandMutation } = commandsApi;
+export const { useSendCommandMutation, useAiStrikePreviewMutation } =
+  commandsApi;
 
 /** RTK / Firebase callable errors → short user-facing text. */
 export function formatCommandError(err: unknown): string {

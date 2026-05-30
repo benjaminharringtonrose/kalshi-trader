@@ -27,6 +27,8 @@ import { loadLatestGruInferenceModel } from "../ml/gru-inference";
 import { writeBacktestingResultsMetricsFile } from "./backtest-gru-results";
 import {
   buildTrainingParityBacktestRows,
+  backtestThresholdSweepGrid,
+  collectGruBacktestCalibratedProbs,
   countRowsAfterDeadzone,
   ensureBacktestFeatureEnv,
   runGruBacktestOnSequences,
@@ -34,27 +36,55 @@ import {
   type GruProbDiagnostics,
   type ProbDistributionSummary,
 } from "../ml/gru-backtest";
+import {
+  bestThresholdByTrustPnl,
+  confusionAtThreshold,
+  thresholdSweepFromArrays,
+} from "../ml/loss-metrics";
+import { evaluateBinaryMetrics } from "../ml/gru-features";
 
 dotenv.config();
 
 const OOS_FLAG = "--oos";
+const SWEEP_FLAG = "--sweep";
 const THRESHOLD_PREFIX = "--threshold=";
 const LIMIT_PREFIX = "--limit=";
 const JSON_OUT_PREFIX = "--json-out=";
+const SWEEP_MIN_PREFIX = "--sweep-min=";
+const SWEEP_MAX_PREFIX = "--sweep-max=";
+const SWEEP_STEP_PREFIX = "--sweep-step=";
 
 function parseArgs(argv: string[]): {
   oos: boolean;
+  sweep: boolean;
   threshold: number | null;
   limit: number | null;
   jsonOut: string | null;
+  sweepMin: number;
+  sweepMax: number;
+  sweepStep: number;
 } {
   let oos = false;
+  let sweep = false;
   let threshold: number | null = null;
   let limit: number | null = null;
   let jsonOut: string | null = null;
+  let sweepMin = 0.5;
+  let sweepMax = 0.9;
+  let sweepStep = 0.05;
   for (const a of argv) {
     if (a === OOS_FLAG) oos = true;
-    else if (a.startsWith(THRESHOLD_PREFIX)) {
+    else if (a === SWEEP_FLAG) sweep = true;
+    else if (a.startsWith(SWEEP_MIN_PREFIX)) {
+      const n = Number.parseFloat(a.slice(SWEEP_MIN_PREFIX.length));
+      if (Number.isFinite(n)) sweepMin = n;
+    } else if (a.startsWith(SWEEP_MAX_PREFIX)) {
+      const n = Number.parseFloat(a.slice(SWEEP_MAX_PREFIX.length));
+      if (Number.isFinite(n)) sweepMax = n;
+    } else if (a.startsWith(SWEEP_STEP_PREFIX)) {
+      const n = Number.parseFloat(a.slice(SWEEP_STEP_PREFIX.length));
+      if (Number.isFinite(n) && n > 0) sweepStep = n;
+    } else if (a.startsWith(THRESHOLD_PREFIX)) {
       const n = Number.parseFloat(a.slice(THRESHOLD_PREFIX.length));
       if (Number.isFinite(n)) threshold = n;
     } else if (a.startsWith(LIMIT_PREFIX)) {
@@ -65,7 +95,121 @@ function parseArgs(argv: string[]): {
       if (p.length > 0) jsonOut = p;
     }
   }
-  return { oos, threshold, limit, jsonOut };
+  return { oos, sweep, threshold, limit, jsonOut, sweepMin, sweepMax, sweepStep };
+}
+
+async function runThresholdSweep(args: {
+  loaded: Awaited<ReturnType<typeof loadLatestGruInferenceModel>>;
+  rows: ReturnType<typeof buildTrainingParityBacktestRows>;
+  aiCfg: ReturnType<typeof buildAiModelConfigFromEnv>;
+  sweepMin: number;
+  sweepMax: number;
+  sweepStep: number;
+  jsonOut: string | null;
+}): Promise<void> {
+  const { loaded, rows, aiCfg, sweepMin, sweepMax, sweepStep, jsonOut } = args;
+  if (!loaded) return;
+
+  const { probs, labels, pnls } = await collectGruBacktestCalibratedProbs({
+    loaded,
+    rows,
+  });
+
+  const inBoundsIdx: number[] = [];
+  for (let i = 0; i < probs.length; i++) {
+    const p = probs[i]!;
+    if (
+      p >= aiCfg.confidenceLowerBound &&
+      p <= aiCfg.confidenceUpperBound
+    ) {
+      inBoundsIdx.push(i);
+    }
+  }
+  const probsIn = inBoundsIdx.map((i) => probs[i]!);
+  const labelsIn = inBoundsIdx.map((i) => labels[i]!);
+  const pnlsIn = inBoundsIdx.map((i) => pnls[i]!);
+
+  const thresholds = backtestThresholdSweepGrid(sweepMin, sweepMax, sweepStep);
+  const baseRows = thresholdSweepFromArrays(
+    probsIn,
+    labelsIn,
+    pnlsIn,
+    thresholds,
+  );
+
+  const sweepRows = baseRows.map((row) => {
+    const m = evaluateBinaryMetrics(probsIn, labelsIn, row.threshold);
+    const c = confusionAtThreshold(probsIn, labelsIn, row.threshold);
+    return {
+      ...row,
+      precision: m.precision,
+      recall: m.recall,
+      fp: c.fp,
+      fn: c.fn,
+    };
+  });
+
+  const best = bestThresholdByTrustPnl(baseRows);
+  const liveRow = sweepRows.find(
+    (r) => Math.abs(r.threshold - aiCfg.confidenceThreshold) < 1e-6,
+  );
+
+  console.log("Threshold sweep (in-bounds rows, calibrated p)");
+  console.log(
+    `  band: [${aiCfg.confidenceLowerBound}, ${aiCfg.confidenceUpperBound}]  sequences: ${rows.length}  in-bounds: ${probsIn.length}`,
+  );
+  console.log(
+    `  grid: ${thresholds[0]?.toFixed(2)} … ${thresholds[thresholds.length - 1]?.toFixed(2)} step ${sweepStep}`,
+  );
+  console.log("");
+  console.log(
+    "  thresh  accept   prec%  recall%    FP    FN  trustPnl",
+  );
+  for (const r of sweepRows) {
+    const mark =
+      Math.abs(r.threshold - aiCfg.confidenceThreshold) < 1e-6 ? " *" : "";
+    console.log(
+      `  ${r.threshold.toFixed(2)}  ${String(r.accepted).padStart(6)}  ${(100 * r.precision).toFixed(1).padStart(6)}  ${(100 * r.recall).toFixed(1).padStart(6)}  ${String(r.fp).padStart(4)}  ${String(r.fn).padStart(4)}  ${r.trustPnl >= 0 ? "+" : ""}$${r.trustPnl.toFixed(2)}${mark}`,
+    );
+  }
+  console.log("");
+  console.log("  * = live confidenceThreshold");
+  if (best) {
+    console.log(
+      `  Best Trust P&L: threshold ${best.threshold.toFixed(2)} → $${best.trustPnl.toFixed(2)}`,
+    );
+  }
+  if (liveRow) {
+    console.log(
+      `  Live @ ${aiCfg.confidenceThreshold}: Trust P&L $${liveRow.trustPnl.toFixed(2)}, precision ${(100 * liveRow.precision).toFixed(1)}%, FP ${liveRow.fp}`,
+    );
+  }
+  console.log("");
+
+  if (jsonOut) {
+    const abs = path.isAbsolute(jsonOut)
+      ? jsonOut
+      : path.resolve(process.cwd(), jsonOut);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(
+      abs,
+      JSON.stringify(
+        {
+          modelVersion: loaded.modelVersion,
+          sequencesEvaluated: rows.length,
+          inBoundsSamples: probsIn.length,
+          confidenceLowerBound: aiCfg.confidenceLowerBound,
+          confidenceUpperBound: aiCfg.confidenceUpperBound,
+          sweepRows,
+          bestByTrustPnl: best,
+        },
+        null,
+        2,
+      ),
+      "utf8",
+    );
+    console.log(`Wrote sweep JSON to ${abs}`);
+  }
 }
 
 function printDistributionSummary(
@@ -180,6 +324,13 @@ Flags:
       ` Decision threshold for predicted win
   ${LIMIT_PREFIX}500`.padEnd(22) +
       ` Cap to last N sequences
+  ${SWEEP_FLAG.padEnd(22)} Threshold sweep (Trust P&L, in-bounds); default 0.50–0.90 step 0.05
+  ${SWEEP_MIN_PREFIX}0.5`.padEnd(22) +
+      ` Sweep grid minimum
+  ${SWEEP_MAX_PREFIX}0.9`.padEnd(22) +
+      ` Sweep grid maximum
+  ${SWEEP_STEP_PREFIX}0.05`.padEnd(22) +
+      ` Sweep step
   ${JSON_OUT_PREFIX}reports/gru-backtest.json`.padEnd(22) +
       ` Write JSON report
 
@@ -198,7 +349,16 @@ async function main(): Promise<void> {
   ensureAdminApp();
   ensureBacktestFeatureEnv();
   const aiCfg = buildAiModelConfigFromEnv();
-  const { oos, threshold: thresholdArg, limit, jsonOut } = parseArgs(argv);
+  const {
+    oos,
+    sweep,
+    threshold: thresholdArg,
+    limit,
+    jsonOut,
+    sweepMin,
+    sweepMax,
+    sweepStep,
+  } = parseArgs(argv);
   const confidenceThreshold =
     thresholdArg !== null ? thresholdArg : aiCfg.confidenceThreshold;
 
@@ -261,6 +421,19 @@ async function main(): Promise<void> {
   );
   console.log(`  confidenceThreshold:   ${confidenceThreshold}`);
   console.log("");
+
+  if (sweep) {
+    await runThresholdSweep({
+      loaded,
+      rows,
+      aiCfg,
+      sweepMin,
+      sweepMax,
+      sweepStep,
+      jsonOut,
+    });
+    return;
+  }
 
   const result = await runGruBacktestOnSequences({
     loaded,

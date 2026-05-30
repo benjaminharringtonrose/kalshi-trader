@@ -310,46 +310,32 @@ export interface GruBacktestResult {
   probDiagnostics: GruProbDiagnostics | null;
 }
 
-/**
- * Run forward pass on normalized sequences with the loaded model; apply temperature and threshold.
- */
-export async function runGruBacktestOnSequences(args: {
+/** Calibrated probabilities and labels for threshold sweeps (one forward pass). */
+export async function collectGruBacktestCalibratedProbs(args: {
   loaded: LoadedInferenceModel;
   rows: TrainingParityBacktestRow[];
-  confidenceThreshold: number;
   batchSize?: number;
-}): Promise<GruBacktestResult> {
+}): Promise<{
+  probs: number[];
+  probsRaw: number[];
+  labels: number[];
+  pnls: number[];
+}> {
   const {
     loaded,
     rows,
-    confidenceThreshold,
     batchSize = Math.max(8, Math.min(128, rows.length || 8)),
   } = args;
   const { tf, model, calibrationTemperature } = loaded;
   const seqLen = loaded.sequenceLength;
   const feats = loaded.featureCount;
-
   const probs: number[] = [];
   const probsRaw: number[] = [];
   const labels = rows.map((r) => r.actualWin);
-  const totalSettlementPnl = rows.reduce((s, r) => s + r.pnl, 0);
+  const pnls = rows.map((r) => r.pnl);
 
   if (rows.length === 0) {
-    const metrics = evaluateBinaryMetrics([], [], confidenceThreshold);
-    return {
-      modelVersion: loaded.modelVersion,
-      sequenceLength: loaded.sequenceLength,
-      threshold: confidenceThreshold,
-      calibrationTemperature,
-      evaluatedSequences: 0,
-      metrics,
-      accuracy: 0,
-      confusion: { tp: 0, fp: 0, tn: 0, fn: 0 },
-      meanProbActualWins: 0,
-      meanProbActualLosses: 0,
-      totalSettlementPnl: 0,
-      probDiagnostics: null,
-    };
+    return { probs, probsRaw, labels, pnls };
   }
 
   for (let start = 0; start < rows.length; start += batchSize) {
@@ -373,6 +359,61 @@ export async function runGruBacktestOnSequences(args: {
     } else {
       tf.dispose([batchTensor, winTensor]);
     }
+  }
+
+  return { probs, probsRaw, labels, pnls };
+}
+
+/** Inclusive grid from min through max in step increments (e.g. 0.50–0.90 by 0.05). */
+export function backtestThresholdSweepGrid(
+  min = 0.5,
+  max = 0.9,
+  step = 0.05,
+): number[] {
+  const thresholds: number[] = [];
+  for (let t = min; t <= max + 1e-9; t += step) {
+    thresholds.push(Number(t.toFixed(2)));
+  }
+  return thresholds;
+}
+
+/**
+ * Run forward pass on normalized sequences with the loaded model; apply temperature and threshold.
+ */
+export async function runGruBacktestOnSequences(args: {
+  loaded: LoadedInferenceModel;
+  rows: TrainingParityBacktestRow[];
+  confidenceThreshold: number;
+  batchSize?: number;
+}): Promise<GruBacktestResult> {
+  const {
+    loaded,
+    rows,
+    confidenceThreshold,
+    batchSize = Math.max(8, Math.min(128, rows.length || 8)),
+  } = args;
+  const { calibrationTemperature } = loaded;
+
+  const { probs, probsRaw, labels, pnls } =
+    await collectGruBacktestCalibratedProbs({ loaded, rows, batchSize });
+  const totalSettlementPnl = pnls.reduce((s, p) => s + p, 0);
+
+  if (rows.length === 0) {
+    const metrics = evaluateBinaryMetrics([], [], confidenceThreshold);
+    return {
+      modelVersion: loaded.modelVersion,
+      sequenceLength: loaded.sequenceLength,
+      threshold: confidenceThreshold,
+      calibrationTemperature,
+      evaluatedSequences: 0,
+      metrics,
+      accuracy: 0,
+      confusion: { tp: 0, fp: 0, tn: 0, fn: 0 },
+      meanProbActualWins: 0,
+      meanProbActualLosses: 0,
+      totalSettlementPnl: 0,
+      probDiagnostics: null,
+    };
   }
 
   const metrics = evaluateBinaryMetrics(probs, labels, confidenceThreshold);
