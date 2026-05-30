@@ -109,7 +109,7 @@ export default function RecentLossesDiagnosticsSection({
 
   return (
     <CollapsibleSection
-      title={`Last ${limit} losses (diagnostics)`}
+      title={`Last ${limit} losses`}
       headerRight={
         isPartialDataset ? (
           <Text style={styles.partialHint}>partial list</Text>

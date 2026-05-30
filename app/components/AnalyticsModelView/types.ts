@@ -7,6 +7,4 @@ export type EntryDateSort = "date" | "trades" | "pnl" | "winRate";
 
 export type DayOfWeekSort = "day" | "trades" | "pnl" | "winRate";
 
-export type AssetPrefixWindow = "allTime" | "last14";
-
 export type SettledSummary = NonNullable<CliPrintModel["settled"]>;

@@ -1,5 +1,5 @@
-import React, { useCallback } from "react";
-import { View, StyleSheet } from "react-native";
+import React, { useCallback, useMemo, useState } from "react";
+import { View, Text, StyleSheet } from "react-native";
 import { useToast } from "@/context/ToastContext";
 import ShowExternalTradesToggle from "@/components/ShowExternalTradesToggle/ShowExternalTradesToggle";
 import RecentLossesDiagnosticsSection from "@/components/RecentLossesDiagnosticsSection/RecentLossesDiagnosticsSection";
@@ -26,10 +26,19 @@ import { HourOfDayBucketTable } from "@/components/AnalyticsModelView/HourOfDayB
 import { DayOfWeekBucketTable } from "@/components/AnalyticsModelView/DayOfWeekBucketTable";
 import { EntryDateBucketTable } from "@/components/AnalyticsModelView/EntryDateBucketTable";
 import { AssetPrefixSection } from "@/components/AnalyticsModelView/AssetPrefixSection";
+import { AnalyticsWindowToggle } from "@/components/AnalyticsModelView/AnalyticsWindowToggle";
+import {
+  filterTradesByAnalyticsWindow,
+  type AnalyticsWindow,
+} from "@/components/AnalyticsModelView/analyticsWindow";
+import { fmtAnalysisTimestampEt } from "@/components/AnalyticsModelView/formatting";
+import { styles as analyticsStyles } from "@/components/AnalyticsModelView/styles";
 
 export default function AnalysisTabScreen() {
   const { showToast } = useToast();
   const aiModelStatus = useSelector(selectBotAiModel);
+  const [analyticsWindow, setAnalyticsWindow] =
+    useState<AnalyticsWindow>("allTime");
 
   const {
     threshold: aiModelConfidenceThreshold,
@@ -47,7 +56,11 @@ export default function AnalysisTabScreen() {
   } = useFullHistoryTrades();
 
   const analyticsTrades = useAnalyticsFilteredTrades(datasetTrades);
-  const model = useCliPrintModel(analyticsTrades);
+  const windowTrades = useMemo(
+    () => filterTradesByAnalyticsWindow(analyticsTrades, analyticsWindow),
+    [analyticsTrades, analyticsWindow],
+  );
+  const model = useCliPrintModel(windowTrades);
 
   const handleRefreshDataset = useCallback(async () => {
     const ok = await loadFullHistory();
@@ -67,6 +80,21 @@ export default function AnalysisTabScreen() {
     <TabScreenScroll title="ANALYTICS" contentContainerStyle={styles.container}>
       <ShowExternalTradesToggle />
       <View style={styles.toggleGap} />
+      <AnalyticsWindowToggle
+        window={analyticsWindow}
+        onWindowChange={setAnalyticsWindow}
+      />
+      {analyticsWindow === "last14" ? (
+        <Text style={analyticsStyles.meta}>
+          Entry createdAt ≥{" "}
+          {fmtAnalysisTimestampEt(
+            model.assetPrefixLast14DaysMeta.entryCreatedAtGte,
+          )}{" "}
+          · as of {fmtAnalysisTimestampEt(model.assetPrefixLast14DaysMeta.asOf)}{" "}
+          · {model.assetPrefixLast14DaysMeta.settledTradesInWindow} settled in
+          window
+        </Text>
+      ) : null}
       <SettledSection
         s={model.settled ?? null}
         onRefreshDataset={handleRefreshDataset}
@@ -76,7 +104,7 @@ export default function AnalysisTabScreen() {
         datasetRefreshError={fullHistoryError}
       />
       <AiModelSection
-        trades={analyticsTrades}
+        trades={windowTrades}
         aiModelStatus={aiModelStatus}
         aiModelConfidenceThreshold={aiModelConfidenceThreshold}
         aiModelConfidenceLowerBound={aiModelConfidenceLowerBound}
@@ -84,13 +112,13 @@ export default function AnalysisTabScreen() {
         onRefreshTrades={loadFullHistory}
       />
       <AiLossAnalysisSection
-        trades={analyticsTrades}
+        trades={windowTrades}
         aiModelConfidenceThreshold={aiModelConfidenceThreshold}
         aiModelConfidenceLowerBound={aiModelConfidenceLowerBound}
         aiModelConfidenceUpperBound={aiModelConfidenceUpperBound}
         isPartialDataset={isPartialDataset}
       />
-      <AiDrivenTradesSection trades={analyticsTrades} />
+      <AiDrivenTradesSection trades={windowTrades} />
       {model.settled ? (
         <BestWorstHighlightsSection
           best5={model.settled.best5}
@@ -121,7 +149,7 @@ export default function AnalysisTabScreen() {
       <EntryDateBucketTable rows={model.buckets.byEntryDateEt} />
       <AssetPrefixSection model={model} />
       <RecentLossesDiagnosticsSection
-        trades={analyticsTrades}
+        trades={windowTrades}
         isPartialDataset={isPartialDataset}
       />
     </TabScreenScroll>

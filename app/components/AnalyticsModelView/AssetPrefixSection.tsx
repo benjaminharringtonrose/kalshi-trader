@@ -3,15 +3,10 @@ import { View, Text } from "react-native";
 import type { CliPrintModel } from "@kalshi/cli-trade-analysis";
 import HapticPressable from "../HapticPressable/HapticPressable";
 import CollapsibleSection from "../CollapsibleSection/CollapsibleSection";
-import {
-  ASSET_PREFIX_SORT_OPTIONS,
-} from "./constants";
-import type { AssetPrefixWindow, EntryDateSort } from "./types";
-import {
-  assetPrefixStatsToBucketRows,
-  sortedEntryDateRows,
-} from "./utils";
-import { fmtAnalysisTimestampEt, fmtMoney, fmtPct } from "./formatting";
+import { ASSET_PREFIX_SORT_OPTIONS } from "./constants";
+import type { EntryDateSort } from "./types";
+import { assetPrefixStatsToBucketRows, sortedEntryDateRows } from "./utils";
+import { fmtMoney, fmtPct } from "./formatting";
 import { pnlColorStyle } from "./pnlColors";
 import { styles } from "./styles";
 
@@ -20,13 +15,11 @@ export const AssetPrefixSection = memo(function AssetPrefixSection({
 }: {
   model: CliPrintModel;
 }) {
-  const [window, setWindow] = useState<AssetPrefixWindow>("allTime");
   const [sort, setSort] = useState<EntryDateSort>("pnl");
-  const raw =
-    window === "allTime" ? model.byAssetPrefix : model.byAssetPrefixLast14Days;
-  const meta = model.assetPrefixLast14DaysMeta;
-
-  const bucketRows = useMemo(() => assetPrefixStatsToBucketRows(raw), [raw]);
+  const bucketRows = useMemo(
+    () => assetPrefixStatsToBucketRows(model.byAssetPrefix),
+    [model.byAssetPrefix],
+  );
   const sorted = useMemo(
     () => sortedEntryDateRows(bucketRows, sort),
     [bucketRows, sort],
@@ -34,51 +27,7 @@ export const AssetPrefixSection = memo(function AssetPrefixSection({
 
   return (
     <CollapsibleSection title="By asset prefix">
-      <View style={styles.rankByRow}>
-        <Text style={styles.rankByLabel}>Window</Text>
-        <View style={styles.rankChips}>
-          <HapticPressable
-            onPress={() => setWindow("allTime")}
-            style={[
-              styles.rankChip,
-              window === "allTime" && styles.rankChipActive,
-            ]}
-          >
-            <Text
-              style={[
-                styles.rankChipText,
-                window === "allTime" && styles.rankChipTextActive,
-              ]}
-            >
-              All time
-            </Text>
-          </HapticPressable>
-          <HapticPressable
-            onPress={() => setWindow("last14")}
-            style={[
-              styles.rankChip,
-              window === "last14" && styles.rankChipActive,
-            ]}
-          >
-            <Text
-              style={[
-                styles.rankChipText,
-                window === "last14" && styles.rankChipTextActive,
-              ]}
-            >
-              Last 14 days
-            </Text>
-          </HapticPressable>
-        </View>
-      </View>
-      {window === "last14" ? (
-        <Text style={styles.meta}>
-          Window ≥ {fmtAnalysisTimestampEt(meta.entryCreatedAtGte)} · as of{" "}
-          {fmtAnalysisTimestampEt(meta.asOf)} · {meta.settledTradesInWindow}{" "}
-          settled in window
-        </Text>
-      ) : null}
-      {!raw.length ? (
+      {!model.byAssetPrefix.length ? (
         <Text style={styles.muted}>No settled trades in this window.</Text>
       ) : (
         <>
