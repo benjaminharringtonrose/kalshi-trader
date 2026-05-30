@@ -36,7 +36,7 @@ export default function AssetDetailScreen() {
     connected,
   } = useSelector(selectCryptoPricesState);
 
-  const { distanceStrikeBySymbol, activeBySymbol, aiEntryLabelBySymbol } =
+  const { activeBySymbol, aiEntryLabelBySymbol } =
     useCryptoPriceStrikeAndActive([product]);
 
   const ticker = tickers[coinbaseProductId];
@@ -59,12 +59,15 @@ export default function AssetDetailScreen() {
         label={label}
         ticker={ticker}
         sparklinePrices={sparklineByProductId[coinbaseProductId] ?? []}
-        rsi={liveRsi}
-        momentum5mPct={liveMom}
-        distanceStrike={distanceStrikeBySymbol[symbol] ?? null}
         isActive={activeBySymbol[symbol] ?? false}
         aiEntryLabel={aiEntryLabelBySymbol[symbol] ?? null}
         connected={connected}
+      />
+      <View style={assetDetailStyles.sectionGap} />
+      <AssetPriceChart
+        productId={coinbaseProductId}
+        symbol={symbol}
+        livePrice={livePrice}
       />
       <View style={assetDetailStyles.sectionGap} />
       <AssetDetailLiveSection
@@ -80,12 +83,6 @@ export default function AssetDetailScreen() {
         rsi={liveRsi}
         momentum5mPct={liveMom}
         live={liveMarket}
-      />
-      <View style={assetDetailStyles.sectionGap} />
-      <AssetPriceChart
-        productId={coinbaseProductId}
-        symbol={symbol}
-        livePrice={livePrice}
       />
       <View style={assetDetailStyles.sectionGap} />
       <AssetOpenActivity kalshiPrefix={kalshiPrefix} symbol={symbol} />

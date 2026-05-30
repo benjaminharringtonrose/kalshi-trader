@@ -4,19 +4,13 @@ import type { TickerData } from "../../store/cryptoPricesSlice";
 import { theme } from "../../utils/theme";
 import RollingNumber from "../RollingNumber/RollingNumber";
 import PriceSparkline from "../LivePrices/PriceSparkline";
-import {
-  formatMomentum5m,
-  formatPrice,
-  rsiZone,
-  rsiZoneColor,
-} from "../LivePrices/utils";
+import { formatPrice } from "../LivePrices/utils";
 import {
   PRICE_CARD_AI_ENTRY_COPY,
   type PriceCardAiEntryLabel,
 } from "../LivePrices/aiEntryLabel";
 import AssetDetailSection from "./AssetDetailSection";
 import AssetStatTile from "./AssetStatTile";
-import AssetDistanceBanner from "./AssetDistanceBanner";
 import { assetDetailStyles } from "./assetDetailStyles";
 
 interface AssetDetailHeroProps {
@@ -24,9 +18,6 @@ interface AssetDetailHeroProps {
   label: string;
   ticker: TickerData | undefined;
   sparklinePrices: number[];
-  rsi: number | null;
-  momentum5mPct: number | null;
-  distanceStrike: number | null;
   isActive: boolean;
   aiEntryLabel: PriceCardAiEntryLabel | null;
   connected: boolean;
@@ -37,24 +28,14 @@ const AssetDetailHero: FC<AssetDetailHeroProps> = ({
   label,
   ticker,
   sparklinePrices,
-  rsi,
-  momentum5mPct,
-  distanceStrike,
   isActive,
   aiEntryLabel,
   connected,
 }) => {
   const aiCopy =
     aiEntryLabel != null ? PRICE_CARD_AI_ENTRY_COPY[aiEntryLabel] : null;
-  const hasDistanceStrike = ticker != null && distanceStrike !== null;
-  const distPct = hasDistanceStrike
-    ? ((ticker.price - distanceStrike) / distanceStrike) * 100
-    : null;
-  const up =
-    distPct !== null ? distPct >= 0 : ticker ? ticker.changePct >= 0 : true;
+  const up = ticker ? ticker.changePct >= 0 : true;
   const changeColor = up ? theme.success : theme.error;
-  const rsiColorStyle =
-    rsi != null ? { color: rsiZoneColor(rsiZone(rsi)) } : undefined;
 
   const livePill = (
     <View style={[assetDetailStyles.pill, connected && styles.livePillOn]}>
@@ -129,18 +110,9 @@ const AssetDetailHero: FC<AssetDetailHeroProps> = ({
           </View>
 
           <Text style={[styles.changeLine, { color: changeColor }]}>
-            {distPct !== null
-              ? `${distPct >= 0 ? "+" : ""}${distPct.toFixed(2)}% from strike`
-              : `${ticker.changePct >= 0 ? "+" : ""}${ticker.changePct.toFixed(2)}% · 24h`}
+            {ticker.changePct >= 0 ? "+" : ""}
+            {ticker.changePct.toFixed(2)}% · 24h
           </Text>
-
-          <AssetDistanceBanner
-            distPct={distPct}
-            strike={distanceStrike}
-            spotLabel={
-              ticker ? `$${formatPrice(ticker.price, symbol)}` : null
-            }
-          />
 
           <View style={assetDetailStyles.statGrid}>
             <AssetStatTile
@@ -151,26 +123,6 @@ const AssetDetailHero: FC<AssetDetailHeroProps> = ({
               label="24h high"
               value={`$${formatPrice(ticker.high24h, symbol)}`}
             />
-            <AssetStatTile
-              label="RSI"
-              value={rsi != null ? rsiZone(rsi) : "—"}
-              valueStyle={rsiColorStyle}
-            />
-            <AssetStatTile
-              label="5m momentum"
-              value={
-                momentum5mPct != null
-                  ? formatMomentum5m(momentum5mPct)
-                  : "—"
-              }
-            />
-            {distanceStrike !== null ? (
-              <AssetStatTile
-                label="Strike"
-                value={`$${formatPrice(distanceStrike, symbol)}`}
-                wide
-              />
-            ) : null}
           </View>
         </>
       ) : (
