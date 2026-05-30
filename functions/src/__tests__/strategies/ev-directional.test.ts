@@ -460,6 +460,14 @@ describe("custom strategy", () => {
     expect(
       deferralMessages().some((m) => m.includes("dual-leg: no eligible side")),
     ).toBe(true);
+    const dualLegCall = mockWarn.mock.calls.find((c) =>
+      String(c[0] ?? "").includes("dual-leg: no eligible side"),
+    );
+    expect(dualLegCall?.[1]).toMatchObject({
+      strengthYes: expect.any(String),
+      strengthNo: expect.any(String),
+      minTrendStrength: "0.900",
+    });
   });
 });
 

@@ -836,6 +836,26 @@ export function pickBestLeg(
   return candidates[0] ?? null;
 }
 
+function dualLegRejectExtraFields(
+  yesScore: LegScore,
+  noScore: LegScore,
+  minTrend: number,
+): Record<string, string> {
+  const mentionsTrendStrength = (reason: string | undefined) =>
+    reason != null && reason.includes("trend strength");
+  if (
+    !mentionsTrendStrength(yesScore.rejectReason) &&
+    !mentionsTrendStrength(noScore.rejectReason)
+  ) {
+    return {};
+  }
+  return {
+    strengthYes: yesScore.strength.toFixed(3),
+    strengthNo: noScore.strength.toFixed(3),
+    minTrendStrength: minTrend.toFixed(3),
+  };
+}
+
 function buildDirectionalSignal(
   market: Market,
   orderbook: ParsedOrderbook,
@@ -1622,6 +1642,7 @@ export const custom: Strategy = {
               rejectNo: noScore.rejectReason,
               buildBlockYes: yesScore.buildBlock,
               buildBlockNo: noScore.buildBlock,
+              ...dualLegRejectExtraFields(yesScore, noScore, minTrend),
             },
           );
           continue;
