@@ -45,7 +45,8 @@ AI_MODEL_DISABLE_FEATURES=edgePct
 ```
 
 ```bash
-cd functions && npm run train:gru -- --i=1 --save && npm run backtest
+cd functions && ./scripts/run-gru-train-and-backtest.sh
+# or: npm run train:gru -- --i=1 --save && npm run backtest
 ```
 
 Checkpoint epoch **29**, calibration temperature **0.65**. Reproducing weights requires the same seed and TensorFlow backend (see `restoreNotes` in `latest-saved-model-metrics.json`).
@@ -128,10 +129,11 @@ Backtest = full-history Firestore sequences unless noted. **Threshold 0.68** unl
 ## Commands
 
 ```bash
-# Train + promote (metrics → training-results/ + latest-saved-model-metrics.json)
-cd functions && npm run train:gru -- --i=1 --save
+# Baseline env + train + backtest (edit exports in script)
+cd functions && ./scripts/run-gru-train-and-backtest.sh
 
-# Backtest promoted latest
+# Or manual:
+npm run train:gru -- --i=1 --save
 npm run backtest
 npm run backtest -- --oos
 npm run backtest -- --threshold=0.72
