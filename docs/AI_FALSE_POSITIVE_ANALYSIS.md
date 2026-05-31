@@ -14,7 +14,7 @@ Requires `GOOGLE_APPLICATION_CREDENTIALS` (or service account), Firestore trades
 
 ## Executive summary
 
-The model is not failing on obviously low-edge trades. False positives look like **normal strategy entries** (high Kalshi trend, decent edge, **~92% AI confidence**). What separates many losses is **spot microstructure the GRU does not see**:
+The model is not failing on obviously low-edge trades. False positives look like **normal strategy entries** (high Kalshi trend, decent edge, **~92% AI confidence**). What separates many losses is **spot microstructure** that was missing or zero on **historical** sequence steps:
 
 1. **Trading too close to strike** (coin-flip zone before 15m expiry)
 2. **YES entries while spot RSI is elevated** (e.g. RSI 72 on DOGE, 70 on SOL/XRP)
@@ -22,7 +22,7 @@ The model is not failing on obviously low-edge trades. False positives look like
 4. **XRP concentration** (5/11 FPs in one cohort)
 5. **Time clustering** (several losses at the same clock times across assets)
 
-The strategy **already** uses RSI, volume trend, and EMA cross at entry (`ev-directional.ts`, `SpotSnapshot` in `coinbase-service.ts`). The **AI model does not** ingest those fields—only Kalshi-derived features—so it can confidently approve trades the strategy passed but spot later invalidated.
+The strategy **already** uses RSI, volume trend, and EMA cross at entry (`ev-directional.ts`, `SpotSnapshot` in `coinbase-service.ts`). The GRU **can** ingest **`entryRsi`**, **`entrySpotMomentumPct`**, and **`nearStrikeFlag`** via the **`spotentry`** feature group (on by default). Gaps remain when Firestore rows still have **zeros** for those fields—fix with cycle backfill and `npm run backfill:spot-entry` before retraining ([AI_MODEL_FUNDAMENTAL_IMPROVEMENTS.md](./AI_MODEL_FUNDAMENTAL_IMPROVEMENTS.md)).
 
 ---
 
@@ -94,11 +94,11 @@ Compared **11 false positives** to a sample of **33 in-band true positives** usi
 
 ## Root causes
 
-### 1. Feature gap: strategy sees spot; AI does not
+### 1. Feature gap: strategy sees more spot context than older training rows
 
 At entry the bot computes **RSI, volumeTrend, ATR, EMA cross, spot momentum** (`functions/src/services/coinbase-service.ts`). Gates use them in `ev-directional.ts` (e.g. `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY` default 78, `MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY` default 0.6, `MOMENTUM_EMA_CROSS_CONFIRM_ENABLED`).
 
-The GRU feature vector (`functions/src/ml/gru-features.ts`) is **Kalshi-centric**: edge, spreads, `directionalSpotVsStrikePct`, trend strengths, microstructure proxies on **implied** history—not spot RSI/volume/ATR.
+The GRU vector (`functions/src/ml/gru-features.ts`) is still **mostly Kalshi-centric**, but **`spotentry`** adds `entryRsi`, `entrySpotMomentumPct`, and `nearStrikeFlag` when persisted. **Volume trend, ATR, and EMA cross** are not model inputs yet. Historical trades without backfilled spot fields still train/infer as **0**, which recreates the old blind spot until backfill completes.
 
 ### 2. Near-strike “high confidence trap”
 
@@ -129,27 +129,26 @@ In-band preds cluster in **0.90+**; threshold **0.68** does not reject losing tr
 3. **Near-strike AI veto**: if `|entrySpotVsStrikePct| ≤ 0.25` and AI would take, require aligned spot momentum or stricter RSI.
 4. Align live **`aiModelConfidenceThreshold`** with training **`recommendedValThreshold`** when they diverge.
 
-### B. Model features (highest ROI)
+### B. Model features
 
-Persist at entry on `TradeRecord` / `Signal`, then add to `AI_FEATURE_NAMES` (see `.cursor/skills/add-ai-feature/SKILL.md`):
+**In production (group `spotentry`, default on):** `entryRsi`, `entrySpotMomentumPct`, `nearStrikeFlag` — persisted on new trades; backfill historical rows before expecting train/backtest lift.
+
+**Still candidates** (see `.cursor/skills/add-ai-feature/SKILL.md`):
 
 | Feature | Rationale |
 | --- | --- |
-| `entryRsi` | Side-aligned exhaustion |
 | `entryVolumeTrend` | Weak participation (e.g. XRP vol trend 0.27) |
 | `entryAtrPct` | Regime scale (ATR / spot) |
-| `entrySpotMomentumPct` | Side-aligned 20×1m move — catches trend/mom divergence |
 | `entryEmaCrossAligned` | 1 if (YES ∧ emaCrossUp) ∨ (NO ∧ ¬emaCrossUp) |
-| `nearStrikeFlag` | 1 if \|spotVsStrike\| ≤ 0.25% |
 | `spotKalshiTrendDivergence` | High Kalshi trend vs opposite spot mom |
 
-Consider enabling the **`targetmovez`** feature group for experiments (time-normalized distance to strike).
+Re-enable **`targetmovez`** by removing `targetmovez` from `AI_MODEL_DISABLE_FEATURE_GROUPS` (disabled in the default string).
 
 ### C. Training / selection
 
-1. `AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT=2` (or 3) — checkpoint favors fewer costly FPs.
-2. Retrain with `AI_TRAINING_SYNTHETIC_JSONL=none` if synthetic labels do not match live execution.
-3. Report precision at **0.75** as well as 0.68; align calibration holdout metrics with live gate.
+1. `AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT=3` (default) — checkpoint favors fewer costly FPs; sweep 4–5 per [AI_FP_RETRAINING_EXPERIMENTS.md](./AI_FP_RETRAINING_EXPERIMENTS.md).
+2. Retrain with `AI_TRAINING_SYNTHETIC_JSONL=none` (real-only baseline).
+3. Report precision at **0.75** as well as **0.68** (`npm run backtest -- --threshold=…`); env default threshold is **0.78**.
 4. Optional per-asset stricter thresholds (e.g. XRP).
 
 ### D. Gate parity
@@ -173,20 +172,22 @@ The Analysis tab **Loss analysis** section surfaces FP counts, buckets, and a fa
 
 ---
 
-## Implemented mitigations (2026-05-15)
+## Implemented mitigations
 
 | Change | Status | Notes |
 | --- | --- | --- |
-| RSI cap **72** for 15m crypto YES | **Live** | Env `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY_15M_YES` (default 72); global YES cap stays 78. |
-| Measure blocked trades | **Script** | `cd functions && npm run measure:rsi-15m-yes` — sample 120/970 trades: **24%** blocked at 72 vs 8% at 78; **19** additional blocks were all wins in sample (+$33.89 would-have P&L). |
-| GRU `entryRsi`, `entrySpotMomentumPct`, `nearStrikeFlag` | **Live** | Ablation group `spotentry`; persisted on new signals/trades via executor. Historical rows default to 0 until backfilled. |
-| `AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT=2` | **Default + retrain** | Model `2026-05-15-35ee4cf0` saved; valAuc **0.810**, valRecall **0.38**, valSpecificity **0.96**, valPrecision **0.92**. |
+| RSI cap **72** for 15m crypto YES | **Live** | `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY_15M_YES` (default 72). |
+| GRU `entryRsi`, `entrySpotMomentumPct`, `nearStrikeFlag` | **Live** | Group `spotentry`; new trades persisted from executor. |
+| Spot entry **cycle backfill** | **Live** | `AI_SPOT_ENTRY_CYCLE_BACKFILL` (default true) — [`trade-spot-entry-enrichment.ts`](../functions/src/bot/cycle/trade-spot-entry-enrichment.ts). |
+| Spot entry **offline backfill** | **Script** | `npm run backfill:spot-entry` — run before retrain for full-history lift. |
+| Real-only training baseline | **Default** | `AI_TRAINING_SYNTHETIC_JSONL=none`; promoted **`dbe5983e`** — 29 FP / 924 TP @ 0.68 ([AI_GRU_RUN_LOG.md](./AI_GRU_RUN_LOG.md)). |
+| `AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT=3` | **Default** | Checkpoint objective; see `run-gru-train-and-backtest.sh`. |
 
 ## Suggested experiment order (remaining)
 
-1. Threshold sweep → pick live threshold.
-2. `npm run backtest` at 0.68 vs 0.75 on Firestore trades.
-3. Re-check Analysis **Loss analysis** and confusion matrix after new trades accumulate with `entryRsi` / `entrySpotMomentumPct`.
+1. Finish `backfill:spot-entry`, retrain with `run-gru-train-and-backtest.sh`, compare FP @ 0.68.
+2. Threshold sweep (`npm run backtest -- --sweep`) → pick live threshold vs default 0.78.
+3. Re-check Analysis **Loss analysis** after backfilled spot features propagate.
 
 ---
 
@@ -207,4 +208,4 @@ The Analysis tab **Loss analysis** section surfaces FP counts, buckets, and a fa
 
 ## Bottom line
 
-False positives are mostly **good-looking Kalshi momentum entries in a dangerous spot regime** (near strike, sometimes overbought or divergent on Coinbase). The model approves them because it **does not see RSI, volume trend, or spot momentum** at training or inference time. **Closing that feature gap** plus a **stricter threshold or RSI gate** is the most direct way to cut pred-win → actual-loss trades without sacrificing most true positives.
+False positives are mostly **good-looking Kalshi momentum entries in a dangerous spot regime** (near strike, sometimes overbought or divergent on Coinbase). The model still approves many because **historical sequences lacked spot fields**, and **volume/ATR/EMA** are not in the vector yet. **Backfill + retrain on `spotentry`**, then add remaining spot features or **stricter threshold / RSI gates**, is the most direct path to fewer pred-win → actual-loss trades.

@@ -155,7 +155,7 @@ For tabular entry features + short history, **gradient boosting** (LightGBM / XG
 | **Focal loss + moderate weights** | Keep; tune on **gate metric**, not val accuracy |
 | **Label deadzone on \|pnl\| &lt; $X** | Reduces noise; **do not** use deadzone in backtest comparison unless eval set is held constant |
 | **Separate calibration set** | Fit temperature on held-out month, not first half of tiny val |
-| **Threshold per objective** | `recommendedValThreshold` often **0.75** while live uses **0.68**—align or learn threshold on backtest FP/FN tradeoff |
+| **Threshold per objective** | `recommendedValThreshold` from training often **0.75+** while env default is **0.78** and run-log FP baselines use **0.68** backtest—align or learn threshold on backtest FP/FN tradeoff |
 
 ---
 

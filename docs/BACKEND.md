@@ -175,41 +175,40 @@ bot/
 
 ## AI model: how it works and affects decisions
 
-Implemented across:
+See [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md) for the full pipeline. Implemented across:
 
 - Training schedule + trigger: [`functions/src/index.ts`](../functions/src/index.ts)
 - Trainer + persistence: [`functions/src/ml/gru-trainer.ts`](../functions/src/ml/gru-trainer.ts)
 - Inference + model loading: [`functions/src/ml/gru-inference.ts`](../functions/src/ml/gru-inference.ts)
-- Trade gating behavior: [`functions/src/bot/trade/executor.ts`](../functions/src/bot/trade/executor.ts)
+- Gate helpers (parity with analytics): [`functions/src/ml/ai-gate.ts`](../functions/src/ml/ai-gate.ts)
+- Trade execution: [`functions/src/bot/trade/executor.ts`](../functions/src/bot/trade/executor.ts)
 
 ### Training lifecycle
 
 1. `trainGruModel` runs on schedule (`AI_MODEL_SCHEDULE_CRON`) when `AI_MODEL_SCHEDULED_TRAINING_ENABLED` is true.
-2. Trainer loads settled trades with non-null P&L, requires at least `AI_MODEL_MIN_SETTLED_TRADES`, builds sequence dataset, trains GRU, and computes validation metrics.
-3. Artifacts (`model.json`, `weights.bin`, `metadata.json`) are uploaded to Cloud Storage under:
-   - versioned prefix: `ai-models/gru/runs/{modelVersion}`
-   - rolling latest prefix: `ai-models/gru/latest`
-4. Trainer writes:
-   - latest status to `bot/aiModel`
-   - per-run history row to `modelTrainingRuns/{runId}`
+2. Trainer loads settled **bot** trades (Kalshi `external: true` imports excluded), optionally merges synthetic JSONL (`AI_TRAINING_SYNTHETIC_JSONL`, default `none`), requires at least `AI_MODEL_MIN_SETTLED_TRADES`, builds sequence dataset, trains GRU, and computes validation metrics.
+3. Artifacts (`model.json`, `weights.bin`, `metadata.json`) upload to Cloud Storage:
+   - versioned: `ai-models/gru/runs/{modelVersion}`
+   - rolling latest: `ai-models/gru/latest`
+4. Trainer writes `bot/aiModel` status and `modelTrainingRuns/{runId}` history.
+5. Manual train: `npm run train:gru` (metrics-only by default); `npm run train:gru -- --save` promotes best iteration. Baseline env: [`functions/scripts/run-gru-train-and-backtest.sh`](../functions/scripts/run-gru-train-and-backtest.sh).
 
 ### Inference lifecycle
 
-- During entry execution, `predictTradeOutcome(...)` is called before order placement.
-- Inference reads `bot/aiModel.latest`, downloads latest model artifacts, builds the current sequence, and returns:
-  - `aiPredWinProb`
-  - `aiPredConfidence`
-  - `aiPredLabel` (`win`/`loss`, thresholded by `AI_MODEL_CONFIDENCE_THRESHOLD`)
-  - `aiModelVersion`, `aiPredAt`
-- If model files are unavailable or inference fails, the code logs a warning and returns `null` (fail-open behavior).
+- On each entry, `executeTrade` calls `predictTradeOutcome(...)` before order placement (inference is **not** skipped when `AI_MODEL_ENABLED` is false — that flag mainly controls cycle tail preload and dashboard labeling).
+- Loads `bot/aiModel.latest` artifacts, builds a length-`sequenceLength` tensor from prior trades + current signal, applies saved normalization and temperature, returns `aiPredWinProb`, `aiPredConfidence`, `aiPredLabel`, `aiModelVersion`, `aiPredAt`.
+- Missing model or failed load → `null` (warn log); entry continues unless **block** mode rejects (below).
 
 ### How it affects the bot
 
-- In-band loss blocking is controlled by `aiModelBlockInBandLosses` (`config.aiModel.blockInBandLosses`, default off). `aiDecisionMultiplier` is independent.
-- When enabled:
-  - prediction label `loss` => the entry is skipped (no trade opened), and an info alert is emitted.
-  - prediction missing (`null`) => trade flow continues (warn log only).
-- On executed trades, AI prediction fields are persisted on `TradeRecord` for analysis.
+| Control | Default | Effect |
+| --- | --- | --- |
+| `AI_MODEL_BLOCK_IN_BAND_LOSSES` (`blockInBandLosses`) | `false` | When **true**, skip entry if `p` is in `[confidenceLowerBound, confidenceUpperBound]` and `aiPredLabel !== "win"`. |
+| `AI_MODEL_CONFIDENCE_THRESHOLD` | `0.78` | Win vs loss label; also used by block gate and analytics parity. |
+| `AI_MODEL_DECISION_MULTIPLIER` | `1` | When `> 1`, in-band **win** labels can scale contract count (capped by risk and depth). |
+| Estimated P&L floor | — | Entries with estimated P&L &lt; **$0.50** are skipped before AI (independent of the model). |
+
+Out-of-band probabilities do not block entries when blocking is on. On executed trades, AI fields are persisted on `TradeRecord` for backtest and dashboard analysis.
 
 ---
 
@@ -400,24 +399,38 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 
 ### AI model
 
-| Variable                             | Default      |
-| ------------------------------------ | ------------ |
-| `AI_MODEL_ENABLED`                   | `true`       |
-| `AI_MODEL_SEQUENCE_LENGTH`           | `16`         |
-| `AI_MODEL_VALIDATION_SPLIT`          | `0.25`       |
-| `AI_MODEL_EPOCHS`                    | `12`         |
-| `AI_MODEL_BATCH_SIZE`                | `32`         |
-| `AI_MODEL_LEARNING_RATE`             | `0.001`      |
-| `AI_MODEL_GRU_UNITS`                | `24`         |
-| `AI_MODEL_DENSE_UNITS`               | `12`         |
-| `AI_MODEL_DROPOUT_RATE`              | `0.2`        |
-| `AI_MODEL_AUTO_CLASS_WEIGHT`         | `false`      |
-| `AI_MODEL_MIN_SETTLED_TRADES`        | `400`        |
-| `AI_MODEL_SCHEDULED_TRAINING_ENABLED`| `true`       |
-| `AI_MODEL_SCHEDULE_CRON`             | `0 */6 * * *`|
-| `AI_MODEL_CONFIDENCE_LOWER_BOUND`    | `0.45`       |
-| `AI_MODEL_CONFIDENCE_UPPER_BOUND`    | `0.95`       |
-| `AI_MODEL_CONFIDENCE_THRESHOLD`      | `0.68`       |
+Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`](../functions/src/config/index.ts). Feature toggles default to disabled groups `strategy,time,topup,targetmovez` and disabled feature `edgePct`; group **`spotentry`** stays on (`entryRsi`, `entrySpotMomentumPct`, `nearStrikeFlag`).
+
+| Variable | Default |
+| --- | --- |
+| `AI_MODEL_ENABLED` | `true` |
+| `AI_MODEL_BLOCK_IN_BAND_LOSSES` | `false` |
+| `AI_MODEL_SEQUENCE_LENGTH` | `32` |
+| `AI_MODEL_VALIDATION_SPLIT` | `0.25` |
+| `AI_MODEL_EPOCHS` | `30` |
+| `AI_MODEL_BATCH_SIZE` | `64` |
+| `AI_MODEL_LEARNING_RATE` | `0.0012` |
+| `AI_MODEL_GRU_UNITS` | `32` |
+| `AI_MODEL_DENSE_UNITS` | `24` |
+| `AI_MODEL_DENSE_UNITS_2` | `8` |
+| `AI_MODEL_DROPOUT_RATE` | `0.2` |
+| `AI_MODEL_USE_LAYER_NORM` | `true` |
+| `AI_MODEL_AUTO_CLASS_WEIGHT` | `true` |
+| `AI_MODEL_FOCAL_GAMMA` / `AI_MODEL_FOCAL_ALPHA` | `1.5` / `0.15` |
+| `AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT` | `3` |
+| `AI_MODEL_LABEL_DEADZONE_PNL` | `0` |
+| `AI_MODEL_LABEL_MODE` | `settlement_pnl` |
+| `AI_MODEL_TRAIN_IN_BAND_ONLY` | `false` |
+| `AI_MODEL_CALIBRATION_ENABLED` | `true` |
+| `AI_MODEL_MIN_SETTLED_TRADES` | `400` |
+| `AI_MODEL_SCHEDULED_TRAINING_ENABLED` | `true` |
+| `AI_MODEL_SCHEDULE_CRON` | `0 */6 * * *` |
+| `AI_MODEL_CONFIDENCE_LOWER_BOUND` | `0.45` |
+| `AI_MODEL_CONFIDENCE_UPPER_BOUND` | `0.95` |
+| `AI_MODEL_CONFIDENCE_THRESHOLD` | `0.78` |
+| `AI_MODEL_DECISION_MULTIPLIER` | `1` |
+| `AI_TRAINING_SYNTHETIC_JSONL` | `none` |
+| `AI_SPOT_ENTRY_CYCLE_BACKFILL` | `true` |
 
 ---
 
@@ -436,10 +449,14 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 | `npm run dump:trades`         | Dump trades JSON                                |
 | `npm run fetch:kalshi:pnl`    | Pull account-side Kalshi P&L data               |
 | `npm run reconcile:trade:pnl` | Reconcile settled trade P&L rows                |
-| `npm run train:gru`          | Run manual GRU training script (metrics-only default; 5 runs) |
-| `npm run train:gru -- --i=1` | Single training run (metrics-only) |
-| `npm run train:gru -- --save`| Persist model artifacts; writes `functions/latest-saved-model-metrics.json` |
-| `npm run train:gru -- --i=1 --save` | Single run + promote best to `bot/aiModel` |
+| `npm run train:gru` | Manual GRU training (metrics-only default; 5 iterations) |
+| `npm run train:gru -- --i=1 --save` | Single run + promote to Storage / `bot/aiModel` |
+| `npm run train:gru:tune` | Ten-iteration hyperparameter sweep (`run-gru-tuning-iterations.sh`) |
+| `npm run train:gru:fp-grid` | FP-focused training grid |
+| `npm run train:ablation` | Per-feature flip ablation |
+| `npm run backtest` | Firestore trade backtest on latest model |
+| `npm run backfill:spot-entry` | Backfill `entryRsi` / spot momentum / `nearStrikeFlag` on trades |
+| `./scripts/run-gru-train-and-backtest.sh` | Baseline env train + backtest |
 
 Every completed `train:gru` invocation also writes a JSON snapshot under `functions/training-results/{M-D-YYYY}/model-metrics-{H-MM}.json` (US/Eastern clock). A second run in the same minute gets `-2`, `-3`, … suffixes. With `--save`, the same payload is copied to `functions/latest-saved-model-metrics.json`. Each archive includes `trainingConfig` (resolved `AI_MODEL_*` + feature toggles + `envRestore`), per-run `runContexts` (seed, backend, data sources), and `restore` (model prefix + env map) so you can reproduce or re-promote a run.
 

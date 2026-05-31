@@ -43,7 +43,7 @@ Fair comparison: keep **`AI_MODEL_*`** and **`AI_MODEL_DISABLE_FEATURE_GROUPS`**
 | Concept | Definition |
 | --------|------------ |
 | **Actual win** | `pnl > 0` (after deadzone filter). |
-| **Predicted win** | **Calibrated** probability ≥ `confidenceThreshold` (default from env / `buildAiModelConfigFromEnv()`, overridable with `--threshold=`). |
+| **Predicted win** | **Calibrated** probability ≥ `confidenceThreshold` (env default **0.78** from `buildAiModelConfigFromEnv()`; overridable with `--threshold=`, e.g. `0.68` for run-log baselines). |
 
 The model outputs a raw sigmoid; backtest applies **`calibrationTemperature`** from the artifact (`applyTemperatureToProb`), then thresholds **calibrated** `p` for confusion counts and printed metrics.
 
