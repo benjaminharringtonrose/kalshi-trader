@@ -50,6 +50,8 @@ export AI_MODEL_BALANCED_MINIBATCHES="${AI_MODEL_BALANCED_MINIBATCHES:-false}"
 export AI_MODEL_LABEL_DEADZONE_PNL="${AI_MODEL_LABEL_DEADZONE_PNL:-0}"
 # Train only on sequences whose label trade was in-band at entry (replays latest model for p).
 export AI_MODEL_TRAIN_IN_BAND_ONLY="${AI_MODEL_TRAIN_IN_BAND_ONLY:-false}"
+# settlement_pnl (default) | block_entry — gate-focused labels (see gru-labels.ts).
+export AI_MODEL_LABEL_MODE="${AI_MODEL_LABEL_MODE:-settlement_pnl}"
 
 # Checkpoint selection (per-epoch val scores)
 export AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT="${AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT:-2}"

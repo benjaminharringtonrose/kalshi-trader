@@ -6,12 +6,7 @@
  * fetch fails or no candidates have orderbooks. Status-doc writes always happen
  * so the dashboard stays fresh even on quiet cycles.
  */
-import {
-  addAlerts,
-  loadTradeTailForAiSequence,
-  loadTradesForTradingCycle,
-  saveState,
-} from "../../persistence/firestore-persistence";
+import { addAlerts, saveState } from "../../persistence/firestore-persistence";
 import { config } from "../../config";
 import {
   fetchOpenMarkets,
@@ -33,6 +28,8 @@ import {
   dailyRealizedPnlByPrefix,
   fetchCoinbaseSpotMapForFullCycle,
   getCoinbaseService,
+  loadCycleTradesWithAiContext,
+  maybeBackfillSpotEntryFieldsOnCycleTrades,
   maybePauseForLossStreak,
   normalizeEnabledStrategies,
   refreshKalshiBalanceIfLive,
@@ -78,8 +75,9 @@ export async function runFullCycle(ctx: CycleContext): Promise<void> {
 
   if (candidates.length === 0) {
     log.info("No candidates with orderbooks");
-    const trades = await loadTradesForTradingCycle(ctx.tradesSinceIso);
-    ctx.trades = trades;
+    await loadCycleTradesWithAiContext(ctx);
+    await maybeBackfillSpotEntryFieldsOnCycleTrades(ctx);
+    const trades = ctx.trades;
     await backfillOpenTitlesFromMarketData(ctx.riskManager, trades, ctx.dryRun);
     syncDailyNetRealizedPnlFromTrades(ctx.state, trades);
     await Promise.all([
@@ -109,14 +107,14 @@ export async function runFullCycle(ctx: CycleContext): Promise<void> {
 
   const cb = getCoinbaseService();
 
-  const [spotDataMap, tradesLoaded] = await Promise.all([
+  const [spotDataMap] = await Promise.all([
     fetchCoinbaseSpotMapForFullCycle(cb, candidates),
-    loadTradesForTradingCycle(ctx.tradesSinceIso),
+    loadCycleTradesWithAiContext(ctx),
   ]);
   ctx.spotDataMap = spotDataMap;
+  await maybeBackfillSpotEntryFieldsOnCycleTrades(ctx);
 
-  let trades = tradesLoaded;
-  ctx.trades = trades;
+  let trades = ctx.trades;
   await backfillOpenTitlesFromMarketData(ctx.riskManager, trades, ctx.dryRun);
 
   ctx.riskManager.setDailyRealizedPnlByPrefix(
@@ -138,20 +136,6 @@ export async function runFullCycle(ctx: CycleContext): Promise<void> {
   const allAlerts: Alert[] = [];
 
   if (!ctx.dryRun) {
-    // Hoisted out of executor — load the AI sequence tail once per cycle
-    // instead of once per signal.
-    if (ctx.aiPriorTrades === null && signals.length > 0) {
-      try {
-        ctx.aiPriorTrades = await loadTradeTailForAiSequence(
-          Math.max(0, config.aiModel.sequenceLength - 1),
-        );
-      } catch (err) {
-        log.warn("AI prior trades preload failed; falling back to per-signal loads", {
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }
-
     for (const signal of signals) {
       if (ctx.riskManager.isPaused()) break;
       const result = await executeTrade(
@@ -159,7 +143,9 @@ export async function runFullCycle(ctx: CycleContext): Promise<void> {
         ctx.riskManager,
         ctx.state.scanCount ?? 0,
         riskCfgForTicker(),
-        ctx.aiPriorTrades ?? undefined,
+        ctx.aiPriorTrades && ctx.aiPriorTrades.length > 0
+          ? ctx.aiPriorTrades
+          : undefined,
       );
       allAlerts.push(...result.alerts);
       if (result.trade) {

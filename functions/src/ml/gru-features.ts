@@ -1,6 +1,12 @@
 import type { Signal, TradeRecord } from "../types";
 import { isProbInAiGateBand } from "./ai-gate";
 import {
+  blockEntryLabelOptionsFromEnv,
+  parseGruLabelMode,
+  sequenceWinLabel,
+  type GruLabelMode,
+} from "./gru-labels";
+import {
   brierScore as calcBrierScore,
   prAucLoss as calcPrAucLoss,
   specificity as calcSpecificity,
@@ -83,6 +89,8 @@ export interface AiSequenceDataset {
   valPnls: number[];
   settledTradesUsed: number;
   deadzoneExcludedCount: number;
+  /** Profitable trades relabeled to loss under `block_entry` label mode. */
+  blockLabelWinToLossCount: number;
   /** Sequences dropped when `trainInBandOnly` (endpoint trade outside gate band or missing `aiPredWinProb`). */
   inBandSequenceExcludedCount: number;
   /** Settled trades with a stored entry `aiPredWinProb` (before sequence construction). */
@@ -743,10 +751,13 @@ export function buildSequenceDataset(args: {
   confidenceUpperBound?: number;
   /** Replayed or stored entry probabilities keyed by trade id. */
   entryWinProbByTradeId?: Map<string, number>;
+  labelMode?: GruLabelMode;
 }): AiSequenceDataset | null {
   const { sequenceLength } = args;
   const deadzone = Math.max(0, args.labelDeadzonePnl ?? 0);
   const trainInBandOnly = args.trainInBandOnly === true;
+  const labelMode = args.labelMode ?? parseGruLabelMode(process.env["AI_MODEL_LABEL_MODE"]);
+  const blockEntryOpts = blockEntryLabelOptionsFromEnv();
   const lowerBound = args.confidenceLowerBound ?? 0.45;
   const upperBound = args.confidenceUpperBound ?? 0.95;
   const settled = args.settledTrades
@@ -758,14 +769,28 @@ export function buildSequenceDataset(args: {
     (t) => t.aiPredWinProb != null && Number.isFinite(t.aiPredWinProb),
   ).length;
 
+  let blockLabelWinToLossCount = 0;
   const rows = settled
     .filter((trade) => Math.abs(trade.pnl ?? 0) >= deadzone)
-    .map((trade) => ({
-      trade,
-      x: buildTradeFeatureVector(trade),
-      y: (trade.pnl ?? 0) > 0 ? 1 : 0,
-      pnl: trade.pnl ?? 0,
-    }));
+    .map((trade) => {
+      const pnl = trade.pnl ?? 0;
+      const settlementY = pnl > 0 ? 1 : 0;
+      const y = sequenceWinLabel({
+        trade,
+        pnl,
+        labelMode,
+        blockEntryOpts,
+      });
+      if (labelMode === "block_entry" && settlementY === 1 && y === 0) {
+        blockLabelWinToLossCount++;
+      }
+      return {
+        trade,
+        x: buildTradeFeatureVector(trade),
+        y,
+        pnl,
+      };
+    });
   const deadzoneExcludedCount = settled.length - rows.length;
 
   const xs: number[][][] = [];
@@ -821,6 +846,7 @@ export function buildSequenceDataset(args: {
     valPnls,
     settledTradesUsed: settled.length,
     deadzoneExcludedCount,
+    blockLabelWinToLossCount,
     inBandSequenceExcludedCount,
     tradesWithStoredAiScore,
     classBalanceWinRate,

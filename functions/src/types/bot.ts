@@ -157,6 +157,8 @@ export interface AiModelRunSummary {
   valTrustPnl?: number;
   calibrationTemperature?: number;
   deadzoneExcludedCount?: number;
+  /** Profitable trades relabeled to loss under `block_entry` label mode. */
+  blockLabelWinToLossCount?: number;
   /** Training-only: sequences excluded by `AI_MODEL_TRAIN_IN_BAND_ONLY`. */
   inBandSequenceExcludedCount?: number;
   /** Settled trades with stored entry `aiPredWinProb` when training ran. */

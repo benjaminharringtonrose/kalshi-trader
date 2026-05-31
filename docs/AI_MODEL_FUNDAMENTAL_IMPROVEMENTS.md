@@ -49,13 +49,32 @@ Today, every settled trade with \|P&L\| above deadzone becomes a sequence label 
 
 ### 1.2 Change the label when the business question is “block this entry”
 
-Binary **P&L > 0** mixes execution, fees, sizing, strike resolution wording, and luck. For gating, more direct targets include:
+**Implemented:** `AI_MODEL_LABEL_MODE=block_entry` (`gru-labels.ts`).
 
-- **Loss severity:** regress or bucket `pnl` (or `pnl / totalCost`) so the gate ranks **large losses** first.  
-- **Structural loss flags:** label `1` when \|spot vs strike\| &lt; ε and side disagrees with spot momentum (rules from FP analysis)—use as auxiliary head or pre-filter.  
-- **Counterfactual skip label:** “Would a simple spot+strike rule have flagged this?” combined with actual loss.
+- Default `settlement_pnl`: y = P&L &gt; 0 (unchanged).
+- `block_entry`: y = 0 on settlement losses; on **profitable** trades, y = 0 when **near strike** (≤ `AI_MODEL_BLOCK_LABEL_NEAR_STRIKE_PCT`, default 0.25%) **and** structural risk (YES RSI ≥ `AI_MODEL_BLOCK_LABEL_RSI_EXHAUSTION` default 70, adverse side-aligned spot momentum, or high Kalshi trend + negative spot mom).
 
-Keep settlement P&L as the ultimate ground truth, but **auxiliary losses** on near-strike and spot-divergence features teach the trunk what the strategy already “knows” at entry.
+Backtest still scores **actual settlement P&L**; only training labels change.
+
+**2026-05-31 experiment (`30aa54b0` vs `dbe5983e` @ 0.68):**
+
+| | `block_entry` | `dbe5983e` (kept) |
+| --- | ---: | ---: |
+| TP | 698 | **924** |
+| FP | **26** | 29 |
+| FN | 1083 | **857** |
+| Recall | 39.2% | **51.9%** |
+| Precision | 96.4% | **97.0%** |
+| AUC | 0.838 | 0.826 |
+| TP/FP | 26.8 | **31.9** |
+
+102 profitable trades relabeled as hard negatives. **Verdict:** Slightly fewer FPs (−3) but **much worse recall/FN/TP/TP-FP** — reverted `latest` to `dbe5983e`.
+
+```bash
+cd functions && AI_MODEL_LABEL_MODE=block_entry npm run train:gru -- --i=1 --save && npm run backtest
+```
+
+Binary **P&L > 0** mixes execution, fees, sizing, strike resolution wording, and luck. Further ideas: loss-severity weighting, auxiliary heads, counterfactual skip labels (not yet implemented).
 
 ### 1.3 Optimize checkpoint selection for backtest gate metrics
 
@@ -77,14 +96,23 @@ Documented in [AI_FALSE_POSITIVE_ANALYSIS.md](./AI_FALSE_POSITIVE_ANALYSIS.md): 
 
 **Without backfill, retraining cannot learn spot-regime FPs.**
 
+**Implemented (trading engine):** each `full-cycle` load uses `loadCycleTradesBundle` (risk-window trades + GRU tail in **one parallel Firestore burst**) and `maybeBackfillSpotEntryFieldsOnCycleTrades` — Coinbase candles at `createdAt`, in-memory patch, **one** `updateTradesBatch` (no re-read). New entries already persist spot fields from the executor.
+
+| Env | Default |
+| --- | --- |
+| `AI_SPOT_ENTRY_CYCLE_BACKFILL` | `true` (requires `coinbase.enabled` + `aiModel.enabled` path) |
+| `AI_SPOT_ENTRY_CYCLE_BACKFILL_MAX_FETCHES` | `48` deduped product+minute candle requests per cycle |
+
+Code: [`trade-spot-entry-enrichment.ts`](../functions/src/bot/cycle/trade-spot-entry-enrichment.ts), [`cycle-shared.ts`](../functions/src/bot/cycle/cycle-shared.ts) (`loadCycleTradesWithAiContext`).
+
 | Action | Why it matters |
 | --- | --- |
-| **Backfill spot-at-entry** on settled `trades` | Training distribution matches live `buildSignalFeatureVector` |
-| **Verify parity** | Same fields in `buildTradeFeatureVector` vs `buildSignalFeatureVector` for overlapping names |
-| **Enable `targetmovez` only after parity** | Sweep showed 42 FP vs 29 baseline—likely noise until other inputs are reliable |
-| **Persist full entry snapshot on every trade** | Avoid future backfill gaps (RSI, momentum, strike %, spread, depth at signal time) |
+| **Cycle backfill** (above) | Training + inference see non-zero spot features without N+1 Firestore reads |
+| **Offline bulk backfill** (optional) | Faster training-data catch-up for very old rows beyond GRU tail |
+| **Verify parity** | Same fields in `buildTradeFeatureVector` vs `buildSignalFeatureVector` |
+| **Persist full entry snapshot on every trade** | Avoid future gaps (volume/ATR/EMA still strategy-only today) |
 
-Inference already builds the **current** step from the live signal ([`gru-inference.ts`](../functions/src/ml/gru-inference.ts)); the weak link is **historical timesteps** in the sequence, not the last step.
+Inference already builds the **current** step from the live signal ([`gru-inference.ts`](../functions/src/ml/gru-inference.ts)); the weak link was **historical timesteps** in the sequence — the cycle backfill addresses the tail used for GRU prior steps.
 
 ---
 

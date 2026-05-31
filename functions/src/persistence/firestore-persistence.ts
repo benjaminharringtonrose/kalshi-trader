@@ -263,6 +263,31 @@ export async function loadTradesForTradingCycle(
   return [...map.values()];
 }
 
+export type CycleTradesBundle = {
+  /** Risk-window trades (open + recent settled + null-PnL slice). */
+  cycleTrades: TradeRecord[];
+  /** Chronological GRU prior timesteps (non-external), length ≤ `aiPriorCount`. */
+  aiPriorTrades: TradeRecord[];
+};
+
+/**
+ * One parallel Firestore round-trip for cycle work + AI tail (replaces separate
+ * `loadTradesForTradingCycle` + `loadTradeTailForAiSequence` in full-cycle).
+ */
+export async function loadCycleTradesBundle(
+  sinceIso: string,
+  aiPriorCount: number,
+): Promise<CycleTradesBundle> {
+  const prior = Math.max(0, Math.floor(aiPriorCount));
+  const [cycleTrades, aiPriorTrades] = await Promise.all([
+    loadTradesForTradingCycle(sinceIso),
+    prior > 0
+      ? loadTradeTailForAiSequence(prior)
+      : Promise.resolve([] as TradeRecord[]),
+  ]);
+  return { cycleTrades, aiPriorTrades };
+}
+
 export async function loadTrades(): Promise<TradeRecord[]> {
   const snap = await tradesCol().orderBy("createdAt", "desc").get();
   return snap.docs.map((d) => tradeFromDoc(d));

@@ -41,6 +41,17 @@ export function coinbaseProductId(kalshiPrefix: string): string | undefined {
   return KALSHI_PREFIX_TO_COINBASE[kalshiPrefix];
 }
 
+/** RSI + window momentum aligned with live `buildSpotDataMap` / strategy entry. */
+export function spotEntryMetricsFromCandles(candles: CandleRow[]): {
+  entryRsi: number;
+  entrySpotMomentumPct: number;
+} {
+  return {
+    entryRsi: computeRSI(candles),
+    entrySpotMomentumPct: spotMomentumPct(candles),
+  };
+}
+
 function computeATR(candles: CandleRow[]): number {
   if (candles.length < 2) return 0;
   let sum = 0;
@@ -192,6 +203,56 @@ export class CoinbaseService {
   /**
    * Fetch recent 1-minute candles for a product.
    */
+  /**
+   * 1m candles ending at `endUnixSec` (entry time). Used to backfill spot-at-entry on
+   * historical trades without re-reading Firestore.
+   */
+  async getCandlesEndingAt(
+    productId: string,
+    endUnixSec: number,
+    count: number = 20,
+  ): Promise<CandleRow[]> {
+    try {
+      const end = Math.floor(endUnixSec);
+      const start = end - count * 60 - 120;
+      const resp = await this.client.getProductCandles({
+        product_id: productId,
+        granularity: "ONE_MINUTE",
+        start: String(start),
+        end: String(end + 60),
+      });
+      const raw = (
+        resp as {
+          candles?: Array<{
+            start: string;
+            open: string;
+            high: string;
+            low: string;
+            close: string;
+            volume: string;
+          }>;
+        }
+      ).candles;
+      if (!raw?.length) return [];
+      return raw
+        .map((c) => ({
+          start: parseInt(c.start, 10),
+          open: parseFloat(c.open),
+          high: parseFloat(c.high),
+          low: parseFloat(c.low),
+          close: parseFloat(c.close),
+          volume: parseFloat(c.volume),
+        }))
+        .sort((a, b) => a.start - b.start);
+    } catch (err) {
+      log.warn(`Failed to fetch candles at entry for ${productId}`, {
+        endUnixSec,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return [];
+    }
+  }
+
   async getRecentCandles(
     productId: string,
     count: number = 15,

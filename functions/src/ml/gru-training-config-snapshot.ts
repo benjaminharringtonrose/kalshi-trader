@@ -97,6 +97,7 @@ export function buildGruTrainingEnvRestore(
     AI_MODEL_TWO_HEAD_ENABLED: String(aiModel.twoHeadEnabled),
     AI_MODEL_BALANCED_MINIBATCHES: String(aiModel.balancedMinibatches),
     AI_MODEL_LABEL_DEADZONE_PNL: String(aiModel.labelDeadzonePnl),
+    AI_MODEL_LABEL_MODE: aiModel.labelMode,
     AI_MODEL_CALIBRATION_ENABLED: String(aiModel.calibrationEnabled),
     AI_MODEL_MIN_SETTLED_TRADES: String(aiModel.minSettledTrades),
     AI_MODEL_CONFIDENCE_THRESHOLD: String(aiModel.confidenceThreshold),

@@ -26,7 +26,9 @@ import { evaluateLossStreakPause } from "../policy/loss-streak-pause";
 import { buildScannedMarket } from "../market/scanned-market";
 import { CoinbaseService } from "../../services/coinbase-service";
 import {
+  loadCycleTradesBundle,
   loadPriceHistoryDoc,
+  loadTradesForTradingCycle,
   savePriceHistory,
   savePosition,
   updateTradesBatch,
@@ -53,6 +55,8 @@ import {
 import { isExternalTrade } from "../../utils/trade-filters";
 import { createLogger } from "../../utils/logger";
 import type { RiskManager } from "../policy/risk";
+import type { CycleContext } from "./context";
+import { enrichTradesSpotAtEntry, tradeNeedsSpotEntryBackfill } from "./trade-spot-entry-enrichment";
 
 export { checkSettlements } from "../settlement/live-settlement";
 
@@ -430,6 +434,69 @@ export async function maybePauseForLossStreak(
       timestamp: new Date().toISOString(),
     },
   ]);
+}
+
+/** Dedupe trade rows by id (later lists win). */
+export function unionTradesById(...lists: TradeRecord[][]): TradeRecord[] {
+  const m = new Map<string, TradeRecord>();
+  for (const list of lists) {
+    for (const t of list) m.set(t.id, t);
+  }
+  return [...m.values()];
+}
+
+/**
+ * Parallel Firestore load for risk-window trades + GRU prior tail. Sets `ctx.trades`
+ * and `ctx.aiPriorTrades` (empty array when AI disabled).
+ */
+export async function loadCycleTradesWithAiContext(ctx: CycleContext): Promise<void> {
+  const aiPriorCount = Math.max(0, config.aiModel.sequenceLength - 1);
+  const needAiTail = config.aiModel.enabled && aiPriorCount > 0;
+
+  if (needAiTail) {
+    const bundle = await loadCycleTradesBundle(
+      ctx.tradesSinceIso,
+      aiPriorCount,
+    );
+    ctx.trades = bundle.cycleTrades;
+    ctx.aiPriorTrades = bundle.aiPriorTrades;
+  } else {
+    ctx.trades = await loadTradesForTradingCycle(ctx.tradesSinceIso);
+    ctx.aiPriorTrades = [];
+  }
+}
+
+/**
+ * Coinbase backfill of spot-at-entry fields on trades already in memory; persists
+ * patches in one batch (no Firestore re-read).
+ */
+export async function maybeBackfillSpotEntryFieldsOnCycleTrades(
+  ctx: CycleContext,
+): Promise<void> {
+  if (!config.aiModel.spotEntryCycleBackfill || !config.coinbase.enabled) {
+    return;
+  }
+  const cb = getCoinbaseService();
+  if (!cb) return;
+
+  const union = unionTradesById(ctx.trades, ctx.aiPriorTrades ?? []);
+  const targets = union.filter(tradeNeedsSpotEntryBackfill);
+  if (targets.length === 0) return;
+
+  const { patches, enrichedCount, fetchCount } = await enrichTradesSpotAtEntry({
+    trades: targets,
+    coinbase: cb,
+    maxFetches: config.aiModel.spotEntryCycleBackfillMaxFetches,
+  });
+
+  if (patches.length > 0) {
+    await updateTradesBatch(patches);
+    log.info("Persisted spot-at-entry backfill patches", {
+      enrichedCount,
+      fetchCount,
+      patchCount: patches.length,
+    });
+  }
 }
 
 export type { RiskOverridesByMarket };

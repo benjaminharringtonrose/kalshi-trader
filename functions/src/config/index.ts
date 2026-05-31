@@ -1,4 +1,5 @@
 import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "../constants/fifteenMinuteScanner";
+import { parseGruLabelMode } from "../ml/gru-labels";
 
 function requireEnv(key: string): string {
   const val = process.env[key];
@@ -335,6 +336,11 @@ type Config = {
     balancedMinibatches: boolean;
     /** Exclude |pnl| below this value from labeling/training. */
     labelDeadzonePnl: number;
+    /**
+     * `settlement_pnl`: y = P&L > 0. `block_entry`: y = 0 on losses and on
+     * near-strike structural FP patterns (gate-focused hard negatives).
+     */
+    labelMode: "settlement_pnl" | "block_entry";
     /** Temperature scaling on validation probabilities. */
     calibrationEnabled: boolean;
     minSettledTrades: number;
@@ -368,6 +374,13 @@ type Config = {
      * `none` / `off` / `0` disables; any other value is a path (relative to `functions/` cwd).
      */
     trainingSyntheticJsonl: string;
+    /**
+     * When true, `runTradingCycle` backfills missing `entryRsi` / momentum / strike %
+     * on loaded trades via Coinbase (batched writes; no extra Firestore reads).
+     */
+    spotEntryCycleBackfill: boolean;
+    /** Max deduped Coinbase candle fetches per cycle for spot-at-entry backfill. */
+    spotEntryCycleBackfillMaxFetches: number;
   };
 };
 
@@ -563,6 +576,9 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
       0,
       optionalNum("AI_MODEL_LABEL_DEADZONE_PNL", 0),
     ),
+    labelMode: parseGruLabelMode(
+      optionalEnv("AI_MODEL_LABEL_MODE", "settlement_pnl"),
+    ),
     calibrationEnabled: optionalBool("AI_MODEL_CALIBRATION_ENABLED", true),
     minSettledTrades: Math.max(
       100,
@@ -583,6 +599,14 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
       "AI_TRAINING_SYNTHETIC_JSONL",
       // "ml-datasets/synthetic-settled.jsonl",
       "none",
+    ),
+    spotEntryCycleBackfill: optionalBool(
+      "AI_SPOT_ENTRY_CYCLE_BACKFILL",
+      true,
+    ),
+    spotEntryCycleBackfillMaxFetches: Math.max(
+      1,
+      optionalNum("AI_SPOT_ENTRY_CYCLE_BACKFILL_MAX_FETCHES", 48),
     ),
   };
 }
