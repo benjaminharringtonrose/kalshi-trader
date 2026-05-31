@@ -22,6 +22,7 @@
     "get:configs": "npm run build && node lib/scripts/get-configs.js",
     "reset:paper:trades": "npm run build && node lib/scripts/reset-paper-trades.js",
     "backfill:paper:flag": "npm run build && node lib/scripts/backfill-paper-flag.js",
+    "backfill:spot-entry": "npm run build && node lib/scripts/backfill-spot-entry-fields.js",
     "dump:trades": "npm run build && node lib/scripts/dump-trades.js",
     "fetch:kalshi:pnl": "npm run build && node lib/scripts/fetch-kalshi-pnl.js",
     "fetch:kalshi:public-trades": "npm run build && node lib/scripts/fetch-kalshi-public-trades.js",

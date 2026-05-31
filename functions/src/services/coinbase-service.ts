@@ -1,6 +1,7 @@
 import { CBAdvancedTradeClient } from "coinbase-api";
 import { config } from "../config";
 import { createLogger } from "../utils/logger";
+import { formatUnknownError, isRetryableHttpError } from "../utils/unknown-error";
 import type { SpotSnapshot } from "../types";
 
 const log = createLogger("coinbase");
@@ -153,14 +154,39 @@ function computeVolumeWeightedMomentum(candles: CandleRow[]): number {
   return (sumWeightedReturn / sumVolume) * (candles.length - 1) * 100;
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export class CoinbaseService {
   private client: CBAdvancedTradeClient;
+  /** Min ms between candle API calls (serialized). 0 = no pacing. */
+  private candleMinIntervalMs = 0;
+  private candlePaceChain: Promise<void> = Promise.resolve();
 
   constructor() {
     this.client = new CBAdvancedTradeClient({
       apiKey: config.coinbase.apiKey || undefined,
       apiSecret: config.coinbase.apiSecret || undefined,
     });
+  }
+
+  /** Throttle historical candle fetches (offline backfill). */
+  setCandleRequestMinIntervalMs(ms: number): void {
+    this.candleMinIntervalMs = Math.max(0, ms);
+  }
+
+  private async paceCandleRequest(): Promise<void> {
+    if (this.candleMinIntervalMs <= 0) return;
+    const interval = this.candleMinIntervalMs;
+    const prev = this.candlePaceChain;
+    let release!: () => void;
+    this.candlePaceChain = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await prev;
+    await sleep(interval);
+    release();
   }
 
   /**
@@ -194,7 +220,7 @@ export class CoinbaseService {
       }
     } catch (err) {
       log.warn("Failed to fetch Coinbase spot prices", {
-        error: err instanceof Error ? err.message : String(err),
+        error: formatUnknownError(err),
       });
     }
     return out;
@@ -207,50 +233,67 @@ export class CoinbaseService {
    * 1m candles ending at `endUnixSec` (entry time). Used to backfill spot-at-entry on
    * historical trades without re-reading Firestore.
    */
+  private async fetchCandlesEndingAtOnce(
+    productId: string,
+    endUnixSec: number,
+    count: number,
+  ): Promise<CandleRow[]> {
+    await this.paceCandleRequest();
+    const end = Math.floor(endUnixSec);
+    const start = end - count * 60 - 120;
+    const resp = await this.client.getProductCandles({
+      product_id: productId,
+      granularity: "ONE_MINUTE",
+      start: String(start),
+      end: String(end + 60),
+    });
+    const raw = (
+      resp as {
+        candles?: Array<{
+          start: string;
+          open: string;
+          high: string;
+          low: string;
+          close: string;
+          volume: string;
+        }>;
+      }
+    ).candles;
+    if (!raw?.length) return [];
+    return raw
+      .map((c) => ({
+        start: parseInt(c.start, 10),
+        open: parseFloat(c.open),
+        high: parseFloat(c.high),
+        low: parseFloat(c.low),
+        close: parseFloat(c.close),
+        volume: parseFloat(c.volume),
+      }))
+      .sort((a, b) => a.start - b.start);
+  }
+
   async getCandlesEndingAt(
     productId: string,
     endUnixSec: number,
     count: number = 20,
   ): Promise<CandleRow[]> {
-    try {
-      const end = Math.floor(endUnixSec);
-      const start = end - count * 60 - 120;
-      const resp = await this.client.getProductCandles({
-        product_id: productId,
-        granularity: "ONE_MINUTE",
-        start: String(start),
-        end: String(end + 60),
-      });
-      const raw = (
-        resp as {
-          candles?: Array<{
-            start: string;
-            open: string;
-            high: string;
-            low: string;
-            close: string;
-            volume: string;
-          }>;
-        }
-      ).candles;
-      if (!raw?.length) return [];
-      return raw
-        .map((c) => ({
-          start: parseInt(c.start, 10),
-          open: parseFloat(c.open),
-          high: parseFloat(c.high),
-          low: parseFloat(c.low),
-          close: parseFloat(c.close),
-          volume: parseFloat(c.volume),
-        }))
-        .sort((a, b) => a.start - b.start);
-    } catch (err) {
-      log.warn(`Failed to fetch candles at entry for ${productId}`, {
-        endUnixSec,
-        error: err instanceof Error ? err.message : String(err),
-      });
-      return [];
+    const maxAttempts = 5;
+    let lastErr: unknown;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await this.fetchCandlesEndingAtOnce(productId, endUnixSec, count);
+      } catch (err) {
+        lastErr = err;
+        if (!isRetryableHttpError(err) || attempt >= maxAttempts) break;
+        await sleep(1000 * Math.pow(2, attempt - 1));
+      }
     }
+    log.warn(`Failed to fetch candles at entry for ${productId}`, {
+      endUnixSec,
+      error: formatUnknownError(lastErr),
+      retryable: isRetryableHttpError(lastErr),
+    });
+    return [];
   }
 
   async getRecentCandles(
@@ -291,7 +334,7 @@ export class CoinbaseService {
         .sort((a, b) => a.start - b.start);
     } catch (err) {
       log.warn(`Failed to fetch candles for ${productId}`, {
-        error: err instanceof Error ? err.message : String(err),
+        error: formatUnknownError(err),
       });
       return [];
     }

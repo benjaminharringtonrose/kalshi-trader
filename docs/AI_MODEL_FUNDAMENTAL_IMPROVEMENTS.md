@@ -108,7 +108,7 @@ Code: [`trade-spot-entry-enrichment.ts`](../functions/src/bot/cycle/trade-spot-e
 | Action | Why it matters |
 | --- | --- |
 | **Cycle backfill** (above) | Training + inference see non-zero spot features without N+1 Firestore reads |
-| **Offline bulk backfill** (optional) | Faster training-data catch-up for very old rows beyond GRU tail |
+| **Offline bulk backfill** | `cd functions && npm run backfill:spot-entry` — all non-external bot trades missing any of the three fields. Defaults: `--concurrency=2`, `--pace-ms=200` (Coinbase rate limits). Flags: `--dry-run`, `--limit=N`, `--chunk-size=100`, `--settled-only`. Script: [`backfill-spot-entry-fields.ts`](../functions/src/scripts/backfill-spot-entry-fields.ts). |
 | **Verify parity** | Same fields in `buildTradeFeatureVector` vs `buildSignalFeatureVector` |
 | **Persist full entry snapshot on every trade** | Avoid future gaps (volume/ATR/EMA still strategy-only today) |
 

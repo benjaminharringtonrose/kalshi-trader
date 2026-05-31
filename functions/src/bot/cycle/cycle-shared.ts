@@ -487,6 +487,7 @@ export async function maybeBackfillSpotEntryFieldsOnCycleTrades(
     trades: targets,
     coinbase: cb,
     maxFetches: config.aiModel.spotEntryCycleBackfillMaxFetches,
+    fetchConcurrency: 1,
   });
 
   if (patches.length > 0) {

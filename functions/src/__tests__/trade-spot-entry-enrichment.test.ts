@@ -60,4 +60,22 @@ describe("trade-spot-entry-enrichment", () => {
     expect(row.entrySpotVsStrikePct).toBeDefined();
     expect(result.patches[0]!.id).toBe("t1");
   });
+
+  test("seed candleCache skips duplicate Coinbase fetches", async () => {
+    const getCandlesEndingAt = vi.fn().mockResolvedValue([
+      { start: 0, open: 100, high: 101, low: 99, close: 100, volume: 1 },
+      { start: 60, open: 100, high: 102, low: 99, close: 101, volume: 1 },
+    ]);
+    const coinbase = { getCandlesEndingAt } as unknown as CoinbaseService;
+    const candleCache = new Map();
+
+    await enrichTradesSpotAtEntry({ trades: [trade()], coinbase, candleCache });
+    await enrichTradesSpotAtEntry({
+      trades: [trade({ id: "t2" })],
+      coinbase,
+      candleCache,
+    });
+
+    expect(getCandlesEndingAt).toHaveBeenCalledTimes(1);
+  });
 });
