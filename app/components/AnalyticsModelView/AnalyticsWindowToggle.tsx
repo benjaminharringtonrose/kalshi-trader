@@ -1,7 +1,10 @@
 import React, { memo } from "react";
 import { View, Text } from "react-native";
 import HapticPressable from "../HapticPressable/HapticPressable";
-import type { AnalyticsWindow } from "./analyticsWindow";
+import {
+  ANALYTICS_WINDOW_OPTIONS,
+  type AnalyticsWindow,
+} from "./analyticsWindow";
 import { styles } from "./styles";
 
 interface AnalyticsWindowToggleProps {
@@ -17,38 +20,22 @@ export const AnalyticsWindowToggle = memo(function AnalyticsWindowToggle({
     <View style={styles.rankByRow}>
       <Text style={styles.rankByLabel}>Window</Text>
       <View style={styles.rankChips}>
-        <HapticPressable
-          onPress={() => onWindowChange("allTime")}
-          style={[
-            styles.rankChip,
-            window === "allTime" && styles.rankChipActive,
-          ]}
-        >
-          <Text
-            style={[
-              styles.rankChipText,
-              window === "allTime" && styles.rankChipTextActive,
-            ]}
+        {ANALYTICS_WINDOW_OPTIONS.map(({ key, label }) => (
+          <HapticPressable
+            key={key}
+            onPress={() => onWindowChange(key)}
+            style={[styles.rankChip, window === key && styles.rankChipActive]}
           >
-            All time
-          </Text>
-        </HapticPressable>
-        <HapticPressable
-          onPress={() => onWindowChange("last14")}
-          style={[
-            styles.rankChip,
-            window === "last14" && styles.rankChipActive,
-          ]}
-        >
-          <Text
-            style={[
-              styles.rankChipText,
-              window === "last14" && styles.rankChipTextActive,
-            ]}
-          >
-            Last 14 days
-          </Text>
-        </HapticPressable>
+            <Text
+              style={[
+                styles.rankChipText,
+                window === key && styles.rankChipTextActive,
+              ]}
+            >
+              {label}
+            </Text>
+          </HapticPressable>
+        ))}
       </View>
     </View>
   );

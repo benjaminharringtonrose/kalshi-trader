@@ -28,6 +28,7 @@ import { EntryDateBucketTable } from "@/components/AnalyticsModelView/EntryDateB
 import { AssetPrefixSection } from "@/components/AnalyticsModelView/AssetPrefixSection";
 import { AnalyticsWindowToggle } from "@/components/AnalyticsModelView/AnalyticsWindowToggle";
 import {
+  analyticsWindowMetaFromTrades,
   filterTradesByAnalyticsWindow,
   type AnalyticsWindow,
 } from "@/components/AnalyticsModelView/analyticsWindow";
@@ -60,6 +61,10 @@ export default function AnalysisTabScreen() {
     () => filterTradesByAnalyticsWindow(analyticsTrades, analyticsWindow),
     [analyticsTrades, analyticsWindow],
   );
+  const windowMeta = useMemo(
+    () => analyticsWindowMetaFromTrades(windowTrades, analyticsWindow),
+    [windowTrades, analyticsWindow],
+  );
   const model = useCliPrintModel(windowTrades);
 
   const handleRefreshDataset = useCallback(async () => {
@@ -84,15 +89,12 @@ export default function AnalysisTabScreen() {
         window={analyticsWindow}
         onWindowChange={setAnalyticsWindow}
       />
-      {analyticsWindow === "last14" ? (
+      {windowMeta ? (
         <Text style={analyticsStyles.meta}>
           Entry createdAt ≥{" "}
-          {fmtAnalysisTimestampEt(
-            model.assetPrefixLast14DaysMeta.entryCreatedAtGte,
-          )}{" "}
-          · as of {fmtAnalysisTimestampEt(model.assetPrefixLast14DaysMeta.asOf)}{" "}
-          · {model.assetPrefixLast14DaysMeta.settledTradesInWindow} settled in
-          window
+          {fmtAnalysisTimestampEt(windowMeta.entryCreatedAtGte)} · as of{" "}
+          {fmtAnalysisTimestampEt(windowMeta.asOf)} ·{" "}
+          {windowMeta.settledTradesInWindow} settled in window
         </Text>
       ) : null}
       <SettledSection
