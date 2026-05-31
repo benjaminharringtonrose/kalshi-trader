@@ -528,7 +528,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
   );
   const threshold = Math.min(
     upperBound,
-    Math.max(lowerBound, optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.68)),
+    Math.max(lowerBound, optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.78)),
   );
   return {
     enabled: optionalBool("AI_MODEL_ENABLED", true),
@@ -560,7 +560,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     ),
     lossObjectiveFpWeight: Math.max(
       0.1,
-      optionalNum("AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT", 2),
+      optionalNum("AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT", 3),
     ),
     objectiveCheckpointEveryNEpochs: Math.max(
       1,

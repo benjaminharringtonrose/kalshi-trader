@@ -3,6 +3,15 @@
 # Edit the exports below, then run from anywhere:
 #   ./functions/scripts/run-gru-train-and-backtest.sh
 #
+# After offline spot-entry backfill (`npm run backfill:spot-entry`), re-run this
+# script so training refits calibration temperature on the updated feature rows
+# and backtest reflects full-history sequences. Compare FP / TP-FP vs baseline
+# before keeping a new `--save` promotion (see docs/AI_GRU_RUN_LOG.md).
+#
+# Optional: BACKTEST_SWEEP=1 runs a threshold grid on the promoted model.
+# Optional: TRAIN_RANDOM=1 TRAIN_ITERATIONS=10 then ./scripts/eval-gru-seed-sweep.sh
+#   (backtest each saved seed @ threshold; promotes best TP with FP cap).
+#
 # Current baseline: `2026-05-31-dbe5983e` — see docs/AI_GRU_RUN_LOG.md
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -11,6 +20,7 @@ cd "$(dirname "$0")/.."
 TRAIN_ITERATIONS="${TRAIN_ITERATIONS:-1}"
 TRAIN_SAVE="${TRAIN_SAVE:-1}"       # 1 = pass --save (promote to Storage / bot/aiModel)
 TRAIN_RANDOM="${TRAIN_RANDOM:-0}"   # 1 = pass --random (different seed per iteration)
+BACKTEST_SWEEP="${BACKTEST_SWEEP:-0}" # 1 = npm run backtest -- --sweep after main backtest
 
 # =============================================================================
 # Training data
@@ -54,14 +64,14 @@ export AI_MODEL_TRAIN_IN_BAND_ONLY="${AI_MODEL_TRAIN_IN_BAND_ONLY:-false}"
 export AI_MODEL_LABEL_MODE="${AI_MODEL_LABEL_MODE:-settlement_pnl}"
 
 # Checkpoint selection (per-epoch val scores)
-export AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT="${AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT:-2}"
+export AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT="${AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT:-3}"
 export AI_MODEL_OBJECTIVE_CHECKPOINT_EVERY_N_EPOCHS="${AI_MODEL_OBJECTIVE_CHECKPOINT_EVERY_N_EPOCHS:-1}"
 
 # =============================================================================
 # Calibration & post-train metrics (also used by backtest threshold)
 # =============================================================================
 export AI_MODEL_CALIBRATION_ENABLED="${AI_MODEL_CALIBRATION_ENABLED:-true}"
-export AI_MODEL_CONFIDENCE_THRESHOLD="${AI_MODEL_CONFIDENCE_THRESHOLD:-0.68}"
+export AI_MODEL_CONFIDENCE_THRESHOLD="${AI_MODEL_CONFIDENCE_THRESHOLD:-0.78}"
 export AI_MODEL_CONFIDENCE_LOWER_BOUND="${AI_MODEL_CONFIDENCE_LOWER_BOUND:-0.45}"
 export AI_MODEL_CONFIDENCE_UPPER_BOUND="${AI_MODEL_CONFIDENCE_UPPER_BOUND:-0.95}"
 
@@ -85,10 +95,7 @@ export AI_MODEL_SCHEDULED_TRAINING_ENABLED="${AI_MODEL_SCHEDULED_TRAINING_ENABLE
 export AI_MODEL_SCHEDULE_CRON="${AI_MODEL_SCHEDULE_CRON:-0 */6 * * *}"
 
 # --- Build train:gru args ---
-train_args=()
-if [[ "${TRAIN_ITERATIONS}" != "1" ]]; then
-  train_args+=(--i="${TRAIN_ITERATIONS}")
-fi
+train_args=(--i="${TRAIN_ITERATIONS}")
 if [[ "${TRAIN_SAVE}" == "1" ]]; then
   train_args+=(--save)
 fi
@@ -106,3 +113,8 @@ npm run train:gru -- "${train_args[@]}"
 
 echo "== GRU backtest (latest promoted model) ==" >&2
 npm run backtest
+
+if [[ "${BACKTEST_SWEEP}" == "1" ]]; then
+  echo "== GRU threshold sweep (in-band, calibrated p) ==" >&2
+  npm run backtest -- --sweep
+fi
