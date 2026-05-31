@@ -306,6 +306,8 @@ export interface GruBacktestResult {
   meanProbActualLosses: number;
   /** Sum of `pnl` over evaluated rows (actual settlement P&L in the backtest slice). */
   totalSettlementPnl: number;
+  /** Sum of `pnl` on rows where pred win @ threshold (take-all-pred-wins P&L). */
+  trustPnlPredWin: number;
   /** Histogram / deciles for raw sigmoid vs temperature-scaled p; null if no rows. */
   probDiagnostics: GruProbDiagnostics | null;
 }
@@ -397,6 +399,10 @@ export async function runGruBacktestOnSequences(args: {
   const { probs, probsRaw, labels, pnls } =
     await collectGruBacktestCalibratedProbs({ loaded, rows, batchSize });
   const totalSettlementPnl = pnls.reduce((s, p) => s + p, 0);
+  let trustPnlPredWin = 0;
+  for (let i = 0; i < probs.length; i++) {
+    if (probs[i]! >= confidenceThreshold) trustPnlPredWin += pnls[i]!;
+  }
 
   if (rows.length === 0) {
     const metrics = evaluateBinaryMetrics([], [], confidenceThreshold);
@@ -412,6 +418,7 @@ export async function runGruBacktestOnSequences(args: {
       meanProbActualWins: 0,
       meanProbActualLosses: 0,
       totalSettlementPnl: 0,
+      trustPnlPredWin: 0,
       probDiagnostics: null,
     };
   }
@@ -461,6 +468,7 @@ export async function runGruBacktestOnSequences(args: {
     meanProbActualWins,
     meanProbActualLosses,
     totalSettlementPnl,
+    trustPnlPredWin,
     probDiagnostics,
   };
 }

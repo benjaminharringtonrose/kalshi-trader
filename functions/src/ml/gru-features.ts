@@ -69,6 +69,12 @@ export const AI_FEATURE_NAMES = [
   "entrySpotMomentumPct",
   /** 1 when |entrySpotVsStrikePct| ≤ 0.25 (% points). */
   "nearStrikeFlag",
+  /** Recent vs prior 3-candle volume ratio at entry. */
+  "entryVolumeTrend",
+  /** ATR / spot × 100 at entry. */
+  "entryAtrPct",
+  /** 1 when EMA5/EMA9 micro-trend aligns with chosen side. */
+  "entryEmaCrossAligned",
 ] as const;
 
 export type AiFeatureName = (typeof AI_FEATURE_NAMES)[number];
@@ -110,16 +116,19 @@ type AblationGroup =
   /** Trend leg strengths, chosen-leg score, fee/notional (see `AI_FEATURE_NAMES` tail). */
   | "conviction"
   /** Coinbase RSI, spot momentum, near-strike flag at entry. */
-  | "spotentry";
+  | "spotentry"
+  /** Volume trend, ATR%, EMA cross alignment at entry. */
+  | "spotentry2";
 
 type FeatureToggleGroup = AblationGroup | "core";
 
 /**
- * Default disabled groups only. **`conviction` is omitted** so trend-strength + fee/notional
- * features stay on unless you add `conviction` to `AI_MODEL_DISABLE_FEATURE_GROUPS`.
+ * Default disabled groups only. **`conviction` and `spotentry2` are omitted** so trend-strength,
+ * fee/notional, and extended spot features stay on unless you add them to
+ * `AI_MODEL_DISABLE_FEATURE_GROUPS`.
  */
 export const DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS =
-  "strategy,time,topup,targetmovez";
+  "strategy,time,topup";
 export const DEFAULT_AI_MODEL_DISABLE_FEATURES = "edgePct";
 
 const ABLATION_GROUP_IDS: readonly AblationGroup[] = [
@@ -131,6 +140,7 @@ const ABLATION_GROUP_IDS: readonly AblationGroup[] = [
   "targetmovez",
   "conviction",
   "spotentry",
+  "spotentry2",
 ];
 
 const AI_FEATURE_GROUP_BY_INDEX: readonly FeatureToggleGroup[] = [
@@ -181,6 +191,9 @@ const AI_FEATURE_GROUP_BY_INDEX: readonly FeatureToggleGroup[] = [
   "spotentry", // entryRsi
   "spotentry", // entrySpotMomentumPct
   "spotentry", // nearStrikeFlag
+  "spotentry2", // entryVolumeTrend
+  "spotentry2", // entryAtrPct
+  "spotentry2", // entryEmaCrossAligned
 ];
 
 /** |entrySpotVsStrikePct| at or below this (% points) sets `nearStrikeFlag`. */
@@ -510,6 +523,7 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
   const targetMoveZEnabled = groupEnabled("targetmovez");
   const convictionEnabled = groupEnabled("conviction");
   const spotEntryEnabled = groupEnabled("spotentry");
+  const spotEntry2Enabled = groupEnabled("spotentry2");
   const vector = [
     clampFinite(trade.edgePct, 0),
     clampFinite(trade.totalCost, 0),
@@ -564,6 +578,9 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
       ? directionalEntrySpotMomentumPct(trade.entrySpotMomentumPct, side.isYes)
       : 0,
     spotEntryEnabled ? nearStrikeFlag(trade.entrySpotVsStrikePct) : 0,
+    spotEntry2Enabled ? clampFinite(trade.entryVolumeTrend ?? 0, 0) : 0,
+    spotEntry2Enabled ? clampFinite(trade.entryAtrPct ?? 0, 0) : 0,
+    spotEntry2Enabled ? clampFinite(trade.entryEmaCrossAligned ?? 0, 0) : 0,
   ];
   const disabledFeatures = getDisabledFeatures();
   if (disabledFeatures.size === 0) return vector;
@@ -630,6 +647,7 @@ export function buildSignalFeatureVector(args: {
   const targetMoveZEnabled = groupEnabled("targetmovez");
   const convictionEnabled = groupEnabled("conviction");
   const spotEntryEnabled = groupEnabled("spotentry");
+  const spotEntry2Enabled = groupEnabled("spotentry2");
   const vector = [
     clampFinite(signal.edgePct, 0),
     clampFinite(totalCost, 0),
@@ -682,6 +700,9 @@ export function buildSignalFeatureVector(args: {
       ? directionalEntrySpotMomentumPct(signal.entrySpotMomentumPct, side.isYes)
       : 0,
     spotEntryEnabled ? nearStrikeFlag(signal.entrySpotVsStrikePct) : 0,
+    spotEntry2Enabled ? clampFinite(signal.entryVolumeTrend ?? 0, 0) : 0,
+    spotEntry2Enabled ? clampFinite(signal.entryAtrPct ?? 0, 0) : 0,
+    spotEntry2Enabled ? clampFinite(signal.entryEmaCrossAligned ?? 0, 0) : 0,
   ];
   const disabledFeatures = getDisabledFeatures();
   if (disabledFeatures.size === 0) return vector;

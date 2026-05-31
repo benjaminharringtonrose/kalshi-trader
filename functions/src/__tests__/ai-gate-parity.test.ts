@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  aiShadowWouldBlockEntry,
   analyticsWouldTakeFromProb,
   executorAiGateBlocksEntry,
   gateBlocksMatchesAnalyticsReject,
@@ -80,6 +81,37 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
       executorAiGateBlocksEntry({
         blockInBandLosses: true,
         predictionPresent: false,
+        p,
+        ...bounds,
+      }),
+    ).toBe(false);
+  });
+
+  it("shadow logging flags in-band predicted loss when blocking is off", () => {
+    const p = 0.55;
+    expect(
+      aiShadowWouldBlockEntry({
+        shadowGateLoggingEnabled: true,
+        blockInBandLosses: false,
+        predictionPresent: true,
+        p,
+        ...bounds,
+      }),
+    ).toBe(true);
+    expect(
+      aiShadowWouldBlockEntry({
+        shadowGateLoggingEnabled: true,
+        blockInBandLosses: true,
+        predictionPresent: true,
+        p,
+        ...bounds,
+      }),
+    ).toBe(false);
+    expect(
+      aiShadowWouldBlockEntry({
+        shadowGateLoggingEnabled: false,
+        blockInBandLosses: false,
+        predictionPresent: true,
         p,
         ...bounds,
       }),

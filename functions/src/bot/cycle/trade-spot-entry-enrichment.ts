@@ -6,6 +6,7 @@ import type { TradeRecord } from "../../types";
 import {
   CoinbaseService,
   coinbaseProductId,
+  entryEmaCrossAligned,
   spotEntryMetricsFromCandles,
   type CandleRow,
 } from "../../services/coinbase-service";
@@ -27,21 +28,37 @@ export function parseStrikeUsdFromTitle(title: string): number | null {
   return Number.isFinite(val) && val > 0 ? val : null;
 }
 
+function spotFieldMissing(v: number | undefined | null): boolean {
+  return v == null || !Number.isFinite(v);
+}
+
+/** Legacy rows used `0` as unset; computed RSI is in (0, 100] or defaults to 50. */
+function spotRsiMissing(v: number | undefined | null): boolean {
+  return spotFieldMissing(v) || v === 0;
+}
+
+function titleHasParseableStrike(title: string): boolean {
+  return parseStrikeUsdFromTitle(title) != null;
+}
+
 export function tradeNeedsSpotEntryBackfill(trade: TradeRecord): boolean {
   if (isExternalTrade(trade) || trade.synthetic === true) return false;
-  const hasRsi =
-    trade.entryRsi != null &&
-    Number.isFinite(trade.entryRsi) &&
-    trade.entryRsi !== 0;
-  const hasMom =
-    trade.entrySpotMomentumPct != null &&
-    Number.isFinite(trade.entrySpotMomentumPct) &&
-    trade.entrySpotMomentumPct !== 0;
-  const hasStrike =
-    trade.entrySpotVsStrikePct != null &&
-    Number.isFinite(trade.entrySpotVsStrikePct) &&
-    trade.entrySpotVsStrikePct !== 0;
-  return !hasRsi || !hasMom || !hasStrike;
+  if (spotRsiMissing(trade.entryRsi)) return true;
+  if (spotFieldMissing(trade.entrySpotMomentumPct)) return true;
+  if (
+    titleHasParseableStrike(trade.title) &&
+    spotFieldMissing(trade.entrySpotVsStrikePct)
+  ) {
+    return true;
+  }
+  if (spotFieldMissing(trade.entryVolumeTrend)) return true;
+  if (spotFieldMissing(trade.entryAtrPct)) return true;
+  if (spotFieldMissing(trade.entryEmaCrossAligned)) return true;
+  return false;
+}
+
+function tradeSideIsYes(trade: TradeRecord): boolean {
+  return (trade.yesContracts ?? 0) >= (trade.noContracts ?? 0);
 }
 
 function entryUnixSec(trade: TradeRecord): number | null {
@@ -71,31 +88,46 @@ export function applySpotEntryPatchFromCandles(
   if (candles.length < 2) return null;
 
   const patch: Partial<TradeRecord> = {};
-  const { entryRsi, entrySpotMomentumPct } =
-    spotEntryMetricsFromCandles(candles);
+  const metrics = spotEntryMetricsFromCandles(candles);
+  const { entryRsi, entrySpotMomentumPct, entryVolumeTrend, entryAtrPct, emaCrossUp } =
+    metrics;
+  const sideIsYes = tradeSideIsYes(trade);
+  const emaAligned = entryEmaCrossAligned(sideIsYes, emaCrossUp);
 
-  if (
-    trade.entryRsi == null ||
-    !Number.isFinite(trade.entryRsi) ||
-    trade.entryRsi === 0
-  ) {
+  if (spotRsiMissing(trade.entryRsi)) {
     patch.entryRsi = entryRsi;
     trade.entryRsi = entryRsi;
   }
 
-  if (
-    trade.entrySpotMomentumPct == null ||
-    !Number.isFinite(trade.entrySpotMomentumPct) ||
-    trade.entrySpotMomentumPct === 0
-  ) {
+  if (spotFieldMissing(trade.entrySpotMomentumPct)) {
     patch.entrySpotMomentumPct = entrySpotMomentumPct;
     trade.entrySpotMomentumPct = entrySpotMomentumPct;
   }
 
   if (
-    trade.entrySpotVsStrikePct == null ||
-    !Number.isFinite(trade.entrySpotVsStrikePct) ||
-    trade.entrySpotVsStrikePct === 0
+    trade.entryVolumeTrend == null ||
+    !Number.isFinite(trade.entryVolumeTrend)
+  ) {
+    patch.entryVolumeTrend = entryVolumeTrend;
+    trade.entryVolumeTrend = entryVolumeTrend;
+  }
+
+  if (trade.entryAtrPct == null || !Number.isFinite(trade.entryAtrPct)) {
+    patch.entryAtrPct = entryAtrPct;
+    trade.entryAtrPct = entryAtrPct;
+  }
+
+  if (
+    trade.entryEmaCrossAligned == null ||
+    !Number.isFinite(trade.entryEmaCrossAligned)
+  ) {
+    patch.entryEmaCrossAligned = emaAligned;
+    trade.entryEmaCrossAligned = emaAligned;
+  }
+
+  if (
+    titleHasParseableStrike(trade.title) &&
+    spotFieldMissing(trade.entrySpotVsStrikePct)
   ) {
     const strike = parseStrikeUsdFromTitle(trade.title);
     if (strike != null && strike > 0) {

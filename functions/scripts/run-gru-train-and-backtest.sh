@@ -66,6 +66,9 @@ export AI_MODEL_LABEL_MODE="${AI_MODEL_LABEL_MODE:-settlement_pnl}"
 # Checkpoint selection (per-epoch val scores)
 export AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT="${AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT:-3}"
 export AI_MODEL_OBJECTIVE_CHECKPOINT_EVERY_N_EPOCHS="${AI_MODEL_OBJECTIVE_CHECKPOINT_EVERY_N_EPOCHS:-1}"
+export AI_MODEL_PROMOTION_HOLDOUT_CHECKPOINT="${AI_MODEL_PROMOTION_HOLDOUT_CHECKPOINT:-true}"
+export AI_MODEL_PROMOTION_HOLDOUT_THRESHOLD="${AI_MODEL_PROMOTION_HOLDOUT_THRESHOLD:-0.68}"
+export AI_MODEL_PROMOTION_HOLDOUT_MAX_FP="${AI_MODEL_PROMOTION_HOLDOUT_MAX_FP:-35}"
 
 # =============================================================================
 # Calibration & post-train metrics (also used by backtest threshold)
@@ -78,7 +81,7 @@ export AI_MODEL_CONFIDENCE_UPPER_BOUND="${AI_MODEL_CONFIDENCE_UPPER_BOUND:-0.95}
 # =============================================================================
 # Feature toggles (must match between train and backtest)
 # =============================================================================
-export AI_MODEL_DISABLE_FEATURE_GROUPS="${AI_MODEL_DISABLE_FEATURE_GROUPS:-strategy,time,topup,targetmovez}"
+export AI_MODEL_DISABLE_FEATURE_GROUPS="${AI_MODEL_DISABLE_FEATURE_GROUPS:-strategy,time,topup}"
 export AI_MODEL_DISABLE_FEATURES="${AI_MODEL_DISABLE_FEATURES:-edgePct}"
 
 # =============================================================================
@@ -86,6 +89,7 @@ export AI_MODEL_DISABLE_FEATURES="${AI_MODEL_DISABLE_FEATURES:-edgePct}"
 # =============================================================================
 export AI_MODEL_ENABLED="${AI_MODEL_ENABLED:-true}"
 export AI_MODEL_BLOCK_IN_BAND_LOSSES="${AI_MODEL_BLOCK_IN_BAND_LOSSES:-false}"
+export AI_MODEL_SHADOW_GATE_LOGGING="${AI_MODEL_SHADOW_GATE_LOGGING:-true}"
 export AI_MODEL_DECISION_MULTIPLIER="${AI_MODEL_DECISION_MULTIPLIER:-1}"
 
 # =============================================================================
@@ -111,8 +115,8 @@ echo "  train:gru ${train_args[*]:-<default>}" >&2
 
 npm run train:gru -- "${train_args[@]}"
 
-echo "== GRU backtest (latest promoted model) ==" >&2
-npm run backtest
+echo "== GRU promotion backtests (0.68 / env default / OOS@0.68) ==" >&2
+./scripts/run-gru-promotion-backtests.sh
 
 if [[ "${BACKTEST_SWEEP}" == "1" ]]; then
   echo "== GRU threshold sweep (in-band, calibrated p) ==" >&2

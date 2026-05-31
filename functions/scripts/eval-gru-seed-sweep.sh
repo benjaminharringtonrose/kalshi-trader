@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 METRICS_JSON="${1:-latest-saved-model-metrics.json}"
-THRESHOLD="${2:-0.80}"
+THRESHOLD="${2:-0.68}"
 MAX_FP="${3:-35}"
 
 if [[ ! -f "${METRICS_JSON}" ]]; then

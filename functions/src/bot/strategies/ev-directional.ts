@@ -27,6 +27,7 @@ import {
   directionalSpotMomentumPct,
   yesRsiExhaustionMaxForTicker,
 } from "../../utils/rsi-entry";
+import { entryEmaCrossAligned } from "../../services/coinbase-service";
 import type {
   MarketScope,
   RiskOverrides,
@@ -34,6 +35,32 @@ import type {
 } from "../../persistence/firestore-persistence";
 
 const log = createLogger("strategy:ev-directional");
+
+function spotEntryFeaturesFromSnapshot(
+  spot: SpotSnapshot,
+  side: "yes" | "no",
+): {
+  entryRsi: number;
+  entrySpotMomentumPct: number;
+  entryVolumeTrend: number;
+  entryAtrPct: number;
+  entryEmaCrossAligned: number;
+} {
+  return {
+    entryRsi: spot.rsi,
+    entrySpotMomentumPct: directionalSpotMomentumPct(
+      spot.spotMomentumPct,
+      side,
+    ),
+    entryVolumeTrend: spot.volumeTrend,
+    entryAtrPct:
+      spot.spotPrice > 0 ? (spot.atr / spot.spotPrice) * 100 : 0,
+    entryEmaCrossAligned: entryEmaCrossAligned(
+      side === "yes",
+      spot.emaCrossUp,
+    ),
+  };
+}
 const STRATEGY_ID = "custom" as const;
 
 /** Combined YES+NO spread vs maxSpread: reject only if clearly above cap (avoids FP false rejects at boundary). */
@@ -874,6 +901,9 @@ function buildDirectionalSignal(
     trendDownStrength?: number;
     entryRsi?: number;
     entrySpotMomentumPct?: number;
+    entryVolumeTrend?: number;
+    entryAtrPct?: number;
+    entryEmaCrossAligned?: number;
   },
 ): StrategySignal | null {
   const block = directionalSignalBlockReason(orderbook, mc, side);
@@ -943,6 +973,9 @@ function buildDirectionalSignal(
     entryTrendDownStrength: entryFeatures?.trendDownStrength,
     entryRsi: entryFeatures?.entryRsi,
     entrySpotMomentumPct: entryFeatures?.entrySpotMomentumPct,
+    entryVolumeTrend: entryFeatures?.entryVolumeTrend,
+    entryAtrPct: entryFeatures?.entryAtrPct,
+    entryEmaCrossAligned: entryFeatures?.entryEmaCrossAligned,
   };
 }
 
@@ -1490,15 +1523,7 @@ export const custom: Strategy = {
             spotVsStrikePct,
             trendUpStrength: side === "yes" ? strength : 0,
             trendDownStrength: side === "no" ? strength : 0,
-            ...(spot
-              ? {
-                  entryRsi: spot.rsi,
-                  entrySpotMomentumPct: directionalSpotMomentumPct(
-                    spot.spotMomentumPct,
-                    side,
-                  ),
-                }
-              : {}),
+            ...(spot ? spotEntryFeaturesFromSnapshot(spot, side) : {}),
           },
         );
         if (sig) {
@@ -1693,15 +1718,7 @@ export const custom: Strategy = {
             spotVsStrikePct,
             trendUpStrength: trend.upStrength,
             trendDownStrength: trend.downStrength,
-            ...(spot
-              ? {
-                  entryRsi: spot.rsi,
-                  entrySpotMomentumPct: directionalSpotMomentumPct(
-                    spot.spotMomentumPct,
-                    side,
-                  ),
-                }
-              : {}),
+            ...(spot ? spotEntryFeaturesFromSnapshot(spot, side) : {}),
           },
         );
         if (sig) {
@@ -2081,15 +2098,7 @@ export const custom: Strategy = {
           spotVsStrikePct,
           trendUpStrength: trend.upStrength,
           trendDownStrength: trend.downStrength,
-          ...(spot
-            ? {
-                entryRsi: spot.rsi,
-                entrySpotMomentumPct: directionalSpotMomentumPct(
-                  spot.spotMomentumPct,
-                  side,
-                ),
-              }
-            : {}),
+          ...(spot ? spotEntryFeaturesFromSnapshot(spot, side) : {}),
         },
       );
       if (sig) {

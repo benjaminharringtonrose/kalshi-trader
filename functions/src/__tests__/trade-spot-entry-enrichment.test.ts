@@ -34,7 +34,29 @@ describe("trade-spot-entry-enrichment", () => {
     expect(tradeNeedsSpotEntryBackfill(trade())).toBe(true);
     expect(
       tradeNeedsSpotEntryBackfill(
-        trade({ entryRsi: 55, entrySpotMomentumPct: 0.1, entrySpotVsStrikePct: 1 }),
+        trade({
+          entryRsi: 55,
+          entrySpotMomentumPct: 0,
+          entrySpotVsStrikePct: 0,
+          entryVolumeTrend: 1.2,
+          entryAtrPct: 0.5,
+          entryEmaCrossAligned: 0,
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  test("strike pct not required when title has no parseable strike", () => {
+    expect(
+      tradeNeedsSpotEntryBackfill(
+        trade({
+          title: "Custom market title",
+          entryRsi: 55,
+          entrySpotMomentumPct: 0.1,
+          entryVolumeTrend: 1,
+          entryAtrPct: 0.2,
+          entryEmaCrossAligned: 1,
+        }),
       ),
     ).toBe(false);
   });

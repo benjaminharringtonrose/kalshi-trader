@@ -53,6 +53,40 @@ export function executorAiGateBlocksEntry(args: {
 }
 
 /**
+ * When live blocking is off, record whether an in-band predicted loss would have blocked entry.
+ */
+export function aiShadowWouldBlockEntry(args: {
+  shadowGateLoggingEnabled: boolean;
+  blockInBandLosses: boolean;
+  predictionPresent: boolean;
+  p: number;
+  lowerBound: number;
+  upperBound: number;
+  confidenceThreshold: number;
+}): boolean {
+  const {
+    shadowGateLoggingEnabled,
+    blockInBandLosses,
+    predictionPresent,
+    p,
+    lowerBound,
+    upperBound,
+    confidenceThreshold,
+  } = args;
+  if (!shadowGateLoggingEnabled || blockInBandLosses || !predictionPresent) {
+    return false;
+  }
+  return executorAiGateBlocksEntry({
+    blockInBandLosses: true,
+    predictionPresent,
+    p,
+    lowerBound,
+    upperBound,
+    confidenceThreshold,
+  });
+}
+
+/**
  * Same as dashboard `aiWouldTakeTrade` when `aiPredLabel` is absent (prob-only path).
  */
 export function analyticsWouldTakeFromProb(args: {

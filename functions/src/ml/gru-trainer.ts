@@ -32,6 +32,7 @@ import {
   confusionAtThreshold,
   fpFnWeightedLoss,
   isBetterLossObjectivePickBest,
+  isBetterPromotionHoldoutPick,
   prAucLoss,
   reliabilityByConfidenceBuckets,
   specificity,
@@ -39,6 +40,7 @@ import {
   thresholdSweepFromArrays,
   tpTnAmount,
   type LossObjectiveScores,
+  type PromotionHoldoutScores,
 } from "./loss-metrics";
 
 const log = createLogger("gru-trainer");
@@ -548,6 +550,12 @@ export async function trainAndPersistGruModel(
     let bestCompositeEpoch = 0;
     let bestCompositeWeights: tfTypes.Tensor[] | null = null;
 
+    let bestPromotionHoldoutEpoch = 0;
+    let bestPromotionHoldoutWeights: tfTypes.Tensor[] | null = null;
+    const bestPromotionHoldoutRef: {
+      current: PromotionHoldoutScores | null;
+    } = { current: null };
+
     let bestValLoss = Number.POSITIVE_INFINITY;
     let bestValLossEpoch = 0;
     let bestValLossWeights: tfTypes.Tensor[] | null = null;
@@ -640,6 +648,53 @@ export async function trainAndPersistGruModel(
                 )}`,
               );
             }
+
+            if (aiCfg.promotionHoldoutCheckpointEnabled) {
+              const holdoutConf = confusionAtThreshold(
+                rawProbs,
+                dataset.valYs,
+                aiCfg.promotionHoldoutThreshold,
+              );
+              const holdoutCand: PromotionHoldoutScores = {
+                tp: holdoutConf.tp,
+                fp: holdoutConf.fp,
+                valLoss: valLossNum,
+              };
+              if (
+                !bestPromotionHoldoutRef.current ||
+                isBetterPromotionHoldoutPick(
+                  holdoutCand,
+                  bestPromotionHoldoutRef.current,
+                  aiCfg.promotionHoldoutMaxFp,
+                )
+              ) {
+                if (bestPromotionHoldoutWeights) {
+                  tf.dispose(bestPromotionHoldoutWeights);
+                }
+                bestPromotionHoldoutWeights = model
+                  .getWeights()
+                  .map((w) => w.clone());
+                bestPromotionHoldoutRef.current = holdoutCand;
+                bestPromotionHoldoutEpoch = epoch + 1;
+                console.log(
+                  `[gru-trainer] GRU best checkpoint (promotion holdout @ ${aiCfg.promotionHoldoutThreshold})\n${inspect(
+                    {
+                      epoch: bestPromotionHoldoutEpoch,
+                      tp: holdoutCand.tp,
+                      fp: holdoutCand.fp,
+                      maxFp: aiCfg.promotionHoldoutMaxFp,
+                      valLoss: fmtMetric(valLossNum),
+                    },
+                    {
+                      colors: false,
+                      compact: false,
+                      depth: null,
+                      breakLength: 100,
+                    },
+                  )}`,
+                );
+              }
+            }
           }
 
           console.log(
@@ -686,7 +741,34 @@ export async function trainAndPersistGruModel(
       classWeight: fitClassWeight,
     });
 
-    if (bestCompositeWeights && bestCompositeEpoch > 0) {
+    if (
+      bestPromotionHoldoutWeights &&
+      bestPromotionHoldoutEpoch > 0 &&
+      aiCfg.promotionHoldoutCheckpointEnabled
+    ) {
+      if (bestCompositeWeights) {
+        tf.dispose(bestCompositeWeights);
+        bestCompositeWeights = null;
+      }
+      if (bestValLossWeights) {
+        tf.dispose(bestValLossWeights);
+        bestValLossWeights = null;
+      }
+      model.setWeights(bestPromotionHoldoutWeights);
+      tf.dispose(bestPromotionHoldoutWeights);
+      bestPromotionHoldoutWeights = null;
+      log.info("Restored best model weights (promotion holdout)", {
+        bestEpoch: bestPromotionHoldoutEpoch,
+        tp: bestPromotionHoldoutRef.current?.tp ?? "n/a",
+        fp: bestPromotionHoldoutRef.current?.fp ?? "n/a",
+        threshold: aiCfg.promotionHoldoutThreshold,
+        maxFp: aiCfg.promotionHoldoutMaxFp,
+      });
+    } else if (bestCompositeWeights && bestCompositeEpoch > 0) {
+      if (bestPromotionHoldoutWeights) {
+        tf.dispose(bestPromotionHoldoutWeights);
+        bestPromotionHoldoutWeights = null;
+      }
       if (bestValLossWeights) {
         tf.dispose(bestValLossWeights);
         bestValLossWeights = null;

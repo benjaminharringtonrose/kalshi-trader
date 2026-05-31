@@ -227,6 +227,36 @@ export function isBetterLossObjectivePickBest(
   return candidate.valLoss < best.valLoss;
 }
 
+export interface PromotionHoldoutScores {
+  tp: number;
+  fp: number;
+  valLoss: number;
+}
+
+/** Prefer FP within cap, then higher TP, then TP/FP ratio. */
+export function isBetterPromotionHoldoutPick(
+  candidate: PromotionHoldoutScores,
+  best: PromotionHoldoutScores,
+  maxFp: number,
+): boolean {
+  const candOk = candidate.fp <= maxFp;
+  const bestOk = best.fp <= maxFp;
+  if (candOk && !bestOk) return true;
+  if (!candOk && bestOk) return false;
+  if (candOk && bestOk) {
+    if (candidate.tp > best.tp) return true;
+    if (candidate.tp < best.tp) return false;
+    const candRatio =
+      candidate.fp > 0 ? candidate.tp / candidate.fp : candidate.tp;
+    const bestRatio = best.fp > 0 ? best.tp / best.fp : best.tp;
+    if (candRatio > bestRatio) return true;
+    if (candRatio < bestRatio) return false;
+  }
+  if (candidate.fp < best.fp) return true;
+  if (candidate.fp > best.fp) return false;
+  return candidate.tp > best.tp;
+}
+
 export interface ThresholdSweepRowVal {
   threshold: number;
   samples: number;

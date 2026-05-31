@@ -41,6 +41,12 @@ export interface Signal {
   entryRsi?: number;
   /** Side-aligned Coinbase spot momentum (% over recent 1m candles) at entry. */
   entrySpotMomentumPct?: number;
+  /** Recent vs prior 3-candle volume ratio at entry (>1 = increasing participation). */
+  entryVolumeTrend?: number;
+  /** ATR / spot × 100 at entry (regime volatility scale). */
+  entryAtrPct?: number;
+  /** 1 when EMA5/EMA9 micro-trend aligns with chosen side at entry. */
+  entryEmaCrossAligned?: number;
   /** AI model-predicted win probability for the contemplated trade. */
   aiPredWinProb?: number;
   /** AI model confidence for predicted class (`max(p, 1-p)`). */
@@ -51,6 +57,8 @@ export interface Signal {
   aiModelVersion?: string;
   /** Prediction timestamp (ISO). */
   aiPredAt?: string;
+  /** True when gate is off but an in-band prediction would have blocked entry. */
+  aiShadowWouldBlock?: boolean;
 }
 
 export interface TradeRecord {
@@ -107,6 +115,14 @@ export interface TradeRecord {
   entryRsi?: number;
   /** Side-aligned Coinbase spot momentum % at entry when recorded. */
   entrySpotMomentumPct?: number;
+  /** Recent vs prior 3-candle volume ratio at entry. */
+  entryVolumeTrend?: number;
+  /** ATR / spot × 100 at entry. */
+  entryAtrPct?: number;
+  /** 1 when EMA micro-trend aligned with chosen side at entry. */
+  entryEmaCrossAligned?: number;
+  /** True when gate is off but an in-band prediction would have blocked entry. */
+  aiShadowWouldBlock?: boolean;
   /** YES resting depth observed at entry signal time. */
   yesDepthAtEntry?: number;
   /** NO resting depth observed at entry signal time. */

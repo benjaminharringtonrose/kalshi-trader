@@ -33,7 +33,36 @@ function makeTrade(i: number, pnl: number): TradeRecord {
 }
 
 describe("gru-features", () => {
-  test("targetMoveZ can be toggled via its ablation group", () => {
+  test("spotentry2 features can be toggled via ablation group", () => {
+    const prev = process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"];
+    const trade = {
+      ...makeTrade(0, 1),
+      entryVolumeTrend: 1.4,
+      entryAtrPct: 0.8,
+      entryEmaCrossAligned: 1,
+    };
+    const vIdx = AI_FEATURE_NAMES.indexOf("entryVolumeTrend");
+    const aIdx = AI_FEATURE_NAMES.indexOf("entryAtrPct");
+    const eIdx = AI_FEATURE_NAMES.indexOf("entryEmaCrossAligned");
+    expect(vIdx).toBeGreaterThan(-1);
+
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "strategy,time,topup";
+    const enabled = buildTradeFeatureVector(trade);
+
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] =
+      "strategy,time,topup,spotentry2";
+    const disabled = buildTradeFeatureVector(trade);
+
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = prev;
+    expect(enabled[vIdx]).toBeGreaterThan(0);
+    expect(enabled[aIdx]).toBeGreaterThan(0);
+    expect(enabled[eIdx]).toBe(1);
+    expect(disabled[vIdx]).toBe(0);
+    expect(disabled[aIdx]).toBe(0);
+    expect(disabled[eIdx]).toBe(0);
+  });
+
+  test("targetMoveZ enabled by default disable list", () => {
     const prev = process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"];
     const trade = {
       ...makeTrade(0, 1),

@@ -13,6 +13,7 @@ import { retry, RetryPredicateRejectedError } from "../../utils/retry";
 import { apiErrorLogFields, formatApiError } from "../../services/kalshi-api-error";
 import { formatTickerShort, formatTickerShortPadded } from "../../utils/ticker-display";
 import { predictTradeOutcome, type TradeAiPrediction } from "../../ml/gru-inference";
+import { aiShadowWouldBlockEntry } from "../../ml/ai-gate";
 import {
   kalshiSidePriceCentsError,
   parseKalshiOrderDollars,
@@ -191,6 +192,17 @@ async function executeDirectional(
   const aiGateBlocksEntries = config.aiModel.blockInBandLosses;
   const aiDecisionUsed =
     aiGateBlocksEntries && aiPrediction !== null && aiDecisionInRange;
+  const aiShadowWouldBlock =
+    aiPrediction !== null &&
+    aiShadowWouldBlockEntry({
+      shadowGateLoggingEnabled: config.aiModel.shadowGateLoggingEnabled,
+      blockInBandLosses: aiGateBlocksEntries,
+      predictionPresent: true,
+      p: aiPrediction.aiPredWinProb,
+      lowerBound: config.aiModel.confidenceLowerBound,
+      upperBound: config.aiModel.confidenceUpperBound,
+      confidenceThreshold: config.aiModel.confidenceThreshold,
+    });
 
   if (!aiPrediction) {
     const needPrior = Math.max(0, config.aiModel.sequenceLength - 1);
@@ -317,6 +329,7 @@ async function executeDirectional(
       aiPrediction,
       aiDecisionUsed,
       aiDecisionMultiplierApplied,
+      aiShadowWouldBlock,
       nowIso,
       alerts,
       existingPos,
@@ -335,6 +348,7 @@ async function executeDirectional(
     aiPrediction,
     aiDecisionUsed,
     aiDecisionMultiplierApplied,
+    aiShadowWouldBlock,
     nowIso,
     alerts,
     existingPos,
@@ -354,6 +368,7 @@ async function executeDirectionalPaper(
   aiPrediction: TradeAiPrediction | null,
   aiDecisionUsed: boolean,
   aiDecisionMultiplierApplied: boolean,
+  aiShadowWouldBlock: boolean,
   nowIso: string,
   alerts: Alert[],
   existingPos?: OpenPosition,
@@ -392,6 +407,9 @@ async function executeDirectionalPaper(
     entrySpotVsStrikePct: signal.entrySpotVsStrikePct,
     entryRsi: signal.entryRsi,
     entrySpotMomentumPct: signal.entrySpotMomentumPct,
+    entryVolumeTrend: signal.entryVolumeTrend,
+    entryAtrPct: signal.entryAtrPct,
+    entryEmaCrossAligned: signal.entryEmaCrossAligned,
     yesDepthAtEntry: signal.yesDepth,
     noDepthAtEntry: signal.noDepth,
     volumeAtEntry: signal.volume,
@@ -400,6 +418,7 @@ async function executeDirectionalPaper(
     entryTrendDownStrength: signal.entryTrendDownStrength,
     aiDecisionUsed,
     aiDecisionMultiplierApplied,
+    ...(aiShadowWouldBlock ? { aiShadowWouldBlock: true } : {}),
     ...(aiPrediction ?? {}),
   };
 
@@ -474,6 +493,7 @@ async function executeDirectionalLive(
   aiPrediction: TradeAiPrediction | null,
   aiDecisionUsed: boolean,
   aiDecisionMultiplierApplied: boolean,
+  aiShadowWouldBlock: boolean,
   nowIso: string,
   alerts: Alert[],
   existingPos?: OpenPosition,
@@ -631,6 +651,9 @@ async function executeDirectionalLive(
       entrySpotVsStrikePct: signal.entrySpotVsStrikePct,
       entryRsi: signal.entryRsi,
       entrySpotMomentumPct: signal.entrySpotMomentumPct,
+      entryVolumeTrend: signal.entryVolumeTrend,
+      entryAtrPct: signal.entryAtrPct,
+      entryEmaCrossAligned: signal.entryEmaCrossAligned,
       yesDepthAtEntry: signal.yesDepth,
       noDepthAtEntry: signal.noDepth,
       volumeAtEntry: signal.volume,
@@ -639,6 +662,7 @@ async function executeDirectionalLive(
       entryTrendDownStrength: signal.entryTrendDownStrength,
       aiDecisionUsed,
       aiDecisionMultiplierApplied,
+      ...(aiShadowWouldBlock ? { aiShadowWouldBlock: true } : {}),
       ...(aiPrediction ?? {}),
     };
 

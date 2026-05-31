@@ -46,11 +46,31 @@ export function coinbaseProductId(kalshiPrefix: string): string | undefined {
 export function spotEntryMetricsFromCandles(candles: CandleRow[]): {
   entryRsi: number;
   entrySpotMomentumPct: number;
+  entryVolumeTrend: number;
+  entryAtrPct: number;
+  emaCrossUp: boolean;
 } {
+  const spot = candles.length > 0 ? candles[candles.length - 1]!.close : 0;
+  const atr = computeATR(candles);
+  const ema5 = computeEMA(candles, 5);
+  const ema9 = computeEMA(candles, 9);
   return {
     entryRsi: computeRSI(candles),
     entrySpotMomentumPct: spotMomentumPct(candles),
+    entryVolumeTrend: computeVolumeTrend(candles),
+    entryAtrPct: spot > 0 ? (atr / spot) * 100 : 0,
+    emaCrossUp: ema5 > ema9,
   };
+}
+
+/** 1 when EMA micro-trend aligns with trade side (YES=up, NO=down). */
+export function entryEmaCrossAligned(
+  sideIsYes: boolean,
+  emaCrossUp: boolean,
+): number {
+  const aligned =
+    (sideIsYes && emaCrossUp) || (!sideIsYes && !emaCrossUp);
+  return aligned ? 1 : 0;
 }
 
 function computeATR(candles: CandleRow[]): number {

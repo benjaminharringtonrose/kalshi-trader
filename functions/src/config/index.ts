@@ -370,6 +370,20 @@ type Config = {
      */
     aiDecisionMultiplier: number;
     /**
+     * When true and `blockInBandLosses` is false, persist `aiShadowWouldBlock` on entries
+     * that would have been blocked in-band.
+     */
+    shadowGateLoggingEnabled: boolean;
+    /**
+     * Score epoch checkpoints on the validation holdout at `promotionHoldoutThreshold`
+     * (TP/FP gate metrics) instead of val AUC alone.
+     */
+    promotionHoldoutCheckpointEnabled: boolean;
+    /** Threshold for promotion-holdout checkpoint selection (default 0.68). */
+    promotionHoldoutThreshold: number;
+    /** Max false positives when picking promotion-holdout checkpoint. */
+    promotionHoldoutMaxFp: number;
+    /**
      * Synthetic JSONL path for training merge (`AI_TRAINING_SYNTHETIC_JSONL`).
      * `none` / `off` / `0` disables; any other value is a path (relative to `functions/` cwd).
      */
@@ -594,6 +608,25 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     confidenceUpperBound: upperBound,
     aiDecisionMultiplier: clampAiDecisionMultiplier(
       optionalNum("AI_MODEL_DECISION_MULTIPLIER", 1),
+    ),
+    shadowGateLoggingEnabled: optionalBool(
+      "AI_MODEL_SHADOW_GATE_LOGGING",
+      true,
+    ),
+    promotionHoldoutCheckpointEnabled: optionalBool(
+      "AI_MODEL_PROMOTION_HOLDOUT_CHECKPOINT",
+      true,
+    ),
+    promotionHoldoutThreshold: Math.min(
+      0.99,
+      Math.max(
+        0.01,
+        optionalNum("AI_MODEL_PROMOTION_HOLDOUT_THRESHOLD", 0.68),
+      ),
+    ),
+    promotionHoldoutMaxFp: Math.max(
+      1,
+      Math.floor(optionalNum("AI_MODEL_PROMOTION_HOLDOUT_MAX_FP", 35)),
     ),
     trainingSyntheticJsonl: optionalEnv(
       "AI_TRAINING_SYNTHETIC_JSONL",

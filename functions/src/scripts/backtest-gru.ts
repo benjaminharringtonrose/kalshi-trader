@@ -474,8 +474,12 @@ async function main(): Promise<void> {
   console.log(`  brier:              ${m.brier.toFixed(4)}`);
   console.log(`  prAucLoss:          ${m.prAucLoss.toFixed(4)}`);
   const pnl = result.totalSettlementPnl;
+  const trust = result.trustPnlPredWin;
   console.log(
-    `  total settlement P&L: ${pnl >= 0 ? "" : "−"}$${Math.abs(pnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (sum over evaluated trades)`,
+    `  trust P&L (pred-win @ ${confidenceThreshold}): ${trust >= 0 ? "+" : "−"}$${Math.abs(trust).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+  );
+  console.log(
+    `  dataset P&L (all ${rows.length} rows, model-independent): ${pnl >= 0 ? "+" : "−"}$${Math.abs(pnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
   );
   console.log("");
   console.log("Confusion (pred rows vs actual)");

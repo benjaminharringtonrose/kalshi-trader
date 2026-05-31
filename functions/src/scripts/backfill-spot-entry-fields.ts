@@ -1,7 +1,7 @@
 /**
- * Offline backfill of `entryRsi`, `entrySpotMomentumPct`, and `entrySpotVsStrikePct`
- * on Firestore trades (bot history). Reuses the same logic as the trading-engine
- * cycle backfill.
+ * Offline backfill of spot-at-entry fields on Firestore trades (bot history):
+ * `entryRsi`, `entrySpotMomentumPct`, `entrySpotVsStrikePct`, `entryVolumeTrend`,
+ * `entryAtrPct`, `entryEmaCrossAligned`.
  *
  * Requires:
  * - COINBASE_API_KEY / COINBASE_API_SECRET (or coinbase enabled in .env)
