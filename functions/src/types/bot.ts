@@ -157,6 +157,10 @@ export interface AiModelRunSummary {
   valTrustPnl?: number;
   calibrationTemperature?: number;
   deadzoneExcludedCount?: number;
+  /** Training-only: sequences excluded by `AI_MODEL_TRAIN_IN_BAND_ONLY`. */
+  inBandSequenceExcludedCount?: number;
+  /** Settled trades with stored entry `aiPredWinProb` when training ran. */
+  tradesWithStoredAiScore?: number;
   /** Epoch (1-based) whose weights were restored (loss objective or val_loss fallback). */
   checkpointSelectionEpoch?: number;
   /** Brier score on the metrics holdout slice after calib-split temperature fit. */

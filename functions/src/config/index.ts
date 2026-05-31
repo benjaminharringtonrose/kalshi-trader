@@ -347,6 +347,11 @@ type Config = {
      * Independent of `aiDecisionMultiplier`.
      */
     blockInBandLosses: boolean;
+    /**
+     * When true, training sequences use only label trades whose stored entry
+     * `aiPredWinProb` is in [confidenceLowerBound, confidenceUpperBound].
+     */
+    trainInBandOnly: boolean;
     /** Threshold used to label predictions as win/loss. */
     confidenceThreshold: number;
     /** Loss label when predicted win prob is <= this bound. */
@@ -515,6 +520,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
   return {
     enabled: optionalBool("AI_MODEL_ENABLED", true),
     blockInBandLosses: optionalBool("AI_MODEL_BLOCK_IN_BAND_LOSSES", false),
+    trainInBandOnly: optionalBool("AI_MODEL_TRAIN_IN_BAND_ONLY", false),
     sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 32)),
     validationSplit: Math.min(
       0.5,

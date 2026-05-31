@@ -10,6 +10,25 @@ export function inferWinLossLabelFromProb(
   return p >= confidenceThreshold ? "win" : "loss";
 }
 
+/** True when stored entry probability is inside the live gate band [lower, upper]. */
+export function isProbInAiGateBand(
+  p: number | null | undefined,
+  lowerBound: number,
+  upperBound: number,
+): boolean {
+  return (
+    p != null && Number.isFinite(p) && p >= lowerBound && p <= upperBound
+  );
+}
+
+export function isTradeInAiGateBand(
+  trade: { aiPredWinProb?: number | null },
+  lowerBound: number,
+  upperBound: number,
+): boolean {
+  return isProbInAiGateBand(trade.aiPredWinProb, lowerBound, upperBound);
+}
+
 /** True when the bot would skip the entry solely because of the AI gate (in-band + predicted loss). */
 export function executorAiGateBlocksEntry(args: {
   blockInBandLosses: boolean;

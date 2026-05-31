@@ -103,6 +103,7 @@ export function buildGruTrainingEnvRestore(
     AI_MODEL_CONFIDENCE_LOWER_BOUND: String(aiModel.confidenceLowerBound),
     AI_MODEL_CONFIDENCE_UPPER_BOUND: String(aiModel.confidenceUpperBound),
     AI_MODEL_BLOCK_IN_BAND_LOSSES: String(aiModel.blockInBandLosses),
+    AI_MODEL_TRAIN_IN_BAND_ONLY: String(aiModel.trainInBandOnly),
     AI_MODEL_DECISION_MULTIPLIER: String(aiModel.aiDecisionMultiplier),
     AI_TRAINING_SYNTHETIC_JSONL: aiModel.trainingSyntheticJsonl,
     AI_MODEL_DISABLE_FEATURE_GROUPS: featureToggles.disableFeatureGroups,

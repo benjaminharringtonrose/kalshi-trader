@@ -48,6 +48,8 @@ export AI_MODEL_FOCAL_GAMMA="${AI_MODEL_FOCAL_GAMMA:-1.5}"
 export AI_MODEL_FOCAL_ALPHA="${AI_MODEL_FOCAL_ALPHA:-0.15}"
 export AI_MODEL_BALANCED_MINIBATCHES="${AI_MODEL_BALANCED_MINIBATCHES:-false}"
 export AI_MODEL_LABEL_DEADZONE_PNL="${AI_MODEL_LABEL_DEADZONE_PNL:-0}"
+# Train only on sequences whose label trade was in-band at entry (replays latest model for p).
+export AI_MODEL_TRAIN_IN_BAND_ONLY="${AI_MODEL_TRAIN_IN_BAND_ONLY:-false}"
 
 # Checkpoint selection (per-epoch val scores)
 export AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT="${AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT:-2}"

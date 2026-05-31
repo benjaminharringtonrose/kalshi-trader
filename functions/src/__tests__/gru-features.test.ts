@@ -104,6 +104,36 @@ describe("gru-features", () => {
     expect(ds).toBeNull();
   });
 
+  test("buildSequenceDataset trainInBandOnly keeps sequences with in-band stored aiPredWinProb", () => {
+    const trades = Array.from({ length: 80 }, (_, i) => {
+      const t = makeTrade(i, i % 3 === 0 ? 1.5 : -0.9);
+      return {
+        ...t,
+        aiPredWinProb: i % 2 === 0 ? 0.72 : 0.2,
+      };
+    });
+    const all = buildSequenceDataset({
+      settledTrades: trades,
+      sequenceLength: 8,
+      validationSplit: 0.2,
+    });
+    const inBand = buildSequenceDataset({
+      settledTrades: trades,
+      sequenceLength: 8,
+      validationSplit: 0.2,
+      trainInBandOnly: true,
+      confidenceLowerBound: 0.45,
+      confidenceUpperBound: 0.95,
+    });
+    expect(all).not.toBeNull();
+    expect(inBand).not.toBeNull();
+    expect(inBand!.inBandSequenceExcludedCount).toBeGreaterThan(0);
+    expect(inBand!.trainXs.length + inBand!.valXs.length).toBeLessThan(
+      all!.trainXs.length + all!.valXs.length,
+    );
+    expect(inBand!.tradesWithStoredAiScore).toBe(80);
+  });
+
   test("trade and signal feature vectors match AI_FEATURE_NAMES length", () => {
     const trade = makeTrade(0, 1);
     const tv = buildTradeFeatureVector({

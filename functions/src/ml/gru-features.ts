@@ -1,4 +1,5 @@
 import type { Signal, TradeRecord } from "../types";
+import { isProbInAiGateBand } from "./ai-gate";
 import {
   brierScore as calcBrierScore,
   prAucLoss as calcPrAucLoss,
@@ -82,6 +83,10 @@ export interface AiSequenceDataset {
   valPnls: number[];
   settledTradesUsed: number;
   deadzoneExcludedCount: number;
+  /** Sequences dropped when `trainInBandOnly` (endpoint trade outside gate band or missing `aiPredWinProb`). */
+  inBandSequenceExcludedCount: number;
+  /** Settled trades with a stored entry `aiPredWinProb` (before sequence construction). */
+  tradesWithStoredAiScore: number;
   classBalanceWinRate: number;
   normalization: AiFeatureNormalization;
 }
@@ -732,17 +737,31 @@ export function buildSequenceDataset(args: {
   sequenceLength: number;
   validationSplit: number;
   labelDeadzonePnl?: number;
+  /** Keep only sequences whose label trade had entry `aiPredWinProb` in [lower, upper]. */
+  trainInBandOnly?: boolean;
+  confidenceLowerBound?: number;
+  confidenceUpperBound?: number;
+  /** Replayed or stored entry probabilities keyed by trade id. */
+  entryWinProbByTradeId?: Map<string, number>;
 }): AiSequenceDataset | null {
   const { sequenceLength } = args;
   const deadzone = Math.max(0, args.labelDeadzonePnl ?? 0);
+  const trainInBandOnly = args.trainInBandOnly === true;
+  const lowerBound = args.confidenceLowerBound ?? 0.45;
+  const upperBound = args.confidenceUpperBound ?? 0.95;
   const settled = args.settledTrades
     .filter((t) => t.status === "settled" && t.pnl !== null)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   if (settled.length < sequenceLength + 10) return null;
 
+  const tradesWithStoredAiScore = settled.filter(
+    (t) => t.aiPredWinProb != null && Number.isFinite(t.aiPredWinProb),
+  ).length;
+
   const rows = settled
     .filter((trade) => Math.abs(trade.pnl ?? 0) >= deadzone)
     .map((trade) => ({
+      trade,
       x: buildTradeFeatureVector(trade),
       y: (trade.pnl ?? 0) > 0 ? 1 : 0,
       pnl: trade.pnl ?? 0,
@@ -752,7 +771,18 @@ export function buildSequenceDataset(args: {
   const xs: number[][][] = [];
   const ys: number[] = [];
   const pnls: number[] = [];
+  const entryProbAt = (trade: TradeRecord): number | null | undefined =>
+    args.entryWinProbByTradeId?.get(trade.id) ?? trade.aiPredWinProb;
+
+  let inBandSequenceExcludedCount = 0;
   for (let i = sequenceLength - 1; i < rows.length; i++) {
+    if (
+      trainInBandOnly &&
+      !isProbInAiGateBand(entryProbAt(rows[i]!.trade), lowerBound, upperBound)
+    ) {
+      inBandSequenceExcludedCount++;
+      continue;
+    }
     const seq: number[][] = [];
     for (let j = i - sequenceLength + 1; j <= i; j++) {
       seq.push(rows[j]!.x);
@@ -791,6 +821,8 @@ export function buildSequenceDataset(args: {
     valPnls,
     settledTradesUsed: settled.length,
     deadzoneExcludedCount,
+    inBandSequenceExcludedCount,
+    tradesWithStoredAiScore,
     classBalanceWinRate,
     normalization,
   };

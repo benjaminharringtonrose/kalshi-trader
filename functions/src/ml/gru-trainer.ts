@@ -14,6 +14,7 @@ import {
   saveAiModelStatus,
 } from "../persistence/firestore-persistence";
 import { buildGruTrainingDataSourcesSnapshot } from "./gru-training-config-snapshot";
+import { replayEntryWinProbsForTrades } from "./gru-entry-prob-replay";
 import { loadSettledTradesForGruTraining } from "./training-data";
 import { createLogger } from "../utils/logger";
 import {
@@ -305,17 +306,50 @@ export async function trainAndPersistGruModel(
       return { status: "skipped", reason };
     }
 
+    let entryWinProbByTradeId: Map<string, number> | undefined;
+    if (aiCfg.trainInBandOnly) {
+      const replayed = await replayEntryWinProbsForTrades({
+        settledTrades: settledTrades as TradeRecord[],
+        sequenceLength: aiCfg.sequenceLength,
+        labelDeadzonePnl: aiCfg.labelDeadzonePnl,
+      });
+      if (!replayed || replayed.size === 0) {
+        const reason =
+          "In-band training requires replayed entry probabilities from latest model";
+        await updateStatusOnSkip(reason);
+        return { status: "skipped", reason };
+      }
+      entryWinProbByTradeId = replayed;
+    }
+
     const dataset = buildSequenceDataset({
       settledTrades: settledTrades as TradeRecord[],
       sequenceLength: aiCfg.sequenceLength,
       validationSplit: aiCfg.validationSplit,
       labelDeadzonePnl: aiCfg.labelDeadzonePnl,
+      trainInBandOnly: aiCfg.trainInBandOnly,
+      confidenceLowerBound: aiCfg.confidenceLowerBound,
+      confidenceUpperBound: aiCfg.confidenceUpperBound,
+      entryWinProbByTradeId,
     });
     if (!dataset) {
-      const reason = "Insufficient data after sequence construction";
+      const reason = aiCfg.trainInBandOnly
+        ? "Insufficient in-band sequences after gate-band filter (need stored aiPredWinProb on label trades)"
+        : "Insufficient data after sequence construction";
       await updateStatusOnSkip(reason);
       return { status: "skipped", reason };
     }
+
+    log.info("GRU sequence dataset", {
+      trainInBandOnly: aiCfg.trainInBandOnly,
+      trainSequences: dataset.trainXs.length,
+      valSequences: dataset.valXs.length,
+      inBandSequenceExcludedCount: dataset.inBandSequenceExcludedCount,
+      tradesWithStoredAiScore: dataset.tradesWithStoredAiScore,
+      deadzoneExcludedCount: dataset.deadzoneExcludedCount,
+      confidenceLowerBound: aiCfg.confidenceLowerBound,
+      confidenceUpperBound: aiCfg.confidenceUpperBound,
+    });
 
     const { tf, backend } = await loadTensorflow();
     if (seedInt !== null) {
@@ -351,7 +385,10 @@ export async function trainAndPersistGruModel(
       useLayerNorm: aiCfg.useLayerNorm,
       twoHeadEnabled: aiCfg.twoHeadEnabled,
       labelDeadzonePnl: aiCfg.labelDeadzonePnl,
+      trainInBandOnly: aiCfg.trainInBandOnly,
       deadzoneExcludedCount: dataset.deadzoneExcludedCount,
+      inBandSequenceExcludedCount: dataset.inBandSequenceExcludedCount,
+      tradesWithStoredAiScore: dataset.tradesWithStoredAiScore,
       objectiveCheckpointEveryNEpochs: aiCfg.objectiveCheckpointEveryNEpochs,
     });
     const trainPos = dataset.trainYs.reduce(
@@ -841,6 +878,8 @@ export async function trainAndPersistGruModel(
       valSamples: dataset.valXs.length,
       settledTradesUsed: dataset.settledTradesUsed,
       deadzoneExcludedCount: dataset.deadzoneExcludedCount,
+      inBandSequenceExcludedCount: dataset.inBandSequenceExcludedCount,
+      tradesWithStoredAiScore: dataset.tradesWithStoredAiScore,
       classBalanceWinRate: dataset.classBalanceWinRate,
       valLoss:
         bestCompositeObjectiveRef.current?.valLoss ??

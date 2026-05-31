@@ -2,7 +2,7 @@
 
 Actionable **retrain-required** ideas for cutting **pred-win / actual-loss** trades (false positives, FPs). Operational knobs (threshold-only, executor rules without retrain, enabling `blockInBandLosses`) live in [AI_FALSE_POSITIVE_ANALYSIS.md](./AI_FALSE_POSITIVE_ANALYSIS.md) § A and D — this doc does not repeat them.
 
-For pipeline context see [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md) and [BACKTEST.md](./BACKTEST.md).
+For pipeline context see [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md) and [BACKTEST.md](./BACKTEST.md). For **strategic** improvements (objectives, walk-forward, feature parity, architecture), see [AI_MODEL_FUNDAMENTAL_IMPROVEMENTS.md](./AI_MODEL_FUNDAMENTAL_IMPROVEMENTS.md).
 
 ---
 
