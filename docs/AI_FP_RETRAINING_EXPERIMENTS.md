@@ -10,7 +10,7 @@ For pipeline context see [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md) and [BACKTEST.md
 
 See **[AI_GRU_RUN_LOG.md](./AI_GRU_RUN_LOG.md)** for the **current baseline**, full run history, and confusion matrices.
 
-As of the latest promoted save: **`2026-05-31-7237834f`** (real-only, **29 FP** @ 0.68). Prior real-only reference: **`f3491000`** (65 FP, higher recall).
+As of the latest promoted save: **`2026-05-31-dbe5983e`** (real-only, `FOCAL_ALPHA=0.15`, **29 FP** @ 0.68, 51.8% recall). Prior: **`7237834f`** (same FP, lower recall), **`f3491000`** (65 FP).
 
 Treat **FP count on `npm run backtest`** as the primary score; track **FN** so you do not only trade one error for another.
 
@@ -52,7 +52,7 @@ Treat **FP count on `npm run backtest`** as the primary score; track **FN** so y
 | Env | Suggested value | Notes |
 | --- | --- | --- |
 | `AI_MODEL_AUTO_CLASS_WEIGHT` | `true` (keep) + `AI_MODEL_LOSS_CLASS_WEIGHT_MULTIPLIER` | Try `2.0` only if 1.5 regresses; **keep at 1** for now |
-| `AI_MODEL_FOCAL_ALPHA` | `0.15`, `0.35` | Grid in `scripts/run-fp-focus-gru-grid.sh` |
+| `AI_MODEL_FOCAL_ALPHA` | **`0.15` (baseline)** , `0.35` | **0.25 tried** — same FP as 0.15 but worse recall; see run log |
 | `AI_MODEL_FOCAL_GAMMA` | `2.0` | Stronger down-weighting of easy examples |
 
 **Do not retry:** `AI_MODEL_BALANCED_MINIBATCHES=true`.
