@@ -537,7 +537,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     focalLossGamma: Math.max(0, optionalNum("AI_MODEL_FOCAL_GAMMA", 1.5)),
     focalLossAlpha: Math.min(
       0.99,
-      Math.max(0.01, optionalNum("AI_MODEL_FOCAL_ALPHA", 0.25)),
+      Math.max(0.01, optionalNum("AI_MODEL_FOCAL_ALPHA", 0.15)),
     ),
     lossObjectiveFpWeight: Math.max(
       0.1,
@@ -575,7 +575,8 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     ),
     trainingSyntheticJsonl: optionalEnv(
       "AI_TRAINING_SYNTHETIC_JSONL",
-      "ml-datasets/synthetic-settled.jsonl",
+      // "ml-datasets/synthetic-settled.jsonl",
+      "none",
     ),
   };
 }
