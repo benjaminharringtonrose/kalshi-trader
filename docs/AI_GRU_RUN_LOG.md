@@ -13,22 +13,22 @@ Related: [AI_FP_RETRAINING_EXPERIMENTS.md](./AI_FP_RETRAINING_EXPERIMENTS.md) (i
 | Field | Value |
 | --- | --- |
 | **Model version** | `2026-05-31-dbe5983e` |
-| **GCS prefix** | `ai-models/gru/runs/2026-05-31-dbe5983e` |
+| **GCS prefix** | `ai-models/gru/runs/2026-05-31-dbe5983e` (promoted to `latest`) |
 | **Trained** | 2026-05-31 ~14:40 ET (`model-metrics-14-40.json`) |
-| **Data** | Real only — `AI_TRAINING_SYNTHETIC_JSONL=none` (1,740 settled) |
+| **Data** | Real only — `AI_TRAINING_SYNTHETIC_JSONL=none` |
 | **Backtest** | `backtesting-results/5-31-2026/backtest-metrics-14-40.json` @ **0.68** |
 
 ### Baseline backtest @ 0.68
 
-| TP | FP | FN | TN | Precision | Recall | AUC |
-| --: | --: | --: | --: | ---: | ---: | ---: |
-| 922 | **29** | 857 | 271 | **97.0%** | 51.8% | 0.826 |
+| TP | FP | FN | TN | Precision | Recall | AUC | **TP/FP** |
+| --: | --: | --: | --: | ---: | ---: | ---: | ---: |
+| 922 | **29** | 857 | 271 | **97.0%** | 51.8% | 0.826 | **31.8** |
 
 Mean calibrated **p**: actual wins **0.677**, actual losses **0.385**.
 
-### Baseline training config (reproduce)
+**Promoted again 2026-05-31:** Best **TP/FP** among fair full-slice backtests (vs `c47ec6a6` sweep pick: 19.2 ratio, 442 TP / 23 FP).
 
-Matches `functions/src/config/index.ts` defaults + real-only data:
+### Baseline training config (reproduce)
 
 ```bash
 AI_TRAINING_SYNTHETIC_JSONL=none
@@ -38,6 +38,7 @@ AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT=2
 AI_MODEL_AUTO_CLASS_WEIGHT=true
 AI_MODEL_FOCAL_GAMMA=1.5
 AI_MODEL_FOCAL_ALPHA=0.15
+AI_MODEL_LABEL_DEADZONE_PNL=0
 AI_MODEL_SEQUENCE_LENGTH=32
 AI_MODEL_CONFIDENCE_THRESHOLD=0.68
 AI_MODEL_DISABLE_FEATURE_GROUPS=strategy,time,topup,targetmovez
@@ -49,20 +50,38 @@ cd functions && ./scripts/run-gru-train-and-backtest.sh
 # or: npm run train:gru -- --i=1 --save && npm run backtest
 ```
 
-Checkpoint epoch **29**, calibration temperature **0.65**. Reproducing weights requires the same seed and TensorFlow backend (see `restoreNotes` in `latest-saved-model-metrics.json`).
+FP sweep (lowest FP, not best TP/FP): `./scripts/run-gru-fp-sweep.sh`.
 
-### vs prior baseline (`7237834f`, focal α=0.25)
+### vs FP-sweep pick (`c47ec6a6`, focal α=0.12)
 
-| | `dbe5983e` (current) | `7237834f` |
+| | `dbe5983e` (current) | `c47ec6a6` |
 | --- | ---: | ---: |
-| **FP** | **29** | **29** |
-| **FN** | **857** | 972 |
-| **TP** | **922** | 807 |
-| **Recall** | **51.8%** | 45.4% |
-| **Precision** | **97.0%** | 96.5% |
-| **AUC** | **0.826** | 0.768 |
+| **TP/FP** | **31.8** | 19.2 |
+| **FP** | 29 | **23** |
+| **FN** | **857** | 1339 |
+| **TP** | **922** | 442 |
+| **Recall** | **51.8%** | 24.8% |
+| **Precision** | **97.0%** | 95.1% |
+| **AUC** | **0.826** | 0.661 |
 
-Same FP count with **+115 TP / −115 FN** — prefer current baseline unless a future run lowers FP further.
+### 10-run FP sweep (2026-05-31 ~15:11–15:29 ET)
+
+All runs: real-only, same trunk as `run-gru-train-and-backtest.sh` unless noted. **Fair ranking:** `labelDeadzonePnl=0` and **≥2000** evaluated sequences (excludes deadzone tricks that drop eval count).
+
+| # | Name | Model | FP | FN | Recall | AUC | Fair? |
+| --: | --- | --- | --: | --: | ---: | ---: | --- |
+| 1 | `fp_weight_4` | `89710f41` | 64 | 962 | 46.0% | 0.720 | yes |
+| 2 | `fp_weight_5` | `fc77159f` | 33 | 1326 | 25.5% | 0.684 | yes |
+| 3 | `label_deadzone_2` | `1e55bf1a` | 40 | 653 | 38.3% | 0.760 | no (~1337 seq) |
+| 4 | `label_deadzone_5` | `dfd9844f` | **5** | 313 | 23.1% | 0.856 | **no (654 seq)** |
+| 5 | `fp_weight_4_deadzone_2` | `d6c067c0` | 48 | 548 | 48.2% | 0.777 | no |
+| 6 | `focal_alpha_0.10` | `d98044f1` | 28 | 1211 | 32.0% | 0.772 | yes |
+| 7 | `focal_alpha_0.12` | `c47ec6a6` | **23** | 1339 | 24.8% | 0.661 | yes (lowest FP; superseded) |
+| 8 | `enable_targetmovez` | `249c3744` | 42 | 1097 | 38.4% | 0.710 | yes |
+| 9 | `class_weight_1.25` | `017d034a` | **8** | 1718 | **3.5%** | 0.611 | yes (unusable recall) |
+| 10 | `dropout_0.30` | `149d0132` | 33 | 1066 | 40.1% | 0.756 | yes |
+
+**Why `focal_alpha_0.12`:** Lowest FP on the full Firestore slice among fair runs. Not `label_deadzone_5` (5 FP on 654 sequences — not comparable). Not `class_weight_1.25` (8 FP but almost no predicted wins). `focal_alpha_0.10` was close (28 FP) but worse FP and only modestly better recall.
 
 ---
 
@@ -81,7 +100,10 @@ Backtest = full-history Firestore sequences unless noted. **Threshold 0.68** unl
 
 | Date (ET) | Model | Status | Synthetic | Key env delta | FP | FN | Prec | Recall | AUC | Train archive | Backtest archive |
 | --- | --- | --- | ---: | --- | --: | --: | ---: | ---: | ---: | --- | --- |
-| 2026-05-31 14:40 | `2026-05-31-dbe5983e` | **Baseline** | 0 | `FOCAL_ALPHA=0.15` (config default) | **29** | 857 | 97.0% | 51.8% | 0.826 | `training-results/5-31-2026/model-metrics-14-40.json` | `backtesting-results/5-31-2026/backtest-metrics-14-40.json` |
+| 2026-05-31 15:37 | `2026-05-31-dbe5983e` | **Baseline** (re-promoted) | 0 | best TP/FP on fair backtests | **29** | 857 | 97.0% | 51.8% | 0.826 | `model-metrics-14-40.json` | `backtest-metrics-15-37.json` |
+| 2026-05-31 15:22 | `2026-05-31-c47ec6a6` | Superseded (FP sweep) | 0 | `FOCAL_ALPHA=0.12` | **23** | 1339 | 95.1% | 24.8% | 0.661 | `model-metrics-15-22.json` | `backtest-metrics-15-22.json` |
+| 2026-05-31 15:11–15:29 | (sweep) | See sweep table | 0 | `./scripts/run-gru-fp-sweep.sh` | — | — | — | — | — | `.gru-fp-sweep-results.jsonl` | — |
+| 2026-05-31 14:40 | `2026-05-31-dbe5983e` | — | 0 | `FOCAL_ALPHA=0.15` | **29** | 857 | 97.0% | 51.8% | 0.826 | `model-metrics-14-40.json` | `backtest-metrics-14-40.json` |
 | 2026-05-31 14:37 | `2026-05-31-7237834f` | Superseded | 0 | real-only, `FOCAL_ALPHA=0.25` | **29** | 972 | 96.5% | 45.4% | 0.768 | `model-metrics-14-37.json` | `backtest-metrics-14-37.json` |
 | 2026-05-31 14:34 | `2026-05-31-b57763dd` | Worse FP | 0 | `LOSS_CLASS_WEIGHT_MULTIPLIER=1.5` | 133 | 310 | 91.7% | 82.6% | 0.748 | `model-metrics-14-34.json` | `backtest-metrics-14-35-2.json` |
 | 2026-05-31 14:30 | `2026-05-31-69be0f26` | Failed | 0 | `BALANCED_MINIBATCHES=true` | 0* | 1779 | — | 0% | 0.716 | `model-metrics-14-30.json` | `backtest-metrics-14-32.json` |
@@ -96,7 +118,9 @@ Backtest = full-history Firestore sequences unless noted. **Threshold 0.68** unl
 - **Real-only (`none`):** Adopted 2026-05-31; synthetic-heavy runs consistently had **more FPs** on Firestore backtest.
 - **`BALANCED_MINIBATCHES=true`:** Train 50/50 oversample vs ~88% win val → never predicts win @ 0.68. **Do not use.**
 - **`LOSS_CLASS_WEIGHT_MULTIPLIER=1.5`:** More recall, **2× FPs** vs `f3491000`. **Do not use** for FP-focused gate.
-- **`FOCAL_ALPHA=0.15`:** vs 0.25 at same **29 FP**, better recall/AUC (`dbe5983e`). **Current default** in `config/index.ts`.
+- **`FOCAL_ALPHA=0.12`:** FP sweep — **23 FP** but TP/FP **19.2** vs **31.8** for `dbe5983e`. Promoted briefly; reverted for TP/FP.
+- **`FOCAL_ALPHA=0.15`:** **`dbe5983e`** — best fair **TP/FP**; **current `latest`**.
+- **Label deadzone > 0:** Inflates precision / lowers FP by **excluding** borderline-P&L sequences from backtest — do not compare to full-slice FP.
 - **`7237834f` vs `f3491000`:** Largely **seed/checkpoint variance**; superseded by `dbe5983e`.
 
 ---
