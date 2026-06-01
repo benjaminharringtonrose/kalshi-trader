@@ -8,12 +8,8 @@ import {
 } from "react-native";
 import HapticPressable from "../HapticPressable/HapticPressable";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useSelector } from "react-redux";
-import { selectBotConfig } from "../../store/selectors";
-import {
-  useControlsDashboard,
-  DASHBOARD_SCOPE_OPTIONS,
-} from "../../hooks/useControlsDashboard";
+import { useControlsForm } from "../../context/ControlsFormContext";
+import type { SectionKey } from "./types";
 import {
   SCAN_MARKET_ROWS,
   DEFAULT_SPOT_MOVE_MIN_MOVE_PCT,
@@ -52,15 +48,11 @@ import {
   NOTIFICATIONS_MIN_MOVE_DEF,
 } from "./constants";
 
-const ControlsDashboard: FC = () => {
-  const { width: viewportWidth } = useWindowDimensions();
-  const useMobileHeaderLayout = viewportWidth <= 430;
-  const cfg = useSelector(selectBotConfig);
+export type ControlsDashboardProps = { section: SectionKey };
+
+const ControlsDashboard: FC<ControlsDashboardProps> = ({ section: sectionFilter }) => {
   const {
-    isLoading,
-    editingScope,
     locked,
-    setLocked,
     sectionsOpen,
     toggleSection,
     local,
@@ -68,147 +60,26 @@ const ControlsDashboard: FC = () => {
     setUserEdited,
     savedValues,
     isGlobalScope,
-    cashLimitsDirty,
-    timeWindowsDirty,
-    disabledHoursDirty,
-    strictHoursConfigDirty,
-    impliedAskSectionDirty,
-    entryGuardsDirty,
-    highEdgeDeferSectionDirty,
-    rsiExhaustionGateSectionDirty,
-    positionSizingSectionDirty,
     topUpSectionDirty,
-    scanMarketsDirty,
-    notificationsSectionDirty,
-    stopLossSectionDirty,
     aiModelDirty,
-    positionRulesSectionDirty,
-    hasChanges,
-    handleSave,
-    handleRevert,
-    handleLockPress,
+    stopLossSectionDirty,
     update,
-    selectMarketScope,
-  } = useControlsDashboard(cfg);
+  } = useControlsForm();
 
-  const scopeChips = DASHBOARD_SCOPE_OPTIONS.map((opt) => {
-    const selected = editingScope === opt.scope;
-    return (
-      <HapticPressable
-        key={opt.scope}
-        style={[styles.scopeChip, selected && styles.scopeChipSelected]}
-        onPress={() => selectMarketScope(opt.scope)}
-      >
-        <Text
-          style={[
-            styles.scopeChipLabel,
-            selected && styles.scopeChipLabelSelected,
-          ]}
-        >
-          {opt.label}
-        </Text>
-      </HapticPressable>
-    );
-  });
+  const show = (key: SectionKey) => sectionFilter === key;
+  const panelOpen = (key: SectionKey) => show(key);
+
+  React.useEffect(() => {
+    if (!sectionsOpen[sectionFilter]) {
+      toggleSection(sectionFilter);
+    }
+  }, [sectionFilter, sectionsOpen, toggleSection]);
 
   return (
     <View style={styles.container}>
-      <View style={styles.heroCard}>
-        <View style={styles.heroAccent} />
-        <View style={styles.heroInner}>
-          <View
-            style={[
-              styles.titleRow,
-              useMobileHeaderLayout && styles.titleRowMobile,
-            ]}
-          >
-            <View style={[styles.sectionFoldHeader, styles.dashboardTitleFold]}>
-              <View style={styles.heroTitleRow}>
-                <View style={styles.heroIconWrap}>
-                  <Ionicons name="options" size={16} color={C_ACCENT} />
-                </View>
-                <View style={styles.heroTitleTextCol}>
-                  <Text style={styles.heroKicker}>RUNTIME</Text>
-                  <Text style={styles.heroTitle}>CONTROLS</Text>
-                </View>
-              </View>
-            </View>
-            {useMobileHeaderLayout ? (
-              <HapticPressable
-                style={[
-                  styles.lockBtn,
-                  !locked && styles.lockBtnUnlocked,
-                  useMobileHeaderLayout && styles.lockBtnMobile,
-                ]}
-                onPress={handleLockPress}
-              >
-                <Ionicons
-                  name={locked ? "lock-closed" : "lock-open"}
-                  size={14}
-                  color={locked ? theme.textSlate400 : theme.warning}
-                />
-                <Text
-                  style={[
-                    styles.lockLabel,
-                    !locked && styles.lockLabelUnlocked,
-                  ]}
-                >
-                  {locked ? "Locked" : "Unlocked"}
-                </Text>
-              </HapticPressable>
-            ) : (
-              <View style={styles.titleActions}>
-                {!locked && <View style={styles.scopeRow}>{scopeChips}</View>}
-                <HapticPressable
-                  style={[styles.lockBtn, !locked && styles.lockBtnUnlocked]}
-                  onPress={handleLockPress}
-                >
-                  <Ionicons
-                    name={locked ? "lock-closed" : "lock-open"}
-                    size={14}
-                    color={locked ? theme.textSlate400 : theme.warning}
-                  />
-                  <Text
-                    style={[
-                      styles.lockLabel,
-                      !locked && styles.lockLabelUnlocked,
-                    ]}
-                  >
-                    {locked ? "Locked" : "Unlocked"}
-                  </Text>
-                </HapticPressable>
-              </View>
-            )}
-          </View>
-          {useMobileHeaderLayout && !locked && (
-            <View style={[styles.scopeRow, styles.scopeRowMobileBelow]}>
-              {scopeChips}
-            </View>
-          )}
-          <Text style={styles.heroHint}>
-            {locked
-              ? "Unlock to edit. Changes apply after Save."
-              : "Expand a section, adjust sliders, then Save — or Revert."}
-          </Text>
-        </View>
-      </View>
-
-      <>
-        {isGlobalScope && (
+        {show("cashLimits") && isGlobalScope && (
           <View style={styles.groupCard}>
-            <View style={styles.scanMarketsFoldRow}>
-              <View style={styles.scanMarketsFoldTitle}>
-                <SectionFoldHeader
-                  title="CASH LIMITS"
-                  expanded={sectionsOpen.cashLimits}
-                  onToggle={() => toggleSection("cashLimits")}
-                />
-              </View>
-              {sectionsOpen.cashLimits && cashLimitsDirty && (
-                <View style={styles.dirtyDot} />
-              )}
-            </View>
-            {sectionsOpen.cashLimits &&
+            {panelOpen("cashLimits") &&
               CASH_LIMIT_KEYS.map((key) => {
                 const def = RISK_CONTROL_MAP.get(key);
                 if (!def) return null;
@@ -226,27 +97,24 @@ const ControlsDashboard: FC = () => {
           </View>
         )}
 
-        {isGlobalScope && (
+        {show("timeWindows") && isGlobalScope && (
           <View style={styles.groupCard}>
             <View style={styles.scanMarketsFoldRow}>
               <View style={styles.scanMarketsFoldTitle}>
                 <SectionFoldHeader
                   title="TIME WINDOWS"
-                  expanded={sectionsOpen.timeWindows}
+                  expanded={panelOpen("timeWindows")}
                   onToggle={() => toggleSection("timeWindows")}
                 />
               </View>
-              {sectionsOpen.timeWindows && timeWindowsDirty && (
-                <View style={styles.dirtyDot} />
-              )}
             </View>
-            {sectionsOpen.timeWindows && (
+            {panelOpen("timeWindows") && (
               <Text style={styles.scanMarketsHint}>
                 15m markets: entry timing only. Scanner horizon is fixed
                 (short-term close window).
               </Text>
             )}
-            {sectionsOpen.timeWindows &&
+            {panelOpen("timeWindows") &&
               TIME_WINDOW_KEYS.map((key) => {
                 const def = RISK_CONTROL_MAP.get(key);
                 if (!def) return null;
@@ -264,22 +132,18 @@ const ControlsDashboard: FC = () => {
           </View>
         )}
 
-        {isGlobalScope && (
+        {show("disabledHours") && isGlobalScope && (
           <View style={styles.groupCard}>
             <View style={styles.scanMarketsFoldRow}>
               <View style={styles.scanMarketsFoldTitle}>
                 <SectionFoldHeader
                   title="RESTRICTED ENTRY HOURS (ET)"
-                  expanded={sectionsOpen.disabledHours}
+                  expanded={panelOpen("disabledHours")}
                   onToggle={() => toggleSection("disabledHours")}
                 />
               </View>
-              {sectionsOpen.disabledHours &&
-                (disabledHoursDirty || strictHoursConfigDirty) && (
-                  <View style={styles.dirtyDot} />
-                )}
             </View>
-            {sectionsOpen.disabledHours && (
+            {panelOpen("disabledHours") && (
               <>
                 <Text style={styles.scanMarketsHint}>
                   Toggled ET hours are blocked by default. Enable strict mode to
@@ -398,21 +262,18 @@ const ControlsDashboard: FC = () => {
           </View>
         )}
 
-        {!isGlobalScope && (
+        {show("entryGuards") && !isGlobalScope && (
           <View style={styles.groupCard}>
             <View style={styles.scanMarketsFoldRow}>
               <View style={styles.scanMarketsFoldTitle}>
                 <SectionFoldHeader
                   title="ENTRY GUARDS"
-                  expanded={sectionsOpen.entryGuards}
+                  expanded={panelOpen("entryGuards")}
                   onToggle={() => toggleSection("entryGuards")}
                 />
               </View>
-              {sectionsOpen.entryGuards && entryGuardsDirty && (
-                <View style={styles.dirtyDot} />
-              )}
             </View>
-            {sectionsOpen.entryGuards && (
+            {panelOpen("entryGuards") && (
               <>
                 <View style={styles.sectionToggleRow}>
                   <View style={styles.sectionTitleWithBadge}>
@@ -481,20 +342,18 @@ const ControlsDashboard: FC = () => {
           </View>
         )}
 
+        {show("impliedAsk") && (
         <View style={styles.groupCard}>
           <View style={styles.scanMarketsFoldRow}>
             <View style={styles.scanMarketsFoldTitle}>
               <SectionFoldHeader
                 title="IMPLIED ASK & CHEAP ENTRY"
-                expanded={sectionsOpen.impliedAsk}
+                expanded={panelOpen("impliedAsk")}
                 onToggle={() => toggleSection("impliedAsk")}
               />
             </View>
-            {sectionsOpen.impliedAsk && impliedAskSectionDirty && (
-              <View style={styles.dirtyDot} />
-            )}
           </View>
-          {sectionsOpen.impliedAsk && (
+          {panelOpen("impliedAsk") && (
             <>
               <Text style={styles.scanMarketsHint}>
                 Min/max entry implied ask and cheap-entry band tune directional
@@ -517,22 +376,20 @@ const ControlsDashboard: FC = () => {
             </>
           )}
         </View>
+        )}
 
-        {!isGlobalScope && (
+        {show("positionSizing") && !isGlobalScope && (
         <View style={styles.groupCard}>
           <View style={styles.scanMarketsFoldRow}>
             <View style={styles.scanMarketsFoldTitle}>
               <SectionFoldHeader
                 title="POSITION SIZING"
-                expanded={sectionsOpen.positionSizing}
+                expanded={panelOpen("positionSizing")}
                 onToggle={() => toggleSection("positionSizing")}
               />
             </View>
-            {sectionsOpen.positionSizing && positionSizingSectionDirty && (
-              <View style={styles.dirtyDot} />
-            )}
           </View>
-          {sectionsOpen.positionSizing && (
+          {panelOpen("positionSizing") && (
             <>
               <Text style={styles.scanMarketsHint}>
                 Per-asset only. Min edge still gates entries. Edge mode scales
@@ -593,22 +450,18 @@ const ControlsDashboard: FC = () => {
         </View>
         )}
 
-        {isGlobalScope && (
+        {show("rsiExhaustionGate") && isGlobalScope && (
           <View style={styles.groupCard}>
             <View style={styles.scanMarketsFoldRow}>
               <View style={styles.scanMarketsFoldTitle}>
                 <SectionFoldHeader
                   title="RSI EXHAUSTION GATE"
-                  expanded={sectionsOpen.rsiExhaustionGate}
+                  expanded={panelOpen("rsiExhaustionGate")}
                   onToggle={() => toggleSection("rsiExhaustionGate")}
                 />
               </View>
-              {sectionsOpen.rsiExhaustionGate &&
-                rsiExhaustionGateSectionDirty && (
-                  <View style={styles.dirtyDot} />
-                )}
             </View>
-            {sectionsOpen.rsiExhaustionGate && (
+            {panelOpen("rsiExhaustionGate") && (
               <>
                 <Text style={styles.scanMarketsHint}>
                   When enabled, blocks YES entries when Coinbase RSI is above
@@ -677,21 +530,18 @@ const ControlsDashboard: FC = () => {
           </View>
         )}
 
-        {isGlobalScope && (
+        {show("highEdgeDefer") && isGlobalScope && (
           <View style={styles.groupCard}>
             <View style={styles.scanMarketsFoldRow}>
               <View style={styles.scanMarketsFoldTitle}>
                 <SectionFoldHeader
                   title="HIGH-EDGE EARLY DEFER"
-                  expanded={sectionsOpen.highEdgeDefer}
+                  expanded={panelOpen("highEdgeDefer")}
                   onToggle={() => toggleSection("highEdgeDefer")}
                 />
               </View>
-              {sectionsOpen.highEdgeDefer && highEdgeDeferSectionDirty && (
-                <View style={styles.dirtyDot} />
-              )}
             </View>
-            {sectionsOpen.highEdgeDefer && (
+            {panelOpen("highEdgeDefer") && (
               <>
                 <Text style={styles.scanMarketsHint}>
                   When enabled, a very high edge soon after open may skip one
@@ -757,27 +607,24 @@ const ControlsDashboard: FC = () => {
           </View>
         )}
 
-        {isGlobalScope && (
+        {show("scanMarkets") && isGlobalScope && (
           <View style={styles.groupCard}>
             <View style={styles.scanMarketsFoldRow}>
               <View style={styles.scanMarketsFoldTitle}>
                 <SectionFoldHeader
                   title="SCAN MARKETS"
-                  expanded={sectionsOpen.scanMarkets}
+                  expanded={panelOpen("scanMarkets")}
                   onToggle={() => toggleSection("scanMarkets")}
                 />
               </View>
-              {sectionsOpen.scanMarkets && scanMarketsDirty && (
-                <View style={styles.dirtyDot} />
-              )}
             </View>
-            {sectionsOpen.scanMarkets && (
+            {panelOpen("scanMarkets") && (
               <Text style={styles.scanMarketsHint}>
                 Crypto series included when fetching open markets. Uncheck to
                 skip an asset entirely.
               </Text>
             )}
-            {sectionsOpen.scanMarkets &&
+            {panelOpen("scanMarkets") &&
               SCAN_MARKET_ROWS.map(({ prefix, label }, idx) => {
                 const on = local.cryptoEventPrefixes.includes(prefix);
                 const savedOn =
@@ -836,21 +683,18 @@ const ControlsDashboard: FC = () => {
           </View>
         )}
 
-        {isGlobalScope && (
+        {show("notifications") && isGlobalScope && (
           <View style={styles.groupCard}>
             <View style={styles.scanMarketsFoldRow}>
               <View style={styles.scanMarketsFoldTitle}>
                 <SectionFoldHeader
                   title="NOTIFICATIONS"
-                  expanded={sectionsOpen.notifications}
+                  expanded={panelOpen("notifications")}
                   onToggle={() => toggleSection("notifications")}
                 />
               </View>
-              {sectionsOpen.notifications && notificationsSectionDirty && (
-                <View style={styles.dirtyDot} />
-              )}
             </View>
-            {sectionsOpen.notifications && (
+            {panelOpen("notifications") && (
               <>
                 <Text style={styles.scanMarketsHint}>
                   Expo push alerts when Coinbase spot moves sharply over a short
@@ -995,30 +839,24 @@ const ControlsDashboard: FC = () => {
           </View>
         )}
 
+        {(show("aiModel") ||
+          show("positionLimits") ||
+          show("lossStreak") ||
+          show("topUp") ||
+          show("stopLoss") ||
+          show("earlyTp") ||
+          show("earlyCl")) && (
         <View style={styles.groupCard}>
-          <View style={styles.scanMarketsFoldRow}>
-            <View style={styles.scanMarketsFoldTitle}>
-              <SectionFoldHeader
-                title="POSITION RULES"
-                expanded={sectionsOpen.positionRules}
-                onToggle={() => toggleSection("positionRules")}
-              />
-            </View>
-            {sectionsOpen.positionRules && positionRulesSectionDirty && (
-              <View style={styles.dirtyDot} />
-            )}
-          </View>
-          {sectionsOpen.positionRules && (
-            <View style={styles.positionRulesNested}>
-              {isGlobalScope && (
+            <View>
+              {show("aiModel") && isGlobalScope && (
                 <View style={styles.groupCardNested}>
                   <SectionFoldHeader
                     nested
                     title="AI MODEL"
-                    expanded={sectionsOpen.aiModel}
+                    expanded={panelOpen("aiModel")}
                     onToggle={() => toggleSection("aiModel")}
                   />
-                  {sectionsOpen.aiModel && (
+                  {panelOpen("aiModel") && (
                     <>
                       <Text style={styles.scanMarketsHint}>
                         When on, skips in-band entries the model labels as
@@ -1127,15 +965,15 @@ const ControlsDashboard: FC = () => {
                 </View>
               )}
 
-              {isGlobalScope && (
+              {show("positionLimits") && isGlobalScope && (
                 <View style={styles.groupCardNested}>
                   <SectionFoldHeader
                     nested
                     title="MAX OPEN POSITIONS"
-                    expanded={sectionsOpen.positionLimits}
+                    expanded={panelOpen("positionLimits")}
                     onToggle={() => toggleSection("positionLimits")}
                   />
-                  {sectionsOpen.positionLimits && (
+                  {panelOpen("positionLimits") && (
                     <>
                       <Text style={styles.scanMarketsHint}>
                         Global cap on concurrent open positions (across
@@ -1160,15 +998,15 @@ const ControlsDashboard: FC = () => {
                 </View>
               )}
 
-              {isGlobalScope && (
+              {show("lossStreak") && isGlobalScope && (
                 <View style={styles.groupCardNested}>
                   <SectionFoldHeader
                     nested
                     title="LOSS-STREAK AUTO-PAUSE"
-                    expanded={sectionsOpen.lossStreak}
+                    expanded={panelOpen("lossStreak")}
                     onToggle={() => toggleSection("lossStreak")}
                   />
-                  {sectionsOpen.lossStreak && (
+                  {panelOpen("lossStreak") && (
                     <>
                       <Text style={styles.scanMarketsHint}>
                         Pauses the bot when enough settled trades with negative
@@ -1241,14 +1079,15 @@ const ControlsDashboard: FC = () => {
                 </View>
               )}
 
+              {show("topUp") && (
               <View style={styles.groupCardNested}>
                 <SectionFoldHeader
                   nested
                   title="TOP-UP"
-                  expanded={sectionsOpen.topUp}
+                  expanded={panelOpen("topUp")}
                   onToggle={() => toggleSection("topUp")}
                 />
-                {sectionsOpen.topUp && (
+                {panelOpen("topUp") && (
                   <>
                     <View style={styles.sectionToggleRow}>
                       <View style={styles.sectionTitleWithBadge}>
@@ -1314,16 +1153,17 @@ const ControlsDashboard: FC = () => {
                   </>
                 )}
               </View>
+              )}
 
-              {isGlobalScope && (
+              {show("stopLoss") && isGlobalScope && (
                 <View style={styles.groupCardNested}>
                   <SectionFoldHeader
                     nested
                     title="STOP-LOSS"
-                    expanded={sectionsOpen.stopLoss}
+                    expanded={panelOpen("stopLoss")}
                     onToggle={() => toggleSection("stopLoss")}
                   />
-                  {sectionsOpen.stopLoss && (
+                  {panelOpen("stopLoss") && (
                     <>
                       <View style={styles.sectionToggleRow}>
                         <View style={styles.sectionTitleWithBadge}>
@@ -1394,15 +1234,15 @@ const ControlsDashboard: FC = () => {
                 </View>
               )}
 
-              {isGlobalScope && (
+              {show("earlyTp") && isGlobalScope && (
                 <View style={styles.groupCardNested}>
                   <SectionFoldHeader
                     nested
                     title="EARLY TAKE-PROFIT"
-                    expanded={sectionsOpen.earlyTp}
+                    expanded={panelOpen("earlyTp")}
                     onToggle={() => toggleSection("earlyTp")}
                   />
-                  {sectionsOpen.earlyTp && (
+                  {panelOpen("earlyTp") && (
                     <>
                       <View style={styles.sectionToggleRow}>
                         <View style={styles.sectionTitleWithBadge}>
@@ -1478,15 +1318,15 @@ const ControlsDashboard: FC = () => {
                 </View>
               )}
 
-              {isGlobalScope && (
+              {show("earlyCl") && isGlobalScope && (
                 <View style={styles.groupCardNested}>
                   <SectionFoldHeader
                     nested
                     title="EARLY CUT-LOSS"
-                    expanded={sectionsOpen.earlyCl}
+                    expanded={panelOpen("earlyCl")}
                     onToggle={() => toggleSection("earlyCl")}
                   />
-                  {sectionsOpen.earlyCl && (
+                  {panelOpen("earlyCl") && (
                     <>
                       <View style={styles.sectionToggleRow}>
                         <View style={styles.sectionTitleWithBadge}>
@@ -1560,55 +1400,8 @@ const ControlsDashboard: FC = () => {
                 </View>
               )}
             </View>
-          )}
         </View>
-
-        {!locked && (
-          <View style={styles.buttonRow}>
-            <HapticPressable
-              style={[
-                styles.button,
-                styles.revertButton,
-                !hasChanges && styles.buttonDisabled,
-              ]}
-              onPress={handleRevert}
-              disabled={!hasChanges}
-            >
-              <Text
-                style={[
-                  styles.buttonText,
-                  !hasChanges && styles.buttonTextDisabled,
-                ]}
-              >
-                Revert
-              </Text>
-            </HapticPressable>
-            <HapticPressable
-              style={[
-                styles.button,
-                styles.saveButton,
-                (!hasChanges || isLoading) && styles.buttonDisabled,
-              ]}
-              onPress={handleSave}
-              disabled={!hasChanges || isLoading}
-            >
-              {isLoading ? (
-                <ActivityIndicator size="small" color={theme.textWhite} />
-              ) : (
-                <Text
-                  style={[
-                    styles.buttonText,
-                    styles.saveButtonText,
-                    !hasChanges && styles.buttonTextDisabled,
-                  ]}
-                >
-                  Save
-                </Text>
-              )}
-            </HapticPressable>
-          </View>
         )}
-      </>
     </View>
   );
 };

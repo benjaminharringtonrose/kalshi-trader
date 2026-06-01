@@ -264,8 +264,13 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
           contentContainerStyle,
         ]}
       >
-        {onBackPress ? (
-          <Animated.View style={largeTitleStyle}>
+        <Animated.View
+          style={[
+            onBackPress ? styles.largeTitleRow : undefined,
+            largeTitleStyle,
+          ]}
+        >
+          {onBackPress ? (
             <HapticPressable
               onPress={onBackPress}
               style={styles.backBtnLarge}
@@ -279,14 +284,18 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
                 color={theme.accent}
               />
             </HapticPressable>
-          </Animated.View>
-        ) : null}
-        <Animated.Text
-          style={[styles.largeTitle, largeTitleStyle]}
-          accessibilityRole="header"
-        >
-          {title}
-        </Animated.Text>
+          ) : null}
+          <Animated.Text
+            style={[
+              styles.largeTitle,
+              onBackPress && styles.largeTitleWithBack,
+            ]}
+            accessibilityRole="header"
+            numberOfLines={2}
+          >
+            {title}
+          </Animated.Text>
+        </Animated.View>
         {children}
       </Animated.ScrollView>
     </View>
@@ -314,6 +323,13 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     width: "100%",
   },
+  largeTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP,
+    width: "100%",
+  },
   largeTitle: {
     fontSize: TAB_SCREEN_LARGE_TITLE_FONT_SIZE,
     fontWeight: "600",
@@ -321,6 +337,10 @@ const styles = StyleSheet.create({
     color: theme.textPrimary,
     letterSpacing: 1,
     marginBottom: TAB_SCREEN_LARGE_TITLE_BOTTOM_GAP,
+  },
+  largeTitleWithBack: {
+    flex: 1,
+    marginBottom: 0,
   },
   stickyOverlay: {
     position: "absolute",
@@ -376,9 +396,11 @@ const styles = StyleSheet.create({
     marginRight: 2,
   },
   backBtnLarge: {
-    alignSelf: "flex-start",
-    paddingVertical: 4,
-    paddingRight: 8,
-    marginBottom: 4,
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: -4,
+    flexShrink: 0,
   },
 });

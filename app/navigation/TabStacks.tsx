@@ -4,6 +4,27 @@ import DashboardScreen from "../screens/DashboardScreen";
 import AssetDetailScreen from "../screens/AssetDetailScreen";
 import ControlsTabScreen from "../screens/ControlsTabScreen";
 import AnalysisTabScreen from "../screens/AnalysisTabScreen";
+import { ControlsFormProvider } from "../context/ControlsFormContext";
+import RuntimeScopePickerSheet from "../components/ControlsLanding/RuntimeScopePickerSheet";
+import {
+  ControlsAiModelScreen,
+  ControlsCashLimitsScreen,
+  ControlsEarlyClScreen,
+  ControlsEarlyTpScreen,
+  ControlsEntryGuardsScreen,
+  ControlsHighEdgeDeferScreen,
+  ControlsImpliedAskScreen,
+  ControlsLossStreakScreen,
+  ControlsMaxOpenPositionsScreen,
+  ControlsNotificationsScreen,
+  ControlsPositionSizingScreen,
+  ControlsRestrictedHoursScreen,
+  ControlsRsiExhaustionScreen,
+  ControlsScanMarketsScreen,
+  ControlsStopLossScreen,
+  ControlsTimeWindowsScreen,
+  ControlsTopUpScreen,
+} from "../screens/controls/controlDetailScreens";
 import { tabNativeStackScreenOptions } from "./nativeStackScreenOptions";
 
 export type DashboardStackParamList = {
@@ -18,6 +39,23 @@ export type DashboardStackParamList = {
 
 export type ControlsStackParamList = {
   ControlsMain: undefined;
+  ControlsCashLimits: undefined;
+  ControlsTimeWindows: undefined;
+  ControlsRestrictedHours: undefined;
+  ControlsEntryGuards: undefined;
+  ControlsImpliedAsk: undefined;
+  ControlsPositionSizing: undefined;
+  ControlsRsiExhaustion: undefined;
+  ControlsHighEdgeDefer: undefined;
+  ControlsScanMarkets: undefined;
+  ControlsNotifications: undefined;
+  ControlsAiModel: undefined;
+  ControlsMaxOpenPositions: undefined;
+  ControlsLossStreak: undefined;
+  ControlsTopUp: undefined;
+  ControlsStopLoss: undefined;
+  ControlsEarlyTp: undefined;
+  ControlsEarlyCl: undefined;
 };
 
 export type AnalysisStackParamList = {
@@ -47,13 +85,81 @@ export function DashboardStackNavigator() {
 
 export function ControlsStackNavigator() {
   return (
-    <ControlsStack.Navigator screenOptions={tabNativeStackScreenOptions}>
-      <ControlsStack.Screen
-        name="ControlsMain"
-        component={ControlsTabScreen}
-        options={{ title: "CONTROLS" }}
-      />
-    </ControlsStack.Navigator>
+    <ControlsFormProvider>
+      <ControlsStack.Navigator screenOptions={tabNativeStackScreenOptions}>
+    <ControlsStack.Screen
+      name="ControlsMain"
+      component={ControlsTabScreen}
+      options={{ title: "CONTROLS" }}
+    />
+    <ControlsStack.Screen
+      name="ControlsCashLimits"
+      component={ControlsCashLimitsScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsTimeWindows"
+      component={ControlsTimeWindowsScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsRestrictedHours"
+      component={ControlsRestrictedHoursScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsEntryGuards"
+      component={ControlsEntryGuardsScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsImpliedAsk"
+      component={ControlsImpliedAskScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsPositionSizing"
+      component={ControlsPositionSizingScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsRsiExhaustion"
+      component={ControlsRsiExhaustionScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsHighEdgeDefer"
+      component={ControlsHighEdgeDeferScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsScanMarkets"
+      component={ControlsScanMarketsScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsNotifications"
+      component={ControlsNotificationsScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsAiModel"
+      component={ControlsAiModelScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsMaxOpenPositions"
+      component={ControlsMaxOpenPositionsScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsLossStreak"
+      component={ControlsLossStreakScreen}
+    />
+    <ControlsStack.Screen name="ControlsTopUp" component={ControlsTopUpScreen} />
+    <ControlsStack.Screen
+      name="ControlsStopLoss"
+      component={ControlsStopLossScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsEarlyTp"
+      component={ControlsEarlyTpScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsEarlyCl"
+      component={ControlsEarlyClScreen}
+    />
+      </ControlsStack.Navigator>
+      <RuntimeScopePickerSheet />
+    </ControlsFormProvider>
   );
 }
 
