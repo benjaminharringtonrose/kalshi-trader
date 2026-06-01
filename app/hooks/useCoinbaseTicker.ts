@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { AppState, type AppStateStatus } from "react-native";
 import { useDispatch } from "react-redux";
 import {
   updateTicker,
@@ -35,17 +36,59 @@ const REST_CANDLE_REFRESH_MS = 120_000;
 /** 1m bars to seed ~30m sparkline + RSI buffer on connect / refresh. */
 const SPARKLINE_CANDLE_FETCH_COUNT = 35;
 
+function appIsActive(state: AppStateStatus): boolean {
+  return state === "active";
+}
+
 export function useCoinbaseTicker() {
   const dispatch = useDispatch();
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectDelay = useRef(1_000);
-  const unmounted = useRef(false);
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const restRefreshIntervalRef = useRef<ReturnType<typeof setInterval> | null>(
+    null,
+  );
+  const streamingRef = useRef(false);
   const candleBuffers = useRef<Record<string, CandleClose[]>>({});
   const sparklineBuffers = useRef<Record<string, SparklineSample[]>>({});
   const lastSpotMetricsPublishMs = useRef<Record<string, number>>({});
 
-  useEffect(() => {
-    unmounted.current = false;
+  const stopStreaming = useCallback(() => {
+    if (!streamingRef.current) return;
+    streamingRef.current = false;
+
+    if (reconnectTimeoutRef.current != null) {
+      clearTimeout(reconnectTimeoutRef.current);
+      reconnectTimeoutRef.current = null;
+    }
+    if (restRefreshIntervalRef.current != null) {
+      clearInterval(restRefreshIntervalRef.current);
+      restRefreshIntervalRef.current = null;
+    }
+
+    const ws = wsRef.current;
+    wsRef.current = null;
+    if (ws) {
+      ws.onopen = null;
+      ws.onmessage = null;
+      ws.onclose = null;
+      ws.onerror = null;
+      try {
+        ws.close();
+      } catch {
+        // ignore
+      }
+    }
+
+    dispatch(setConnected(false));
+  }, [dispatch]);
+
+  const startStreaming = useCallback(() => {
+    if (streamingRef.current) return;
+    streamingRef.current = true;
+    reconnectDelay.current = 1_000;
 
     function publishSpotMetrics(productId: string) {
       const buffer = candleBuffers.current[productId];
@@ -72,9 +115,7 @@ export function useCoinbaseTicker() {
     function publishSparkline(productId: string) {
       const samples = sparklineBuffers.current[productId];
       if (!samples || samples.length < 2) return;
-      dispatch(
-        setSparkline({ productId, prices: sparklinePrices(samples) }),
-      );
+      dispatch(setSparkline({ productId, prices: sparklinePrices(samples) }));
     }
 
     function appendSparklinePrice(productId: string, price: number) {
@@ -90,6 +131,7 @@ export function useCoinbaseTicker() {
     }
 
     async function bootstrapCandlesFromRest() {
+      if (!streamingRef.current) return;
       await Promise.all(
         LIVE_COINBASE_PRODUCT_IDS.map(async (productId) => {
           try {
@@ -97,9 +139,10 @@ export function useCoinbaseTicker() {
               productId,
               SPARKLINE_CANDLE_FETCH_COUNT,
             );
-            if (unmounted.current || candles.length < 2) return;
+            if (!streamingRef.current || candles.length < 2) return;
             candleBuffers.current[productId] = seedCandleBuffer(candles);
-            sparklineBuffers.current[productId] = seedSparklineFromCandles(candles);
+            sparklineBuffers.current[productId] =
+              seedSparklineFromCandles(candles);
             publishSpotMetricsThrottled(productId, true);
           } catch {
             // REST may fail on web (CORS); WS candles backfill over time.
@@ -109,12 +152,16 @@ export function useCoinbaseTicker() {
     }
 
     function connect() {
-      if (unmounted.current) return;
+      if (!streamingRef.current) return;
 
       const ws = new WebSocket(WS_URL);
       wsRef.current = ws;
 
       ws.onopen = () => {
+        if (!streamingRef.current) {
+          ws.close();
+          return;
+        }
         reconnectDelay.current = 1_000;
         dispatch(setConnected(true));
 
@@ -131,6 +178,7 @@ export function useCoinbaseTicker() {
       };
 
       ws.onmessage = (event) => {
+        if (!streamingRef.current) return;
         try {
           const msg = JSON.parse(
             typeof event.data === "string" ? event.data : "",
@@ -192,11 +240,11 @@ export function useCoinbaseTicker() {
       };
 
       ws.onclose = () => {
+        if (!streamingRef.current) return;
         dispatch(setConnected(false));
-        if (unmounted.current) return;
         const delay = reconnectDelay.current;
         reconnectDelay.current = Math.min(delay * 2, MAX_RECONNECT_MS);
-        setTimeout(connect, delay);
+        reconnectTimeoutRef.current = setTimeout(connect, delay);
       };
 
       ws.onerror = () => {
@@ -206,15 +254,26 @@ export function useCoinbaseTicker() {
 
     connect();
 
-    const restRefreshId = setInterval(() => {
+    restRefreshIntervalRef.current = setInterval(() => {
       void bootstrapCandlesFromRest();
     }, REST_CANDLE_REFRESH_MS);
+  }, [dispatch]);
+
+  useEffect(() => {
+    const syncToAppState = (state: AppStateStatus) => {
+      if (appIsActive(state)) {
+        startStreaming();
+      } else {
+        stopStreaming();
+      }
+    };
+
+    syncToAppState(AppState.currentState);
+    const sub = AppState.addEventListener("change", syncToAppState);
 
     return () => {
-      unmounted.current = true;
-      clearInterval(restRefreshId);
-      wsRef.current?.close();
-      wsRef.current = null;
+      sub.remove();
+      stopStreaming();
     };
-  }, [dispatch]);
+  }, [startStreaming, stopStreaming]);
 }

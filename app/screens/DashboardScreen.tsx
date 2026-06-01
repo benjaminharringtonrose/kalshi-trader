@@ -6,7 +6,6 @@ import {
   selectBotStatus,
   selectHomeFirestoreReady,
 } from "../store/selectors";
-import { useCoinbaseTicker } from "../hooks/useCoinbaseTicker";
 import { useFullHistoryTrades } from "../hooks/useFullHistoryTrades";
 import { useAllTimePnlSeries } from "../hooks/useAllTimePnlSeries";
 import { isPaperTradingEffective } from "../utils/paperTrading";
@@ -28,7 +27,6 @@ import {
 } from "../constants/dashboardChrome";
 
 export default function DashboardScreen() {
-  useCoinbaseTicker();
   const { width } = useWindowDimensions();
 
   const isWide = width >= DASHBOARD_WIDE_MIN_WIDTH;

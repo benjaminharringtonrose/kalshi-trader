@@ -9,6 +9,7 @@ import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { store, persistor } from "./store/store";
 import { useFirestoreSync } from "./hooks/useFirestoreSync";
+import { useCoinbaseTicker } from "./hooks/useCoinbaseTicker";
 import { usePushNotifications } from "./hooks/usePushNotifications";
 import { ToastProvider } from "./context/ToastContext";
 import RootTabs from "./navigation/RootTabs";
@@ -26,6 +27,11 @@ function PushNotificationsRegistration() {
   return null;
 }
 
+function CoinbaseTickerSync() {
+  useCoinbaseTicker();
+  return null;
+}
+
 function AppChrome() {
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(theme.screen);
@@ -37,6 +43,7 @@ function AppChrome() {
   return (
     <>
       <FirestoreSync />
+      <CoinbaseTickerSync />
       <PushNotificationsRegistration />
       <StatusBar style="light" />
       <NavigationContainer theme={appNavigationTheme}>
