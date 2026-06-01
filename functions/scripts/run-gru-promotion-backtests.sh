@@ -5,10 +5,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "== Backtest @ threshold=0.68 (run-log convention) ==" >&2
-npm run backtest -- --threshold=0.68
+GRU_BACKTEST_SLICE_KEY=full@0.68 npm run backtest -- --threshold=0.68
 
 echo "== Backtest @ env confidenceThreshold (default 0.78) ==" >&2
-npm run backtest
+GRU_BACKTEST_SLICE_KEY=full@0.78 npm run backtest
 
 echo "== Backtest OOS tail @ threshold=0.68 ==" >&2
-npm run backtest -- --oos --threshold=0.68
+GRU_BACKTEST_SLICE_KEY=oos@0.68 npm run backtest -- --oos --threshold=0.68
+
+echo "== Archives: backtesting-results/<modelVersion>.json (slices: full@0.68, full@0.78, oos@0.68) ==" >&2

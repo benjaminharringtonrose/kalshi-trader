@@ -24,7 +24,10 @@ import { loadTrades, loadAiModelStatus } from "../persistence/firestore-persiste
 import { buildAiModelConfigFromEnv } from "../config";
 import { buildGruBacktestArchivePayload } from "../ml/gru-backtest-config-snapshot";
 import { loadLatestGruInferenceModel } from "../ml/gru-inference";
-import { writeBacktestingResultsMetricsFile } from "./backtest-gru-results";
+import {
+  backtestSliceKeyFromCli,
+  writeBacktestingResultsForModel,
+} from "./backtest-gru-results";
 import {
   buildTrainingParityBacktestRows,
   backtestThresholdSweepGrid,
@@ -511,9 +514,17 @@ async function main(): Promise<void> {
     result,
   });
 
-  const archivePath = writeBacktestingResultsMetricsFile(archivePayload, {
-    at: new Date(generatedAt),
-  });
+  const archivePath = writeBacktestingResultsForModel(
+    loaded.modelVersion,
+    archivePayload,
+    {
+      at: new Date(generatedAt),
+      sliceKey: backtestSliceKeyFromCli({
+        oos,
+        confidenceThreshold,
+      }),
+    },
+  );
   console.log(`Wrote backtest archive to ${archivePath}`);
 
   if (jsonOut) {

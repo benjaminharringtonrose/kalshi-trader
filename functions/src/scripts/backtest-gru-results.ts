@@ -1,35 +1,75 @@
 import {
+  extractModelVersionFromPayload,
   formatResultsDateFolder,
   formatResultsTimeStem,
+  inferBacktestSliceKey,
   resolveMetricsArchivePath,
   writeMetricsArchiveFile,
+  writeModelVersionMetricsArchive,
 } from "./ml-results-archive";
 
 /** Under `functions/` cwd when invoked via `npm run backtest`. */
 export const BACKTESTING_RESULTS_DIR = "backtesting-results";
 
-const FILE_STEM = "backtest-metrics";
+export function backtestSliceKeyFromCli(args: {
+  oos: boolean;
+  confidenceThreshold: number;
+}): string {
+  const prefix = args.oos ? "oos" : "full";
+  return `${prefix}@${args.confidenceThreshold}`;
+}
+
+export function writeBacktestingResultsForModel(
+  modelVersion: string,
+  payload: unknown,
+  args: {
+    cwd?: string;
+    at?: Date;
+    sliceKey?: string;
+  } = {},
+): string {
+  const sliceKey =
+    args.sliceKey ??
+    (process.env["GRU_BACKTEST_SLICE_KEY"]?.trim() ||
+      inferBacktestSliceKey(payload));
+  return writeModelVersionMetricsArchive({
+    rootDir: BACKTESTING_RESULTS_DIR,
+    modelVersion,
+    kind: "gru-backtest",
+    payload,
+    cwd: args.cwd,
+    at: args.at,
+    sliceKey,
+  });
+}
+
+/** Writes `backtesting-results/<modelVersion>.json` when version is present in payload. */
+export function writeBacktestingResultsMetricsFile(
+  payload: unknown,
+  args: { cwd?: string; at?: Date; timeZone?: string } = {},
+): string {
+  const modelVersion = extractModelVersionFromPayload(payload);
+  if (!modelVersion) {
+    return writeMetricsArchiveFile(payload, {
+      rootDir: BACKTESTING_RESULTS_DIR,
+      fileStem: "backtest-metrics",
+      ...args,
+    });
+  }
+  return writeBacktestingResultsForModel(modelVersion, payload, {
+    cwd: args.cwd,
+    at: args.at,
+  });
+}
 
 export const formatBacktestingResultsDateFolder = formatResultsDateFolder;
 export const formatBacktestingResultsTimeStem = formatResultsTimeStem;
-
 export function resolveBacktestingResultsMetricsPath(
   args: { cwd?: string; at?: Date; timeZone?: string } = {},
 ): string {
   return resolveMetricsArchivePath({
     rootDir: BACKTESTING_RESULTS_DIR,
-    fileStem: FILE_STEM,
-    ...args,
-  });
-}
-
-export function writeBacktestingResultsMetricsFile(
-  payload: unknown,
-  args: { cwd?: string; at?: Date; timeZone?: string } = {},
-): string {
-  return writeMetricsArchiveFile(payload, {
-    rootDir: BACKTESTING_RESULTS_DIR,
-    fileStem: FILE_STEM,
+    fileStem: "backtest-metrics",
     ...args,
   });
 }

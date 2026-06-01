@@ -24,18 +24,18 @@ for v in "$@"; do
   npm run build >/dev/null 2>&1
   node lib/scripts/promote-gru-model-version.js "${v}" >/dev/null
 
-  out068="$(npm run backtest -- --threshold=0.68 2>&1)" || true
+  out068="$(GRU_BACKTEST_SLICE_KEY=full@0.68 npm run backtest -- --threshold=0.68 2>&1)" || true
   line068="$(echo "${out068}" | grep -E '^  TP  FP' | head -1 || true)"
   tp068="$(echo "${line068}" | awk '{print $(NF-1)}')"
   fp068="$(echo "${line068}" | awk '{print $NF}')"
   rec068="$(echo "${out068}" | grep 'recall (win)' | head -1 | awk '{print $3}')"
 
-  out078="$(npm run backtest 2>&1)" || true
+  out078="$(GRU_BACKTEST_SLICE_KEY=full@0.78 npm run backtest 2>&1)" || true
   line078="$(echo "${out078}" | grep -E '^  TP  FP' | head -1 || true)"
   tp078="$(echo "${line078}" | awk '{print $(NF-1)}')"
   fp078="$(echo "${line078}" | awk '{print $NF}')"
 
-  outOos="$(npm run backtest -- --oos --threshold=0.68 2>&1)" || true
+  outOos="$(GRU_BACKTEST_SLICE_KEY=oos@0.68 npm run backtest -- --oos --threshold=0.68 2>&1)" || true
   lineOos="$(echo "${outOos}" | grep -E '^  TP  FP' | head -1 || true)"
   tpOos="$(echo "${lineOos}" | awk '{print $(NF-1)}')"
   fpOos="$(echo "${lineOos}" | awk '{print $NF}')"
@@ -43,6 +43,7 @@ for v in "$@"; do
   printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" \
     "${v}" "${tp068}" "${fp068}" "${rec068}" "${tp078}" "${fp078}" "${tpOos}" "${fpOos}" \
     | tee -a "${RESULTS}"
+  echo "  Wrote backtesting-results/*/${v}.json" >&2
 done
 
 echo "" >&2

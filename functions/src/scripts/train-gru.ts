@@ -5,7 +5,10 @@ import { buildGruTrainingConfigSnapshot } from "../ml/gru-training-config-snapsh
 import { trainAndPersistGruModel } from "../ml/gru-trainer";
 import { saveAiModelStatus } from "../persistence/firestore-persistence";
 import { parseTrainGruCliArgs } from "./train-gru-cli";
-import { writeTrainingResultsMetricsFile } from "./train-gru-results";
+import {
+  writeTrainingResultsForModel,
+  writeTrainingResultsMetricsFile,
+} from "./train-gru-results";
 
 const LATEST_SAVED_MODEL_METRICS_FILE = "latest-saved-model-metrics.json";
 const MIN_VAL_RECALL = 0.25;
@@ -319,6 +322,29 @@ async function main(): Promise<void> {
     trainedRuns,
     metricsSummary,
   });
+
+  for (const run of trainedRuns) {
+    if (run.modelVersion === bestRun.run.modelVersion) continue;
+    const row = metricsByRun.find((r) => r.modelVersion === run.modelVersion);
+    if (!row) continue;
+    const perRunPath = writeTrainingResultsForModel(
+      run.modelVersion,
+      {
+        savedAt,
+        trainingConfig: metricsArchive.trainingConfig,
+        restore: {
+          modelVersion: run.modelVersion,
+          modelStoragePrefix: run.modelStoragePrefix,
+          trainingSeed: run.trainingSeed,
+          envRestore: metricsArchive.trainingConfig.envRestore,
+        },
+        promotedRun: run,
+        runMetrics: row,
+      },
+      { at: new Date(savedAt) },
+    );
+    console.log(`Wrote per-run training metrics to ${perRunPath}`);
+  }
 
   const trainingResultsPath = writeTrainingResultsMetricsFile(metricsArchive, {
     at: new Date(savedAt),

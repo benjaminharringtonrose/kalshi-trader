@@ -1,38 +1,61 @@
 import {
+  extractModelVersionFromPayload,
   formatResultsDateFolder,
   formatResultsTimeStem,
   resolveMetricsArchivePath,
   writeMetricsArchiveFile,
+  writeModelVersionMetricsArchive,
 } from "./ml-results-archive";
 
 /** Under `functions/` cwd when invoked via `npm run train:gru`. */
 export const TRAINING_RESULTS_DIR = "training-results";
 
-const FILE_STEM = "model-metrics";
+export function writeTrainingResultsForModel(
+  modelVersion: string,
+  payload: unknown,
+  args: { cwd?: string; at?: Date } = {},
+): string {
+  return writeModelVersionMetricsArchive({
+    rootDir: TRAINING_RESULTS_DIR,
+    modelVersion,
+    kind: "gru-training",
+    payload,
+    cwd: args.cwd,
+    at: args.at,
+  });
+}
 
-/** @deprecated Use `formatResultsDateFolder` from `ml-results-archive`. */
+/** Writes `training-results/<modelVersion>.json` when version is present in payload. */
+export function writeTrainingResultsMetricsFile(
+  payload: unknown,
+  args: { cwd?: string; at?: Date; timeZone?: string } = {},
+): string {
+  const modelVersion =
+    extractModelVersionFromPayload(payload) ??
+    (payload as { promotedRun?: { modelVersion?: string } })?.promotedRun
+      ?.modelVersion ??
+    (payload as { bestRun?: { modelVersion?: string } })?.bestRun?.modelVersion;
+  if (!modelVersion) {
+    return writeMetricsArchiveFile(payload, {
+      rootDir: TRAINING_RESULTS_DIR,
+      fileStem: "model-metrics",
+      ...args,
+    });
+  }
+  return writeTrainingResultsForModel(modelVersion, payload, {
+    cwd: args.cwd,
+    at: args.at,
+  });
+}
+
 export const formatTrainingResultsDateFolder = formatResultsDateFolder;
-
-/** @deprecated Use `formatResultsTimeStem` from `ml-results-archive`. */
 export const formatTrainingResultsTimeStem = formatResultsTimeStem;
-
 export function resolveTrainingResultsMetricsPath(
   args: { cwd?: string; at?: Date; timeZone?: string } = {},
 ): string {
   return resolveMetricsArchivePath({
     rootDir: TRAINING_RESULTS_DIR,
-    fileStem: FILE_STEM,
-    ...args,
-  });
-}
-
-export function writeTrainingResultsMetricsFile(
-  payload: unknown,
-  args: { cwd?: string; at?: Date; timeZone?: string } = {},
-): string {
-  return writeMetricsArchiveFile(payload, {
-    rootDir: TRAINING_RESULTS_DIR,
-    fileStem: FILE_STEM,
+    fileStem: "model-metrics",
     ...args,
   });
 }
