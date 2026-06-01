@@ -19,4 +19,14 @@ export const styles = StyleSheet.create({
     flex: 1,
     ...dashboardSectionTitleText,
   },
+  labelBlock: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  balanceMeta: {
+    color: theme.textMuted,
+    fontSize: 11,
+    fontFamily: "monospace",
+  },
 });

@@ -18,6 +18,7 @@ import SignalFeed from "../components/SignalFeed/SignalFeed";
 import AlertFeed from "../components/AlertFeed/AlertFeed";
 import TradeBlotter from "../components/TradeBlotter/TradeBlotter";
 import ShowExternalTradesToggle from "../components/ShowExternalTradesToggle/ShowExternalTradesToggle";
+import PaperTradingToggle from "../components/PaperTradingToggle/PaperTradingToggle";
 import { useAnalyticsFilteredTrades } from "../hooks/useAnalyticsFilteredTrades";
 import TabScreenScroll from "../components/TabScreenScroll/TabScreenScroll";
 import {
@@ -59,6 +60,8 @@ export default function DashboardScreen() {
       <StatusBar showActionButtons={showStatusBarActions} />
       <View style={styles.gap} />
       <ShowExternalTradesToggle />
+      <View style={styles.gap} />
+      <PaperTradingToggle />
       <View style={styles.gap} />
       <OverviewPanel />
       <View style={styles.gap} />

@@ -1,13 +1,5 @@
 import React, { memo, useState, type FC } from "react";
-import {
-  View,
-  Text,
-  Alert as RNAlert,
-  Platform,
-  StyleSheet,
-} from "react-native";
-import HapticPressable from "../HapticPressable/HapticPressable";
-import ActionButton from "../ActionButton/ActionButton";
+import { View, Text, StyleSheet } from "react-native";
 import { theme } from "../../utils/theme";
 import { useSelector } from "react-redux";
 import {
@@ -23,11 +15,12 @@ import { resolvePaperTradingDisplay } from "../../utils/resolvePaperTradingDispl
 import { styles as actionButtonStyles } from "../ActionButton/styles";
 import Skeleton from "../Skeleton/Skeleton";
 import SkeletonPanelFade from "../Skeleton/SkeletonPanelFade";
+import ActionButton from "../ActionButton/ActionButton";
 import { styles } from "./styles";
 
 type StatusBarProps = {
   /**
-   * When false, Pause / Dry run / Reset render as shimmer skeletons instead of actionable buttons until ready
+   * When false, Pause / Dry run render as shimmer skeletons instead of actionable buttons until ready
    * (e.g. dashboard P&L chart + history).
    */
   showActionButtons?: boolean;
@@ -86,39 +79,6 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
     }
   };
 
-  const handleReset = () => {
-    const runReset = () => sendCommand({ command: "reset_paper" });
-    const msg = "Reset all paper trades, positions, and balance?";
-    if (Platform.OS === "web") {
-      if (typeof window !== "undefined" && window.confirm(msg)) runReset();
-      return;
-    }
-    RNAlert.alert("Reset Paper", msg, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Reset", style: "destructive", onPress: runReset },
-    ]);
-  };
-
-  const handleTogglePaper = () => {
-    if (paperDisplay === "unknown") return;
-    const isPaperNow = paperDisplay === "paper";
-    const target = isPaperNow ? "LIVE" : "PAPER";
-    const msg = `Switch to ${target} trading?${!isPaperNow ? "" : " Real money will be used."}`;
-    const run = () => sendCommand({ command: "toggle_paper" });
-    if (Platform.OS === "web") {
-      if (typeof window !== "undefined" && window.confirm(msg)) run();
-      return;
-    }
-    RNAlert.alert(`Switch to ${target}`, msg, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: target,
-        style: isPaperNow ? "destructive" : "default",
-        onPress: run,
-      },
-    ]);
-  };
-
   return (
     <View style={styles.container}>
       <View style={styles.topRow}>
@@ -142,32 +102,27 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
                 </Text>
               </>
             )}
-            <HapticPressable
-              onPress={handleTogglePaper}
-              disabled={toggling || paperDisplay === "unknown"}
-            >
-              {paperDisplay === "unknown" ? (
-                <SkeletonPanelFade>
-                  <Skeleton
-                    borderRadius={4}
-                    style={styles.paperLiveBadgeSkeleton}
-                  />
-                </SkeletonPanelFade>
-              ) : paperDisplay === "paper" ? (
-                <View style={styles.paperBadge}>
-                  <Text style={styles.paperText}>
-                    PAPER
-                    {paperBalance != null
-                      ? ` $${Number(paperBalance).toFixed(0)}`
-                      : ""}
-                  </Text>
-                </View>
-              ) : (
-                <View style={styles.liveBadge}>
-                  <Text style={styles.liveText}>LIVE</Text>
-                </View>
-              )}
-            </HapticPressable>
+            {paperDisplay === "unknown" ? (
+              <SkeletonPanelFade>
+                <Skeleton
+                  borderRadius={4}
+                  style={styles.paperLiveBadgeSkeleton}
+                />
+              </SkeletonPanelFade>
+            ) : paperDisplay === "paper" ? (
+              <View style={styles.paperBadge}>
+                <Text style={styles.paperText}>
+                  PAPER
+                  {paperBalance != null
+                    ? ` $${Number(paperBalance).toFixed(0)}`
+                    : ""}
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.liveBadge}>
+                <Text style={styles.liveText}>LIVE</Text>
+              </View>
+            )}
           </View>
         </View>
         {showActionButtons ? (
@@ -195,14 +150,6 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
               disabled={toggling || dryRunLoading}
               style={styles.statusActionWidth}
             />
-            {paperDisplay === "paper" ? (
-              <ActionButton
-                label="Reset"
-                onPress={handleReset}
-                disabled={toggling}
-                style={styles.statusActionWidth}
-              />
-            ) : null}
           </View>
         ) : (
           <SkeletonPanelFade style={styles.actionsSkeletonFadeHost}>
