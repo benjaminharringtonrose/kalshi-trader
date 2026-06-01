@@ -42,6 +42,7 @@ import {
 import { setPositions } from "../store/positionsSlice";
 import { setSignalsAndScanned } from "../store/signalsSlice";
 import { setAlerts } from "../store/alertsSlice";
+import { useAutoRefreshFullHistoryTrades } from "./useAutoRefreshFullHistoryTrades";
 
 function tradeFromDoc(
   id: string,
@@ -58,6 +59,7 @@ const liveTradesByStatusQuery = query(
 );
 
 export function useFirestoreSync() {
+  useAutoRefreshFullHistoryTrades();
   const dispatch = useDispatch();
   const lastRiskRef = useRef<RiskStatus | null>(null);
   const liveSupplementTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
