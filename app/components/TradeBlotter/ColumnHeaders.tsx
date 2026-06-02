@@ -52,6 +52,9 @@ const ColumnHeaders: FC = () => {
       >
         Src
       </Text>
+      <View style={[col("ai"), styles.badgeCol]}>
+        <Text style={[styles.headerLabel, styles.right]}>AI</Text>
+      </View>
       <Text
         style={[styles.headerLabel, col("pnl"), styles.right]}
       >
@@ -79,6 +82,10 @@ const styles = StyleSheet.create({
     textAlign: "right",
   },
   statusCol: {
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  badgeCol: {
     alignItems: "flex-end",
     justifyContent: "center",
   },

@@ -6,6 +6,7 @@ import {
 } from "react-native";
 import StatusBadge from "./StatusBadge";
 import SourceBadge from "./SourceBadge";
+import AiBadge from "./AiBadge";
 import SymbolBadge from "./SymbolBadge";
 import { theme } from "@/utils/theme";
 import type { TradeRecord } from "@/utils/types";
@@ -18,6 +19,7 @@ import {
   formatShortTime,
   predictedMaxWinPnl,
   roundToDecimals,
+  tradeBlotterAiOutcome,
 } from "./utils";
 import { useTradeBlotterCol } from "./useTradeBlotterCol";
 import { tradeBlotterRowSkeleton } from "./styles";
@@ -98,6 +100,9 @@ const TradeRow: FC<TradeRowProps> = ({
       </Text>
       <View style={[col("source"), styles.badgeCol]}>
         <SourceBadge source={trade.external === true ? "ext" : "bot"} />
+      </View>
+      <View style={[col("ai"), styles.badgeCol]}>
+        <AiBadge outcome={tradeBlotterAiOutcome(trade)} />
       </View>
       <Text
         style={[

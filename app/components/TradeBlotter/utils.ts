@@ -1,4 +1,6 @@
 import type { TradeRecord } from "../../utils/types";
+import { priceCardAiEntryLabelFromTrade } from "../LivePrices/aiEntryLabel";
+import type { TradeBlotterAiOutcome } from "./AiBadge";
 
 /** Round away IEEE float noise before formatting (e.g. 534.3199999999999 → 534.32). */
 export function roundToDecimals(n: number, decimals: number): number {
@@ -92,6 +94,14 @@ export function formatBlotterStrike(title: string | undefined | null): string {
   return `$${formatBlotterMoney(strike)}`;
 }
 
+/** AI entry prediction for blotter badges (WIN / LOSS / N/A). */
+export function tradeBlotterAiOutcome(trade: TradeRecord): TradeBlotterAiOutcome {
+  const label = priceCardAiEntryLabelFromTrade(trade);
+  if (label === "predicted_win") return "win";
+  if (label === "predicted_loss") return "loss";
+  return "na";
+}
+
 /** Flex proportions for each column (applied on a row with explicit total width). */
 export const tradeBlotterCol = {
   opened: 3,
@@ -103,6 +113,7 @@ export const tradeBlotterCol = {
   edge: 3.5,
   cost: 3.5,
   source: 3.5,
+  ai: 3,
   pnl: 3.5,
   status: 4,
 } as const;
@@ -118,6 +129,7 @@ export const tradeBlotterColMin = {
   edge: 46,
   cost: 54,
   source: 44,
+  ai: 44,
   pnl: 56,
   status: 72,
 } as const;
