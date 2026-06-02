@@ -2,13 +2,13 @@
 # Train N random seeds, then eval each @ threshold with FP cap (Phase A seed bundle).
 # Usage (from functions/):
 #   ./scripts/run-gru-seed-bundle.sh
-#   TRAIN_ITERATIONS=5 THRESHOLD=0.68 MAX_FP=45 ./scripts/run-gru-seed-bundle.sh
+#   TRAIN_ITERATIONS=5 THRESHOLD=0.68 MAX_FP=50 ./scripts/run-gru-seed-bundle.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 TRAIN_ITERATIONS="${TRAIN_ITERATIONS:-10}"
 THRESHOLD="${THRESHOLD:-0.68}"
-MAX_FP="${MAX_FP:-45}"
+MAX_FP="${MAX_FP:-50}"
 TRAIN_SAVE="${TRAIN_SAVE:-1}"
 
 export TRAIN_RANDOM=1

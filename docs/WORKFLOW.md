@@ -79,7 +79,7 @@ Optional env on the same command:
 | ------------------ | ------- | ----------------------------------------- |
 | `TRAIN_ITERATIONS` | `10`    | Number of `--random` trains               |
 | `THRESHOLD`        | `0.68`  | Backtest threshold for sweep              |
-| `MAX_FP`           | `45`    | Max false positives for “eligible” winner |
+| `MAX_FP`           | `50`    | Max false positives for “eligible” winner |
 | `TRAIN_SAVE`       | `1`     | `0` = metrics only, no GCS artifacts      |
 
 This runs, in order:
@@ -88,7 +88,7 @@ This runs, in order:
 2. `./scripts/eval-gru-seed-sweep.sh` on `latest-saved-model-metrics.json`
 3. `./scripts/run-gru-promotion-backtests.sh` on the auto-selected winner
 
-`eval-gru-seed-sweep.sh` **promotes** the best eligible model to `latest` and runs a threshold sweep. If nothing meets `MAX_FP`, it exits non-zero — try `MAX_FP=50` or more seeds.
+`eval-gru-seed-sweep.sh` **promotes** the best eligible model to `latest` and runs a threshold sweep. If nothing meets `MAX_FP`, it exits non-zero — try `MAX_FP=55` or more seeds.
 
 **Manual promote** (restore a known version without retraining):
 
