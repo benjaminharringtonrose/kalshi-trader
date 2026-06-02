@@ -28,8 +28,8 @@ TRAIN_ITERATIONS=10 npm run train:gru:seed-bundle
 
 ```bash
 cd functions
-RESTORE_WINNER=2026-05-31-2cebf7ad npm run backtest:ab -- \
-  2026-05-31-dbe5983e 2026-05-31-2cebf7ad 2026-05-31-f69a03d3
+RESTORE_WINNER=2026-06-02-bbd7ba53 npm run backtest:ab -- \
+  2026-05-31-f69a03d3 2026-06-02-bbd7ba53
 ```
 
 **Feature-schema note:** Models trained before `spotentry2` + `targetmovez` defaults cannot be replayed fairly on the current backtest env. Archived `dbe5983e` metrics (924/29) used the old schema; re-backtest today yields **198/16** @ 0.68 — not comparable to the log row without matching `AI_MODEL_DISABLE_FEATURE_GROUPS`.
@@ -40,13 +40,16 @@ RESTORE_WINNER=2026-05-31-2cebf7ad npm run backtest:ab -- \
 | --- | ---: | ---: | ---: | --- |
 | `2026-05-31-dbe5983e` | 924 | 29 | ~52% | **Archived** (old feature schema); replay today → 198/16 |
 | `2026-05-31-2cebf7ad` | 997 | 32 | 55.9% | Seed bundle winner (FP≤35 strict cap) |
-| **`2026-05-31-f69a03d3`** | **1203** | **39** | **67.4%** | **Active** (promoted 2026-05-31; +4 FP over cap, +206 TP vs 2cebf7ad) |
+| `2026-05-31-f69a03d3` | 1203 | 39 | 67.4% | **Superseded** 2026-06-02 (+4 FP over cap vs 2cebf7ad) |
+| **`2026-06-02-bbd7ba53`** | **1296** | **48** | **65.1%** | **Active** (seq=64 seed bundle; +93 TP / +9 FP vs `f69a03d3`; OOS weak) |
 
 ## Run entries
 
 | Date | modelVersion | Backfill | TP@0.68 | FP@0.68 | TP@0.78 | OOS TP/FP@0.68 | Notes |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
-| 2026-05-31 | **`f69a03d3`** | 99.1% spot | **1203** | **39** | 1019/30 | **273/27** | **Promoted.** trust P&L +$3,774 @ 0.68; AUC 0.864 |
+| 2026-06-02 | **`bbd7ba53`** | spot cycle | **1296** | **48** | 1009/30 | 351/40 | **Promoted** via `train:gru:seed-bundle` + sweep (MAX_FP=50). `AI_MODEL_SEQUENCE_LENGTH=64`. trust +$3,436 @ 0.68, +$2,004 @ 0.78; OOS trust −$536, AUC 0.571. Archive: `backtesting-results/6-2-2026/2026-06-02-bbd7ba53.json` |
+| 2026-06-02 | `127071d8` | same | — | — | — | — | Training `--save` val checkpoint (not live): val AUC 0.578, val trust −$73 |
+| 2026-05-31 | `f69a03d3` | 99.1% spot | 1203 | 39 | 1019/30 | 273/27 | trust +$3,774 @ 0.68; AUC 0.864 |
 | 2026-05-31 | `2cebf7ad` | same | 997 | 32 | 737/20 | 186/20 | Strict FP≤35 winner from seed bundle |
 | 2026-05-31 | `dbe5983e` | same data | 198 | 16 | 87/8 | 91/11 | Replay only; schema drift vs archived 924/29 |
 
@@ -67,8 +70,23 @@ RESTORE_WINNER=2026-05-31-2cebf7ad npm run backtest:ab -- \
 
 Threshold sweep on `2cebf7ad`: best in-band Trust P&L at **0.50** (+$2,946); live threshold still 0.78.
 
+### Seed bundle @ 0.68 (2026-06-02, seq=64)
+
+Command: `AI_MODEL_SEQUENCE_LENGTH=64 TRAIN_ITERATIONS=10 npm run train:gru:seed-bundle` (real-only data, 1,996 settled).
+
+`eval-gru-seed-sweep.sh` @ 0.68 with **MAX_FP=50** auto-promoted **`bbd7ba53`** (run 6). Full-history backtest on promoted model (~2,308 sequences):
+
+| modelVersion | TP | FP | recall | AUC | Eligible (FP≤50) |
+| --- | ---: | ---: | ---: | ---: | --- |
+| **`bbd7ba53`** | **1296** | **48** | 65.1% | 0.841 | **yes (promoted)** |
+
+Training `--save` checkpoint (val selection, not sweep winner): **`127071d8`** (run 10) — val AUC 0.578, lowest val FP/FN weighted loss in bundle.
+
+Threshold sweep on `bbd7ba53`: best in-band Trust P&L at **0.70** (+$3,094); live threshold still **0.78**.
+
 ## Feature defaults (2026-05 plan)
 
+- **Sequence length:** `AI_MODEL_SEQUENCE_LENGTH=64` (promoted bundle 2026-06-02; seed-bundle script still defaults 32 unless overridden)
 - **Enabled:** `spotentry`, `spotentry2`, `conviction`, `targetmovez`
 - **Disabled groups:** `strategy`, `time`, `topup`
 - **Disabled feature:** `edgePct`

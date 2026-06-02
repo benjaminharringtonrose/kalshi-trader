@@ -54,12 +54,12 @@ flowchart TD
   F --> ST
 ```
 
-| Mode | Triggered when | What runs |
-| --- | --- | --- |
-| `manual-pause` | Operator pressed Pause (not entry-hours auto-pause) | Backfill placeholder titles + sync daily P&L + status writes |
-| `idle-minimal` | Restricted entry hour, heavy pass already ran this hour | Backfill + settle outstanding + status writes |
-| `idle-heavy` | Restricted entry hour, first tick of the hour | Exits + settlements + scanned-markets snapshot, no broad scan |
-| `full` | Normal operation | Scan → strategy → entries → exits → settlements |
+| Mode           | Triggered when                                          | What runs                                                     |
+| -------------- | ------------------------------------------------------- | ------------------------------------------------------------- |
+| `manual-pause` | Operator pressed Pause (not entry-hours auto-pause)     | Backfill placeholder titles + sync daily P&L + status writes  |
+| `idle-minimal` | Restricted entry hour, heavy pass already ran this hour | Backfill + settle outstanding + status writes                 |
+| `idle-heavy`   | Restricted entry hour, first tick of the hour           | Exits + settlements + scanned-markets snapshot, no broad scan |
+| `full`         | Normal operation                                        | Scan → strategy → entries → exits → settlements               |
 
 `state.entryHoursHeavyIdleLastEtHour` tracks which ET hour has already run the heavy pass so subsequent ticks within the same hour collapse to `idle-minimal`. Dry-run intentionally bypasses `manual-pause` so a paused bot can still be dry-run end-to-end. See [TRADE_DECISION_FLOW.md](./TRADE_DECISION_FLOW.md#cycle-mode-dispatcher) for the full flowchart.
 
@@ -135,41 +135,41 @@ bot/
 
 ## Core entry points
 
-| File | Purpose |
-| --- | --- |
-| `functions/src/index.ts` | Exports `tradingEngine`, `prunePriceHistoryDaily`, `trainGruModel`, `commandHandler`, `onTradeCreatedPush` |
-| `functions/src/bot/trading-engine.ts` | Thin dispatcher: prep work, mode selection, delegate to handler |
-| `functions/src/bot/cycle/` | Cycle-mode handlers + per-cycle UoW persistence + dashboard projection |
-| `functions/src/bot/market/` | Market scanner, scanned-market projection, crypto prefix constants |
-| `functions/src/bot/policy/` | `RiskManager`, entry-hours predicate, loss-streak evaluator |
-| `functions/src/bot/trade/` | IOC executor + exit monitor (the two largest files) |
-| `functions/src/bot/settlement/` | `checkSettlements` (open → settled with per-trade P&L) |
-| `functions/src/bot/strategies/` | `StrategyRegistry`, `ev-directional`, `momentum-trend` helper |
-| `functions/src/services/` | Kalshi SDK client, Coinbase, settlement reconcile, app trade sync, push |
-| `functions/src/persistence/firestore-persistence.ts` | All Firestore reads/writes/deletes/pruning helpers |
-| `functions/src/config/index.ts` | Env/default source of truth + runtime override application |
-| `functions/src/types/` | Shared domain types (barrel) |
-| `functions/src/utils/` | `logger`, `concurrency`, `retry`, `fill-compat`, `market-title`, `pnl`, `stable-json`, `ticker-display`, … |
+| File                                                 | Purpose                                                                                                    |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `functions/src/index.ts`                             | Exports `tradingEngine`, `prunePriceHistoryDaily`, `trainGruModel`, `commandHandler`, `onTradeCreatedPush` |
+| `functions/src/bot/trading-engine.ts`                | Thin dispatcher: prep work, mode selection, delegate to handler                                            |
+| `functions/src/bot/cycle/`                           | Cycle-mode handlers + per-cycle UoW persistence + dashboard projection                                     |
+| `functions/src/bot/market/`                          | Market scanner, scanned-market projection, crypto prefix constants                                         |
+| `functions/src/bot/policy/`                          | `RiskManager`, entry-hours predicate, loss-streak evaluator                                                |
+| `functions/src/bot/trade/`                           | IOC executor + exit monitor (the two largest files)                                                        |
+| `functions/src/bot/settlement/`                      | `checkSettlements` (open → settled with per-trade P&L)                                                     |
+| `functions/src/bot/strategies/`                      | `StrategyRegistry`, `ev-directional`, `momentum-trend` helper                                              |
+| `functions/src/services/`                            | Kalshi SDK client, Coinbase, settlement reconcile, app trade sync, push                                    |
+| `functions/src/persistence/firestore-persistence.ts` | All Firestore reads/writes/deletes/pruning helpers                                                         |
+| `functions/src/config/index.ts`                      | Env/default source of truth + runtime override application                                                 |
+| `functions/src/types/`                               | Shared domain types (barrel)                                                                               |
+| `functions/src/utils/`                               | `logger`, `concurrency`, `retry`, `fill-compat`, `market-title`, `pnl`, `stable-json`, `ticker-display`, … |
 
 ---
 
 ## Firestore model
 
-| Collection     | Document                  | Notes                                                                                         |
-| -------------- | ------------------------- | --------------------------------------------------------------------------------------------- |
-| `bot`          | `state`                   | `PersistedState` (`paused`, `scanCount`, `paperBalance`, optional `paperTradeOverride`, etc.) |
-| `bot`          | `risk`                    | `RiskStatus` snapshot for dashboard gauges                                                    |
-| `bot`          | `config`                  | Runtime config mirror used by frontend                                                        |
-| `bot`          | `configOverrides`         | Global dashboard overrides                                                                    |
-| `bot`          | `configOverridesByMarket` | Per-market override map (`KXBTC`, `KXETH`, `KXSOL`, `KXXRP`, `KXDOGE`, `KXBNB`, `KXHYPE`, …)   |
-| `bot`          | `signals`                 | Latest `signals` + `scannedMarkets`                                                           |
-| `bot`          | `aiModel`                 | AI model status (`enabled`, `latest`, `lastError`)                                            |
-| `trades`       | `{id}`                    | `TradeRecord` rows (including top-up/hedge rows)                                              |
-| `positions`    | `{ticker}`                | Open aggregated position by ticker                                                            |
-| `alerts`       | `{id}`                    | Alert feed rows                                                                               |
-| `priceHistory` | `{ticker}`                | Recent snapshots plus `peakRoiPct`                                                            |
-| `modelTrainingRuns` | `{runId}`            | Historical AI training run summaries (`valAuc`, `valLoss`, sample counts, model version)      |
-| `bot/pushDevices/devices` | `{deviceId}`     | Expo push tokens for trade alerts ([PUSH_NOTIFICATIONS.md](./PUSH_NOTIFICATIONS.md))          |
+| Collection                | Document                  | Notes                                                                                         |
+| ------------------------- | ------------------------- | --------------------------------------------------------------------------------------------- |
+| `bot`                     | `state`                   | `PersistedState` (`paused`, `scanCount`, `paperBalance`, optional `paperTradeOverride`, etc.) |
+| `bot`                     | `risk`                    | `RiskStatus` snapshot for dashboard gauges                                                    |
+| `bot`                     | `config`                  | Runtime config mirror used by frontend                                                        |
+| `bot`                     | `configOverrides`         | Global dashboard overrides                                                                    |
+| `bot`                     | `configOverridesByMarket` | Per-market override map (`KXBTC`, `KXETH`, `KXSOL`, `KXXRP`, `KXDOGE`, `KXBNB`, `KXHYPE`, …)  |
+| `bot`                     | `signals`                 | Latest `signals` + `scannedMarkets`                                                           |
+| `bot`                     | `aiModel`                 | AI model status (`enabled`, `latest`, `lastError`)                                            |
+| `trades`                  | `{id}`                    | `TradeRecord` rows (including top-up/hedge rows)                                              |
+| `positions`               | `{ticker}`                | Open aggregated position by ticker                                                            |
+| `alerts`                  | `{id}`                    | Alert feed rows                                                                               |
+| `priceHistory`            | `{ticker}`                | Recent snapshots plus `peakRoiPct`                                                            |
+| `modelTrainingRuns`       | `{runId}`                 | Historical AI training run summaries (`valAuc`, `valLoss`, sample counts, model version)      |
+| `bot/pushDevices/devices` | `{deviceId}`              | Expo push tokens for trade alerts ([PUSH_NOTIFICATIONS.md](./PUSH_NOTIFICATIONS.md))          |
 
 ---
 
@@ -201,12 +201,12 @@ See [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md) for the full pipeline. Implemented ac
 
 ### How it affects the bot
 
-| Control | Default | Effect |
-| --- | --- | --- |
+| Control                                               | Default | Effect                                                                                                             |
+| ----------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
 | `AI_MODEL_BLOCK_IN_BAND_LOSSES` (`blockInBandLosses`) | `false` | When **true**, skip entry if `p` is in `[confidenceLowerBound, confidenceUpperBound]` and `aiPredLabel !== "win"`. |
-| `AI_MODEL_CONFIDENCE_THRESHOLD` | `0.78` | Win vs loss label; also used by block gate and analytics parity. |
-| `AI_MODEL_DECISION_MULTIPLIER` | `1` | When `> 1`, in-band **win** labels can scale contract count (capped by risk and depth). |
-| Estimated P&L floor | — | Entries with estimated P&L &lt; **$0.50** are skipped before AI (independent of the model). |
+| `AI_MODEL_CONFIDENCE_THRESHOLD`                       | `0.78`  | Win vs loss label; also used by block gate and analytics parity.                                                   |
+| `AI_MODEL_DECISION_MULTIPLIER`                        | `1`     | When `> 1`, in-band **win** labels can scale contract count (capped by risk and depth).                            |
+| Estimated P&L floor                                   | —       | Entries with estimated P&L &lt; **$0.50** are skipped before AI (independent of the model).                        |
 
 Out-of-band probabilities do not block entries when blocking is on. On executed trades, AI fields are persisted on `TradeRecord` for backtest and dashboard analysis.
 
@@ -270,28 +270,28 @@ Defaults below match `optionalNum` / `optionalBool` fallbacks. Close-time window
 
 ### Risk + signal (scanner filters)
 
-| Variable                                     | Default                          |
-| -------------------------------------------- | -------------------------------- |
-| `MAX_POSITION_SIZE`                          | `50`                             |
-| `MAX_OPEN_POSITIONS`                         | `7`                              |
-| `DAILY_LOSS_LIMIT`                           | `500`                            |
-| `TOTAL_CAPITAL_LIMIT`                        | `250`                            |
-| `LOSS_STREAK_PAUSE_ENABLED`                  | `false`                          |
-| `LOSS_STREAK_MIN_LOSSES`                     | `3`                              |
-| `LOSS_STREAK_WINDOW_MINUTES`                 | `60`                             |
-| `LOSS_STREAK_MAX_LOSS_AMOUNT`                | `50`                             |
-| `LOSS_STREAK_AUTO_RESUME_AFTER_HOURS`        | `0`                              |
-| `MIN_VOLUME`                                 | `25000`                          |
-| `MIN_VOLUME_15M`                             | unset unless explicitly provided |
+| Variable                                     | Default                                                     |
+| -------------------------------------------- | ----------------------------------------------------------- |
+| `MAX_POSITION_SIZE`                          | `50`                                                        |
+| `MAX_OPEN_POSITIONS`                         | `7`                                                         |
+| `DAILY_LOSS_LIMIT`                           | `500`                                                       |
+| `TOTAL_CAPITAL_LIMIT`                        | `250`                                                       |
+| `LOSS_STREAK_PAUSE_ENABLED`                  | `false`                                                     |
+| `LOSS_STREAK_MIN_LOSSES`                     | `3`                                                         |
+| `LOSS_STREAK_WINDOW_MINUTES`                 | `60`                                                        |
+| `LOSS_STREAK_MAX_LOSS_AMOUNT`                | `50`                                                        |
+| `LOSS_STREAK_AUTO_RESUME_AFTER_HOURS`        | `0`                                                         |
+| `MIN_VOLUME`                                 | `25000`                                                     |
+| `MIN_VOLUME_15M`                             | unset unless explicitly provided                            |
 | `SHORT_TERM_MAX_CLOSE_HOURS`                 | `2` (from `FIFTEEN_MINUTE_SCANNER_DEFAULTS` unless env set) |
-| `SHORT_TERM_MIN_CLOSE_MINUTES`               | `1`                              |
-| `MIN_MINUTES_AFTER_OPEN`                     | `0`                              |
-| `MIN_MINUTES_BEFORE_CLOSE`                   | `1`                              |
-| `MAX_MINUTES_TO_CLOSE`                       | `16`                             |
-| `COIN_FLIP_MAX_MID_DEVIATION`                | `0`                              |
-| `DISABLED_ENTRY_HOURS_ET`                    | `[]`                             |
-| `ENTRY_HOURS_STRICT_MODE_ENABLED`            | `false`                          |
-| `ENTRY_HOURS_STRICT_MIN_STRIKE_DISTANCE_PCT` | `0.5`                            |
+| `SHORT_TERM_MIN_CLOSE_MINUTES`               | `1`                                                         |
+| `MIN_MINUTES_AFTER_OPEN`                     | `0`                                                         |
+| `MIN_MINUTES_BEFORE_CLOSE`                   | `1`                                                         |
+| `MAX_MINUTES_TO_CLOSE`                       | `16`                                                        |
+| `COIN_FLIP_MAX_MID_DEVIATION`                | `0`                                                         |
+| `DISABLED_ENTRY_HOURS_ET`                    | `[]`                                                        |
+| `ENTRY_HOURS_STRICT_MODE_ENABLED`            | `false`                                                     |
+| `ENTRY_HOURS_STRICT_MIN_STRIKE_DISTANCE_PCT` | `0.5`                                                       |
 
 Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTermMaxCloseHours`** only (no separate `SHORT_TERM_ONLY` flag).
 
@@ -377,86 +377,86 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 
 ### Market universe + infra
 
-| Variable                         | Default                                                                 |
-| -------------------------------- | ----------------------------------------------------------------------- |
-| `PAPER_TRADE`                    | `false`                                                                 |
-| `PAPER_INITIAL_BALANCE`          | `10000`                                                                 |
-| `SCAN_INTERVAL_MS`               | `10000`                                                                 |
-| `ORDERBOOK_MIN_INTERVAL_MS`      | `120`                                                                   |
-| `ORDERBOOK_MAX_RETRIES`          | `12`                                                                    |
-| `ORDERBOOK_RETRY_BASE_MS`        | `500`                                                                   |
-| `CRYPTO_ONLY`                    | `true`                                                                  |
-| `CRYPTO_EXCLUDE_EVENT_PREFIXES`  | `KXSOLAR`                                                               |
-| `CRYPTO_EVENT_PREFIXES`          | `KXBTC`, `KXSOL`, `KXXRP`, `KXBNB`, `KXETH`, `KXDOGE` (comma env list)   |
-| `CRYPTO_USE_SERIES_MARKET_FETCH` | `true`                                                                  |
-| `CRYPTO_SERIES_TICKERS`          | `[]`                                                                    |
-| `CRYPTO_INTRADAY_ONLY`           | `true`                                                                  |
-| `CRYPTO_15M_ONLY`                | `true`                                                                  |
-| `CRYPTO_EXCLUDE_TICKER_PREFIXES` | `[]` (optional comma list to exclude series/ticker prefixes)            |
-| `SYNC_KALSHI_APP_TRADES`         | `false`                                                                 |
-| `SYNC_KALSHI_APP_TRADES_LOOKBACK_HOURS` | `24`                                                              |
-| `SYNC_KALSHI_APP_TRADES_MIN_INTERVAL_MS` | `0`                                                            |
+| Variable                                 | Default                                                                |
+| ---------------------------------------- | ---------------------------------------------------------------------- |
+| `PAPER_TRADE`                            | `false`                                                                |
+| `PAPER_INITIAL_BALANCE`                  | `10000`                                                                |
+| `SCAN_INTERVAL_MS`                       | `10000`                                                                |
+| `ORDERBOOK_MIN_INTERVAL_MS`              | `120`                                                                  |
+| `ORDERBOOK_MAX_RETRIES`                  | `12`                                                                   |
+| `ORDERBOOK_RETRY_BASE_MS`                | `500`                                                                  |
+| `CRYPTO_ONLY`                            | `true`                                                                 |
+| `CRYPTO_EXCLUDE_EVENT_PREFIXES`          | `KXSOLAR`                                                              |
+| `CRYPTO_EVENT_PREFIXES`                  | `KXBTC`, `KXSOL`, `KXXRP`, `KXBNB`, `KXETH`, `KXDOGE` (comma env list) |
+| `CRYPTO_USE_SERIES_MARKET_FETCH`         | `true`                                                                 |
+| `CRYPTO_SERIES_TICKERS`                  | `[]`                                                                   |
+| `CRYPTO_INTRADAY_ONLY`                   | `true`                                                                 |
+| `CRYPTO_15M_ONLY`                        | `true`                                                                 |
+| `CRYPTO_EXCLUDE_TICKER_PREFIXES`         | `[]` (optional comma list to exclude series/ticker prefixes)           |
+| `SYNC_KALSHI_APP_TRADES`                 | `false`                                                                |
+| `SYNC_KALSHI_APP_TRADES_LOOKBACK_HOURS`  | `24`                                                                   |
+| `SYNC_KALSHI_APP_TRADES_MIN_INTERVAL_MS` | `0`                                                                    |
 
 ### AI model
 
 Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`](../functions/src/config/index.ts). Feature toggles default to disabled groups `strategy,time,topup,targetmovez` and disabled feature `edgePct`; group **`spotentry`** stays on (`entryRsi`, `entrySpotMomentumPct`, `nearStrikeFlag`).
 
-| Variable | Default |
-| --- | --- |
-| `AI_MODEL_ENABLED` | `true` |
-| `AI_MODEL_BLOCK_IN_BAND_LOSSES` | `false` |
-| `AI_MODEL_SEQUENCE_LENGTH` | `32` |
-| `AI_MODEL_VALIDATION_SPLIT` | `0.25` |
-| `AI_MODEL_EPOCHS` | `30` |
-| `AI_MODEL_BATCH_SIZE` | `64` |
-| `AI_MODEL_LEARNING_RATE` | `0.0012` |
-| `AI_MODEL_GRU_UNITS` | `32` |
-| `AI_MODEL_DENSE_UNITS` | `24` |
-| `AI_MODEL_DENSE_UNITS_2` | `8` |
-| `AI_MODEL_DROPOUT_RATE` | `0.2` |
-| `AI_MODEL_USE_LAYER_NORM` | `true` |
-| `AI_MODEL_AUTO_CLASS_WEIGHT` | `true` |
-| `AI_MODEL_FOCAL_GAMMA` / `AI_MODEL_FOCAL_ALPHA` | `1.5` / `0.15` |
-| `AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT` | `3` |
-| `AI_MODEL_LABEL_DEADZONE_PNL` | `0` |
-| `AI_MODEL_LABEL_MODE` | `settlement_pnl` |
-| `AI_MODEL_TRAIN_IN_BAND_ONLY` | `false` |
-| `AI_MODEL_CALIBRATION_ENABLED` | `true` |
-| `AI_MODEL_MIN_SETTLED_TRADES` | `400` |
-| `AI_MODEL_SCHEDULED_TRAINING_ENABLED` | `true` |
-| `AI_MODEL_SCHEDULE_CRON` | `0 */6 * * *` |
-| `AI_MODEL_CONFIDENCE_LOWER_BOUND` | `0.45` |
-| `AI_MODEL_CONFIDENCE_UPPER_BOUND` | `0.95` |
-| `AI_MODEL_CONFIDENCE_THRESHOLD` | `0.78` |
-| `AI_MODEL_DECISION_MULTIPLIER` | `1` |
-| `AI_TRAINING_SYNTHETIC_JSONL` | `none` |
-| `AI_SPOT_ENTRY_CYCLE_BACKFILL` | `true` |
+| Variable                                        | Default          |
+| ----------------------------------------------- | ---------------- |
+| `AI_MODEL_ENABLED`                              | `true`           |
+| `AI_MODEL_BLOCK_IN_BAND_LOSSES`                 | `false`          |
+| `AI_MODEL_SEQUENCE_LENGTH`                      | `64`             |
+| `AI_MODEL_VALIDATION_SPLIT`                     | `0.25`           |
+| `AI_MODEL_EPOCHS`                               | `30`             |
+| `AI_MODEL_BATCH_SIZE`                           | `64`             |
+| `AI_MODEL_LEARNING_RATE`                        | `0.0012`         |
+| `AI_MODEL_GRU_UNITS`                            | `32`             |
+| `AI_MODEL_DENSE_UNITS`                          | `24`             |
+| `AI_MODEL_DENSE_UNITS_2`                        | `8`              |
+| `AI_MODEL_DROPOUT_RATE`                         | `0.2`            |
+| `AI_MODEL_USE_LAYER_NORM`                       | `true`           |
+| `AI_MODEL_AUTO_CLASS_WEIGHT`                    | `true`           |
+| `AI_MODEL_FOCAL_GAMMA` / `AI_MODEL_FOCAL_ALPHA` | `1.5` / `0.15`   |
+| `AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT`             | `3`              |
+| `AI_MODEL_LABEL_DEADZONE_PNL`                   | `0`              |
+| `AI_MODEL_LABEL_MODE`                           | `settlement_pnl` |
+| `AI_MODEL_TRAIN_IN_BAND_ONLY`                   | `false`          |
+| `AI_MODEL_CALIBRATION_ENABLED`                  | `true`           |
+| `AI_MODEL_MIN_SETTLED_TRADES`                   | `400`            |
+| `AI_MODEL_SCHEDULED_TRAINING_ENABLED`           | `true`           |
+| `AI_MODEL_SCHEDULE_CRON`                        | `0 */6 * * *`    |
+| `AI_MODEL_CONFIDENCE_LOWER_BOUND`               | `0.45`           |
+| `AI_MODEL_CONFIDENCE_UPPER_BOUND`               | `0.95`           |
+| `AI_MODEL_CONFIDENCE_THRESHOLD`                 | `0.78`           |
+| `AI_MODEL_DECISION_MULTIPLIER`                  | `1`              |
+| `AI_TRAINING_SYNTHETIC_JSONL`                   | `none`           |
+| `AI_SPOT_ENTRY_CYCLE_BACKFILL`                  | `true`           |
 
 ---
 
 ## Scripts (`functions/package.json`)
 
-| Command                       | Purpose                                         |
-| ----------------------------- | ----------------------------------------------- |
-| `npm run build` / `build:watch` | Compile TypeScript                            |
-| `npm run test` / `test:watch` | Vitest                                          |
-| `npm run serve` / `shell`     | Local emulator / functions shell                |
-| `npm run deploy` / `logs`     | Deploy functions / stream logs                  |
-| `npm run analyze:trades`      | Firestore trade analysis                        |
-| `npm run get:configs`         | Dump global + per-market overrides              |
-| `npm run reset:paper:trades`  | Reset paper-focused trade state script          |
-| `npm run backfill:paper:flag` | Backfill `paperTrade` field                     |
-| `npm run dump:trades`         | Dump trades JSON                                |
-| `npm run fetch:kalshi:pnl`    | Pull account-side Kalshi P&L data               |
-| `npm run reconcile:trade:pnl` | Reconcile settled trade P&L rows                |
-| `npm run train:gru` | Manual GRU training (metrics-only default; 5 iterations) |
-| `npm run train:gru -- --i=1 --save` | Single run + promote to Storage / `bot/aiModel` |
-| `npm run train:gru:tune` | Ten-iteration hyperparameter sweep (`run-gru-tuning-iterations.sh`) |
-| `npm run train:gru:fp-grid` | FP-focused training grid |
-| `npm run train:ablation` | Per-feature flip ablation |
-| `npm run backtest` | Firestore trade backtest on latest model |
-| `npm run backfill:spot-entry` | Backfill `entryRsi` / spot momentum / `nearStrikeFlag` on trades |
-| `./scripts/run-gru-train-and-backtest.sh` | Baseline env train + backtest |
+| Command                                   | Purpose                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------- |
+| `npm run build` / `build:watch`           | Compile TypeScript                                                  |
+| `npm run test` / `test:watch`             | Vitest                                                              |
+| `npm run serve` / `shell`                 | Local emulator / functions shell                                    |
+| `npm run deploy` / `logs`                 | Deploy functions / stream logs                                      |
+| `npm run analyze:trades`                  | Firestore trade analysis                                            |
+| `npm run get:configs`                     | Dump global + per-market overrides                                  |
+| `npm run reset:paper:trades`              | Reset paper-focused trade state script                              |
+| `npm run backfill:paper:flag`             | Backfill `paperTrade` field                                         |
+| `npm run dump:trades`                     | Dump trades JSON                                                    |
+| `npm run fetch:kalshi:pnl`                | Pull account-side Kalshi P&L data                                   |
+| `npm run reconcile:trade:pnl`             | Reconcile settled trade P&L rows                                    |
+| `npm run train:gru`                       | Manual GRU training (metrics-only default; 5 iterations)            |
+| `npm run train:gru -- --i=1 --save`       | Single run + promote to Storage / `bot/aiModel`                     |
+| `npm run train:gru:tune`                  | Ten-iteration hyperparameter sweep (`run-gru-tuning-iterations.sh`) |
+| `npm run train:gru:fp-grid`               | FP-focused training grid                                            |
+| `npm run train:ablation`                  | Per-feature flip ablation                                           |
+| `npm run backtest`                        | Firestore trade backtest on latest model                            |
+| `npm run backfill:spot-entry`             | Backfill `entryRsi` / spot momentum / `nearStrikeFlag` on trades    |
+| `./scripts/run-gru-train-and-backtest.sh` | Baseline env train + backtest                                       |
 
 Every completed `train:gru` invocation also writes a JSON snapshot under `functions/training-results/{M-D-YYYY}/model-metrics-{H-MM}.json` (US/Eastern clock). A second run in the same minute gets `-2`, `-3`, … suffixes. With `--save`, the same payload is copied to `functions/latest-saved-model-metrics.json`. Each archive includes `trainingConfig` (resolved `AI_MODEL_*` + feature toggles + `envRestore`), per-run `runContexts` (seed, backend, data sources), and `restore` (model prefix + env map) so you can reproduce or re-promote a run.
 

@@ -10,7 +10,7 @@ Training env defaults live in `functions/scripts/run-gru-train-and-backtest.sh` 
 
 **Experiment log:** record promotions and metrics in [`docs/AI_GRU_RUN_LOG.md`](docs/AI_GRU_RUN_LOG.md).
 
-**Active model (as of last promotion):** `2026-05-31-f69a03d3` — backtest with `npm run backtest` after `promote-gru-model-version.js` points `bot/aiModel.latest` at it.
+**Active model (as of last promotion):** `2026-06-02-bbd7ba53` (seq=64) — backtest with `npm run backtest` after `promote-gru-model-version.js` points `bot/aiModel.latest` at it. See [`docs/AI_GRU_RUN_LOG.md`](docs/AI_GRU_RUN_LOG.md).
 
 ---
 

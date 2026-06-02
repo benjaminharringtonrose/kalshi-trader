@@ -32,7 +32,7 @@ export AI_TRAINING_SYNTHETIC_JSONL="${AI_TRAINING_SYNTHETIC_JSONL:-none}"
 # =============================================================================
 # Model architecture
 # =============================================================================
-export AI_MODEL_SEQUENCE_LENGTH="${AI_MODEL_SEQUENCE_LENGTH:-32}"
+export AI_MODEL_SEQUENCE_LENGTH="${AI_MODEL_SEQUENCE_LENGTH:-64}"
 export AI_MODEL_GRU_UNITS="${AI_MODEL_GRU_UNITS:-32}"
 export AI_MODEL_DENSE_UNITS="${AI_MODEL_DENSE_UNITS:-24}"
 export AI_MODEL_DENSE_UNITS_2="${AI_MODEL_DENSE_UNITS_2:-8}"

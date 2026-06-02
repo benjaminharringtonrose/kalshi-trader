@@ -548,7 +548,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     enabled: optionalBool("AI_MODEL_ENABLED", true),
     blockInBandLosses: optionalBool("AI_MODEL_BLOCK_IN_BAND_LOSSES", false),
     trainInBandOnly: optionalBool("AI_MODEL_TRAIN_IN_BAND_ONLY", false),
-    sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 32)),
+    sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 64)),
     validationSplit: Math.min(
       0.5,
       Math.max(0.1, optionalNum("AI_MODEL_VALIDATION_SPLIT", 0.25)),
@@ -619,10 +619,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     ),
     promotionHoldoutThreshold: Math.min(
       0.99,
-      Math.max(
-        0.01,
-        optionalNum("AI_MODEL_PROMOTION_HOLDOUT_THRESHOLD", 0.68),
-      ),
+      Math.max(0.01, optionalNum("AI_MODEL_PROMOTION_HOLDOUT_THRESHOLD", 0.68)),
     ),
     promotionHoldoutMaxFp: Math.max(
       1,
@@ -633,10 +630,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
       // "ml-datasets/synthetic-settled.jsonl",
       "none",
     ),
-    spotEntryCycleBackfill: optionalBool(
-      "AI_SPOT_ENTRY_CYCLE_BACKFILL",
-      true,
-    ),
+    spotEntryCycleBackfill: optionalBool("AI_SPOT_ENTRY_CYCLE_BACKFILL", true),
     spotEntryCycleBackfillMaxFetches: Math.max(
       1,
       optionalNum("AI_SPOT_ENTRY_CYCLE_BACKFILL_MAX_FETCHES", 48),
