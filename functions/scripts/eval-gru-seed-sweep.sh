@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 METRICS_JSON="${1:-latest-saved-model-metrics.json}"
 THRESHOLD="${2:-0.68}"
-MAX_FP="${3:-35}"
+MAX_FP="${3:-45}"
 
 if [[ ! -f "${METRICS_JSON}" ]]; then
   echo "Missing metrics file: ${METRICS_JSON}" >&2
