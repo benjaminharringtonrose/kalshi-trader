@@ -8,6 +8,7 @@ interface CommandPayload {
     | "pause"
     | "resume"
     | "reset_paper"
+    | "fund_paper"
     | "toggle_strategy"
     | "toggle_paper"
     | "update_config"
@@ -17,6 +18,8 @@ interface CommandPayload {
     | "dry_run_cycle"
     | "reset_trade_ai_fields";
   strategyId?: string;
+  /** Positive USD amount for `fund_paper`. */
+  amount?: number;
   marketScope?:
     | "global"
     | "KXBTC"

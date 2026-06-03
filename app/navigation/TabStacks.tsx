@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import DashboardScreen from "../screens/DashboardScreen";
 import AssetDetailScreen from "../screens/AssetDetailScreen";
 import ControlsTabScreen from "../screens/ControlsTabScreen";
+import ControlsPaperTradingScreen from "../screens/controls/ControlsPaperTradingScreen";
 import AnalysisTabScreen from "../screens/AnalysisTabScreen";
 import { ControlsFormProvider } from "../context/ControlsFormContext";
 import RuntimeScopePickerSheet from "../components/ControlsLanding/RuntimeScopePickerSheet";
@@ -56,6 +57,7 @@ export type ControlsStackParamList = {
   ControlsStopLoss: undefined;
   ControlsEarlyTp: undefined;
   ControlsEarlyCl: undefined;
+  ControlsPaperTrading: undefined;
 };
 
 export type AnalysisStackParamList = {
@@ -156,6 +158,11 @@ export function ControlsStackNavigator() {
     <ControlsStack.Screen
       name="ControlsEarlyCl"
       component={ControlsEarlyClScreen}
+    />
+    <ControlsStack.Screen
+      name="ControlsPaperTrading"
+      component={ControlsPaperTradingScreen}
+      options={{ title: "PAPER TRADING" }}
     />
       </ControlsStack.Navigator>
       <RuntimeScopePickerSheet />

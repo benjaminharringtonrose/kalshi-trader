@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import RuntimeScopeCard from "./RuntimeScopeCard";
+import PaperTradingLandingCard from "./PaperTradingLandingCard";
 import ControlAreaCard from "./ControlAreaCard";
 import { CONTROL_AREAS } from "./controlAreas";
 import { useControlsForm } from "../../context/ControlsFormContext";
@@ -20,6 +21,9 @@ const ControlsLandingContent: FC = () => {
         Manage your risk rules and trading constraints in one place.
       </Text>
       <RuntimeScopeCard />
+      <PaperTradingLandingCard
+        onPress={() => navigation.navigate("ControlsPaperTrading")}
+      />
       <Text style={styles.sectionLabel}>CONTROL AREAS</Text>
       <View style={styles.grid}>
         {CONTROL_AREAS.map((area) => {

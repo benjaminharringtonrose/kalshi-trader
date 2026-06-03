@@ -84,6 +84,12 @@ export async function saveRisk(risk: RiskStatus): Promise<void> {
   await botRiskRef().set(risk);
 }
 
+export async function mergeBotRisk(
+  partial: Partial<RiskStatus>,
+): Promise<void> {
+  await botRiskRef().set(partial, { merge: true });
+}
+
 // ── Config ──
 
 export async function saveConfig(cfg: RuntimeConfig): Promise<void> {

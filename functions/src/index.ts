@@ -14,6 +14,7 @@ import {
   loadState,
   saveState,
   saveRisk,
+  mergeBotRisk,
   mergeBotConfig,
   saveSignalsAndScanned,
   deleteAllTrades,
@@ -227,6 +228,28 @@ export const commandHandler = onCall(
         });
         await saveSignalsAndScanned([], []);
         return { success: true, message: "Paper state reset" };
+
+      case "fund_paper": {
+        const amount = (request.data as { amount?: number }).amount;
+        if (
+          typeof amount !== "number" ||
+          !Number.isFinite(amount) ||
+          amount <= 0
+        ) {
+          throw new HttpsError(
+            "invalid-argument",
+            "amount must be a positive number",
+          );
+        }
+        const base = state.paperBalance ?? config.paperInitialBalance;
+        state.paperBalance = base + amount;
+        await saveState(state);
+        await mergeBotRisk({ paperBalance: state.paperBalance });
+        return {
+          success: true,
+          message: `Added $${amount.toFixed(2)} — paper balance $${state.paperBalance.toFixed(2)}`,
+        };
+      }
 
       case "toggle_strategy":
         if (!strategyId) {

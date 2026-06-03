@@ -86,6 +86,7 @@ Supported commands:
 - `pause`
 - `resume`
 - `reset_paper`
+- `fund_paper` (add USD to paper balance; pass `amount`)
 - `toggle_strategy`
 - `toggle_paper`
 - `update_config`
