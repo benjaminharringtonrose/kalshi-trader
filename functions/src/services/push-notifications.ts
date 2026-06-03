@@ -65,6 +65,12 @@ export function isNewSettlementTransition(
   return !isSettledTradeWithPnl(before) && isSettledTradeWithPnl(after);
 }
 
+/** USD amounts in push copy — 4 decimal places (entry price, P&L). */
+export function formatPushUsd(amount: number): string {
+  if (!Number.isFinite(amount)) return "0.0000";
+  return amount.toFixed(4);
+}
+
 export function buildTradeTakenPushContent(trade: TradeRecord): {
   title: string;
   body: string;
@@ -86,7 +92,7 @@ export function buildTradeTakenPushContent(trade: TradeRecord): {
       : paper
         ? "Paper trade taken"
         : "Trade taken";
-  const body = `${isTopUp ? "Top-up: " : ""}${label} — ${contracts} ${side.toUpperCase()} @ $${price.toFixed(2)}`;
+  const body = `${isTopUp ? "Top-up: " : ""}${label} — ${contracts} ${side.toUpperCase()} @ $${formatPushUsd(price)}`;
   return { title, body };
 }
 
@@ -124,7 +130,7 @@ export function buildTradeSettledPushContent(trade: TradeRecord): {
         : paper
           ? "Paper trade lost"
           : "Trade lost";
-  const body = `${isTopUp ? "Top-up: " : ""}${label} — ${contracts} ${side.toUpperCase()} — P&L: $${pnl.toFixed(2)}`;
+  const body = `${isTopUp ? "Top-up: " : ""}${label} — ${contracts} ${side.toUpperCase()} — P&L: $${formatPushUsd(pnl)}`;
   return { title, body };
 }
 

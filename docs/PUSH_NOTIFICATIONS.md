@@ -65,11 +65,13 @@ Built by [`buildTradeTakenPushContent`](../functions/src/services/push-notificat
 
 | Case | Title | Body example |
 | ---- | ----- | ------------ |
-| Live entry | Trade taken | `SOL 8:45 — 5 YES @ $0.42` |
-| Paper entry | Paper trade taken | `SOL 8:45 — 5 YES @ $0.42` |
-| Top-up (`entryReason` starts with `top-up`, case-insensitive) | Trade top-up | `Top-up: SOL 8:45 — 5 YES @ $0.42` |
-| Paper top-up | Paper top-up | `Top-up: SOL 8:45 — 5 YES @ $0.42` |
-| External import (testing flag on) | External trade | `SOL 8:45 — 5 YES @ $0.42` |
+| Live entry | Trade taken | `SOL 8:45 — 5 YES @ $0.4200` |
+| Paper entry | Paper trade taken | `SOL 8:45 — 5 YES @ $0.4200` |
+| Top-up (`entryReason` starts with `top-up`, case-insensitive) | Trade top-up | `Top-up: SOL 8:45 — 5 YES @ $0.4200` |
+| Paper top-up | Paper top-up | `Top-up: SOL 8:45 — 5 YES @ $0.4200` |
+| External import (testing flag on) | External trade | `SOL 8:45 — 5 YES @ $0.4200` |
+
+Entry price and settlement P&L use [`formatPushUsd`](../functions/src/services/push-notifications.ts) (4 decimal places).
 
 Ticker label uses [`formatTickerShort`](../functions/src/utils/ticker-display.ts) (e.g. `KXSOL15M-…` → `SOL 8:45`).
 

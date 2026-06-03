@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildTradeSettledPushContent,
   buildTradeTakenPushContent,
+  formatPushUsd,
   isNewSettlementTransition,
   shouldSendTradeSettledPush,
   shouldSendTradeTakenPush,
@@ -68,18 +69,26 @@ describe("shouldSendTradeTakenPush", () => {
   });
 });
 
+describe("formatPushUsd", () => {
+  it("formats to 4 decimal places", () => {
+    expect(formatPushUsd(0.42)).toBe("0.4200");
+    expect(formatPushUsd(17.80987)).toBe("17.8099");
+    expect(formatPushUsd(-3.5)).toBe("-3.5000");
+  });
+});
+
 describe("buildTradeTakenPushContent", () => {
   it("formats a live entry push", () => {
     expect(buildTradeTakenPushContent(baseTrade())).toEqual({
       title: "Trade taken",
-      body: "SOL 8:45 — 5 YES @ $0.42",
+      body: "SOL 8:45 — 5 YES @ $0.4200",
     });
   });
 
   it("formats an external trade push", () => {
     expect(buildTradeTakenPushContent(baseTrade({ external: true }))).toEqual({
       title: "External trade",
-      body: "SOL 8:45 — 5 YES @ $0.42",
+      body: "SOL 8:45 — 5 YES @ $0.4200",
     });
   });
 
@@ -90,14 +99,14 @@ describe("buildTradeTakenPushContent", () => {
       ),
     ).toEqual({
       title: "Trade top-up",
-      body: "Top-up: SOL 8:45 — 5 YES @ $0.42",
+      body: "Top-up: SOL 8:45 — 5 YES @ $0.4200",
     });
   });
 
   it("formats a paper entry push", () => {
     expect(buildTradeTakenPushContent(baseTrade({ paperTrade: true }))).toEqual({
       title: "Paper trade taken",
-      body: "SOL 8:45 — 5 YES @ $0.42",
+      body: "SOL 8:45 — 5 YES @ $0.4200",
     });
   });
 });
@@ -180,7 +189,7 @@ describe("buildTradeSettledPushContent", () => {
       ),
     ).toEqual({
       title: "Trade won",
-      body: "SOL 8:45 — 5 YES — P&L: $17.81",
+      body: "SOL 8:45 — 5 YES — P&L: $17.8100",
     });
   });
 
@@ -195,7 +204,7 @@ describe("buildTradeSettledPushContent", () => {
       ),
     ).toEqual({
       title: "Trade lost",
-      body: "SOL 8:45 — 5 YES — P&L: $-3.50",
+      body: "SOL 8:45 — 5 YES — P&L: $-3.5000",
     });
   });
 
@@ -211,7 +220,7 @@ describe("buildTradeSettledPushContent", () => {
       ),
     ).toEqual({
       title: "External trade won",
-      body: "SOL 8:45 — 5 YES — P&L: $4.20",
+      body: "SOL 8:45 — 5 YES — P&L: $4.2000",
     });
   });
 
@@ -227,7 +236,7 @@ describe("buildTradeSettledPushContent", () => {
       ),
     ).toEqual({
       title: "Top-up won",
-      body: "Top-up: SOL 8:45 — 5 YES — P&L: $1.10",
+      body: "Top-up: SOL 8:45 — 5 YES — P&L: $1.1000",
     });
   });
 
@@ -243,7 +252,7 @@ describe("buildTradeSettledPushContent", () => {
       ),
     ).toEqual({
       title: "Paper trade lost",
-      body: "SOL 8:45 — 5 YES — P&L: $-2.00",
+      body: "SOL 8:45 — 5 YES — P&L: $-2.0000",
     });
   });
 });
