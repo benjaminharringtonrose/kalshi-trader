@@ -25,10 +25,20 @@ const pushDevicesCol = () =>
 /** When false, Kalshi portfolio import rows (`external: true`) do not trigger push. */
 export const PUSH_ON_EXTERNAL_TRADES_FOR_TESTING = true;
 
-/** Live open entries — excludes paper and hedges; external imports optional (see flag). */
+/** Paper bot entries/settlements — default on; set `PUSH_ON_PAPER_TRADES=false` to disable. */
+export function pushOnPaperTradesEnabled(): boolean {
+  const raw = process.env["PUSH_ON_PAPER_TRADES"]?.trim().toLowerCase();
+  if (raw === undefined || raw === "") return true;
+  if (raw === "0" || raw === "false" || raw === "no" || raw === "off") {
+    return false;
+  }
+  return true;
+}
+
+/** Open entries — live + paper (when enabled); excludes hedges; external optional (see flag). */
 export function shouldSendTradeTakenPush(trade: TradeRecord): boolean {
   if (trade.status !== "open") return false;
-  if (trade.paperTrade === true) return false;
+  if (trade.paperTrade === true && !pushOnPaperTradesEnabled()) return false;
   if (trade.strategy === "hedge") return false;
   if (trade.external === true && !PUSH_ON_EXTERNAL_TRADES_FOR_TESTING) {
     return false;
@@ -40,10 +50,10 @@ export function isSettledTradeWithPnl(trade: TradeRecord): boolean {
   return trade.status === "settled" && trade.pnl !== null;
 }
 
-/** Live settled rows — same exclusions as entry pushes except for external trades. */
+/** Settled rows — same exclusions as entry pushes except for external trades. */
 export function shouldSendTradeSettledPush(trade: TradeRecord): boolean {
   if (!isSettledTradeWithPnl(trade)) return false;
-  if (trade.paperTrade === true) return false;
+  if (trade.paperTrade === true && !pushOnPaperTradesEnabled()) return false;
   if (trade.strategy === "hedge") return false;
   return true;
 }
@@ -64,11 +74,18 @@ export function buildTradeTakenPushContent(trade: TradeRecord): {
   const price = side === "yes" ? trade.yesPrice : trade.noPrice;
   const isTopUp = (trade.entryReason ?? "").toLowerCase().startsWith("top-up");
   const label = formatTickerShort(trade.ticker);
+  const paper = trade.paperTrade === true;
   const title = trade.external
-    ? "External trade"
+    ? paper
+      ? "Paper external trade"
+      : "External trade"
     : isTopUp
-      ? "Trade top-up"
-      : "Trade taken";
+      ? paper
+        ? "Paper top-up"
+        : "Trade top-up"
+      : paper
+        ? "Paper trade taken"
+        : "Trade taken";
   const body = `${isTopUp ? "Top-up: " : ""}${label} — ${contracts} ${side.toUpperCase()} @ $${price.toFixed(2)}`;
   return { title, body };
 }
@@ -83,17 +100,30 @@ export function buildTradeSettledPushContent(trade: TradeRecord): {
   const label = formatTickerShort(trade.ticker);
   const pnl = trade.pnl ?? 0;
   const isWin = pnl > 0;
+  const paper = trade.paperTrade === true;
   const title = trade.external
     ? isWin
-      ? "External trade won"
-      : "External trade lost"
+      ? paper
+        ? "Paper external trade won"
+        : "External trade won"
+      : paper
+        ? "Paper external trade lost"
+        : "External trade lost"
     : isTopUp
       ? isWin
-        ? "Top-up won"
-        : "Top-up lost"
+        ? paper
+          ? "Paper top-up won"
+          : "Top-up won"
+        : paper
+          ? "Paper top-up lost"
+          : "Top-up lost"
       : isWin
-        ? "Trade won"
-        : "Trade lost";
+        ? paper
+          ? "Paper trade won"
+          : "Trade won"
+        : paper
+          ? "Paper trade lost"
+          : "Trade lost";
   const body = `${isTopUp ? "Top-up: " : ""}${label} — ${contracts} ${side.toUpperCase()} — P&L: $${pnl.toFixed(2)}`;
   return { title, body };
 }

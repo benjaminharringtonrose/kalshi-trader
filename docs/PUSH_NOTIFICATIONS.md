@@ -42,13 +42,13 @@ This is a **personal ops notification** path: there is no in-app notification ce
 | Condition | Push sent? |
 | --------- | ---------- |
 | `status === "open"` | Required |
-| `paperTrade !== true` | Required (live only) |
 | `strategy !== "hedge"` | Required |
 | `external !== true` | Required **unless** testing flag is on (see below) |
+| `paperTrade === true` | Allowed when `PUSH_ON_PAPER_TRADES` is enabled (default **on**) |
 
-**Included:** live bot directional entries and top-ups (each new `trades` row is a separate document, so top-ups can produce multiple pushes).
+**Included:** live and paper bot directional entries and top-ups (each new `trades` row is a separate document, so top-ups can produce multiple pushes). Paper pushes use **Paper …** titles so you can tell them from live.
 
-**Excluded by default (production intent):** paper trades, hedge rows, settled/pending/failed rows, and Kalshi portfolio import rows.
+**Excluded:** hedge rows, settled/pending/failed rows on create (settlements use `onTradeSettledPush`), and Kalshi portfolio import rows unless the external testing flag is on.
 
 ### Testing flag: external (import) trades
 
@@ -66,7 +66,9 @@ Built by [`buildTradeTakenPushContent`](../functions/src/services/push-notificat
 | Case | Title | Body example |
 | ---- | ----- | ------------ |
 | Live entry | Trade taken | `SOL 8:45 — 5 YES @ $0.42` |
+| Paper entry | Paper trade taken | `SOL 8:45 — 5 YES @ $0.42` |
 | Top-up (`entryReason` starts with `top-up`, case-insensitive) | Trade top-up | `Top-up: SOL 8:45 — 5 YES @ $0.42` |
+| Paper top-up | Paper top-up | `Top-up: SOL 8:45 — 5 YES @ $0.42` |
 | External import (testing flag on) | External trade | `SOL 8:45 — 5 YES @ $0.42` |
 
 Ticker label uses [`formatTickerShort`](../functions/src/utils/ticker-display.ts) (e.g. `KXSOL15M-…` → `SOL 8:45`).
@@ -178,7 +180,7 @@ If registration fails, check the device Metro/console for `[push]` warnings (mis
 | Function deployed | Firebase Console → Functions → `onTradeCreatedPush` |
 | Live entry push | Bot places live trade → banner **Trade taken** |
 | External test push | `PUSH_ON_EXTERNAL_TRADES_FOR_TESTING === true` + Kalshi sync creates `external: true` open row → **External trade** |
-| No push on paper | Paper entry creates trade with `paperTrade: true` → no push |
+| Paper entry push | Paper entry with `paperTrade: true` → **Paper trade taken** (unless `PUSH_ON_PAPER_TRADES=false`) |
 | Backend logs | `firebase functions:log --only onTradeCreatedPush` — “no push devices registered” means no tokens |
 
 ---
@@ -209,7 +211,7 @@ Permission denied while using the Eventarc Service Agent
 ### Token present but no push on trade
 
 - Function not deployed or wrong Firebase project.
-- Trade filtered out (paper, hedge, non-open, external with testing flag off).
+- Trade filtered out (paper with `PUSH_ON_PAPER_TRADES=false`, hedge, non-open, external with testing flag off).
 - `enabled: false` on device doc.
 - Invalid/stale Expo token (check function logs for Expo ticket errors).
 
@@ -224,8 +226,8 @@ Not supported for reliable end-to-end testing; use a physical device.
 | Goal | Action |
 | ---- | ------ |
 | Stop external/import test pushes | Set `PUSH_ON_EXTERNAL_TRADES_FOR_TESTING = false` in `push-notifications.ts`, redeploy |
-| Add paper-trade pushes | Remove or relax `paperTrade` check in `shouldSendTradeTakenPush` |
-| Add exit/settlement pushes | New trigger or extend filter (not in v1) |
+| Disable paper-trade pushes | Set `PUSH_ON_PAPER_TRADES=false` in functions env, redeploy |
+| Settlement pushes | `onTradeSettledPush` — live + paper when `PUSH_ON_PAPER_TRADES` is on |
 | Disable one phone | Set `enabled: false` on its `bot/pushDevices/devices/{id}` doc |
 | Android | Same Expo path; add FCM credentials in EAS when you ship Android builds |
 

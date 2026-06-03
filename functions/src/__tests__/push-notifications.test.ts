@@ -36,8 +36,19 @@ describe("shouldSendTradeTakenPush", () => {
     expect(shouldSendTradeTakenPush(baseTrade())).toBe(true);
   });
 
-  it("blocks paper trades", () => {
-    expect(shouldSendTradeTakenPush(baseTrade({ paperTrade: true }))).toBe(false);
+  it("allows paper trades by default", () => {
+    expect(shouldSendTradeTakenPush(baseTrade({ paperTrade: true }))).toBe(true);
+  });
+
+  it("blocks paper trades when PUSH_ON_PAPER_TRADES=false", () => {
+    const prev = process.env["PUSH_ON_PAPER_TRADES"];
+    process.env["PUSH_ON_PAPER_TRADES"] = "false";
+    try {
+      expect(shouldSendTradeTakenPush(baseTrade({ paperTrade: true }))).toBe(false);
+    } finally {
+      if (prev === undefined) delete process.env["PUSH_ON_PAPER_TRADES"];
+      else process.env["PUSH_ON_PAPER_TRADES"] = prev;
+    }
   });
 
   it("blocks hedges", () => {
@@ -82,6 +93,13 @@ describe("buildTradeTakenPushContent", () => {
       body: "Top-up: SOL 8:45 — 5 YES @ $0.42",
     });
   });
+
+  it("formats a paper entry push", () => {
+    expect(buildTradeTakenPushContent(baseTrade({ paperTrade: true }))).toEqual({
+      title: "Paper trade taken",
+      body: "SOL 8:45 — 5 YES @ $0.42",
+    });
+  });
 });
 
 describe("shouldSendTradeSettledPush", () => {
@@ -93,7 +111,7 @@ describe("shouldSendTradeSettledPush", () => {
     ).toBe(true);
   });
 
-  it("blocks paper trades", () => {
+  it("allows paper settled trades by default", () => {
     expect(
       shouldSendTradeSettledPush(
         baseTrade({
@@ -103,7 +121,7 @@ describe("shouldSendTradeSettledPush", () => {
           paperTrade: true,
         }),
       ),
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("blocks hedges", () => {
@@ -210,6 +228,22 @@ describe("buildTradeSettledPushContent", () => {
     ).toEqual({
       title: "Top-up won",
       body: "Top-up: SOL 8:45 — 5 YES — P&L: $1.10",
+    });
+  });
+
+  it("formats a paper settlement push", () => {
+    expect(
+      buildTradeSettledPushContent(
+        baseTrade({
+          status: "settled",
+          pnl: -2,
+          settledAt: "2026-04-07T13:00:00.000Z",
+          paperTrade: true,
+        }),
+      ),
+    ).toEqual({
+      title: "Paper trade lost",
+      body: "SOL 8:45 — 5 YES — P&L: $-2.00",
     });
   });
 });
