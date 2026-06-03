@@ -715,7 +715,7 @@ function buildConfig(): Config {
     },
 
     paperTrade: optionalBool("PAPER_TRADE", false),
-    paperInitialBalance: optionalNum("PAPER_INITIAL_BALANCE", 10_000),
+    paperInitialBalance: optionalNum("PAPER_INITIAL_BALANCE", 100_000),
 
     exit: {
       minProfitPct: optionalNum("EXIT_MIN_PROFIT_PCT", 0),
