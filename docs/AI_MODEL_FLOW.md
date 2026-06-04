@@ -96,7 +96,7 @@ Quick intuition:
 Training entrypoint is `functions/src/scripts/train-gru.ts`, which calls `trainAndPersistGruModel()` in `functions/src/ml/gru-trainer.ts`.
 
 1. Load settled trades via `loadSettledTradesForGruTraining()` in `functions/src/ml/training-data.ts`: **Firestore** settled bot trades (Kalshi portfolio imports with `external: true` are excluded) plus **JSONL** synthetic rows when `ml-datasets/synthetic-settled.jsonl` exists under the `functions/` cwd (default), unless `AI_TRAINING_SYNTHETIC_JSONL=none` / `off` / `0`. Set `AI_TRAINING_SYNTHETIC_JSONL` to another path to override. Synthetic rows are generated offline (see below); they are **not** inserted into Firestore by default. Skip if merged count is below `minSettledTrades`.
-2. Build sequence dataset via `buildSequenceDataset()` in `functions/src/ml/gru-features.ts`. Optional feature ablation: env `AI_MODEL_DISABLE_FEATURE_GROUPS` is a comma list. **Default** (also applied at train/inference entry if unset) is `strategy,topup` via `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS` — **`time`**, **`targetmovez`**, **`conviction`**, and **`spotentry`** are **not** disabled by default (`hourSin`/`hourCos`/`dowSin`/`dowCos`, `targetMoveZ`, trend-strength / fee ratio, `entryRsi` / `entrySpotMomentumPct` / `nearStrikeFlag`). Compare with vs without `conviction` via `cd functions && npm run train:gru:ablate-conviction`.
+2. Build sequence dataset via `buildSequenceDataset()` in `functions/src/ml/gru-features.ts`. The schema is **34 lean features** (`AI_FEATURE_NAMES`). Optional ablation: env `AI_MODEL_DISABLE_FEATURE_GROUPS` is a comma list. **Default** (also applied at train/inference entry if unset) is `strategy,topup` via `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS` — **`time`**, **`conviction`**, **`microstructure`**, **`spotentry`**, and **`spotentry2`** stay on unless listed. Compare with vs without `conviction` via `cd functions && npm run train:gru:ablate-conviction`.
 3. Build model architecture from config:
    - recurrent core: GRU
    - optional layer norm
@@ -186,74 +186,17 @@ Outputs:
 Expected runtime:
 
 - total runs = `1 + AI_FEATURE_NAMES.length` (baseline + one flip per feature)
-- with current feature count, expect roughly **45 runs** total
-- wall-clock estimate on typical laptop: about **2-4 minutes per run** (often ~90-180 minutes total)
+- with the lean schema (**34 features**), expect **35 runs** total
+- wall-clock estimate on typical laptop: about **2-4 minutes per run** (often ~70-140 minutes total)
 
-Toggle knobs used by the ablation runner:
+Toggle knobs used by the ablation runner (baseline matches repo defaults in `gru-features.ts`):
 
-- `AI_MODEL_DISABLE_FEATURE_GROUPS` (group-level toggles)
-- `AI_MODEL_DISABLE_FEATURES` (individual feature toggles)
+- `AI_MODEL_DISABLE_FEATURE_GROUPS` — default `strategy,topup`
+- `AI_MODEL_DISABLE_FEATURES` — default `edgePct` (ablation flips this per feature like any other toggle)
 
-## Latest Ablation Ranking (2026-04-26)
+Related shell ablations:
 
-Source: `functions/.gru-ablation-results.jsonl` summary table from `npm run train:ablation`.
+- `npm run train:gru:ablate-conviction` — `scripts/run-gru-conviction-ablation.sh` (conviction group on vs off)
+- `bash scripts/run-gru-fp-sweep.sh` — ten train+backtest FP experiments (not per-feature)
 
-Primary ranking metric: **lower `valFpFnWeightedLoss` is better**.
-
-### Full ranking (best to worst by `valFpFnWeightedLoss`)
-
-| Rank | Feature | Flip | valFpFnWeightedLoss | valTrustPnl | valAuc | valLoss |
-|---:|---|---:|---:|---:|---:|---:|
-| 1 | regimeVolatilityProxy | disable | 38.63 | 220.85 | 0.8416 | 0.0558 |
-| 2 | isNoSide | disable | 64.74 | 194.74 | 0.7080 | 0.0780 |
-| 3 | adverseDriftProxy | disable | 80.76 | 178.72 | 0.5973 | 0.0897 |
-| 4 | directionalSpreadAtEntry | disable | 81.86 | 177.62 | 0.6336 | 0.1062 |
-| 5 | spreadDeteriorationDelta | disable | 86.88 | 172.60 | 0.3836 | 0.0751 |
-| 6 | entryTrendVolatility | disable | 88.39 | 171.09 | 0.5630 | 0.0528 |
-| 7 | edgePct | disable | 89.11 | 170.37 | 0.3416 | 0.1654 |
-| 8 | trendUpStrength | disable | 90.79 | 168.69 | 0.4943 | 0.0557 |
-| 9 | dowCos | enable | 91.12 | 168.36 | 0.3817 | 0.0552 |
-| 10 | isStrategyMomentum | enable | 99.21 | 160.27 | 0.5782 | 0.1563 |
-| 11 | depthInstabilityProxy | disable | 101.07 | 158.41 | 0.3569 | 0.1019 |
-| 12 | isMarketBnb | disable | 102.28 | 157.20 | 0.3893 | 0.2046 |
-| 13 | isYesSide | disable | 103.65 | 155.83 | 0.5725 | 0.0710 |
-| 14 | isMarketEth | disable | 107.49 | 151.99 | 0.5229 | 0.0834 |
-| 15 | isMarketHype | disable | 107.93 | 151.55 | 0.1756 | 0.1589 |
-| 16 | isTopUp | enable | 110.46 | 149.02 | 0.4027 | 0.0587 |
-| 17 | isMarketSol | disable | 111.07 | 148.41 | 0.3588 | 0.0938 |
-| 18 | combinedSpreadAtEntry | disable | 112.16 | 147.32 | 0.6641 | 0.0552 |
-| 19 | hourCos | enable | 115.34 | 144.14 | 0.3378 | 0.0729 |
-| 20 | entryTrendDisplacement | disable | 118.93 | 140.55 | 0.3225 | 0.1222 |
-| 21 | hourSin | enable | 122.76 | 136.72 | 0.2691 | 0.0586 |
-| 22 | trendChosenStrength | disable | 123.24 | 136.24 | 0.5859 | 0.0590 |
-| 23 | entryDepthImbalance | disable | 126.66 | 132.82 | 0.1641 | 0.0618 |
-| 24 | trendDownStrength | disable | 146.88 | 112.60 | 0.2023 | 0.0672 |
-| 25 | feeToNotionalRatio | disable | 160.25 | 99.23 | 0.3206 | 0.1916 |
-| 26 | isStrategyDirectional | enable | 160.34 | 99.14 | 0.7347 | 0.1196 |
-| 27 | targetMoveZ | enable | 163.64 | 95.84 | 0.3664 | 0.0627 |
-| 28 | yesContracts | disable | 167.70 | 91.78 | 0.5439 | 0.0632 |
-| 29 | isMarketOther | disable | 172.64 | 86.84 | 0.3702 | 0.2036 |
-| 30 | directionalSpotVsStrikePct | disable | 181.32 | 78.16 | 0.5324 | 0.1088 |
-| 31 | isMarketXrp | disable | 186.02 | 73.46 | 0.4427 | 0.0648 |
-| 32 | dowSin | enable | 198.22 | 61.26 | 0.1927 | 0.0646 |
-| 33 | entryLogVolume | disable | 199.09 | 60.39 | 0.3034 | 0.0635 |
-| 34 | noContracts | disable | 209.58 | 49.90 | 0.5191 | 0.0686 |
-| 35 | minutesToClose | disable | 210.10 | 49.38 | 0.4523 | 0.1129 |
-| 36 | minutesToCloseLe3 | disable | 215.10 | 44.38 | 0.2672 | 0.1503 |
-| 37 | minutesToCloseLe5 | disable | 218.63 | 40.85 | 0.4141 | 0.0950 |
-| 38 | eventProximityScore | disable | 225.37 | 34.11 | 0.3531 | 0.2606 |
-| 39 | minutesToCloseLe8 | disable | 226.84 | 32.64 | 0.2347 | 0.0707 |
-| 40 | totalFees | disable | 230.70 | 28.78 | 0.3473 | 0.0669 |
-| 41 | isMarketDoge | disable | 238.36 | 21.12 | 0.3244 | 0.1224 |
-| 42 | totalCost | disable | 240.51 | 18.97 | 0.3779 | 0.0674 |
-| 43 | entryLogDirectionalDepth | disable | 266.55 | -7.07 | 0.3263 | 0.0759 |
-| 44 | isMarketBtc | disable | 275.31 | -15.83 | 0.2500 | 0.0671 |
-
-### Suggested short list for confirmation
-
-Before changing defaults, rerun top candidates with repeated seeds (e.g. `--random --i=5`) and compare means/variance:
-
-- disable: `regimeVolatilityProxy`, `isNoSide`, `adverseDriftProxy`, `directionalSpreadAtEntry`
-- enable: `dowCos`, `isStrategyMomentum`
-
-This table is from a single ablation pass and should be treated as a screening result, not a final default decision.
+Re-run `npm run train:ablation` after schema changes; rankings in `.gru-ablation-results.jsonl` are only valid for the feature set used in that pass. Older JSONL rows from the ~50-feature schema are not comparable to the lean set.

@@ -57,11 +57,9 @@ function directionalSpotVsStrikePct(
 
 The feature name in the vector is still `directionalSpotVsStrikePct` (see `AI_FEATURE_NAMES` in `functions/src/ml/gru-features.ts`). If `entrySpotVsStrikePct` is missing, this input is **0**.
 
-### Optional: `targetMoveZ`
+Strike distance in the lean schema is **`directionalSpotVsStrikePct`** only (continuous, side-aligned). `targetMoveZ` and `nearStrikeFlag` are not model inputs.
 
-When the **`targetmovez`** feature group is enabled (it is **on** by default — only `strategy` and `topup` groups are disabled), the model also gets **`targetMoveZ`**: directional distance scaled by a time- and volatility-based expected move, clamped to roughly [-10, 10].
-
-When **`spotentry`** is enabled (default — not in the disabled-groups list), the model also gets **`entryRsi`**, **`entrySpotMomentumPct`**, and **`nearStrikeFlag`** from persisted entry context (see [AI_FALSE_POSITIVE_ANALYSIS.md](./AI_FALSE_POSITIVE_ANALYSIS.md)).
+When **`spotentry`** is enabled (default — not in the disabled-groups list), the model also gets **`entryRsi`** and **`entrySpotMomentumPct`** from persisted entry context (see [AI_FALSE_POSITIVE_ANALYSIS.md](./AI_FALSE_POSITIVE_ANALYSIS.md)).
 
 ## Inference: from sequence to “win” / “loss”
 
@@ -83,7 +81,7 @@ The executor may **require** `aiPredLabel === "win"` when AI gating is on and th
 | Question | Answer |
 | -------- | ------ |
 | Does the model directly predict “price above/below strike”? | **No.** It predicts **profitable settlement** (P&L sign) from history + features. |
-| Where does strike appear? | As **`directionalSpotVsStrikePct`** (and optionally **`targetMoveZ`**, **`nearStrikeFlag`**) derived from **`entrySpotVsStrikePct`** and side. |
+| Where does strike appear? | As **`directionalSpotVsStrikePct`** derived from **`entrySpotVsStrikePct`** and side. |
 | What does a high `aiPredWinProb` mean? | **Higher model belief that a trade like this (with this context) would have been profitable** in the training distribution, not a guarantee about spot at expiry. |
 
 For architecture, training objectives, and gating, use [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md).

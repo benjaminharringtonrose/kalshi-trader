@@ -400,7 +400,7 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 
 ### AI model
 
-Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`](../functions/src/config/index.ts). Feature toggles default to disabled groups `strategy,topup` and disabled feature `edgePct`; groups **`time`**, **`targetmovez`**, **`conviction`**, and **`spotentry`** stay on unless you add them to `AI_MODEL_DISABLE_FEATURE_GROUPS`.
+Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`](../functions/src/config/index.ts). The GRU uses a **34-feature lean schema** (`AI_FEATURE_NAMES`). Feature toggles default to disabled groups `strategy,topup` and disabled feature `edgePct`; groups **`time`**, **`conviction`**, **`microstructure`**, **`spotentry`**, and **`spotentry2`** stay on unless you add them to `AI_MODEL_DISABLE_FEATURE_GROUPS`.
 
 | Variable                                        | Default          |
 | ----------------------------------------------- | ---------------- |

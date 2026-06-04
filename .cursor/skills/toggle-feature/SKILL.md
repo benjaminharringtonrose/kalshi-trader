@@ -16,9 +16,9 @@ Use env vars when you want a temporary run:
 - Disable groups:
   - `AI_MODEL_DISABLE_FEATURE_GROUPS=strategy,topup,time npm run train:gru -- --i=1`
 - Disable individual features:
-  - `AI_MODEL_DISABLE_FEATURES=targetMoveZ,edgePct npm run train:gru -- --i=1`
+  - `AI_MODEL_DISABLE_FEATURES=edgePct npm run train:gru -- --i=1` (default already disables `edgePct`; set empty to enable it)
 - Combine both:
-  - `AI_MODEL_DISABLE_FEATURE_GROUPS=strategy,topup AI_MODEL_DISABLE_FEATURES=targetMoveZ npm run train:gru`
+  - `AI_MODEL_DISABLE_FEATURE_GROUPS=strategy,topup,time AI_MODEL_DISABLE_FEATURES=edgePct npm run train:gru`
 
 This does not change repo defaults.
 
@@ -35,15 +35,16 @@ Update `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS`:
 - Add group id to disable by default.
 - Remove group id to enable by default.
 
-Current valid groups:
+Current valid groups (see `ABLATION_GROUP_IDS` in `gru-features.ts`):
 
 - `market`
 - `strategy`
 - `microstructure`
 - `time`
 - `topup`
-- `targetmovez`
 - `conviction`
+- `spotentry`
+- `spotentry2`
 
 #### Toggle one feature by default
 

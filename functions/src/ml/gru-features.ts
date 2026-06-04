@@ -14,24 +14,17 @@ import {
   balancedAccuracy as calcBalancedAccuracy,
 } from "./loss-metrics";
 
+/** Lean GRU schema (34 features): raw Kalshi/spot + time-of-week; no redundant buckets/proxies. */
 export const AI_FEATURE_NAMES = [
   "edgePct",
   "totalCost",
-  "totalFees",
-  "yesContracts",
-  "noContracts",
   "isYesSide",
   "isNoSide",
   "minutesToClose",
-  "minutesToCloseLe3",
-  "minutesToCloseLe5",
-  "minutesToCloseLe8",
-  "combinedSpreadAtEntry",
   "directionalSpreadAtEntry",
   "entryTrendDisplacement",
   "entryTrendVolatility",
   "directionalSpotVsStrikePct",
-  "targetMoveZ",
   "isMarketBtc",
   "isMarketEth",
   "isMarketSol",
@@ -45,11 +38,6 @@ export const AI_FEATURE_NAMES = [
   "entryDepthImbalance",
   "entryLogDirectionalDepth",
   "entryLogVolume",
-  "spreadDeteriorationDelta",
-  "depthInstabilityProxy",
-  "adverseDriftProxy",
-  "eventProximityScore",
-  "regimeVolatilityProxy",
   "hourSin",
   "hourCos",
   "dowSin",
@@ -57,18 +45,12 @@ export const AI_FEATURE_NAMES = [
   "isTopUp",
   /** Chosen-leg trend score (0–1); same semantics as `Signal.sizingStrength` / persisted `TradeRecord.sizingStrength`. */
   "trendChosenStrength",
-  /** YES-leg trend strength at entry when the directional strategy recorded it. */
-  "trendUpStrength",
-  /** NO-leg trend strength at entry when the directional strategy recorded it. */
-  "trendDownStrength",
   /** Fees divided by total entry notional (cost); comparable train vs inference. */
   "feeToNotionalRatio",
   /** Coinbase RSI (0–100) at entry. */
   "entryRsi",
   /** Side-aligned Coinbase spot momentum % (recent 1m window). */
   "entrySpotMomentumPct",
-  /** 1 when |entrySpotVsStrikePct| ≤ 0.25 (% points). */
-  "nearStrikeFlag",
   /** Recent vs prior 3-candle volume ratio at entry. */
   "entryVolumeTrend",
   /** ATR / spot × 100 at entry. */
@@ -105,17 +87,15 @@ export interface AiSequenceDataset {
   normalization: AiFeatureNormalization;
 }
 
-type AblationGroup =
+export type AblationGroup =
   | "market"
   | "strategy"
   | "microstructure"
   | "time"
   | "topup"
-  /** Time-normalized distance-to-target feature (`targetMoveZ`). */
-  | "targetmovez"
-  /** Trend leg strengths, chosen-leg score, fee/notional (see `AI_FEATURE_NAMES` tail). */
+  /** Chosen-leg trend score and fee/notional ratio. */
   | "conviction"
-  /** Coinbase RSI, spot momentum, near-strike flag at entry. */
+  /** Coinbase RSI and side-aligned spot momentum at entry. */
   | "spotentry"
   /** Volume trend, ATR%, EMA cross alignment at entry. */
   | "spotentry2";
@@ -136,7 +116,6 @@ const ABLATION_GROUP_IDS: readonly AblationGroup[] = [
   "microstructure",
   "time",
   "topup",
-  "targetmovez",
   "conviction",
   "spotentry",
   "spotentry2",
@@ -145,21 +124,13 @@ const ABLATION_GROUP_IDS: readonly AblationGroup[] = [
 const AI_FEATURE_GROUP_BY_INDEX: readonly FeatureToggleGroup[] = [
   "core", // edgePct
   "core", // totalCost
-  "core", // totalFees
-  "core", // yesContracts
-  "core", // noContracts
   "core", // isYesSide
   "core", // isNoSide
   "core", // minutesToClose
-  "core", // minutesToCloseLe3
-  "core", // minutesToCloseLe5
-  "core", // minutesToCloseLe8
-  "core", // combinedSpreadAtEntry
   "core", // directionalSpreadAtEntry
   "core", // entryTrendDisplacement
   "core", // entryTrendVolatility
   "core", // directionalSpotVsStrikePct
-  "targetmovez", // targetMoveZ
   "market", // isMarketBtc
   "market", // isMarketEth
   "market", // isMarketSol
@@ -173,29 +144,21 @@ const AI_FEATURE_GROUP_BY_INDEX: readonly FeatureToggleGroup[] = [
   "microstructure", // entryDepthImbalance
   "microstructure", // entryLogDirectionalDepth
   "microstructure", // entryLogVolume
-  "microstructure", // spreadDeteriorationDelta
-  "microstructure", // depthInstabilityProxy
-  "microstructure", // adverseDriftProxy
-  "microstructure", // eventProximityScore
-  "microstructure", // regimeVolatilityProxy
   "time", // hourSin
   "time", // hourCos
   "time", // dowSin
   "time", // dowCos
   "topup", // isTopUp
   "conviction", // trendChosenStrength
-  "conviction", // trendUpStrength
-  "conviction", // trendDownStrength
   "conviction", // feeToNotionalRatio
   "spotentry", // entryRsi
   "spotentry", // entrySpotMomentumPct
-  "spotentry", // nearStrikeFlag
   "spotentry2", // entryVolumeTrend
   "spotentry2", // entryAtrPct
   "spotentry2", // entryEmaCrossAligned
 ];
 
-/** |entrySpotVsStrikePct| at or below this (% points) sets `nearStrikeFlag`. */
+/** Near-strike threshold (% points) for block-entry labels (not a model feature). */
 export const NEAR_STRIKE_PCT_THRESHOLD = 0.25;
 
 export const AI_FEATURE_GROUPS: Record<AiFeatureName, FeatureToggleGroup> =
@@ -243,6 +206,28 @@ function parseDisabledFeatures(raw: string | undefined): Set<AiFeatureName> {
 /** Re-reads `process.env` each call so scripts can toggle features per run. */
 export function getDisabledFeatures(): Set<AiFeatureName> {
   return parseDisabledFeatures(process.env["AI_MODEL_DISABLE_FEATURES"]);
+}
+
+/** Repo default disabled groups (not `process.env`). */
+export function getDefaultDisabledFeatureGroups(): Set<AblationGroup> {
+  return parseDisabledFeatureGroups(DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS);
+}
+
+/** Repo default individually disabled features (not `process.env`). */
+export function getDefaultDisabledFeatures(): Set<AiFeatureName> {
+  return parseDisabledFeatures(DEFAULT_AI_MODEL_DISABLE_FEATURES);
+}
+
+/** Whether a feature is on under explicit group + per-feature disable lists. */
+export function isFeatureEnabledUnderToggles(
+  feature: AiFeatureName,
+  disabledGroups: Set<AblationGroup>,
+  disabledFeatures: Set<AiFeatureName>,
+): boolean {
+  if (disabledFeatures.has(feature)) return false;
+  const group = AI_FEATURE_GROUPS[feature];
+  if (group !== "core" && disabledGroups.has(group)) return false;
+  return true;
 }
 
 /** If unset, pin env to the repo default (conviction features on). */
@@ -334,34 +319,12 @@ function directionalSpotVsStrikePct(
   return isYesSide ? (raw as number) : -(raw as number);
 }
 
-function nearStrikeFlag(raw: number | undefined): number {
-  if (!Number.isFinite(raw)) return 0;
-  return Math.abs(raw as number) <= NEAR_STRIKE_PCT_THRESHOLD ? 1 : 0;
-}
-
 function directionalEntrySpotMomentumPct(
   raw: number | undefined,
   isYesSide: number,
 ): number {
   if (!Number.isFinite(raw)) return 0;
   return isYesSide ? (raw as number) : -(raw as number);
-}
-
-/**
- * Distance-to-target in expected-move units.
- * Uses trend volatility scaled by sqrt(time) so the same raw distance gets
- * lower pressure when there is more time left before close.
- */
-function targetMoveZ(
-  directionalSpotVsStrike: number,
-  trendVolatility: number,
-  minutesUntilClose: number,
-): number {
-  const absVol = Math.max(0.05, Math.abs(clampFinite(trendVolatility, 0)));
-  const timeScale = Math.sqrt(Math.max(1, minutesUntilClose) / 60);
-  const expectedMovePct = absVol * timeScale;
-  const z = directionalSpotVsStrike / Math.max(1e-6, expectedMovePct);
-  return Math.max(-10, Math.min(10, clampFinite(z, 0)));
 }
 
 function marketFlags(ticker: string): {
@@ -418,49 +381,6 @@ function log1pNonNegative(n: number | undefined): number {
   return Math.log1p(Math.max(0, clampFinite(n ?? 0, 0)));
 }
 
-function spreadDeterioration(
-  directionalSpread: number,
-  combinedSpread: number,
-): number {
-  return clampFinite(directionalSpread - combinedSpread, 0);
-}
-
-function depthInstabilityProxy(
-  imbalance: number,
-  directionalSpread: number,
-  trendVolatility: number,
-): number {
-  return (
-    Math.abs(imbalance) *
-    (1 + Math.abs(clampFinite(directionalSpread, 0))) *
-    (1 + Math.abs(clampFinite(trendVolatility, 0)))
-  );
-}
-
-function adverseDriftProxy(displacement: number, isYesSide: number): number {
-  return isYesSide
-    ? -clampFinite(displacement, 0)
-    : clampFinite(displacement, 0);
-}
-
-function eventProximityScore(minutesUntilClose: number): number {
-  const m = Math.max(0, minutesUntilClose);
-  return 1 / (1 + m / 30);
-}
-
-function regimeVolatilityProxy(
-  trendVolatility: number,
-  spread: number,
-): number {
-  return Math.log1p(
-    Math.max(
-      0,
-      Math.abs(clampFinite(trendVolatility, 0)) +
-        Math.abs(clampFinite(spread, 0)),
-    ),
-  );
-}
-
 function directionalSpreadFromSignal(
   signal: Signal,
   side: { isYes: number; isNo: number },
@@ -492,24 +412,8 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
   );
   const entryLogVolume = log1pNonNegative(trade.volumeAtEntry ?? 0);
   const directionalSpread = clampFinite(trade.directionalSpreadAtEntry ?? 0, 0);
-  const combinedSpread = clampFinite(trade.combinedSpreadAtEntry ?? 0, 0);
   const trendDisplacement = clampFinite(trade.entryTrendDisplacement ?? 0, 0);
   const trendVolatility = clampFinite(trade.entryTrendVolatility ?? 0, 0);
-  const spreadDeteriorationDelta = spreadDeterioration(
-    directionalSpread,
-    combinedSpread,
-  );
-  const depthInstability = depthInstabilityProxy(
-    entryDepthImbalance,
-    directionalSpread,
-    trendVolatility,
-  );
-  const adverseDrift = adverseDriftProxy(trendDisplacement, side.isYes);
-  const eventProximity = eventProximityScore(m);
-  const regimeVolatility = regimeVolatilityProxy(
-    trendVolatility,
-    directionalSpread,
-  );
   const directionalDistanceToTarget = directionalSpotVsStrikePct(
     trade.entrySpotVsStrikePct,
     side.isYes,
@@ -519,30 +423,19 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
   const microEnabled = groupEnabled("microstructure");
   const timeEnabled = groupEnabled("time");
   const topupEnabled = groupEnabled("topup");
-  const targetMoveZEnabled = groupEnabled("targetmovez");
   const convictionEnabled = groupEnabled("conviction");
   const spotEntryEnabled = groupEnabled("spotentry");
   const spotEntry2Enabled = groupEnabled("spotentry2");
   const vector = [
     clampFinite(trade.edgePct, 0),
     clampFinite(trade.totalCost, 0),
-    clampFinite(trade.totalFees, 0),
-    clampFinite(trade.yesContracts, 0),
-    clampFinite(trade.noContracts, 0),
     side.isYes,
     side.isNo,
     m,
-    m <= 3 ? 1 : 0,
-    m <= 5 ? 1 : 0,
-    m <= 8 ? 1 : 0,
-    combinedSpread,
     directionalSpread,
     trendDisplacement,
     trendVolatility,
     directionalDistanceToTarget,
-    targetMoveZEnabled
-      ? targetMoveZ(directionalDistanceToTarget, trendVolatility, m)
-      : 0,
     marketEnabled ? market.isBtc : 0,
     marketEnabled ? market.isEth : 0,
     marketEnabled ? market.isSol : 0,
@@ -556,19 +449,12 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     microEnabled ? entryDepthImbalance : 0,
     microEnabled ? entryLogDirectionalDepth : 0,
     microEnabled ? entryLogVolume : 0,
-    microEnabled ? spreadDeteriorationDelta : 0,
-    microEnabled ? depthInstability : 0,
-    microEnabled ? adverseDrift : 0,
-    microEnabled ? eventProximity : 0,
-    microEnabled ? regimeVolatility : 0,
     timeEnabled ? t.hourSin : 0,
     timeEnabled ? t.hourCos : 0,
     timeEnabled ? t.dowSin : 0,
     timeEnabled ? t.dowCos : 0,
     topupEnabled ? isTopUp(trade.entryReason) : 0,
     convictionEnabled ? clampFinite(trade.sizingStrength ?? 0, 0) : 0,
-    convictionEnabled ? clampFinite(trade.entryTrendUpStrength ?? 0, 0) : 0,
-    convictionEnabled ? clampFinite(trade.entryTrendDownStrength ?? 0, 0) : 0,
     convictionEnabled
       ? feeToNotionalRatio(trade.totalFees, trade.totalCost)
       : 0,
@@ -576,7 +462,6 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     spotEntryEnabled
       ? directionalEntrySpotMomentumPct(trade.entrySpotMomentumPct, side.isYes)
       : 0,
-    spotEntryEnabled ? nearStrikeFlag(trade.entrySpotVsStrikePct) : 0,
     spotEntry2Enabled ? clampFinite(trade.entryVolumeTrend ?? 0, 0) : 0,
     spotEntry2Enabled ? clampFinite(trade.entryAtrPct ?? 0, 0) : 0,
     spotEntry2Enabled ? clampFinite(trade.entryEmaCrossAligned ?? 0, 0) : 0,
@@ -612,28 +497,8 @@ export function buildSignalFeatureVector(args: {
     directionalSpreadFromSignal(signal, side),
     0,
   );
-  const combinedSpread = clampFinite(
-    signal.combinedSpreadAtEntry ??
-      signal.impliedYesAsk + signal.impliedNoAsk - 1,
-    0,
-  );
   const trendDisplacement = clampFinite(signal.entryTrendDisplacement ?? 0, 0);
   const trendVolatility = clampFinite(signal.entryTrendVolatility ?? 0, 0);
-  const spreadDeteriorationDelta = spreadDeterioration(
-    directionalSpread,
-    combinedSpread,
-  );
-  const depthInstability = depthInstabilityProxy(
-    entryDepthImbalance,
-    directionalSpread,
-    trendVolatility,
-  );
-  const adverseDrift = adverseDriftProxy(trendDisplacement, side.isYes);
-  const eventProximity = eventProximityScore(m);
-  const regimeVolatility = regimeVolatilityProxy(
-    trendVolatility,
-    directionalSpread,
-  );
   const directionalDistanceToTarget = directionalSpotVsStrikePct(
     signal.entrySpotVsStrikePct,
     side.isYes,
@@ -643,30 +508,19 @@ export function buildSignalFeatureVector(args: {
   const microEnabled = groupEnabled("microstructure");
   const timeEnabled = groupEnabled("time");
   const topupEnabled = groupEnabled("topup");
-  const targetMoveZEnabled = groupEnabled("targetmovez");
   const convictionEnabled = groupEnabled("conviction");
   const spotEntryEnabled = groupEnabled("spotentry");
   const spotEntry2Enabled = groupEnabled("spotentry2");
   const vector = [
     clampFinite(signal.edgePct, 0),
     clampFinite(totalCost, 0),
-    clampFinite(feeEstimate, 0),
-    side.isYes ? clampFinite(contracts, 0) : 0,
-    side.isNo ? clampFinite(contracts, 0) : 0,
     side.isYes,
     side.isNo,
     m,
-    m <= 3 ? 1 : 0,
-    m <= 5 ? 1 : 0,
-    m <= 8 ? 1 : 0,
-    combinedSpread,
     directionalSpread,
     trendDisplacement,
     trendVolatility,
     directionalDistanceToTarget,
-    targetMoveZEnabled
-      ? targetMoveZ(directionalDistanceToTarget, trendVolatility, m)
-      : 0,
     marketEnabled ? market.isBtc : 0,
     marketEnabled ? market.isEth : 0,
     marketEnabled ? market.isSol : 0,
@@ -680,25 +534,17 @@ export function buildSignalFeatureVector(args: {
     microEnabled ? entryDepthImbalance : 0,
     microEnabled ? entryLogDirectionalDepth : 0,
     microEnabled ? entryLogVolume : 0,
-    microEnabled ? spreadDeteriorationDelta : 0,
-    microEnabled ? depthInstability : 0,
-    microEnabled ? adverseDrift : 0,
-    microEnabled ? eventProximity : 0,
-    microEnabled ? regimeVolatility : 0,
     timeEnabled ? t.hourSin : 0,
     timeEnabled ? t.hourCos : 0,
     timeEnabled ? t.dowSin : 0,
     timeEnabled ? t.dowCos : 0,
     topupEnabled ? isTopUp(signal.entryReason) : 0,
     convictionEnabled ? clampFinite(signal.sizingStrength ?? 0, 0) : 0,
-    convictionEnabled ? clampFinite(signal.entryTrendUpStrength ?? 0, 0) : 0,
-    convictionEnabled ? clampFinite(signal.entryTrendDownStrength ?? 0, 0) : 0,
     convictionEnabled ? feeToNotionalRatio(feeEstimate, totalCost) : 0,
     spotEntryEnabled ? clampFinite(signal.entryRsi ?? 0, 0) : 0,
     spotEntryEnabled
       ? directionalEntrySpotMomentumPct(signal.entrySpotMomentumPct, side.isYes)
       : 0,
-    spotEntryEnabled ? nearStrikeFlag(signal.entrySpotVsStrikePct) : 0,
     spotEntry2Enabled ? clampFinite(signal.entryVolumeTrend ?? 0, 0) : 0,
     spotEntry2Enabled ? clampFinite(signal.entryAtrPct ?? 0, 0) : 0,
     spotEntry2Enabled ? clampFinite(signal.entryEmaCrossAligned ?? 0, 0) : 0,

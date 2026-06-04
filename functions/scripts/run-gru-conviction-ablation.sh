@@ -37,14 +37,28 @@ rm -f "$LOG_WITHOUT"
 node -e "
 const withJ = JSON.parse(process.argv[1]);
 const withoutJ = JSON.parse(process.argv[2]);
-const keys = ['valAuc','valLoss','valBrier','valAccuracy','valPrAucLoss','valFnPnlWeightedCost'];
+function metric(obj, keys) {
+  for (const k of keys) {
+    const v = obj[k];
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+  }
+  return null;
+}
+const rows = [
+  ['valAuc', ['valAuc']],
+  ['valLoss', ['valLoss']],
+  ['valBrier', ['valBrier']],
+  ['valAccuracy', ['valAccuracy']],
+  ['valPrAucLoss', ['valPrAucLoss']],
+  ['valFpFnWeightedLoss', ['valFpFnWeightedLoss', 'valFnPnlWeightedLoss', 'valFnPnlWeightedCost']],
+];
 console.log('');
 console.log('| Metric | With conviction | Without conviction |');
 console.log('|--------|-----------------|---------------------|');
-for (const k of keys) {
-  const a = withJ[k];
-  const b = withoutJ[k];
-  console.log('| ' + k + ' | ' + a + ' | ' + b + ' |');
+for (const [label, keys] of rows) {
+  const a = metric(withJ, keys);
+  const b = metric(withoutJ, keys);
+  console.log('| ' + label + ' | ' + a + ' | ' + b + ' |');
 }
 console.log('');
 " "$WITH_JSON" "$WITHOUT_JSON"

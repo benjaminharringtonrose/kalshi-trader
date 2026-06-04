@@ -4,6 +4,9 @@ import {
   AI_FEATURE_NAMES,
   buildSequenceDataset,
   ensureDefaultDisableFeatureGroupsEnv,
+  getDefaultDisabledFeatureGroups,
+  getDefaultDisabledFeatures,
+  isFeatureEnabledUnderToggles,
   normalizeFeatureVector,
   buildSignalFeatureVector,
   buildTradeFeatureVector,
@@ -76,40 +79,17 @@ describe("gru-features", () => {
     expect(disabled[eIdx]).toBe(0);
   });
 
-  test("targetMoveZ enabled by default disable list", () => {
-    const prev = process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"];
-    const trade = {
-      ...makeTrade(0, 1),
-      entrySpotVsStrikePct: 1.2,
-      entryTrendVolatility: 0.4,
-    };
-    const idx = AI_FEATURE_NAMES.indexOf("targetMoveZ");
-    expect(idx).toBeGreaterThan(-1);
-
-    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "strategy,topup";
-    const enabled = buildTradeFeatureVector(trade)[idx]!;
-
-    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] =
-      "strategy,topup,targetmovez";
-    const disabled = buildTradeFeatureVector(trade)[idx]!;
-
-    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = prev;
-    expect(Math.abs(enabled)).toBeGreaterThan(0);
-    expect(disabled).toBe(0);
-  });
-
   test("AI_MODEL_DISABLE_FEATURES disables a single feature while keeping vector length", () => {
     const prevGroups = process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"];
     const prevFeatures = process.env["AI_MODEL_DISABLE_FEATURES"];
     process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "strategy,topup";
-    process.env["AI_MODEL_DISABLE_FEATURES"] = "targetMoveZ";
+    process.env["AI_MODEL_DISABLE_FEATURES"] = "directionalSpotVsStrikePct";
 
     const trade = {
       ...makeTrade(1, 1),
       entrySpotVsStrikePct: 1.1,
-      entryTrendVolatility: 0.35,
     };
-    const idx = AI_FEATURE_NAMES.indexOf("targetMoveZ");
+    const idx = AI_FEATURE_NAMES.indexOf("directionalSpotVsStrikePct");
     const vec = buildTradeFeatureVector(trade);
 
     process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = prevGroups;
@@ -117,6 +97,27 @@ describe("gru-features", () => {
 
     expect(vec.length).toBe(AI_FEATURE_NAMES.length);
     expect(vec[idx]).toBe(0);
+  });
+
+  test("lean schema has 34 features", () => {
+    expect(AI_FEATURE_NAMES.length).toBe(34);
+  });
+
+  test("default toggles: edgePct off, strategy/topup groups off", () => {
+    const groups = getDefaultDisabledFeatureGroups();
+    const features = getDefaultDisabledFeatures();
+    expect(groups.has("strategy")).toBe(true);
+    expect(groups.has("topup")).toBe(true);
+    expect(features.has("edgePct")).toBe(true);
+    expect(isFeatureEnabledUnderToggles("edgePct", groups, features)).toBe(
+      false,
+    );
+    expect(isFeatureEnabledUnderToggles("hourCos", groups, features)).toBe(
+      true,
+    );
+    expect(
+      isFeatureEnabledUnderToggles("isStrategyMomentum", groups, features),
+    ).toBe(false);
   });
 
   test("buildSequenceDataset returns normalized train/val tensors", () => {
@@ -244,7 +245,7 @@ describe("gru-features", () => {
     expect(normalized.every((n) => Number.isFinite(n))).toBe(true);
   });
 
-  test("spotentry group toggles entryRsi, entrySpotMomentumPct, nearStrikeFlag", () => {
+  test("spotentry group toggles entryRsi and entrySpotMomentumPct", () => {
     const prev = process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"];
     const trade = {
       ...makeTrade(0, 1),
@@ -254,10 +255,8 @@ describe("gru-features", () => {
     };
     const rsiIdx = AI_FEATURE_NAMES.indexOf("entryRsi");
     const momIdx = AI_FEATURE_NAMES.indexOf("entrySpotMomentumPct");
-    const nearIdx = AI_FEATURE_NAMES.indexOf("nearStrikeFlag");
     expect(rsiIdx).toBeGreaterThan(-1);
     expect(momIdx).toBeGreaterThan(-1);
-    expect(nearIdx).toBeGreaterThan(-1);
 
     process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "strategy,topup";
     const enabled = buildTradeFeatureVector(trade);
@@ -268,10 +267,8 @@ describe("gru-features", () => {
 
     expect(enabled[rsiIdx]).toBe(72);
     expect(enabled[momIdx]).toBe(-0.4);
-    expect(enabled[nearIdx]).toBe(1);
     expect(disabled[rsiIdx]).toBe(0);
     expect(disabled[momIdx]).toBe(0);
-    expect(disabled[nearIdx]).toBe(0);
   });
 
   test("evaluateBinaryMetrics computes expected values", () => {

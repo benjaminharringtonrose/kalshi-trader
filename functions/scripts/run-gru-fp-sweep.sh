@@ -86,8 +86,8 @@ run_one 6 "focal_alpha_0.10" \
 run_one 7 "focal_alpha_0.12" \
   AI_MODEL_FOCAL_ALPHA=0.12
 
-run_one 8 "enable_targetmovez" \
-  AI_MODEL_DISABLE_FEATURE_GROUPS=strategy,topup
+run_one 8 "enable_edgePct" \
+  AI_MODEL_DISABLE_FEATURES=
 
 run_one 9 "class_weight_1.25" \
   AI_MODEL_LOSS_CLASS_WEIGHT_MULTIPLIER=1.25

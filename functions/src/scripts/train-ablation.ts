@@ -4,7 +4,11 @@ import { spawnSync } from "child_process";
 import {
   AI_FEATURE_NAMES,
   AI_FEATURE_GROUPS,
-  DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS,
+  type AiFeatureName,
+  type AblationGroup,
+  getDefaultDisabledFeatureGroups,
+  getDefaultDisabledFeatures,
+  isFeatureEnabledUnderToggles,
 } from "../ml/gru-features";
 
 type TrainOutput = {
@@ -40,7 +44,10 @@ function parseFinalJson(stdout: string): TrainOutput {
   return JSON.parse(tail.slice(jsonStart, jsonEnd + 1)) as TrainOutput;
 }
 
-function metricNumber(obj: Record<string, unknown> | undefined, key: string): number | null {
+function metricNumber(
+  obj: Record<string, unknown> | undefined,
+  key: string,
+): number | null {
   const v = obj?.[key];
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
@@ -59,9 +66,9 @@ function runSingleTrain(args: {
     "npm",
     ["run", "train:gru", "--", `--i=${args.iterations}`],
     {
-    env,
-    encoding: "utf8",
-    maxBuffer: 20 * 1024 * 1024,
+      env,
+      encoding: "utf8",
+      maxBuffer: 20 * 1024 * 1024,
     },
   );
   if (result.status !== 0) {
@@ -76,12 +83,38 @@ function toCsv(set: Set<string>): string {
   return [...set].join(",");
 }
 
-function defaultDisabledGroups(): Set<string> {
-  return new Set(
-    DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS.split(",")
-      .map((x) => x.trim())
-      .filter(Boolean),
+function flipTogglesForFeature(args: {
+  feature: AiFeatureName;
+  baseDisabledGroups: Set<AblationGroup>;
+  baseDisabledFeatures: Set<AiFeatureName>;
+}): { disabledGroups: Set<AblationGroup>; disabledFeatures: Set<AiFeatureName> } {
+  const { feature, baseDisabledGroups, baseDisabledFeatures } = args;
+  const enabledByDefault = isFeatureEnabledUnderToggles(
+    feature,
+    baseDisabledGroups,
+    baseDisabledFeatures,
   );
+  const group = AI_FEATURE_GROUPS[feature];
+  const disabledGroups = new Set(baseDisabledGroups);
+  const disabledFeatures = new Set(baseDisabledFeatures);
+
+  if (enabledByDefault) {
+    disabledFeatures.add(feature);
+    return { disabledGroups, disabledFeatures };
+  }
+
+  if (group === "core") {
+    disabledFeatures.delete(feature);
+    return { disabledGroups, disabledFeatures };
+  }
+
+  disabledGroups.delete(group);
+  for (const peer of AI_FEATURE_NAMES) {
+    if (peer !== feature && AI_FEATURE_GROUPS[peer] === group) {
+      disabledFeatures.add(peer);
+    }
+  }
+  return { disabledGroups, disabledFeatures };
 }
 
 function rowFromRun(args: {
@@ -129,13 +162,19 @@ function printSummary(rows: AblationRow[]): void {
 }
 
 function main(): void {
-  const baseDisabledGroups = defaultDisabledGroups();
+  const baseDisabledGroups = getDefaultDisabledFeatureGroups();
+  const baseDisabledFeatures = getDefaultDisabledFeatures();
   const rows: AblationRow[] = [];
 
-  console.log("Running baseline (default feature config, 5 iterations)...");
+  const baselineGroups = toCsv(baseDisabledGroups);
+  const baselineFeatures = toCsv(baseDisabledFeatures);
+
+  console.log(
+    `Running baseline (default config: groups=${baselineGroups || "(none)"}, features=${baselineFeatures || "(none)"}, 5 iterations)...`,
+  );
   const baselineRun = runSingleTrain({
-    disabledGroups: toCsv(baseDisabledGroups),
-    disabledFeatures: "",
+    disabledGroups: baselineGroups,
+    disabledFeatures: baselineFeatures,
     iterations: 5,
   });
   rows.push(
@@ -143,33 +182,23 @@ function main(): void {
       mode: "baseline",
       feature: "__baseline__",
       defaultEnabled: true,
-      disabledGroups: toCsv(baseDisabledGroups),
-      disabledFeatures: "",
+      disabledGroups: baselineGroups,
+      disabledFeatures: baselineFeatures,
       run: baselineRun,
     }),
   );
 
   for (const feature of AI_FEATURE_NAMES) {
-    const group = AI_FEATURE_GROUPS[feature];
-    const enabledByDefault =
-      group === "core" || !baseDisabledGroups.has(group);
-
-    const disabledGroups = new Set(baseDisabledGroups);
-    const disabledFeatures = new Set<string>();
-
-    if (enabledByDefault) {
-      disabledFeatures.add(feature);
-    } else {
-      disabledGroups.delete(group);
-      for (const maybePeer of AI_FEATURE_NAMES) {
-        if (
-          maybePeer !== feature &&
-          AI_FEATURE_GROUPS[maybePeer] === group
-        ) {
-          disabledFeatures.add(maybePeer);
-        }
-      }
-    }
+    const enabledByDefault = isFeatureEnabledUnderToggles(
+      feature,
+      baseDisabledGroups,
+      baseDisabledFeatures,
+    );
+    const { disabledGroups, disabledFeatures } = flipTogglesForFeature({
+      feature,
+      baseDisabledGroups,
+      baseDisabledFeatures,
+    });
 
     console.log(
       `Ablation ${feature}: ${enabledByDefault ? "disable" : "enable"} (1 iteration)`,
