@@ -1,5 +1,6 @@
 import { collection, getDocs, orderBy, query } from "firebase/firestore";
 import { firestore } from "./firebase";
+import { filterTrackedTrades } from "./tradeFilters";
 import type { TradeRecord } from "./types";
 
 /**
@@ -13,5 +14,7 @@ export async function fetchAllTradesOnce(): Promise<TradeRecord[]> {
     orderBy("createdAt", "desc"),
   );
   const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as TradeRecord);
+  return filterTrackedTrades(
+    snap.docs.map((d) => d.data() as TradeRecord),
+  );
 }

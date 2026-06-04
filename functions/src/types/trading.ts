@@ -85,6 +85,13 @@ export interface TradeRecord {
   paperTrade?: boolean;
   /** True when created from Kalshi portfolio fill import (not the bot executor). */
   external?: boolean;
+  /**
+   * Paper reset archived this row: hidden from dashboard/blotter and excluded from
+   * the trading cycle, but kept in Firestore for GRU training / backtests.
+   */
+  archived?: boolean;
+  /** ISO timestamp when `archived` was set (e.g. `reset_paper`). */
+  archivedAt?: string;
   /** ML-only row from `build-synthetic-settled-dataset` (not stored in live `trades` by default). */
   synthetic?: boolean;
   /** AI model-predicted win probability at entry time. */

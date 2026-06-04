@@ -4,6 +4,20 @@ import type { TradeRecord } from "./types";
 export const KALSHI_APP_IMPORT_STRATEGY = "kalshi-app";
 export const KALSHI_APP_IMPORT_ENTRY_REASON = "Imported from Kalshi account fills";
 
+export function isArchivedTrade(
+  trade: Pick<TradeRecord, "archived">,
+): boolean {
+  return trade.archived === true;
+}
+
+export function isTrackedTrade(trade: Pick<TradeRecord, "archived">): boolean {
+  return !isArchivedTrade(trade);
+}
+
+export function filterTrackedTrades(trades: TradeRecord[]): TradeRecord[] {
+  return trades.filter(isTrackedTrade);
+}
+
 export function isExternalTrade(trade: TradeRecord): boolean {
   if (trade.external === true) return true;
   if ((trade.strategy ?? "").trim() === KALSHI_APP_IMPORT_STRATEGY) return true;
@@ -17,6 +31,7 @@ export function filterTradesForAnalytics(
   trades: TradeRecord[],
   includeExternal: boolean,
 ): TradeRecord[] {
-  if (includeExternal) return trades;
-  return trades.filter((t) => !isExternalTrade(t));
+  const tracked = filterTrackedTrades(trades);
+  if (includeExternal) return tracked;
+  return tracked.filter((t) => !isExternalTrade(t));
 }

@@ -42,6 +42,7 @@ import {
 import { setPositions } from "../store/positionsSlice";
 import { setSignalsAndScanned } from "../store/signalsSlice";
 import { setAlerts } from "../store/alertsSlice";
+import { filterTrackedTrades } from "../utils/tradeFilters";
 import { useAutoRefreshFullHistoryTrades } from "./useAutoRefreshFullHistoryTrades";
 
 function tradeFromDoc(
@@ -75,8 +76,10 @@ export function useFirestoreSync() {
       try {
         const snap = await getDocs(liveTradesByStatusQuery);
         if (gen !== liveSupplementGenRef.current) return;
-        const fromQuery = snap.docs.map((d) =>
-          tradeFromDoc(d.id, d.data() as Record<string, unknown>),
+        const fromQuery = filterTrackedTrades(
+          snap.docs.map((d) =>
+            tradeFromDoc(d.id, d.data() as Record<string, unknown>),
+          ),
         );
         dispatch(setLiveTrades(mergeLiveTrades(fromQuery, recent)));
       } catch (err) {
@@ -157,8 +160,10 @@ export function useFirestoreSync() {
     );
     unsubscribers.push(
       onSnapshot(tradesQuery, (snap) => {
-        const trades = snap.docs.map((d) =>
-          tradeFromDoc(d.id, d.data() as Record<string, unknown>),
+        const trades = filterTrackedTrades(
+          snap.docs.map((d) =>
+            tradeFromDoc(d.id, d.data() as Record<string, unknown>),
+          ),
         );
         dispatch(setRecentTrades(trades));
         dispatch(setLiveTrades(liveTradesFromRecent(trades)));

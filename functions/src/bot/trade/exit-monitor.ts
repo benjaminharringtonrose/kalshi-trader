@@ -730,6 +730,7 @@ async function executeHedge(
     settledAt: null,
     marketCloseAt: null,
     createdAt: new Date().toISOString(),
+    ...(config.paperTrade ? { paperTrade: true } : { paperTrade: false }),
   };
 
   await saveTrade(hedgeTrade);

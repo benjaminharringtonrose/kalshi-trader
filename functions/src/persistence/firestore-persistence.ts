@@ -22,7 +22,7 @@ import {
   RSI_EXHAUSTION_GATE_OVERRIDE_FIELD_NAMES,
 } from "../types/risk-overrides";
 import { etDayPrefix } from "../utils/pnl";
-import { isExternalTrade } from "../utils/trade-filters";
+import { isExternalTrade, isTrackedTrade } from "../utils/trade-filters";
 
 export type { RiskOverrides, MarketScope, RiskOverridesByMarket };
 
@@ -266,7 +266,7 @@ export async function loadTradesForTradingCycle(
     map.set(d.id, tradeFromDoc(d));
   }
 
-  return [...map.values()];
+  return [...map.values()].filter(isTrackedTrade);
 }
 
 export type CycleTradesBundle = {
@@ -471,22 +471,27 @@ export async function updateTradesBatch(
   }
 }
 
-export async function deleteAllTrades(): Promise<void> {
-  const snap = await tradesCol().get();
-  const docs = snap.docs;
-  const chunk = 450;
-  for (let i = 0; i < docs.length; i += chunk) {
-    const batch = db.batch();
-    for (const d of docs.slice(i, i + chunk)) {
-      batch.delete(d.ref);
-    }
-    await batch.commit();
-  }
-  try {
-    await botKnownKalshiOrderIdsRef().delete();
-  } catch {
-    /* ignore */
-  }
+/**
+ * Paper reset: archive bot paper trades only (`paperTrade === true`). Live and
+ * Kalshi-import rows are left active. Archived docs stay in Firestore for GRU
+ * training via `loadTrades()`.
+ */
+export async function markAllTradesArchived(): Promise<number> {
+  const snap = await tradesCol().where("paperTrade", "==", true).get();
+  if (snap.empty) return 0;
+  const archivedAt = new Date().toISOString();
+  const toArchive = snap.docs.filter((d) => {
+    const data = d.data() as TradeRecord;
+    return data.archived !== true;
+  });
+  if (toArchive.length === 0) return 0;
+  await updateTradesBatch(
+    toArchive.map((d) => ({
+      id: d.id,
+      patch: { archived: true, archivedAt },
+    })),
+  );
+  return toArchive.length;
 }
 
 /** Firestore `FieldValue.delete()` for each key — strips persisted AI inference from a trade doc. */

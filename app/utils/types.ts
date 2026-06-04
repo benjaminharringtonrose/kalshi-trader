@@ -284,6 +284,9 @@ export interface TradeRecord {
   paperTrade?: boolean;
   /** True when synced from Kalshi account fills import. */
   external?: boolean;
+  /** Paper reset archived — hidden in UI; kept in Firestore for model training. */
+  archived?: boolean;
+  archivedAt?: string;
   aiPredWinProb?: number;
   aiPredConfidence?: number;
   aiPredLabel?: "win" | "loss";

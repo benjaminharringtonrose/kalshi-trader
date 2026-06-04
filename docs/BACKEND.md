@@ -219,7 +219,8 @@ Out-of-band probabilities do not block entries when blocking is on. On executed 
 - `pause` / `resume`
 - `reset_paper`
   - resets `bot/state` paper fields and counters
-  - deletes `trades`, `positions`, `alerts`
+  - sets `archived: true` on `trades` where `paperTrade === true` (live / Kalshi-import rows unchanged)
+  - deletes `positions`, `alerts`
   - clears `peakRoiPct` from all `priceHistory` docs
 - `toggle_strategy`
 - `toggle_paper` (uses `paperTradeOverride`; also updates `bot/config.paperTrade`)

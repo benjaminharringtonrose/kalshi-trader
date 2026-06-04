@@ -128,7 +128,7 @@ const ControlsPaperTradingScreen: FC = () => {
       <ConfirmDialog
         visible={resetConfirmVisible}
         title="Reset paper account"
-        message="Clears paper balance to the server default, deletes all trades and positions, and resets scan stats. This cannot be undone."
+        message="Resets paper balance to the server default, clears open positions, and archives paper trades (hidden in the app but kept for AI training). Live trades are not changed. Scan stats reset. This cannot be undone."
         confirmLabel="Reset"
         destructive
         onConfirm={handleResetConfirm}

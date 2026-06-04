@@ -17,7 +17,7 @@ import {
   mergeBotRisk,
   mergeBotConfig,
   saveSignalsAndScanned,
-  deleteAllTrades,
+  markAllTradesArchived,
   deleteAllPositions,
   deleteAllAlerts,
   clearPeakRoiFromAllPriceHistory,
@@ -211,7 +211,7 @@ export const commandHandler = onCall(
         state.lossStreakResumeAfterMs = 0;
         state.lossStreakPausedAtMs = null;
         await saveState(state);
-        await deleteAllTrades();
+        const archivedTradeCount = await markAllTradesArchived();
         await deleteAllPositions();
         await deleteAllAlerts();
         await clearPeakRoiFromAllPriceHistory();
@@ -227,7 +227,13 @@ export const commandHandler = onCall(
           kalshiBalance: null,
         });
         await saveSignalsAndScanned([], []);
-        return { success: true, message: "Paper state reset" };
+        return {
+          success: true,
+          message:
+            archivedTradeCount > 0
+              ? `Paper state reset (${archivedTradeCount} trade${archivedTradeCount === 1 ? "" : "s"} archived for training)`
+              : "Paper state reset",
+        };
 
       case "fund_paper": {
         const amount = (request.data as { amount?: number }).amount;

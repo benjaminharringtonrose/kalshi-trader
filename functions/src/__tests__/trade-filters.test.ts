@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { TradeRecord } from "../types";
-import { isExternalTrade } from "../utils/trade-filters";
+import {
+  isExternalTrade,
+  isTrackedTrade,
+  isArchivedTrade,
+} from "../utils/trade-filters";
 
 function baseTrade(overrides: Partial<TradeRecord> = {}): TradeRecord {
   return {
@@ -24,6 +28,16 @@ function baseTrade(overrides: Partial<TradeRecord> = {}): TradeRecord {
     ...overrides,
   };
 }
+
+describe("isArchivedTrade", () => {
+  it("treats only explicit true as archived", () => {
+    expect(isArchivedTrade(baseTrade({ archived: true }))).toBe(true);
+    expect(isArchivedTrade(baseTrade({ archived: false }))).toBe(false);
+    expect(isArchivedTrade(baseTrade({ archived: undefined }))).toBe(false);
+    expect(isTrackedTrade(baseTrade({ archived: true }))).toBe(false);
+    expect(isTrackedTrade(baseTrade())).toBe(true);
+  });
+});
 
 describe("isExternalTrade", () => {
   it("returns true when external is explicitly true", () => {
