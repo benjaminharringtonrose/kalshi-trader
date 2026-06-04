@@ -1,5 +1,10 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { applyRiskOverrides, config, resetConfigCacheForTests } from "../config";
+import {
+  applyPaperTradeOverride,
+  applyRiskOverrides,
+  config,
+  resetConfigCacheForTests,
+} from "../config";
 import { RiskManager } from "../bot/policy/risk";
 import type { OpenPosition, PersistedState } from "../types";
 import { etDayPrefix } from "../utils/pnl";
@@ -84,6 +89,37 @@ describe("RiskManager.canTrade", () => {
   it("allows reasonable trade when rules pass", () => {
     const rm = new RiskManager(baseState(), []);
     expect(rm.canTrade(20).allowed).toBe(true);
+  });
+});
+
+describe("RiskManager paper balance", () => {
+  beforeEach(() => {
+    resetConfigCacheForTests();
+    applyPaperTradeOverride(true);
+  });
+
+  it("debits cost on entry and credits principal + pnl on settlement", () => {
+    const rm = new RiskManager(baseState({ paperBalance: 1000 }), []);
+    rm.recordTrade(5);
+    expect(rm.getState().paperBalance).toBe(995);
+    rm.recordSettlement(5, 5, []);
+    expect(rm.getState().paperBalance).toBe(1005);
+  });
+
+  it("accumulates multiple entries then one settlement payout", () => {
+    const rm = new RiskManager(baseState({ paperBalance: 1000 }), []);
+    rm.recordTrade(5);
+    rm.recordTrade(3);
+    expect(rm.getState().paperBalance).toBe(992);
+    rm.recordSettlement(2, 8, []);
+    expect(rm.getState().paperBalance).toBe(1002);
+  });
+
+  it("skips paper balance when positionCost is omitted", () => {
+    const rm = new RiskManager(baseState({ paperBalance: 1000 }), []);
+    rm.recordTrade(5);
+    rm.recordSettlement(5, undefined, []);
+    expect(rm.getState().paperBalance).toBe(995);
   });
 });
 

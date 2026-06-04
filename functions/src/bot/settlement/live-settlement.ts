@@ -151,15 +151,20 @@ export async function checkSettlements(
       if (result !== "yes" && result !== "no") continue;
 
       const settledAt = new Date().toISOString();
-      const { totalTickerPnl, botTickerPnl } =
+      const { totalTickerPnl, botTickerPnl, botPositionCost } =
         await settlePositionlessTradesOnTicker(openList, result, settledAt);
 
       await logKalshiSanityCheck(ticker, totalTickerPnl, openList.length);
 
       // Bot's risk metric uses bot-only pnl. `sumSettledPnlForEtDay` already
       // excludes external rows downstream — passing `botTickerPnl` keeps
-      // `recordSettlement` balance consistent.
-      riskManager.recordSettlement(botTickerPnl, undefined, trades);
+      // `recordSettlement` consistent. Paper balance must return principal for
+      // bot rows that debited `recordTrade` on entry (no open `OpenPosition`).
+      riskManager.recordSettlement(
+        botTickerPnl,
+        botPositionCost > 0 ? botPositionCost : undefined,
+        trades,
+      );
 
       alerts.push({
         id: uuidv4(),
@@ -209,15 +214,22 @@ async function settlePositionlessTradesOnTicker(
   openTrades: TradeRecord[],
   result: "yes" | "no",
   settledAt: string,
-): Promise<{ totalTickerPnl: number; botTickerPnl: number }> {
+): Promise<{
+  totalTickerPnl: number;
+  botTickerPnl: number;
+  botPositionCost: number;
+}> {
   const batch: Array<{ id: string; patch: Partial<TradeRecord> }> = [];
   let totalTickerPnl = 0;
   let botTickerPnl = 0;
+  let botPositionCost = 0;
   for (const trade of openTrades) {
     const tradePnl = computeTradeSettlementPnl(trade, result);
     totalTickerPnl = Math.round((totalTickerPnl + tradePnl) * 100) / 100;
     if (!isExternalTrade(trade)) {
       botTickerPnl = Math.round((botTickerPnl + tradePnl) * 100) / 100;
+      botPositionCost =
+        Math.round((botPositionCost + trade.totalCost) * 100) / 100;
     }
     batch.push({
       id: trade.id,
@@ -230,7 +242,7 @@ async function settlePositionlessTradesOnTicker(
   if (batch.length > 0) {
     await updateTradesBatch(batch);
   }
-  return { totalTickerPnl, botTickerPnl };
+  return { totalTickerPnl, botTickerPnl, botPositionCost };
 }
 
 async function logKalshiSanityCheck(

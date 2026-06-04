@@ -47,6 +47,10 @@ vi.mock("../services/settlement-pnl-reconcile", async () => {
   };
 });
 
+import {
+  applyPaperTradeOverride,
+  resetConfigCacheForTests,
+} from "../config";
 import { checkSettlements } from "../bot/settlement/live-settlement";
 import { RiskManager } from "../bot/policy/risk";
 
@@ -185,6 +189,23 @@ describe("checkSettlements (live)", () => {
     await checkSettlements(rm, [settled]);
 
     expect(reconcileSettlementPnlAgainstMarkets).toHaveBeenCalledTimes(1);
+  });
+
+  it("credits paper balance for positionless bot trades on settlement", async () => {
+    resetConfigCacheForTests();
+    applyPaperTradeOverride(true);
+    const rm = new RiskManager(baseState({ paperBalance: 1000 }), []);
+    rm.recordTrade(5);
+    const trade = baseTrade({ id: "orphan", totalCost: 5, yesContracts: 10 });
+
+    getMarketLiveOrHistorical.mockResolvedValue({
+      status: "finalized",
+      result: "yes",
+    });
+
+    await checkSettlements(rm, [trade]);
+
+    expect(rm.getState().paperBalance).toBe(1005);
   });
 
   it("skips settled state changes when market hasn't finalized", async () => {
