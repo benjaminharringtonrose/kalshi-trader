@@ -95,8 +95,11 @@ export function formatBlotterStrike(title: string | undefined | null): string {
 }
 
 /** AI entry prediction for blotter badges (WIN / LOSS / N/A). */
-export function tradeBlotterAiOutcome(trade: TradeRecord): TradeBlotterAiOutcome {
-  const label = priceCardAiEntryLabelFromTrade(trade);
+export function tradeBlotterAiOutcome(
+  trade: TradeRecord,
+  confidenceThreshold?: number,
+): TradeBlotterAiOutcome {
+  const label = priceCardAiEntryLabelFromTrade(trade, confidenceThreshold);
   if (label === "predicted_win") return "win";
   if (label === "predicted_loss") return "loss";
   return "na";

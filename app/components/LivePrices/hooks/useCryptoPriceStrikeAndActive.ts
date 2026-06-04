@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import {
+  selectAiModelConfidenceGate,
   selectLiveTrades,
   selectLiveTradesHydrated,
   selectPositions,
@@ -8,6 +9,7 @@ import {
   selectScannedMarkets,
   selectSignals,
 } from "../../../store/selectors";
+import { DEFAULT_AI_DECISION_THRESHOLD } from "../../AnalyticsModelView/constants";
 import { isLiveTradeStatus } from "../../../utils/mergeLiveTrades";
 import { isOpenSectionTrade } from "../../TradeBlotter/utils";
 import {
@@ -30,6 +32,11 @@ export const useCryptoPriceStrikeAndActive = (
   visibleProducts: readonly LivePriceProductRow[],
 ) => {
   const trades = useSelector(selectRecentTrades);
+  const { threshold: aiConfidenceThreshold } = useSelector(
+    selectAiModelConfidenceGate,
+  );
+  const activeAiThreshold =
+    aiConfidenceThreshold ?? DEFAULT_AI_DECISION_THRESHOLD;
   const liveTrades = useSelector(selectLiveTrades);
   const liveTradesHydrated = useSelector(selectLiveTradesHydrated);
   const positions = useSelector(selectPositions);
@@ -56,7 +63,7 @@ export const useCryptoPriceStrikeAndActive = (
       const liveTrade = pickPriceCardAiSourceTrade(liveTradesForAi, prefix);
       if (liveTradesHydrated) {
         const aiLabel =
-          priceCardAiEntryLabelFromTrade(liveTrade) ??
+          priceCardAiEntryLabelFromTrade(liveTrade, activeAiThreshold) ??
           (active[p.symbol] ? "not_applied" : null);
         if (aiLabel) aiEntryLabel[p.symbol] = aiLabel;
       }
@@ -87,5 +94,6 @@ export const useCryptoPriceStrikeAndActive = (
     scannedMarkets,
     signals,
     visibleProducts,
+    activeAiThreshold,
   ]);
 };

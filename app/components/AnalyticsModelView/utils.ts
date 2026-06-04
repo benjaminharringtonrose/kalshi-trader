@@ -1,5 +1,6 @@
 import type { BucketRow, CliPrintModel } from "@kalshi/cli-trade-analysis";
 import type { TradeRecord } from "../../utils/types";
+import { aiPredWinAtThreshold } from "../../utils/aiPrediction";
 import { DAY_OF_WEEK_ORDER_ET } from "./constants";
 import type { DayOfWeekSort, EntryDateSort, ReportOrderSort } from "./types";
 
@@ -9,12 +10,10 @@ export const aiWouldTakeTrade = (
   upperBound: number,
   threshold: number,
 ): boolean => {
-  if (t.aiPredLabel === "win") return true;
-  if (t.aiPredLabel === "loss") return false;
   const p = t.aiPredWinProb ?? 0;
   const inRange = p >= lowerBound && p <= upperBound;
   if (!inRange) return true;
-  return p >= threshold;
+  return aiPredWinAtThreshold(t, threshold);
 };
 
 /** Counterfactual P&L: realized P&L only when model would have taken trade; otherwise 0. */

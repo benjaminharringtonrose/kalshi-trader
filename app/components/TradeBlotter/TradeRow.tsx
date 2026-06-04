@@ -26,6 +26,7 @@ import { tradeBlotterRowSkeleton } from "./styles";
 
 interface TradeRowProps {
   trade: TradeRecord;
+  aiConfidenceThreshold?: number;
   /** Alternating inset background for readability. */
   zebra?: boolean;
   isLast?: boolean;
@@ -33,6 +34,7 @@ interface TradeRowProps {
 
 const TradeRow: FC<TradeRowProps> = ({
   trade,
+  aiConfidenceThreshold,
   zebra = false,
   isLast = false,
 }) => {
@@ -102,7 +104,7 @@ const TradeRow: FC<TradeRowProps> = ({
         <SourceBadge source={trade.external === true ? "ext" : "bot"} />
       </View>
       <View style={[col("ai"), styles.badgeCol]}>
-        <AiBadge outcome={tradeBlotterAiOutcome(trade)} />
+        <AiBadge outcome={tradeBlotterAiOutcome(trade, aiConfidenceThreshold)} />
       </View>
       <Text
         style={[

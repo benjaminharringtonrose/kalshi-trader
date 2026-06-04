@@ -309,6 +309,11 @@ export const AiModelSection = memo(function AiModelSection({
       </AiSubSection>
 
       <AiSubSection title="Confusion matrix">
+        <Text style={styles.aiSubHint}>
+          Rows are predicted win/loss at entry (stored label, else win
+          probability vs decision threshold). Columns are actual outcome from
+          settled P&L (win if P&L {">"} 0). Only in-bounds trades are included.
+        </Text>
         <View style={[styles.confusionTable, styles.aiConfusionTable]}>
           <View style={styles.confusionHeaderRow}>
             <Text style={[styles.confusionCell, styles.confusionCornerCell]}>

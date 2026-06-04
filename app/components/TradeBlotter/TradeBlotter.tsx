@@ -7,7 +7,11 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSelector } from "react-redux";
-import { selectRecentTrades } from "../../store/selectors";
+import {
+  selectAiModelConfidenceGate,
+  selectRecentTrades,
+} from "../../store/selectors";
+import { DEFAULT_AI_DECISION_THRESHOLD } from "../AnalyticsModelView/constants";
 import { useAnalyticsFilteredTrades } from "../../hooks/useAnalyticsFilteredTrades";
 import {
   formatCommandError,
@@ -34,6 +38,7 @@ import { BLOTTER_SECTION_MAX_HEIGHT } from "./constants";
 type BlotterSectionProps = {
   label: string;
   trades: TradeRecord[];
+  aiConfidenceThreshold: number;
   emptyLabel: string;
   tableScrollContent: { minWidth: number; width: number };
   /** Aggregate max-win P&L for open-style sections only; omit for closed trades. */
@@ -48,6 +53,7 @@ type BlotterSectionProps = {
 const BlotterTableSection = memo(function BlotterTableSection({
   label,
   trades,
+  aiConfidenceThreshold,
   emptyLabel,
   tableScrollContent,
   aggregateMaxWinPnl,
@@ -97,6 +103,7 @@ const BlotterTableSection = memo(function BlotterTableSection({
                   <TradeRow
                     key={t.id}
                     trade={t}
+                    aiConfidenceThreshold={aiConfidenceThreshold}
                     zebra={idx % 2 === 1}
                     isLast={idx === trades.length - 1}
                   />
@@ -124,6 +131,11 @@ const BlotterTableSection = memo(function BlotterTableSection({
 
 const TradeBlotter: FC = () => {
   const recentTrades = useSelector(selectRecentTrades);
+  const { threshold: aiConfidenceThreshold } = useSelector(
+    selectAiModelConfidenceGate,
+  );
+  const activeAiThreshold =
+    aiConfidenceThreshold ?? DEFAULT_AI_DECISION_THRESHOLD;
   const trades = useAnalyticsFilteredTrades(recentTrades);
   const [sendCommand] = useSendCommandMutation();
   const { showToast } = useToast();
@@ -199,6 +211,7 @@ const TradeBlotter: FC = () => {
         <BlotterTableSection
           label="Open"
           trades={openTrades}
+          aiConfidenceThreshold={activeAiThreshold}
           emptyLabel="No open trades"
           tableScrollContent={tableScrollContent}
           aggregateMaxWinPnl={totalPossibleOpenPnl}
@@ -209,6 +222,7 @@ const TradeBlotter: FC = () => {
       <BlotterTableSection
         label="Closed"
         trades={closedTrades}
+        aiConfidenceThreshold={activeAiThreshold}
         emptyLabel="No closed trades"
         tableScrollContent={tableScrollContent}
         marginTop={12}
@@ -219,6 +233,7 @@ const TradeBlotter: FC = () => {
         <BlotterTableSection
           label="Pending"
           trades={pendingTrades}
+          aiConfidenceThreshold={activeAiThreshold}
           emptyLabel="No pending trades"
           tableScrollContent={tableScrollContent}
           aggregateMaxWinPnl={totalPossiblePendingPnl}

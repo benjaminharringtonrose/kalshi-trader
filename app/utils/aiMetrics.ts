@@ -1,9 +1,12 @@
 import type { TradeRecord } from "./types";
+import { aiPredWinAtThreshold } from "./aiPrediction";
 
 export interface AiScoredTrade {
   prob: number;
   actualWin: boolean;
   pnl: number;
+  /** Entry-time label when stored on the trade doc. */
+  predLabel?: "win" | "loss";
 }
 
 export interface ConfusionStats {
@@ -59,7 +62,20 @@ export function toAiScoredTrades(rows: TradeRecord[]): AiScoredTrade[] {
       prob: Math.max(0, Math.min(1, t.aiPredWinProb ?? 0)),
       actualWin: (t.pnl ?? 0) > 0,
       pnl: t.pnl ?? 0,
+      predLabel: t.aiPredLabel,
     }));
+}
+
+function predictedWin(
+  row: AiScoredTrade,
+  threshold: number,
+  options?: { probOnly?: boolean },
+): boolean {
+  if (options?.probOnly) return row.prob >= threshold;
+  return aiPredWinAtThreshold(
+    { aiPredWinProb: row.prob, aiPredLabel: row.predLabel },
+    threshold,
+  );
 }
 
 export function brierScore(rows: AiScoredTrade[]): number {
@@ -102,13 +118,14 @@ export function prAucLoss(rows: AiScoredTrade[]): number {
 export function computeConfusion(
   rows: AiScoredTrade[],
   threshold: number,
+  options?: { probOnly?: boolean },
 ): ConfusionStats {
   let tp = 0;
   let fp = 0;
   let tn = 0;
   let fn = 0;
   for (const r of rows) {
-    const predWin = r.prob >= threshold;
+    const predWin = predictedWin(r, threshold, options);
     if (predWin && r.actualWin) tp++;
     else if (predWin && !r.actualWin) fp++;
     else if (!predWin && r.actualWin) fn++;
@@ -134,6 +151,7 @@ export function computeConfusion(
 export function computeConfusionPnl(
   rows: AiScoredTrade[],
   threshold: number,
+  options?: { probOnly?: boolean },
 ): ConfusionPnlStats {
   let tpPnl = 0;
   let fpPnl = 0;
@@ -144,7 +162,7 @@ export function computeConfusionPnl(
   let tnN = 0;
   let fnN = 0;
   for (const r of rows) {
-    const predWin = r.prob >= threshold;
+    const predWin = predictedWin(r, threshold, options);
     if (predWin && r.actualWin) {
       tpPnl += r.pnl;
       tpN++;
@@ -175,10 +193,11 @@ export function computeConfusionPnl(
 export function computeTpTnAmount(
   rows: AiScoredTrade[],
   threshold: number,
+  options?: { probOnly?: boolean },
 ): number {
   let total = 0;
   for (const r of rows) {
-    const predWin = r.prob >= threshold;
+    const predWin = predictedWin(r, threshold, options);
     if (predWin && r.actualWin) {
       total += Math.max(0, r.pnl);
     } else if (!predWin && !r.actualWin) {
@@ -195,7 +214,7 @@ export function computeInBoundsTrustPnl(
 ): number {
   let total = 0;
   for (const r of rows) {
-    if (r.prob >= threshold) total += r.pnl;
+    if (predictedWin(r, threshold)) total += r.pnl;
   }
   return total;
 }
@@ -216,7 +235,7 @@ export function thresholdSweep(
   thresholds: number[],
 ): ThresholdSweepRow[] {
   return thresholds.map((threshold) => {
-    const c = computeConfusion(rows, threshold);
+    const c = computeConfusion(rows, threshold, { probOnly: true });
     let trustPnl = 0;
     for (const r of rows) {
       if (r.prob >= threshold) trustPnl += r.pnl;

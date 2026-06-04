@@ -1,4 +1,9 @@
 import type { TradeRecord } from "../../utils/types";
+import {
+  aiPredLossAtThreshold,
+  aiPredWinAtThreshold,
+  DEFAULT_AI_PRED_WIN_THRESHOLD,
+} from "../../utils/aiPrediction";
 
 /** AI entry prediction shown on live price cards (open / partial / pending trade). */
 export type PriceCardAiEntryLabel =
@@ -51,12 +56,11 @@ export function pickPriceCardAiSourceTrade(
 /** Latest live trade for a symbol prefix, or null when none. */
 export function priceCardAiEntryLabelFromTrade(
   trade: TradeRecord | undefined,
+  confidenceThreshold: number = DEFAULT_AI_PRED_WIN_THRESHOLD,
 ): PriceCardAiEntryLabel | null {
   if (!trade) return null;
-  if (trade.aiPredLabel === "win") return "predicted_win";
-  if (trade.aiPredLabel === "loss") return "predicted_loss";
-  if (trade.aiPredWinProb != null && Number.isFinite(trade.aiPredWinProb)) {
-    return trade.aiPredWinProb >= 0.5 ? "predicted_win" : "predicted_loss";
-  }
+  if (!tradeHasAiPrediction(trade)) return "not_applied";
+  if (aiPredWinAtThreshold(trade, confidenceThreshold)) return "predicted_win";
+  if (aiPredLossAtThreshold(trade, confidenceThreshold)) return "predicted_loss";
   return "not_applied";
 }
