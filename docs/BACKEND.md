@@ -400,7 +400,7 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 
 ### AI model
 
-Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`](../functions/src/config/index.ts). Feature toggles default to disabled groups `strategy,time,topup,targetmovez` and disabled feature `edgePct`; group **`spotentry`** stays on (`entryRsi`, `entrySpotMomentumPct`, `nearStrikeFlag`).
+Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`](../functions/src/config/index.ts). Feature toggles default to disabled groups `strategy,topup` and disabled feature `edgePct`; groups **`time`**, **`targetmovez`**, **`conviction`**, and **`spotentry`** stay on unless you add them to `AI_MODEL_DISABLE_FEATURE_GROUPS`.
 
 | Variable                                        | Default          |
 | ----------------------------------------------- | ---------------- |

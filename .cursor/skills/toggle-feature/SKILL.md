@@ -14,11 +14,11 @@ Use this skill to enable or disable AI model features in `functions/` so `npm ru
 Use env vars when you want a temporary run:
 
 - Disable groups:
-  - `AI_MODEL_DISABLE_FEATURE_GROUPS=strategy,time,topup,targetmovez npm run train:gru -- --i=1`
+  - `AI_MODEL_DISABLE_FEATURE_GROUPS=strategy,topup,time npm run train:gru -- --i=1`
 - Disable individual features:
   - `AI_MODEL_DISABLE_FEATURES=targetMoveZ,edgePct npm run train:gru -- --i=1`
 - Combine both:
-  - `AI_MODEL_DISABLE_FEATURE_GROUPS=strategy,time,topup AI_MODEL_DISABLE_FEATURES=targetMoveZ npm run train:gru`
+  - `AI_MODEL_DISABLE_FEATURE_GROUPS=strategy,topup AI_MODEL_DISABLE_FEATURES=targetMoveZ npm run train:gru`
 
 This does not change repo defaults.
 

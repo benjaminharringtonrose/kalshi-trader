@@ -59,7 +59,7 @@ The feature name in the vector is still `directionalSpotVsStrikePct` (see `AI_FE
 
 ### Optional: `targetMoveZ`
 
-When the **`targetmovez`** feature group is enabled (it is **off** in the default disabled-groups string `strategy,time,topup,targetmovez`), the model also gets **`targetMoveZ`**: directional distance scaled by a time- and volatility-based expected move, clamped to roughly [-10, 10].
+When the **`targetmovez`** feature group is enabled (it is **on** by default — only `strategy` and `topup` groups are disabled), the model also gets **`targetMoveZ`**: directional distance scaled by a time- and volatility-based expected move, clamped to roughly [-10, 10].
 
 When **`spotentry`** is enabled (default — not in the disabled-groups list), the model also gets **`entryRsi`**, **`entrySpotMomentumPct`**, and **`nearStrikeFlag`** from persisted entry context (see [AI_FALSE_POSITIVE_ANALYSIS.md](./AI_FALSE_POSITIVE_ANALYSIS.md)).
 

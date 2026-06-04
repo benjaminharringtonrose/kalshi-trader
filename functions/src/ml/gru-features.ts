@@ -127,8 +127,7 @@ type FeatureToggleGroup = AblationGroup | "core";
  * fee/notional, and extended spot features stay on unless you add them to
  * `AI_MODEL_DISABLE_FEATURE_GROUPS`.
  */
-export const DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS =
-  "strategy,time,topup";
+export const DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS = "strategy,topup";
 export const DEFAULT_AI_MODEL_DISABLE_FEATURES = "edgePct";
 
 const ABLATION_GROUP_IDS: readonly AblationGroup[] = [
