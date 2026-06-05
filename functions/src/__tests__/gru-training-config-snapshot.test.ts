@@ -42,6 +42,11 @@ describe("gru-training-config-snapshot", () => {
     expect(snap.featureToggles.enabledFeatureNames).toEqual(
       listEnabledAiFeatureNames(),
     );
+    expect(snap.featureToggles.enabledFeatureNames).not.toContain("edgePct");
+    expect(snap.featureToggles.enabledFeatureNames).not.toContain(
+      "isStrategyMomentum",
+    );
+    expect(snap.featureToggles.enabledFeatureNames).not.toContain("isTopUp");
   });
 
   it("envRestore round-trips feature toggles", () => {

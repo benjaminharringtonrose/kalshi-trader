@@ -5,7 +5,9 @@ import {
   DEFAULT_AI_MODEL_DISABLE_FEATURES,
   type AiFeatureName,
   ensureDefaultDisableFeatureGroupsEnv,
+  getDisabledFeatureGroups,
   getDisabledFeatures,
+  isFeatureEnabledUnderToggles,
 } from "./gru-features";
 
 export const GRU_TRAINING_CONFIG_SNAPSHOT_SCHEMA_VERSION = 1;
@@ -58,14 +60,21 @@ function optionalEnvInt(key: string): number | null {
 
 export function listEnabledAiFeatureNames(): AiFeatureName[] {
   ensureDefaultDisableFeatureGroupsEnv();
+  const disabledGroups = getDisabledFeatureGroups();
   const disabledFeatures = getDisabledFeatures();
-  return AI_FEATURE_NAMES.filter((name) => !disabledFeatures.has(name));
+  return AI_FEATURE_NAMES.filter((name) =>
+    isFeatureEnabledUnderToggles(name, disabledGroups, disabledFeatures),
+  );
 }
 
 export function listDisabledAiFeatureNames(): AiFeatureName[] {
   ensureDefaultDisableFeatureGroupsEnv();
+  const disabledGroups = getDisabledFeatureGroups();
   const disabledFeatures = getDisabledFeatures();
-  return AI_FEATURE_NAMES.filter((name) => disabledFeatures.has(name));
+  return AI_FEATURE_NAMES.filter(
+    (name) =>
+      !isFeatureEnabledUnderToggles(name, disabledGroups, disabledFeatures),
+  );
 }
 
 export function buildGruTrainingEnvRestore(
