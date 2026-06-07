@@ -6,19 +6,17 @@ export type TradeBlotterAiOutcome = "win" | "loss" | "na";
 
 interface AiBadgeProps {
   outcome: TradeBlotterAiOutcome;
+  label: string;
 }
 
-const OUTCOME_COPY: Record<
-  TradeBlotterAiOutcome,
-  { label: string; color: string }
-> = {
-  win: { label: "WIN", color: theme.success },
-  loss: { label: "LOSS", color: theme.error },
-  na: { label: "N/A", color: theme.textSubtle },
+const OUTCOME_COLOR: Record<TradeBlotterAiOutcome, string> = {
+  win: theme.success,
+  loss: theme.error,
+  na: theme.textSubtle,
 };
 
-const AiBadge: FC<AiBadgeProps> = ({ outcome }) => {
-  const { label, color } = OUTCOME_COPY[outcome];
+const AiBadge: FC<AiBadgeProps> = ({ outcome, label }) => {
+  const color = OUTCOME_COLOR[outcome];
   return (
     <View
       style={[

@@ -19,7 +19,7 @@ import {
   formatShortTime,
   predictedMaxWinPnl,
   roundToDecimals,
-  tradeBlotterAiOutcome,
+  tradeBlotterAiBadge,
 } from "./utils";
 import { useTradeBlotterCol } from "./useTradeBlotterCol";
 import { tradeBlotterRowSkeleton } from "./styles";
@@ -40,6 +40,7 @@ const TradeRow: FC<TradeRowProps> = ({
 }) => {
   const col = useTradeBlotterCol();
   const maxWin = predictedMaxWinPnl(trade);
+  const aiBadge = tradeBlotterAiBadge(trade, aiConfidenceThreshold);
 
   const yesLeg =
     trade.yesContracts > 0
@@ -104,7 +105,7 @@ const TradeRow: FC<TradeRowProps> = ({
         <SourceBadge source={trade.external === true ? "ext" : "bot"} />
       </View>
       <View style={[col("ai"), styles.badgeCol]}>
-        <AiBadge outcome={tradeBlotterAiOutcome(trade, aiConfidenceThreshold)} />
+        <AiBadge outcome={aiBadge.outcome} label={aiBadge.label} />
       </View>
       <Text
         style={[

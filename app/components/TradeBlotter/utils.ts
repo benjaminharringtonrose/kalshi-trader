@@ -94,7 +94,7 @@ export function formatBlotterStrike(title: string | undefined | null): string {
   return `$${formatBlotterMoney(strike)}`;
 }
 
-/** AI entry prediction for blotter badges (WIN / LOSS / N/A). */
+/** AI entry prediction for blotter badges (confidence % with win/loss color). */
 export function tradeBlotterAiOutcome(
   trade: TradeRecord,
   confidenceThreshold?: number,
@@ -103,6 +103,25 @@ export function tradeBlotterAiOutcome(
   if (label === "predicted_win") return "win";
   if (label === "predicted_loss") return "loss";
   return "na";
+}
+
+export function formatBlotterAiConfidence(prob: number): string {
+  return `${Math.round(prob * 100)}%`;
+}
+
+export function tradeBlotterAiBadge(
+  trade: TradeRecord,
+  confidenceThreshold?: number,
+): { outcome: TradeBlotterAiOutcome; label: string } {
+  const outcome = tradeBlotterAiOutcome(trade, confidenceThreshold);
+  if (outcome === "na") return { outcome, label: "N/A" };
+  const prob = trade.aiPredWinProb;
+  if (prob == null || !Number.isFinite(prob)) {
+    return { outcome, label: outcome === "win" ? "WIN" : "LOSS" };
+  }
+  const pct = formatBlotterAiConfidence(prob);
+  const verdict = outcome === "win" ? "WIN" : "LOSS";
+  return { outcome, label: `${verdict} - ${pct}` };
 }
 
 /** Flex proportions for each column (applied on a row with explicit total width). */
@@ -116,7 +135,7 @@ export const tradeBlotterCol = {
   edge: 3.5,
   cost: 3.5,
   source: 3.5,
-  ai: 3,
+  ai: 4,
   pnl: 3.5,
   status: 4,
 } as const;
@@ -132,7 +151,7 @@ export const tradeBlotterColMin = {
   edge: 46,
   cost: 54,
   source: 44,
-  ai: 44,
+  ai: 72,
   pnl: 56,
   status: 72,
 } as const;
