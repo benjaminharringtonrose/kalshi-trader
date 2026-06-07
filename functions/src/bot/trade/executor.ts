@@ -244,16 +244,32 @@ async function executeDirectional(
     }
   }
 
-  const mult = clampAiDecisionMultiplier(config.aiModel.aiDecisionMultiplier);
-  const canApplyAiSizeMult =
-    aiPrediction &&
-    aiDecisionInRange &&
-    aiPrediction.aiPredLabel === "win" &&
-    Math.abs(mult - 1) > 1e-6;
-  const aiDecisionMultiplierApplied = Boolean(canApplyAiSizeMult && mult > 1);
-  if (canApplyAiSizeMult) {
+  const winMult = clampAiDecisionMultiplier(config.aiModel.aiDecisionMultiplier);
+  const lossMult = clampAiDecisionMultiplier(
+    config.aiModel.aiLossDecisionMultiplier,
+  );
+  let aiSizeMult = 1;
+  let aiSizeMultKind: "win" | "loss" | null = null;
+  if (aiPrediction && aiDecisionInRange) {
+    if (
+      aiPrediction.aiPredLabel === "win" &&
+      Math.abs(winMult - 1) > 1e-6
+    ) {
+      aiSizeMult = winMult;
+      aiSizeMultKind = "win";
+    } else if (
+      aiPrediction.aiPredLabel === "loss" &&
+      Math.abs(lossMult - 1) > 1e-6
+    ) {
+      aiSizeMult = lossMult;
+      aiSizeMultKind = "loss";
+    }
+  }
+  let aiDecisionMultiplierApplied = false;
+  let aiLossDecisionMultiplierApplied = false;
+  if (aiSizeMultKind !== null) {
     const maxContractsByRisk = Math.max(1, Math.floor(rc.maxPositionSize / buyPrice));
-    let scaled = Math.max(1, Math.floor(contracts * mult));
+    let scaled = Math.max(1, Math.floor(contracts * aiSizeMult));
     scaled = Math.min(scaled, maxContractsByRisk);
     if (restingDepth > 0) {
       scaled = Math.min(scaled, Math.floor(restingDepth));
@@ -261,22 +277,23 @@ async function executeDirectional(
     if (scaled !== contracts) {
       const scaledCost = scaled * buyPrice + scaled * fee;
       const scaledEstimated = scaledCost * (signal.edgePct / 100);
-      const increasesSize = mult > 1;
+      const increasesSize = aiSizeMult > 1;
       if (scaledEstimated < MIN_ESTIMATED_PNL_DOLLARS) {
         if (!increasesSize) {
           alerts.push({
             id: uuidv4(),
             severity: "info",
-            message: `Skipped ${formatTickerShort(signal.ticker)} (${side.toUpperCase()}) — AI size multiplier ${mult.toFixed(2)}× yields estimated P&L below $${MIN_ESTIMATED_PNL_DOLLARS}`,
+            message: `Skipped ${formatTickerShort(signal.ticker)} (${side.toUpperCase()}) — AI ${aiSizeMultKind} size multiplier ${aiSizeMult.toFixed(2)}× yields estimated P&L below $${MIN_ESTIMATED_PNL_DOLLARS}`,
             timestamp: nowIso,
           });
           return { trade: null, position: null, alerts, shouldPause: false };
         }
         log.info("AI decision multiplier skipped (scaled below min P&L)", {
           ticker: signal.ticker,
+          kind: aiSizeMultKind,
           baseContracts: contracts,
           scaled,
-          mult,
+          mult: aiSizeMult,
         });
       } else {
         const scaledRisk = riskManager.canTrade(scaledCost, {
@@ -288,27 +305,34 @@ async function executeDirectional(
             alerts.push({
               id: uuidv4(),
               severity: "warning",
-              message: `Risk check failed for ${signal.ticker} after AI multiplier: ${scaledRisk.reason}`,
+              message: `Risk check failed for ${signal.ticker} after AI ${aiSizeMultKind} multiplier: ${scaledRisk.reason}`,
               timestamp: new Date().toISOString(),
             });
             return { trade: null, position: null, alerts, shouldPause: false };
           }
           log.info("AI decision multiplier skipped (scaled failed risk)", {
             ticker: signal.ticker,
+            kind: aiSizeMultKind,
             reason: scaledRisk.reason,
             baseContracts: contracts,
             scaled,
-            mult,
+            mult: aiSizeMult,
           });
         } else {
           log.info("Applied AI decision multiplier", {
             ticker: signal.ticker,
+            kind: aiSizeMultKind,
             baseContracts: contracts,
             contracts: scaled,
-            mult,
+            mult: aiSizeMult,
           });
           contracts = scaled;
           totalCost = scaledCost;
+          if (aiSizeMultKind === "win") {
+            aiDecisionMultiplierApplied = true;
+          } else {
+            aiLossDecisionMultiplierApplied = true;
+          }
         }
       }
     }
@@ -329,6 +353,7 @@ async function executeDirectional(
       aiPrediction,
       aiDecisionUsed,
       aiDecisionMultiplierApplied,
+      aiLossDecisionMultiplierApplied,
       aiShadowWouldBlock,
       nowIso,
       alerts,
@@ -348,6 +373,7 @@ async function executeDirectional(
     aiPrediction,
     aiDecisionUsed,
     aiDecisionMultiplierApplied,
+    aiLossDecisionMultiplierApplied,
     aiShadowWouldBlock,
     nowIso,
     alerts,
@@ -368,6 +394,7 @@ async function executeDirectionalPaper(
   aiPrediction: TradeAiPrediction | null,
   aiDecisionUsed: boolean,
   aiDecisionMultiplierApplied: boolean,
+  aiLossDecisionMultiplierApplied: boolean,
   aiShadowWouldBlock: boolean,
   nowIso: string,
   alerts: Alert[],
@@ -418,6 +445,7 @@ async function executeDirectionalPaper(
     entryTrendDownStrength: signal.entryTrendDownStrength,
     aiDecisionUsed,
     aiDecisionMultiplierApplied,
+    aiLossDecisionMultiplierApplied,
     ...(aiShadowWouldBlock ? { aiShadowWouldBlock: true } : {}),
     ...(aiPrediction ?? {}),
   };
@@ -493,6 +521,7 @@ async function executeDirectionalLive(
   aiPrediction: TradeAiPrediction | null,
   aiDecisionUsed: boolean,
   aiDecisionMultiplierApplied: boolean,
+  aiLossDecisionMultiplierApplied: boolean,
   aiShadowWouldBlock: boolean,
   nowIso: string,
   alerts: Alert[],
@@ -662,6 +691,7 @@ async function executeDirectionalLive(
       entryTrendDownStrength: signal.entryTrendDownStrength,
       aiDecisionUsed,
       aiDecisionMultiplierApplied,
+      aiLossDecisionMultiplierApplied,
       ...(aiShadowWouldBlock ? { aiShadowWouldBlock: true } : {}),
       ...(aiPrediction ?? {}),
     };

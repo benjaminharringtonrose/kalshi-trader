@@ -108,6 +108,8 @@ export interface TradeRecord {
   aiDecisionUsed?: boolean;
   /** True when `aiDecisionMultiplier` was > 1 and the entry was an in-band predicted win. */
   aiDecisionMultiplierApplied?: boolean;
+  /** True when `aiLossDecisionMultiplier` was applied on an in-band predicted loss. */
+  aiLossDecisionMultiplierApplied?: boolean;
   /** Combined YES+NO implied spread at entry. */
   combinedSpreadAtEntry?: number;
   /** Chosen-side spread at entry (`impliedAsk - bestBid` on trade leg). */

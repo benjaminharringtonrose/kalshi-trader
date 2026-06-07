@@ -115,6 +115,7 @@ export function buildRuntimeConfigMirror(
     aiModelConfidenceLowerBound: config.aiModel.confidenceLowerBound,
     aiModelConfidenceUpperBound: config.aiModel.confidenceUpperBound,
     aiDecisionMultiplier: config.aiModel.aiDecisionMultiplier,
+    aiLossDecisionMultiplier: config.aiModel.aiLossDecisionMultiplier,
     spotMovePushEnabled: config.spotMovePush.enabled,
     spotMovePushMinMovePctByPrefix: {
       ...config.spotMovePush.minMovePctByPrefix,

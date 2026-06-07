@@ -920,7 +920,12 @@ const ControlsDashboard: FC<ControlsDashboardProps> = ({ section: sectionFilter 
                         const multDef = RISK_CONTROL_MAP.get(
                           "aiDecisionMultiplier",
                         );
-                        if (!thresholdDef || !multDef) return null;
+                        const lossMultDef = RISK_CONTROL_MAP.get(
+                          "aiLossDecisionMultiplier",
+                        );
+                        if (!thresholdDef || !multDef || !lossMultDef) {
+                          return null;
+                        }
                         return (
                           <>
                             <ControlRow
@@ -955,6 +960,13 @@ const ControlsDashboard: FC<ControlsDashboardProps> = ({ section: sectionFilter 
                               value={local.aiDecisionMultiplier}
                               savedValue={savedValues.aiDecisionMultiplier}
                               onChange={update(multDef.key)}
+                              disabled={locked}
+                            />
+                            <ControlRow
+                              def={lossMultDef}
+                              value={local.aiLossDecisionMultiplier}
+                              savedValue={savedValues.aiLossDecisionMultiplier}
+                              onChange={update(lossMultDef.key)}
                               disabled={locked}
                             />
                           </>

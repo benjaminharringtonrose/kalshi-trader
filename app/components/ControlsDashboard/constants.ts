@@ -233,9 +233,21 @@ export const RISK_CONTROLS: ControlDef[] = [
   },
   {
     key: "aiDecisionMultiplier",
-    label: "Decision size multiplier",
+    label: "Win decision size multiplier",
     sublabel:
       "Scales contracts when the model predicts an in-band win (1× = off). Respects depth, max size, and risk.",
+    min: 0.25,
+    max: 3,
+    step: 0.05,
+    prefix: "",
+    suffix: "×",
+    decimals: 2,
+  },
+  {
+    key: "aiLossDecisionMultiplier",
+    label: "Loss decision size multiplier",
+    sublabel:
+      "Scales contracts when the model predicts an in-band loss (1× = off). Use 0.5× to halve size instead of blocking.",
     min: 0.25,
     max: 3,
     step: 0.05,

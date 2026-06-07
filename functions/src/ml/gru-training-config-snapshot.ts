@@ -115,6 +115,7 @@ export function buildGruTrainingEnvRestore(
     AI_MODEL_BLOCK_IN_BAND_LOSSES: String(aiModel.blockInBandLosses),
     AI_MODEL_TRAIN_IN_BAND_ONLY: String(aiModel.trainInBandOnly),
     AI_MODEL_DECISION_MULTIPLIER: String(aiModel.aiDecisionMultiplier),
+    AI_MODEL_LOSS_DECISION_MULTIPLIER: String(aiModel.aiLossDecisionMultiplier),
     AI_MODEL_SHADOW_GATE_LOGGING: String(aiModel.shadowGateLoggingEnabled),
     AI_MODEL_PROMOTION_HOLDOUT_CHECKPOINT: String(
       aiModel.promotionHoldoutCheckpointEnabled,

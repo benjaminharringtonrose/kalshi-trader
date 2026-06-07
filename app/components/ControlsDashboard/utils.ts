@@ -118,6 +118,7 @@ export function createDefaultLocal() {
     aiModelConfidenceLowerBound: 0.45,
     aiModelConfidenceUpperBound: 0.95,
     aiDecisionMultiplier: 1,
+    aiLossDecisionMultiplier: 1,
     spotMovePushEnabled: true,
     spotMovePushMinMovePctByPrefix: buildDefaultSpotMoveMinMovePctByPrefix(),
     spotMovePushWatchPrefixes: [...DEFAULT_SPOT_MOVE_PUSH_WATCH_PREFIXES],
@@ -205,6 +206,7 @@ export function localFromRuntimeConfig(
     aiModelConfidenceLowerBound: scopedCfg.aiModelConfidenceLowerBound ?? 0.45,
     aiModelConfidenceUpperBound: scopedCfg.aiModelConfidenceUpperBound ?? 0.95,
     aiDecisionMultiplier: scopedCfg.aiDecisionMultiplier ?? 1,
+    aiLossDecisionMultiplier: scopedCfg.aiLossDecisionMultiplier ?? 1,
     spotMovePushEnabled: scopedCfg.spotMovePushEnabled ?? true,
     spotMovePushMinMovePctByPrefix: resolveSpotMoveMinMovePctByPrefix(scopedCfg),
     spotMovePushWatchPrefixes: normalizeCryptoPrefixes(
@@ -243,6 +245,7 @@ export function applyGlobalOnlyEarlyExitFromRoot(
     aiModelConfidenceLowerBound: rootCfg.aiModelConfidenceLowerBound ?? 0.45,
     aiModelConfidenceUpperBound: rootCfg.aiModelConfidenceUpperBound ?? 0.95,
     aiDecisionMultiplier: rootCfg.aiDecisionMultiplier ?? 1,
+    aiLossDecisionMultiplier: rootCfg.aiLossDecisionMultiplier ?? 1,
     rsiExhaustionGateEnabled: rootCfg.rsiExhaustionGateEnabled ?? false,
     rsiExhaustionMaxEntry15mYes: rootCfg.rsiExhaustionMaxEntry15mYes ?? 72,
     spotMovePushEnabled: rootCfg.spotMovePushEnabled ?? true,

@@ -210,6 +210,7 @@ export function ControlsFormProvider({ children }: { children: ReactNode }) {
             next.aiModelConfidenceUpperBound =
               savedValues.aiModelConfidenceUpperBound;
             next.aiDecisionMultiplier = savedValues.aiDecisionMultiplier;
+            next.aiLossDecisionMultiplier = savedValues.aiLossDecisionMultiplier;
             break;
           case "positionLimits":
             assignKeys(POSITION_LIMIT_KEYS);

@@ -78,7 +78,8 @@ export interface ControlDef {
     | "aiModelConfidenceThreshold"
     | "aiModelConfidenceLowerBound"
     | "aiModelConfidenceUpperBound"
-    | "aiDecisionMultiplier";
+    | "aiDecisionMultiplier"
+    | "aiLossDecisionMultiplier";
   label: string;
   sublabel?: string;
   min: number;

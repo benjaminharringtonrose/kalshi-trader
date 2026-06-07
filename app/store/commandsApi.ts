@@ -81,6 +81,7 @@ interface CommandPayload {
     aiModelConfidenceLowerBound?: number;
     aiModelConfidenceUpperBound?: number;
     aiDecisionMultiplier?: number;
+    aiLossDecisionMultiplier?: number;
     exitMonitorEnabled?: boolean;
     stopLossPct?: number;
     stopLossSpotProximityPct?: number;

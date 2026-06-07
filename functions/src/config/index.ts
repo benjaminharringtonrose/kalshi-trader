@@ -370,6 +370,11 @@ type Config = {
      */
     aiDecisionMultiplier: number;
     /**
+     * Multiplies contract count when the model predicts an in-band loss (1 = off).
+     * Use values below 1 (e.g. 0.5) to size down instead of blocking via `blockInBandLosses`.
+     */
+    aiLossDecisionMultiplier: number;
+    /**
      * When true and `blockInBandLosses` is false, persist `aiShadowWouldBlock` on entries
      * that would have been blocked in-band.
      */
@@ -608,6 +613,9 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     confidenceUpperBound: upperBound,
     aiDecisionMultiplier: clampAiDecisionMultiplier(
       optionalNum("AI_MODEL_DECISION_MULTIPLIER", 1),
+    ),
+    aiLossDecisionMultiplier: clampAiDecisionMultiplier(
+      optionalNum("AI_MODEL_LOSS_DECISION_MULTIPLIER", 1),
     ),
     shadowGateLoggingEnabled: optionalBool(
       "AI_MODEL_SHADOW_GATE_LOGGING",
@@ -968,6 +976,7 @@ export function applyRiskOverrides(overrides: {
   aiModelConfidenceLowerBound?: number;
   aiModelConfidenceUpperBound?: number;
   aiDecisionMultiplier?: number;
+  aiLossDecisionMultiplier?: number;
   spotMovePushEnabled?: boolean;
   /** @deprecated Use `spotMovePushMinMovePctByPrefix`. */
   spotMovePushMinMovePct?: number;
@@ -1193,6 +1202,11 @@ export function applyRiskOverrides(overrides: {
   if (overrides.aiDecisionMultiplier !== undefined) {
     _config.aiModel.aiDecisionMultiplier = clampAiDecisionMultiplier(
       overrides.aiDecisionMultiplier,
+    );
+  }
+  if (overrides.aiLossDecisionMultiplier !== undefined) {
+    _config.aiModel.aiLossDecisionMultiplier = clampAiDecisionMultiplier(
+      overrides.aiLossDecisionMultiplier,
     );
   }
   if (overrides.spotMovePushEnabled !== undefined)

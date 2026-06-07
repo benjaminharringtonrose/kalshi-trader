@@ -90,6 +90,7 @@ export interface RuntimeConfig {
   aiModelConfidenceLowerBound?: number;
   aiModelConfidenceUpperBound?: number;
   aiDecisionMultiplier?: number;
+  aiLossDecisionMultiplier?: number;
   spotMovePushEnabled?: boolean;
   /** @deprecated Use `spotMovePushMinMovePctByPrefix`. */
   spotMovePushMinMovePct?: number;
@@ -296,6 +297,7 @@ export interface TradeRecord {
   aiDecisionUsed?: boolean;
   /** True when AI decision multiplier was > 1 on an in-band predicted win. */
   aiDecisionMultiplierApplied?: boolean;
+  aiLossDecisionMultiplierApplied?: boolean;
   combinedSpreadAtEntry?: number;
   directionalSpreadAtEntry?: number;
   entryTrendDisplacement?: number;
