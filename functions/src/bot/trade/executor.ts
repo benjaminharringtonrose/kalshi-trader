@@ -217,13 +217,13 @@ async function executeDirectional(
     contracts,
     createdAtIso: nowIso,
   });
-  const aiGateBlocksEntries = config.aiModel.blockInBandLosses;
+  const aiGateBlocksEntries = config.aiModel.blockPredictedLosses;
   const aiDecisionUsed = aiGateBlocksEntries && aiPrediction !== null;
   const aiShadowWouldBlock =
     aiPrediction !== null &&
     aiShadowWouldBlockEntry({
       shadowGateLoggingEnabled: config.aiModel.shadowGateLoggingEnabled,
-      blockInBandLosses: aiGateBlocksEntries,
+      blockPredictedLosses: aiGateBlocksEntries,
       predictionPresent: true,
       p: aiPrediction.aiPredWinProb,
       confidenceThreshold: config.aiModel.confidenceThreshold,
@@ -237,7 +237,7 @@ async function executeDirectional(
       priorTradesLoaded: aiPriorTrades.length,
       priorTradesNeededForSequence: needPrior,
       shortTradeHistory: needPrior > 0 && aiPriorTrades.length < needPrior,
-      aiBlockInBandLosses: aiGateBlocksEntries,
+      aiBlockPredictedLosses: aiGateBlocksEntries,
     });
   }
 

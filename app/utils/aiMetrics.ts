@@ -197,7 +197,7 @@ export function computeTpTnAmount(
   return total;
 }
 
-/** In-band trust P&L: realized P&L only when model would take (p >= threshold). */
+/** Pred-win trust P&L: realized P&L only when model would take (p >= threshold). */
 export function computeInBoundsTrustPnl(
   rows: AiScoredTrade[],
   threshold: number,

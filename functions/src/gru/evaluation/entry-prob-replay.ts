@@ -71,7 +71,7 @@ export async function replayEntryWinProbsForTrades(args: {
     }
   }
 
-  log.info("Replayed entry win probabilities for in-band training filter", {
+  log.info("Replayed entry win probabilities for pred-win training filter", {
     modelVersion: loaded.modelVersion,
     tradesReplayed: out.size,
     sequenceLength,

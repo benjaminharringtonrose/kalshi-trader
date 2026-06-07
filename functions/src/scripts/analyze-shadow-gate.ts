@@ -32,7 +32,7 @@ function wouldBlock(
   if (p == null || !Number.isFinite(p)) return false;
   return aiShadowWouldBlockEntry({
     shadowGateLoggingEnabled: true,
-    blockInBandLosses: false,
+    blockPredictedLosses: false,
     predictionPresent: true,
     p,
     confidenceThreshold: aiCfg.confidenceThreshold,
@@ -100,7 +100,7 @@ async function main(): Promise<void> {
       "No trades with stored aiPredWinProb — shadow week needs live entries with predictions.",
     );
     console.log(
-      "Ensure AI_MODEL_SHADOW_GATE_LOGGING=true and AI_MODEL_BLOCK_IN_BAND_LOSSES=false during paper trading.",
+      "Ensure AI_MODEL_SHADOW_GATE_LOGGING=true and AI_MODEL_BLOCK_PREDICTED_LOSSES=false during paper trading.",
     );
   } else if (net > 0) {
     console.log(
@@ -108,7 +108,7 @@ async function main(): Promise<void> {
     );
   } else {
     console.log(
-      "Shadow window is $-negative — keep AI_MODEL_BLOCK_IN_BAND_LOSSES=false.",
+      "Shadow window is $-negative — keep AI_MODEL_BLOCK_PREDICTED_LOSSES=false.",
     );
   }
 }

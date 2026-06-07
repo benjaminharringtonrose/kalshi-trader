@@ -102,7 +102,7 @@ function computeDirtyAndHasChanges(
         savedValues.lossStreakAutoResumeAfterHours);
   const aiModelDirty =
     isGlobalScope &&
-    (local.aiModelBlockInBandLosses !== savedValues.aiModelBlockInBandLosses ||
+    (local.aiModelBlockPredictedLosses !== savedValues.aiModelBlockPredictedLosses ||
       local.aiModelConfidenceThreshold !==
         savedValues.aiModelConfidenceThreshold ||
       local.aiDecisionMultiplier !== savedValues.aiDecisionMultiplier ||
@@ -340,7 +340,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
               lossStreakMaxLossAmount: _globalOnlyLossStreakMaxLossAmount,
               lossStreakAutoResumeAfterHours:
                 _globalOnlyLossStreakAutoResumeAfterHours,
-              aiModelBlockInBandLosses: _globalOnlyAiModelBlockInBandLosses,
+              aiModelBlockPredictedLosses: _globalOnlyAiModelBlockPredictedLosses,
               aiModelConfidenceThreshold: _globalOnlyAiModelConfidenceThreshold,
               aiDecisionMultiplier: _globalOnlyAiDecisionMultiplier,
               aiLossDecisionMultiplier: _globalOnlyAiLossDecisionMultiplier,

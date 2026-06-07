@@ -74,7 +74,7 @@ Live prediction (`predictTradeOutcome` in `functions/src/gru/models/inference.ts
 
 Two-head models still only use the win head for the executor gate today; see comments in `gru-inference.ts`.
 
-The executor may **require** `aiPredLabel === "win"` when **Block predicted losses** is on (`AI_MODEL_BLOCK_IN_BAND_LOSSES=true`, i.e. `p < confidenceThreshold`); see [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md#trade-gating-logic).
+The executor may **require** `aiPredLabel === "win"` when **Block predicted losses** is on (`AI_MODEL_BLOCK_PREDICTED_LOSSES=true`, i.e. `p < confidenceThreshold`); see [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md#trade-gating-logic).
 
 ## Practical summary
 

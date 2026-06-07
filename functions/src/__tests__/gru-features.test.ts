@@ -145,7 +145,7 @@ describe("gru-features", () => {
     expect(ds).toBeNull();
   });
 
-  test("buildSequenceDataset trainInBandOnly keeps sequences at or above threshold", () => {
+  test("buildSequenceDataset trainPredWinOnly keeps sequences at or above threshold", () => {
     const trades = Array.from({ length: 80 }, (_, i) => {
       const t = makeTrade(i, i % 3 === 0 ? 1.5 : -0.9);
       return {
@@ -162,12 +162,12 @@ describe("gru-features", () => {
       settledTrades: trades,
       sequenceLength: 8,
       validationSplit: 0.2,
-      trainInBandOnly: true,
+      trainPredWinOnly: true,
       confidenceThreshold: 0.68,
     });
     expect(all).not.toBeNull();
     expect(thresholdFiltered).not.toBeNull();
-    expect(thresholdFiltered!.inBandSequenceExcludedCount).toBeGreaterThan(0);
+    expect(thresholdFiltered!.belowThresholdSequenceExcludedCount).toBeGreaterThan(0);
     expect(
       thresholdFiltered!.trainXs.length + thresholdFiltered!.valXs.length,
     ).toBeLessThan(all!.trainXs.length + all!.valXs.length);

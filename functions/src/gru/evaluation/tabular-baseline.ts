@@ -78,7 +78,7 @@ export async function trainTabularBaseline(args?: {
     validationSplit: aiCfg.validationSplit,
     labelDeadzonePnl: aiCfg.labelDeadzonePnl,
     labelMode: aiCfg.labelMode,
-    trainInBandOnly: aiCfg.trainInBandOnly,
+    trainPredWinOnly: aiCfg.trainPredWinOnly,
     confidenceThreshold: aiCfg.confidenceThreshold,
   });
   if (!dataset) {

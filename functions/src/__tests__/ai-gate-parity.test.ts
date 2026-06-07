@@ -15,7 +15,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     expect(inferWinLossLabelFromProb(p, threshold)).toBe("loss");
     expect(
       executorAiGateBlocksEntry({
-        blockInBandLosses: true,
+        blockPredictedLosses: true,
         predictionPresent: true,
         p,
         confidenceThreshold: threshold,
@@ -33,7 +33,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     const p = 0.6;
     expect(
       executorAiGateBlocksEntry({
-        blockInBandLosses: true,
+        blockPredictedLosses: true,
         predictionPresent: true,
         p,
         confidenceThreshold: threshold,
@@ -48,7 +48,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     const p = 0.2;
     expect(
       executorAiGateBlocksEntry({
-        blockInBandLosses: true,
+        blockPredictedLosses: true,
         predictionPresent: true,
         p,
         confidenceThreshold: threshold,
@@ -66,7 +66,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     const p = 0.95;
     expect(
       executorAiGateBlocksEntry({
-        blockInBandLosses: true,
+        blockPredictedLosses: true,
         predictionPresent: true,
         p,
         confidenceThreshold: threshold,
@@ -81,7 +81,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     const p = 0.55;
     expect(
       executorAiGateBlocksEntry({
-        blockInBandLosses: false,
+        blockPredictedLosses: false,
         predictionPresent: true,
         p,
         confidenceThreshold: threshold,
@@ -89,7 +89,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     ).toBe(false);
     expect(
       executorAiGateBlocksEntry({
-        blockInBandLosses: true,
+        blockPredictedLosses: true,
         predictionPresent: false,
         p,
         confidenceThreshold: threshold,
@@ -102,7 +102,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     expect(
       aiShadowWouldBlockEntry({
         shadowGateLoggingEnabled: true,
-        blockInBandLosses: false,
+        blockPredictedLosses: false,
         predictionPresent: true,
         p,
         confidenceThreshold: threshold,
@@ -111,7 +111,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     expect(
       aiShadowWouldBlockEntry({
         shadowGateLoggingEnabled: true,
-        blockInBandLosses: true,
+        blockPredictedLosses: true,
         predictionPresent: true,
         p,
         confidenceThreshold: threshold,
@@ -120,7 +120,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
     expect(
       aiShadowWouldBlockEntry({
         shadowGateLoggingEnabled: false,
-        blockInBandLosses: false,
+        blockPredictedLosses: false,
         predictionPresent: true,
         p,
         confidenceThreshold: threshold,

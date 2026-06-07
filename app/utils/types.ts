@@ -83,9 +83,11 @@ export interface RuntimeConfig {
   highEdgeDeferMaxMarketAgeMinutes?: number;
   highEdgeDeferMinSpread?: number;
   highEdgeDeferThinHistoryExtraSnapshots?: number;
-  /** @deprecated Use `aiModelBlockInBandLosses`. */
-  aiModelEnabled?: boolean;
+  /** @deprecated Use `aiModelBlockPredictedLosses`. */
   aiModelBlockInBandLosses?: boolean;
+  /** @deprecated Use `aiModelBlockPredictedLosses`. */
+  aiModelEnabled?: boolean;
+  aiModelBlockPredictedLosses?: boolean;
   aiModelConfidenceThreshold?: number;
   aiDecisionMultiplier?: number;
   aiLossDecisionMultiplier?: number;
@@ -291,7 +293,7 @@ export interface TradeRecord {
   aiPredAt?: string;
   /** True when AI gate was enabled and a prediction was used to make the entry decision. */
   aiDecisionUsed?: boolean;
-  /** True when AI decision multiplier was > 1 on an in-band predicted win. */
+  /** True when AI decision multiplier was > 1 on a predicted win. */
   aiDecisionMultiplierApplied?: boolean;
   aiLossDecisionMultiplierApplied?: boolean;
   combinedSpreadAtEntry?: number;

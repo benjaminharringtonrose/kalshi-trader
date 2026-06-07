@@ -57,7 +57,7 @@ export interface Signal {
   aiModelVersion?: string;
   /** Prediction timestamp (ISO). */
   aiPredAt?: string;
-  /** True when gate is off but an in-band prediction would have blocked entry. */
+  /** True when gate is off but a predicted-loss score would have blocked entry. */
   aiShadowWouldBlock?: boolean;
 }
 
@@ -106,9 +106,9 @@ export interface TradeRecord {
   aiPredAt?: string;
   /** True when AI gate was enabled and a prediction was used to make the entry decision. */
   aiDecisionUsed?: boolean;
-  /** True when `aiDecisionMultiplier` was > 1 and the entry was an in-band predicted win. */
+  /** True when `aiDecisionMultiplier` was > 1 on a predicted win. */
   aiDecisionMultiplierApplied?: boolean;
-  /** True when `aiLossDecisionMultiplier` was applied on an in-band predicted loss. */
+  /** True when `aiLossDecisionMultiplier` was applied on a predicted loss. */
   aiLossDecisionMultiplierApplied?: boolean;
   /** Combined YES+NO implied spread at entry. */
   combinedSpreadAtEntry?: number;
@@ -130,7 +130,7 @@ export interface TradeRecord {
   entryAtrPct?: number;
   /** 1 when EMA micro-trend aligned with chosen side at entry. */
   entryEmaCrossAligned?: number;
-  /** True when gate is off but an in-band prediction would have blocked entry. */
+  /** True when gate is off but a predicted-loss score would have blocked entry. */
   aiShadowWouldBlock?: boolean;
   /** YES resting depth observed at entry signal time. */
   yesDepthAtEntry?: number;

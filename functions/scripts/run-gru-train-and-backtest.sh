@@ -58,8 +58,8 @@ export AI_MODEL_FOCAL_GAMMA="${AI_MODEL_FOCAL_GAMMA:-1.5}"
 export AI_MODEL_FOCAL_ALPHA="${AI_MODEL_FOCAL_ALPHA:-0.15}"
 export AI_MODEL_BALANCED_MINIBATCHES="${AI_MODEL_BALANCED_MINIBATCHES:-false}"
 export AI_MODEL_LABEL_DEADZONE_PNL="${AI_MODEL_LABEL_DEADZONE_PNL:-0}"
-# Train only on sequences whose label trade was in-band at entry (replays latest model for p).
-export AI_MODEL_TRAIN_IN_BAND_ONLY="${AI_MODEL_TRAIN_IN_BAND_ONLY:-false}"
+# Train only on sequences whose label trade was pred-win at entry (replays latest model for p).
+export AI_MODEL_TRAIN_PRED_WIN_ONLY="${AI_MODEL_TRAIN_PRED_WIN_ONLY:-false}"
 # settlement_pnl (default) | block_entry — gate-focused labels (see gru-labels.ts).
 export AI_MODEL_LABEL_MODE="${AI_MODEL_LABEL_MODE:-settlement_pnl}"
 
@@ -86,7 +86,7 @@ export AI_MODEL_DISABLE_FEATURES="${AI_MODEL_DISABLE_FEATURES:-}"
 # Live gate (stored in config; not required for train/backtest scripts)
 # =============================================================================
 export AI_MODEL_ENABLED="${AI_MODEL_ENABLED:-true}"
-export AI_MODEL_BLOCK_IN_BAND_LOSSES="${AI_MODEL_BLOCK_IN_BAND_LOSSES:-false}"
+export AI_MODEL_BLOCK_PREDICTED_LOSSES="${AI_MODEL_BLOCK_PREDICTED_LOSSES:-false}"
 export AI_MODEL_SHADOW_GATE_LOGGING="${AI_MODEL_SHADOW_GATE_LOGGING:-true}"
 export AI_MODEL_DECISION_MULTIPLIER="${AI_MODEL_DECISION_MULTIPLIER:-1}"
 
@@ -117,6 +117,6 @@ echo "== GRU promotion backtests (0.68 / env default / OOS@0.68) ==" >&2
 ./scripts/run-gru-promotion-backtests.sh
 
 if [[ "${BACKTEST_SWEEP}" == "1" ]]; then
-  echo "== GRU threshold sweep (in-band, calibrated p) ==" >&2
+  echo "== GRU threshold sweep (pred-win @ threshold, calibrated p) ==" >&2
   npm run backtest -- --sweep
 fi

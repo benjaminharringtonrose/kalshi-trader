@@ -113,7 +113,7 @@ Promoted **`bbd7ba53`** (1296/48 @ 0.68, MAX_FP=50). Threshold sweep: best pred-
 
 Config (defaults in `run-gru-train-and-backtest.sh`):
 
-- `AI_MODEL_BLOCK_IN_BAND_LOSSES=false`
+- `AI_MODEL_BLOCK_PREDICTED_LOSSES=false`
 - `AI_MODEL_SHADOW_GATE_LOGGING=true`
 
 Analyze historical shadow impact:
@@ -123,7 +123,7 @@ cd functions && npm run analyze:shadow-gate
 cd functions && npm run analyze:shadow-gate -- --since=2026-06-01
 ```
 
-Re-run after ~1 week of paper/live entries with stored `aiPredWinProb` before enabling `AI_MODEL_BLOCK_IN_BAND_LOSSES`.
+Re-run after ~1 week of paper/live entries with stored `aiPredWinProb` before enabling `AI_MODEL_BLOCK_PREDICTED_LOSSES`.
 
 ## Bounded tuning (Phase E)
 

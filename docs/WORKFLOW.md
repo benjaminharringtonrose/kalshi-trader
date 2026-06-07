@@ -114,7 +114,7 @@ Older models trained before `spotentry2` / `targetmovez` defaults are **not** ap
 ### 4. Paper trading + AI gate (before live blocking)
 
 1. Toggle **Paper** in the app (or `toggle_paper` command).
-2. Keep `AI_MODEL_BLOCK_IN_BAND_LOSSES=false`; leave `AI_MODEL_SHADOW_GATE_LOGGING=true` (defaults in `run-gru-train-and-backtest.sh`).
+2. Keep `AI_MODEL_BLOCK_PREDICTED_LOSSES=false`; leave `AI_MODEL_SHADOW_GATE_LOGGING=true` (defaults in `run-gru-train-and-backtest.sh`).
 3. Run paper until you have enough settled trades with `aiPredWinProb`.
 4. Analyze shadow impact:
 
@@ -299,7 +299,7 @@ npm run backtest -- --help
 2. `TRAIN_ITERATIONS=10 npm run train:gru:seed-bundle` (or manual promote + `backtest:promotion`).
 3. Log in `docs/AI_GRU_RUN_LOG.md`: TP/FP @ 0.68, @ 0.78, OOS @ 0.68, trust P&L, AUC.
 4. Optional: `npm run backtest:ab` vs incumbent.
-5. Paper + `analyze:shadow-gate` before enabling `AI_MODEL_BLOCK_IN_BAND_LOSSES`.
+5. Paper + `analyze:shadow-gate` before enabling `AI_MODEL_BLOCK_PREDICTED_LOSSES`.
 
 **Guardrails (run log convention):** TP/FP @ **0.68**, **FP ≤ 35** (or document explicit tradeoff, e.g. `f69a03d3` @ 39 FP), recall ≥ ~40%.
 
@@ -309,7 +309,7 @@ npm run backtest -- --help
 
 - Promoting from one `--i=3 --save` without a seed bundle.
 - Comparing backtests across **different** `AI_MODEL_DISABLE_FEATURE_GROUPS` without noting schema drift.
-- Enabling `AI_MODEL_BLOCK_IN_BAND_LOSSES` before a positive shadow window.
+- Enabling `AI_MODEL_BLOCK_PREDICTED_LOSSES` before a positive shadow window.
 - Assuming scheduled `train:gru` (cron every 6h) replaces a deliberate seed bundle — it can overwrite `latest` with an unseeded run if `--save` is on.
 
 ---

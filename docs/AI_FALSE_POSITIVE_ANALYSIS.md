@@ -36,7 +36,7 @@ Example cohort (historical dashboard snapshot; **pre–threshold-only** band sem
 | --- | --- |
 | Total settled losses (all) | 206 (−$4,637.68) |
 | Losses with AI score | 15 (−$300.47) |
-| Pred-win losses (in band) | −$217.93 |
+| Pred-win losses @ threshold | −$217.93 |
 | **False positives (pred win, actual loss)** | **11** (−$217.93 = **100%** of pred-win losses in that window) |
 | Avg AI p on losses / on FPs | 93.2% / 92.1% |
 | Skipped wins (pred loss) | 0 |

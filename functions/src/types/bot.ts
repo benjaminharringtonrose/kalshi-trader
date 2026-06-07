@@ -89,10 +89,12 @@ export interface RuntimeConfig {
   highEdgeDeferMinSpread?: number;
   /** Thin history if snapshots ≤ minSnapshots + this. */
   highEdgeDeferThinHistoryExtraSnapshots?: number;
-  /** @deprecated Use `aiModelBlockInBandLosses`. */
+  /** @deprecated Use `aiModelBlockPredictedLosses`. */
   aiModelEnabled?: boolean;
-  /** Global-only: block predicted-loss entries. */
+  /** @deprecated Use `aiModelBlockPredictedLosses`. */
   aiModelBlockInBandLosses?: boolean;
+  /** Global-only: block predicted-loss entries. */
+  aiModelBlockPredictedLosses?: boolean;
   /** Global-only decision threshold for labeling win/loss. */
   aiModelConfidenceThreshold?: number;
   /** Global-only: multiplies size when the model predicts a win. */
@@ -156,8 +158,8 @@ export interface AiModelRunSummary {
   deadzoneExcludedCount?: number;
   /** Profitable trades relabeled to loss under `block_entry` label mode. */
   blockLabelWinToLossCount?: number;
-  /** Training-only: sequences excluded by `AI_MODEL_TRAIN_IN_BAND_ONLY`. */
-  inBandSequenceExcludedCount?: number;
+  /** Training-only: sequences excluded by `AI_MODEL_TRAIN_PRED_WIN_ONLY`. */
+  belowThresholdSequenceExcludedCount?: number;
   /** Settled trades with stored entry `aiPredWinProb` when training ran. */
   tradesWithStoredAiScore?: number;
   /** Epoch (1-based) whose weights were restored (loss objective or val_loss fallback). */

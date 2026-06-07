@@ -102,7 +102,7 @@ Supported commands:
 - global scope
 - per-market scope (`KXBTC`, `KXETH`, `KXSOL`, `KXXRP`, `KXDOGE`, `KXBNB`, `KXHYPE`)
 - override payload including risk, momentum, entry-hour, top-up, early-exit, loss-streak, spread, and sizing controls.
-- includes AI block-predicted-losses toggle (`aiModelBlockInBandLosses`, default off) and decision threshold at global scope.
+- includes AI block-predicted-losses toggle (`aiModelBlockPredictedLosses`, default off) and decision threshold at global scope.
 
 ---
 
@@ -143,7 +143,7 @@ Combines risk gauges and settled-trade stats under a single **OVERVIEW** section
   - entry-hour controls (`disabledEntryHoursEt`, strict-mode options)
   - spread/displacement/trend/sizing controls
   - high-edge defer (entry deferral when edge is high on young markets)
-  - AI block-predicted-losses toggle (`aiModelBlockInBandLosses`); decision threshold and size multiplier (`aiDecisionMultiplier`) are separate
+  - AI block-predicted-losses toggle (`aiModelBlockPredictedLosses`); decision threshold and size multiplier (`aiDecisionMultiplier`) are separate
 - Mobile behavior:
   - lock button stays right-aligned in header row
   - scope chips render on a separate wrapped line

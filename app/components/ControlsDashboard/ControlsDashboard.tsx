@@ -876,7 +876,7 @@ const ControlsDashboard: FC<ControlsDashboardProps> = ({
                           style={[
                             styles.toggleTrack,
                             styles.toggleTrackSmall,
-                            local.aiModelBlockInBandLosses &&
+                            local.aiModelBlockPredictedLosses &&
                               styles.toggleTrackOn,
                             locked && { opacity: 0.45 },
                           ]}
@@ -885,8 +885,8 @@ const ControlsDashboard: FC<ControlsDashboardProps> = ({
                             setUserEdited(true);
                             setLocal((prev) => ({
                               ...prev,
-                              aiModelBlockInBandLosses:
-                                !prev.aiModelBlockInBandLosses,
+                              aiModelBlockPredictedLosses:
+                                !prev.aiModelBlockPredictedLosses,
                             }));
                           }}
                           disabled={locked}
@@ -895,7 +895,7 @@ const ControlsDashboard: FC<ControlsDashboardProps> = ({
                             style={[
                               styles.toggleThumb,
                               styles.toggleThumbSmall,
-                              local.aiModelBlockInBandLosses &&
+                              local.aiModelBlockPredictedLosses &&
                                 styles.toggleThumbSmallOn,
                             ]}
                           />

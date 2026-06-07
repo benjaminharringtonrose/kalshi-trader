@@ -203,7 +203,7 @@ See [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md) for the full pipeline. Implemented ac
 
 | Control                                               | Default | Effect                                                                                      |
 | ----------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------- |
-| `AI_MODEL_BLOCK_IN_BAND_LOSSES` (`blockInBandLosses`) | `false` | When **true**, skip entry if `aiPredLabel !== "win"` (`p < confidenceThreshold`).           |
+| `AI_MODEL_BLOCK_PREDICTED_LOSSES` (`blockPredictedLosses`) | `false` | When **true**, skip entry if `aiPredLabel !== "win"` (`p < confidenceThreshold`).           |
 | `AI_MODEL_CONFIDENCE_THRESHOLD`                       | `0.78`  | Win vs loss label; also used by block gate and analytics parity.                            |
 | `AI_MODEL_DECISION_MULTIPLIER`                        | `1`     | When `> 1`, predicted **win** labels can scale contract count (capped by risk and depth).   |
 | Estimated P&L floor                                   | —       | Entries with estimated P&L &lt; **$0.50** are skipped before AI (independent of the model). |
@@ -405,7 +405,7 @@ Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`
 | Variable                                        | Default                                                           |
 | ----------------------------------------------- | ----------------------------------------------------------------- |
 | `AI_MODEL_ENABLED`                              | `true`                                                            |
-| `AI_MODEL_BLOCK_IN_BAND_LOSSES`                 | `false`                                                           |
+| `AI_MODEL_BLOCK_PREDICTED_LOSSES`                 | `false`                                                           |
 | `AI_MODEL_SEQUENCE_LENGTH`                      | `64`                                                              |
 | `AI_MODEL_VALIDATION_SPLIT`                     | `0.25`                                                            |
 | `AI_MODEL_EPOCHS`                               | `30`                                                              |
@@ -421,7 +421,7 @@ Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`
 | `AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT`             | `3`                                                               |
 | `AI_MODEL_LABEL_DEADZONE_PNL`                   | `0`                                                               |
 | `AI_MODEL_LABEL_MODE`                           | `settlement_pnl`                                                  |
-| `AI_MODEL_TRAIN_IN_BAND_ONLY`                   | `false` (keep sequences where entry `aiPredWinProb >= threshold`) |
+| `AI_MODEL_TRAIN_PRED_WIN_ONLY`                   | `false` (keep sequences where entry `aiPredWinProb >= threshold`) |
 | `AI_MODEL_CALIBRATION_ENABLED`                  | `true`                                                            |
 | `AI_MODEL_MIN_SETTLED_TRADES`                   | `400`                                                             |
 | `AI_MODEL_SCHEDULED_TRAINING_ENABLED`           | `true`                                                            |

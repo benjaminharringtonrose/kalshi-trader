@@ -12,13 +12,13 @@ export function inferWinLossLabelFromProb(
 
 /** True when the bot would skip the entry solely because of the AI gate (predicted loss). */
 export function executorAiGateBlocksEntry(args: {
-  blockInBandLosses: boolean;
+  blockPredictedLosses: boolean;
   predictionPresent: boolean;
   p: number;
   confidenceThreshold: number;
 }): boolean {
-  const { blockInBandLosses, predictionPresent, p, confidenceThreshold } = args;
-  if (!blockInBandLosses || !predictionPresent) return false;
+  const { blockPredictedLosses, predictionPresent, p, confidenceThreshold } = args;
+  if (!blockPredictedLosses || !predictionPresent) return false;
   return inferWinLossLabelFromProb(p, confidenceThreshold) !== "win";
 }
 
@@ -27,23 +27,23 @@ export function executorAiGateBlocksEntry(args: {
  */
 export function aiShadowWouldBlockEntry(args: {
   shadowGateLoggingEnabled: boolean;
-  blockInBandLosses: boolean;
+  blockPredictedLosses: boolean;
   predictionPresent: boolean;
   p: number;
   confidenceThreshold: number;
 }): boolean {
   const {
     shadowGateLoggingEnabled,
-    blockInBandLosses,
+    blockPredictedLosses,
     predictionPresent,
     p,
     confidenceThreshold,
   } = args;
-  if (!shadowGateLoggingEnabled || blockInBandLosses || !predictionPresent) {
+  if (!shadowGateLoggingEnabled || blockPredictedLosses || !predictionPresent) {
     return false;
   }
   return executorAiGateBlocksEntry({
-    blockInBandLosses: true,
+    blockPredictedLosses: true,
     predictionPresent,
     p,
     confidenceThreshold,
@@ -66,7 +66,7 @@ export function gateBlocksMatchesAnalyticsReject(args: {
 }): boolean {
   const take = analyticsWouldTakeFromProb(args);
   const block = executorAiGateBlocksEntry({
-    blockInBandLosses: true,
+    blockPredictedLosses: true,
     predictionPresent: true,
     p: args.p,
     confidenceThreshold: args.confidenceThreshold,

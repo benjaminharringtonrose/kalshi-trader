@@ -35,7 +35,7 @@ flowchart TD
     H3 --> I[Executor decision gates]
 
     I --> I1[Skip if estimated PnL < $0.50]
-    I --> I2{blockInBandLosses ON<br/>and p below threshold?}
+    I --> I2{blockPredictedLosses ON<br/>and p below threshold?}
     I2 -->|Yes, label loss| SKIP[Skip entry]
     I2 -->|No| I3[Optional size mult if predicted win]
     I3 --> J[Place order]
@@ -123,7 +123,7 @@ Hypothetical **YES** trades on **settled** crypto markets (same universe filters
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Per-epoch checkpoint (single train)**        | Same composite as above on **raw** epoch validation predictions (temperature not refit each epoch for speed).                                                                                                                                                  |
 | **`pickBestRun` (CLI `--i` / `--iterations`)** | Compares **completed** runs using each run’s final summary `valPrAucLoss`, `valFnPnlWeightedLoss`, `valLoss` — aligned with the checkpoint objective on the metrics holdout.                                                                                   |
-| **Live executor**                              | **`blockInBandLosses`** (default **off**): when on, entry requires `aiPredLabel === "win"` (`p >= confidenceThreshold`, default **0.78** in env). Analytics “would take” iff `p >= threshold`; see `functions/src/gru/evaluation/ai-gate.ts` and `ai-gate-parity.test.ts`. |
+| **Live executor**                              | **`blockPredictedLosses`** (default **off**): when on, entry requires `aiPredLabel === "win"` (`p >= confidenceThreshold`, default **0.78** in env). Analytics “would take” iff `p >= threshold`; see `functions/src/gru/evaluation/ai-gate.ts` and `ai-gate-parity.test.ts`. |
 
 ## Inference Flow
 
@@ -152,7 +152,7 @@ Order of key gates:
 2. **Estimated PnL gate:** skip if estimated PnL is under `$0.50`.
 3. Risk manager checks.
 4. **AI inference** (always attempted when a loadable model exists; stores `aiPred*` on the trade).
-5. **AI block gate** (only when `AI_MODEL_BLOCK_IN_BAND_LOSSES=true`): if `aiPredLabel !== "win"` (`p < confidenceThreshold`), skip entry.
+5. **AI block gate** (only when `AI_MODEL_BLOCK_PREDICTED_LOSSES=true`): if `aiPredLabel !== "win"` (`p < confidenceThreshold`), skip entry.
 6. **AI size multiplier** (when `AI_MODEL_DECISION_MULTIPLIER > 1`): scale contracts for predicted **win** labels, subject to risk, depth, and min estimated P&L.
 7. Place paper/live order and save trade data.
 

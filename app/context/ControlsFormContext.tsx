@@ -204,8 +204,8 @@ export function ControlsFormProvider({ children }: { children: ReactNode }) {
             };
             break;
           case "aiModel":
-            next.aiModelBlockInBandLosses =
-              savedValues.aiModelBlockInBandLosses;
+            next.aiModelBlockPredictedLosses =
+              savedValues.aiModelBlockPredictedLosses;
             next.aiModelConfidenceThreshold =
               savedValues.aiModelConfidenceThreshold;
             next.aiDecisionMultiplier = savedValues.aiDecisionMultiplier;

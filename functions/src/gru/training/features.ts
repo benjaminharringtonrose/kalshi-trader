@@ -65,7 +65,7 @@ export interface AiSequenceDataset {
   settledTradesUsed: number;
   deadzoneExcludedCount: number;
   blockLabelWinToLossCount: number;
-  inBandSequenceExcludedCount: number;
+  belowThresholdSequenceExcludedCount: number;
   tradesWithStoredAiScore: number;
   classBalanceWinRate: number;
   normalization: AiFeatureNormalization;
@@ -551,7 +551,7 @@ export function buildSequenceDataset(args: {
   validationSplit: number;
   labelDeadzonePnl?: number;
   /** Keep only sequences whose label trade had entry `aiPredWinProb` >= threshold. */
-  trainInBandOnly?: boolean;
+  trainPredWinOnly?: boolean;
   confidenceThreshold?: number;
   /** Replayed or stored entry probabilities keyed by trade id. */
   entryWinProbByTradeId?: Map<string, number>;
@@ -559,7 +559,7 @@ export function buildSequenceDataset(args: {
 }): AiSequenceDataset | null {
   const { sequenceLength } = args;
   const deadzone = Math.max(0, args.labelDeadzonePnl ?? 0);
-  const trainInBandOnly = args.trainInBandOnly === true;
+  const trainPredWinOnly = args.trainPredWinOnly === true;
   const labelMode =
     args.labelMode ?? parseGruLabelMode(process.env["AI_MODEL_LABEL_MODE"]);
   const blockEntryOpts = blockEntryLabelOptionsFromEnv();
@@ -603,13 +603,13 @@ export function buildSequenceDataset(args: {
   const entryProbAt = (trade: TradeRecord): number | null | undefined =>
     args.entryWinProbByTradeId?.get(trade.id) ?? trade.aiPredWinProb;
 
-  let inBandSequenceExcludedCount = 0;
+  let belowThresholdSequenceExcludedCount = 0;
   for (let i = sequenceLength - 1; i < rows.length; i++) {
     if (
-      trainInBandOnly &&
+      trainPredWinOnly &&
       (entryProbAt(rows[i]!.trade) ?? -1) < threshold
     ) {
-      inBandSequenceExcludedCount++;
+      belowThresholdSequenceExcludedCount++;
       continue;
     }
     const seq: number[][] = [];
@@ -651,7 +651,7 @@ export function buildSequenceDataset(args: {
     settledTradesUsed: settled.length,
     deadzoneExcludedCount,
     blockLabelWinToLossCount,
-    inBandSequenceExcludedCount,
+    belowThresholdSequenceExcludedCount,
     tradesWithStoredAiScore,
     classBalanceWinRate,
     normalization,

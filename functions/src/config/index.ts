@@ -19,6 +19,17 @@ function optionalBool(key: string, fallback: boolean): boolean {
   return raw.toLowerCase() === "true" || raw === "1";
 }
 
+/** Prefer `primary`; fall back to legacy env name when primary is unset. */
+function optionalBoolWithLegacy(
+  primary: string,
+  legacy: string,
+  fallback: boolean,
+): boolean {
+  if (envDefined(primary)) return optionalBool(primary, fallback);
+  if (envDefined(legacy)) return optionalBool(legacy, fallback);
+  return fallback;
+}
+
 function optionalNum(key: string, fallback: number): number {
   const raw = process.env[key];
   if (!raw) return fallback;
@@ -352,12 +363,12 @@ type Config = {
      * When true, skip entries with predicted loss (p below threshold).
      * Independent of `aiDecisionMultiplier`.
      */
-    blockInBandLosses: boolean;
+    blockPredictedLosses: boolean;
     /**
      * When true, training sequences use only label trades whose stored entry
      * `aiPredWinProb` is at or above `confidenceThreshold`.
      */
-    trainInBandOnly: boolean;
+    trainPredWinOnly: boolean;
     /** Threshold used to label predictions as win/loss. */
     confidenceThreshold: number;
     /**
@@ -367,11 +378,11 @@ type Config = {
     aiDecisionMultiplier: number;
     /**
      * Multiplies contract count when the model predicts a loss (1 = off).
-     * Use values below 1 (e.g. 0.5) to size down instead of blocking via `blockInBandLosses`.
+     * Use values below 1 (e.g. 0.5) to size down instead of blocking via `blockPredictedLosses`.
      */
     aiLossDecisionMultiplier: number;
     /**
-     * When true and `blockInBandLosses` is false, persist `aiShadowWouldBlock` on entries
+     * When true and `blockPredictedLosses` is false, persist `aiShadowWouldBlock` on entries
      * that would have been blocked (predicted loss).
      */
     shadowGateLoggingEnabled: boolean;
@@ -535,8 +546,16 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
   );
   return {
     enabled: optionalBool("AI_MODEL_ENABLED", true),
-    blockInBandLosses: optionalBool("AI_MODEL_BLOCK_IN_BAND_LOSSES", false),
-    trainInBandOnly: optionalBool("AI_MODEL_TRAIN_IN_BAND_ONLY", false),
+    blockPredictedLosses: optionalBoolWithLegacy(
+      "AI_MODEL_BLOCK_PREDICTED_LOSSES",
+      "AI_MODEL_BLOCK_IN_BAND_LOSSES",
+      false,
+    ),
+    trainPredWinOnly: optionalBoolWithLegacy(
+      "AI_MODEL_TRAIN_PRED_WIN_ONLY",
+      "AI_MODEL_TRAIN_IN_BAND_ONLY",
+      false,
+    ),
     sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 64)),
     validationSplit: Math.min(
       0.5,
@@ -930,9 +949,11 @@ export function applyRiskOverrides(overrides: {
   cheapEntryMaxImpliedAsk?: number;
   cheapEntryMinEdgeMultiplier?: number;
   cheapEntryMinTrendStrengthMultiplier?: number;
-  /** @deprecated Use `aiModelBlockInBandLosses`. */
+  /** @deprecated Use `aiModelBlockPredictedLosses`. */
   aiModelEnabled?: boolean;
+  /** @deprecated Use `aiModelBlockPredictedLosses`. */
   aiModelBlockInBandLosses?: boolean;
+  aiModelBlockPredictedLosses?: boolean;
   aiModelConfidenceThreshold?: number;
   aiDecisionMultiplier?: number;
   aiLossDecisionMultiplier?: number;
@@ -1125,10 +1146,12 @@ export function applyRiskOverrides(overrides: {
       ? Math.max(1, m)
       : _config.momentum.cheapEntryMinTrendStrengthMultiplier;
   }
-  if (overrides.aiModelBlockInBandLosses !== undefined) {
-    _config.aiModel.blockInBandLosses = overrides.aiModelBlockInBandLosses;
+  if (overrides.aiModelBlockPredictedLosses !== undefined) {
+    _config.aiModel.blockPredictedLosses = overrides.aiModelBlockPredictedLosses;
+  } else if (overrides.aiModelBlockInBandLosses !== undefined) {
+    _config.aiModel.blockPredictedLosses = overrides.aiModelBlockInBandLosses;
   } else if (overrides.aiModelEnabled !== undefined) {
-    _config.aiModel.blockInBandLosses = overrides.aiModelEnabled;
+    _config.aiModel.blockPredictedLosses = overrides.aiModelEnabled;
   }
   if (overrides.aiModelEnabled !== undefined) {
     _config.aiModel.enabled = overrides.aiModelEnabled;

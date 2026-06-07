@@ -309,7 +309,7 @@ export async function trainAndPersistGruModel(
     }
 
     let entryWinProbByTradeId: Map<string, number> | undefined;
-    if (aiCfg.trainInBandOnly) {
+    if (aiCfg.trainPredWinOnly) {
       const replayed = await replayEntryWinProbsForTrades({
         settledTrades: settledTrades as TradeRecord[],
         sequenceLength: aiCfg.sequenceLength,
@@ -317,7 +317,7 @@ export async function trainAndPersistGruModel(
       });
       if (!replayed || replayed.size === 0) {
         const reason =
-          "In-band training requires replayed entry probabilities from latest model";
+          "Pred-win training requires replayed entry probabilities from latest model";
         await updateStatusOnSkip(reason);
         return { status: "skipped", reason };
       }
@@ -329,13 +329,13 @@ export async function trainAndPersistGruModel(
       sequenceLength: aiCfg.sequenceLength,
       validationSplit: aiCfg.validationSplit,
       labelDeadzonePnl: aiCfg.labelDeadzonePnl,
-      trainInBandOnly: aiCfg.trainInBandOnly,
+      trainPredWinOnly: aiCfg.trainPredWinOnly,
       confidenceThreshold: aiCfg.confidenceThreshold,
       entryWinProbByTradeId,
       labelMode: aiCfg.labelMode,
     });
     if (!dataset) {
-      const reason = aiCfg.trainInBandOnly
+      const reason = aiCfg.trainPredWinOnly
         ? "Insufficient sequences after threshold filter (need stored aiPredWinProb on label trades)"
         : "Insufficient data after sequence construction";
       await updateStatusOnSkip(reason);
@@ -343,12 +343,12 @@ export async function trainAndPersistGruModel(
     }
 
     log.info("GRU sequence dataset", {
-      trainInBandOnly: aiCfg.trainInBandOnly,
+      trainPredWinOnly: aiCfg.trainPredWinOnly,
       labelMode: aiCfg.labelMode,
       blockLabelWinToLossCount: dataset.blockLabelWinToLossCount,
       trainSequences: dataset.trainXs.length,
       valSequences: dataset.valXs.length,
-      inBandSequenceExcludedCount: dataset.inBandSequenceExcludedCount,
+      belowThresholdSequenceExcludedCount: dataset.belowThresholdSequenceExcludedCount,
       tradesWithStoredAiScore: dataset.tradesWithStoredAiScore,
       deadzoneExcludedCount: dataset.deadzoneExcludedCount,
       confidenceThreshold: aiCfg.confidenceThreshold,
@@ -388,11 +388,11 @@ export async function trainAndPersistGruModel(
       useLayerNorm: aiCfg.useLayerNorm,
       twoHeadEnabled: aiCfg.twoHeadEnabled,
       labelDeadzonePnl: aiCfg.labelDeadzonePnl,
-      trainInBandOnly: aiCfg.trainInBandOnly,
+      trainPredWinOnly: aiCfg.trainPredWinOnly,
       labelMode: aiCfg.labelMode,
       deadzoneExcludedCount: dataset.deadzoneExcludedCount,
       blockLabelWinToLossCount: dataset.blockLabelWinToLossCount,
-      inBandSequenceExcludedCount: dataset.inBandSequenceExcludedCount,
+      belowThresholdSequenceExcludedCount: dataset.belowThresholdSequenceExcludedCount,
       tradesWithStoredAiScore: dataset.tradesWithStoredAiScore,
       objectiveCheckpointEveryNEpochs: aiCfg.objectiveCheckpointEveryNEpochs,
     });
@@ -956,7 +956,7 @@ export async function trainAndPersistGruModel(
       settledTradesUsed: dataset.settledTradesUsed,
       deadzoneExcludedCount: dataset.deadzoneExcludedCount,
       blockLabelWinToLossCount: dataset.blockLabelWinToLossCount,
-      inBandSequenceExcludedCount: dataset.inBandSequenceExcludedCount,
+      belowThresholdSequenceExcludedCount: dataset.belowThresholdSequenceExcludedCount,
       tradesWithStoredAiScore: dataset.tradesWithStoredAiScore,
       classBalanceWinRate: dataset.classBalanceWinRate,
       valLoss:
