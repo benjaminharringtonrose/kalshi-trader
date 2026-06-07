@@ -39,7 +39,9 @@ export type ControlsFormContextValue = ControlsDashboardReturn & {
   earlyClDirty: boolean;
 };
 
-const ControlsFormContext = createContext<ControlsFormContextValue | null>(null);
+const ControlsFormContext = createContext<ControlsFormContextValue | null>(
+  null,
+);
 
 function computeEarlyTpDirty(
   local: ControlsFormState,
@@ -181,7 +183,8 @@ export function ControlsFormProvider({ children }: { children: ReactNode }) {
             assignKeys(POSITION_SIZING_SLIDER_KEYS);
             break;
           case "rsiExhaustionGate":
-            next.rsiExhaustionGateEnabled = savedValues.rsiExhaustionGateEnabled;
+            next.rsiExhaustionGateEnabled =
+              savedValues.rsiExhaustionGateEnabled;
             assignKeys(RSI_EXHAUSTION_GATE_KEYS);
             break;
           case "highEdgeDefer":
@@ -205,12 +208,9 @@ export function ControlsFormProvider({ children }: { children: ReactNode }) {
               savedValues.aiModelBlockInBandLosses;
             next.aiModelConfidenceThreshold =
               savedValues.aiModelConfidenceThreshold;
-            next.aiModelConfidenceLowerBound =
-              savedValues.aiModelConfidenceLowerBound;
-            next.aiModelConfidenceUpperBound =
-              savedValues.aiModelConfidenceUpperBound;
             next.aiDecisionMultiplier = savedValues.aiDecisionMultiplier;
-            next.aiLossDecisionMultiplier = savedValues.aiLossDecisionMultiplier;
+            next.aiLossDecisionMultiplier =
+              savedValues.aiLossDecisionMultiplier;
             break;
           case "positionLimits":
             assignKeys(POSITION_LIMIT_KEYS);
@@ -226,7 +226,8 @@ export function ControlsFormProvider({ children }: { children: ReactNode }) {
           case "stopLoss":
             next.exitMonitorEnabled = savedValues.exitMonitorEnabled;
             next.stopLossPct = savedValues.stopLossPct;
-            next.stopLossSpotProximityPct = savedValues.stopLossSpotProximityPct;
+            next.stopLossSpotProximityPct =
+              savedValues.stopLossSpotProximityPct;
             break;
           case "earlyTp":
             next.earlyTakeProfitEnabled = savedValues.earlyTakeProfitEnabled;

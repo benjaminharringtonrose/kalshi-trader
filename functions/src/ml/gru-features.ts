@@ -1,5 +1,4 @@
 import type { Signal, TradeRecord } from "../types";
-import { isProbInAiGateBand } from "./ai-gate";
 import {
   blockEntryLabelOptionsFromEnv,
   parseGruLabelMode,
@@ -551,10 +550,9 @@ export function buildSequenceDataset(args: {
   sequenceLength: number;
   validationSplit: number;
   labelDeadzonePnl?: number;
-  /** Keep only sequences whose label trade had entry `aiPredWinProb` in [lower, upper]. */
+  /** Keep only sequences whose label trade had entry `aiPredWinProb` >= threshold. */
   trainInBandOnly?: boolean;
-  confidenceLowerBound?: number;
-  confidenceUpperBound?: number;
+  confidenceThreshold?: number;
   /** Replayed or stored entry probabilities keyed by trade id. */
   entryWinProbByTradeId?: Map<string, number>;
   labelMode?: GruLabelMode;
@@ -565,8 +563,7 @@ export function buildSequenceDataset(args: {
   const labelMode =
     args.labelMode ?? parseGruLabelMode(process.env["AI_MODEL_LABEL_MODE"]);
   const blockEntryOpts = blockEntryLabelOptionsFromEnv();
-  const lowerBound = args.confidenceLowerBound ?? 0.45;
-  const upperBound = args.confidenceUpperBound ?? 0.95;
+  const threshold = args.confidenceThreshold ?? 0.68;
   const settled = args.settledTrades
     .filter((t) => t.status === "settled" && t.pnl !== null)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -610,7 +607,7 @@ export function buildSequenceDataset(args: {
   for (let i = sequenceLength - 1; i < rows.length; i++) {
     if (
       trainInBandOnly &&
-      !isProbInAiGateBand(entryProbAt(rows[i]!.trade), lowerBound, upperBound)
+      (entryProbAt(rows[i]!.trade) ?? -1) < threshold
     ) {
       inBandSequenceExcludedCount++;
       continue;

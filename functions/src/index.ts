@@ -1,5 +1,8 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
+import {
+  onDocumentCreated,
+  onDocumentUpdated,
+} from "firebase-functions/v2/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import {
   runTradingCycle,
@@ -171,312 +174,315 @@ export const commandHandler = onCall(
     log.info("Command received", { command, strategyId });
 
     try {
-    const state = await loadState();
+      const state = await loadState();
 
-    switch (command) {
-      case "pause":
-        state.paused = true;
-        state.pausedByEntryHours = false;
-        state.lossStreakPausedAtMs = null;
-        await saveState(state);
-        return { success: true, message: "Bot paused" };
+      switch (command) {
+        case "pause":
+          state.paused = true;
+          state.pausedByEntryHours = false;
+          state.lossStreakPausedAtMs = null;
+          await saveState(state);
+          return { success: true, message: "Bot paused" };
 
-      case "resume":
-        {
-          const nowMs = Date.now();
-          const { blocked, hourEt } = isEntryHourBlockedNow(nowMs);
-          if (blocked) {
-            throw new HttpsError(
-              "failed-precondition",
-              `Cannot resume during restricted ET hour (${hourEt}). Wait until an allowed hour or enable strict entry-hours mode.`,
-            );
+        case "resume":
+          {
+            const nowMs = Date.now();
+            const { blocked, hourEt } = isEntryHourBlockedNow(nowMs);
+            if (blocked) {
+              throw new HttpsError(
+                "failed-precondition",
+                `Cannot resume during restricted ET hour (${hourEt}). Wait until an allowed hour or enable strict entry-hours mode.`,
+              );
+            }
           }
-        }
-        state.paused = false;
-        state.pausedByEntryHours = false;
-        state.lossStreakPausedAtMs = null;
-        // Respect manual resume: ignore losses already settled up to this moment.
-        state.lossStreakResumeAfterMs = Date.now();
-        await saveState(state);
-        return { success: true, message: "Bot resumed" };
+          state.paused = false;
+          state.pausedByEntryHours = false;
+          state.lossStreakPausedAtMs = null;
+          // Respect manual resume: ignore losses already settled up to this moment.
+          state.lossStreakResumeAfterMs = Date.now();
+          await saveState(state);
+          return { success: true, message: "Bot resumed" };
 
-      case "reset_paper":
-        state.paperBalance = config.paperInitialBalance;
-        state.dailyNetRealizedPnl = 0;
-        state.paused = false;
-        state.pausedByEntryHours = false;
-        state.scanCount = 0;
-        state.lastScanAt = null;
-        state.lastResetDate = etDayPrefix();
-        state.lossStreakResumeAfterMs = 0;
-        state.lossStreakPausedAtMs = null;
-        await saveState(state);
-        const archivedTradeCount = await markAllTradesArchived();
-        await deleteAllPositions();
-        await deleteAllAlerts();
-        await clearPeakRoiFromAllPriceHistory();
-        await saveRisk({
-          dailyNetRealizedPnl: 0,
-          dailyLossUsed: 0,
-          dailyLossLimit: config.risk.dailyLossLimit,
-          openPositions: 0,
-          maxOpenPositions: config.risk.maxOpenPositions,
-          capitalDeployed: 0,
-          totalCapitalLimit: config.risk.totalCapitalLimit,
-          paperBalance: state.paperBalance,
-          kalshiBalance: null,
-        });
-        await saveSignalsAndScanned([], []);
-        return {
-          success: true,
-          message:
-            archivedTradeCount > 0
-              ? `Paper state reset (${archivedTradeCount} trade${archivedTradeCount === 1 ? "" : "s"} archived for training)`
-              : "Paper state reset",
-        };
-
-      case "fund_paper": {
-        const amount = (request.data as { amount?: number }).amount;
-        if (
-          typeof amount !== "number" ||
-          !Number.isFinite(amount) ||
-          amount <= 0
-        ) {
-          throw new HttpsError(
-            "invalid-argument",
-            "amount must be a positive number",
-          );
-        }
-        const base = state.paperBalance ?? config.paperInitialBalance;
-        state.paperBalance = base + amount;
-        await saveState(state);
-        await mergeBotRisk({ paperBalance: state.paperBalance });
-        return {
-          success: true,
-          message: `Added $${amount.toFixed(2)} — paper balance $${state.paperBalance.toFixed(2)}`,
-        };
-      }
-
-      case "toggle_strategy":
-        if (!strategyId) {
-          throw new HttpsError("invalid-argument", "strategyId is required");
-        }
-        const sid = strategyId === "momentum" ? "custom" : strategyId;
-        const strategies = state.enabledStrategies ?? ["custom"];
-        const idx = strategies.indexOf(sid);
-        if (idx >= 0) {
-          strategies.splice(idx, 1);
-        } else {
-          strategies.push(sid);
-        }
-        state.enabledStrategies = strategies;
-        await saveState(state);
-        return {
-          success: true,
-          message: `Strategy ${sid} ${idx >= 0 ? "disabled" : "enabled"}`,
-        };
-
-      case "toggle_paper": {
-        const nowPaper = state.paperTradeOverride ?? config.paperTrade;
-        state.paperTradeOverride = !nowPaper;
-        applyPaperTradeOverride(state.paperTradeOverride);
-        if (state.paperTradeOverride) {
-          state.paperBalance = state.paperBalance ?? config.paperInitialBalance;
-        }
-        await saveState(state);
-        await mergeBotConfig({ paperTrade: config.paperTrade });
-        const mode = state.paperTradeOverride ? "PAPER" : "LIVE";
-        return { success: true, message: `Switched to ${mode} trading` };
-      }
-
-      case "update_config": {
-        const { overrides, marketScope } = request.data as {
-          command: string;
-          overrides?: RiskOverrides;
-          marketScope?: "global" | MarketScope;
-        };
-        if (!overrides)
-          throw new HttpsError("invalid-argument", "overrides required");
-        const scope = marketScope ?? "global";
-        const globalSanitized =
-          scope === "global"
-            ? stripEntryGuardKeysFromGlobalOverrides(overrides)
-            : null;
-        if (scope === "global") {
-          await saveConfigOverrides(globalSanitized!);
-          await removeGlobalConfigOverridesEntryGuardFields();
-          await removePerMarketRsiExhaustionMaxEntry15mYes();
-          applyRiskOverrides(globalSanitized!);
-          resetMomentumEntryGuardsToEnvDefaults();
-          resetMomentumPositionSizingToEnvDefaults();
-        } else {
-          // Global-only knobs should never be persisted under per-market scope.
-          const {
-            maxPositionSize: _ignoredMaxPositionSize,
-            dailyLossLimit: _ignoredDailyLossLimit,
-            maxOpenPositions: _ignoredMaxOpenPositions,
-            shortTermMaxCloseHours: _ignoredShortTermMaxCloseHours,
-            shortTermMinCloseMinutes: _ignoredShortTermMinCloseMinutes,
-            minMinutesAfterOpen: _ignoredMinMinutesAfterOpen,
-            minMinutesBeforeClose: _ignoredMinMinutesBeforeClose,
-            maxMinutesToClose: _ignoredMaxMinutesToClose,
-            disabledEntryHoursEt: _ignoredDisabledEntryHoursEt,
-            entryHoursStrictModeEnabled: _ignoredEntryHoursStrictModeEnabled,
-            entryHoursStrictMinStrikeDistancePct:
-              _ignoredEntryHoursStrictMinStrikeDistancePct,
-            totalCapitalLimit: _ignoredTotalCapitalLimit,
-            lossStreakPauseEnabled: _ignoredLossStreakPauseEnabled,
-            lossStreakMinLosses: _ignoredLossStreakMinLosses,
-            lossStreakWindowMinutes: _ignoredLossStreakWindowMinutes,
-            lossStreakMaxLossAmount: _ignoredLossStreakMaxLossAmount,
-            lossStreakAutoResumeAfterHours:
-              _ignoredLossStreakAutoResumeAfterHours,
-            cryptoEventPrefixes: _ignoredCryptoEventPrefixes,
-            highEdgeDeferEnabled: _ignoredHighEdgeDeferEnabled,
-            rsiExhaustionGateEnabled: _ignoredRsiExhaustionGateEnabled,
-            rsiExhaustionMaxEntry15mYes: _ignoredRsiExhaustionMaxEntry15mYes,
-            highEdgeDeferMinEdgePct: _ignoredHighEdgeDeferMinEdgePct,
-            highEdgeDeferMaxMarketAgeMinutes:
-              _ignoredHighEdgeDeferMaxMarketAgeMinutes,
-            highEdgeDeferMinSpread: _ignoredHighEdgeDeferMinSpread,
-            highEdgeDeferThinHistoryExtraSnapshots:
-              _ignoredHighEdgeDeferThinHistoryExtraSnapshots,
-            exitMonitorEnabled: _ignoredExitMonitorEnabled,
-            stopLossPct: _ignoredStopLossPct,
-            stopLossSpotProximityPct: _ignoredStopLossSpotProximityPct,
-            earlyTakeProfitEnabled: _ignoredEarlyTakeProfitEnabled,
-            earlyTakeProfitPrice: _ignoredEarlyTakeProfitPrice,
-            earlyTakeProfitMinMinutesLeft:
-              _ignoredEarlyTakeProfitMinMinutesLeft,
-            earlyTakeProfitMaxSpotDistancePct:
-              _ignoredEarlyTakeProfitMaxSpotDistancePct,
-            earlyCutLossEnabled: _ignoredEarlyCutLossEnabled,
-            earlyCutLossPrice: _ignoredEarlyCutLossPrice,
-            earlyCutLossMinMinutesLeft: _ignoredEarlyCutLossMinMinutesLeft,
-            aiModelEnabled: _ignoredAiModelEnabled,
-            aiModelBlockInBandLosses: _ignoredAiModelBlockInBandLosses,
-            aiModelConfidenceThreshold: _ignoredAiModelConfidenceThreshold,
-            aiModelConfidenceLowerBound: _ignoredAiModelConfidenceLowerBound,
-            aiModelConfidenceUpperBound: _ignoredAiModelConfidenceUpperBound,
-            aiDecisionMultiplier: _ignoredAiDecisionMultiplier,
-            aiLossDecisionMultiplier: _ignoredAiLossDecisionMultiplier,
-            spotMovePushEnabled: _ignoredSpotMovePushEnabled,
-            spotMovePushMinMovePct: _ignoredSpotMovePushMinMovePct,
-            spotMovePushMinMovePctByPrefix: _ignoredSpotMovePushMinMovePctByPrefix,
-            spotMovePushWatchPrefixes: _ignoredSpotMovePushWatchPrefixes,
-            ...marketOverrides
-          } = overrides;
-          await saveConfigOverridesForMarket(scope, marketOverrides);
-        }
-        const changedKeys = Object.keys(
-          scope === "global" ? globalSanitized! : overrides,
-        );
-        await addAlert({
-          id: uuidv4(),
-          severity: "info",
-          message:
-            changedKeys.length > 0
-              ? `Config updated via dashboard [${scope}]: ${changedKeys.join(", ")}`
-              : `Config updated via dashboard [${scope}]`,
-          timestamp: new Date().toISOString(),
-        });
-        return { success: true, message: "Config overrides saved" };
-      }
-
-      case "reconcile_pnl": {
-        const result = await reconcileSettlementPnl();
-        return {
-          success: true,
-          message: `Reconciled ${result.updated}/${result.checked} trades (${result.skipped} skipped)`,
-          ...result,
-        };
-      }
-
-      case "sync_kalshi_app_trades": {
-        const result = await syncKalshiAppTradesFromApi({
-          ignoreConfig: true,
-          lookbackHours: KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS,
-        });
-        await refreshLiveKalshiBalanceInRiskStatus();
-        return {
-          success: true,
-          message: `Kalshi app sync: imported ${result.imported}, reconciled fills ${result.reconciledBuyFills}, market refresh ${result.reconciledFromMarkets}, settled ${result.settledFromSells}, partial ${result.partialFromSells}, skipped tracked ${result.skippedAlreadyTracked}, skipped duplicate ${result.skippedLikelyDuplicate}, skipped non-buy ${result.skippedNoBuyFills}, errors ${result.errors}`,
-          ...result,
-        };
-      }
-
-      case "refresh_trades_from_kalshi": {
-        if (config.paperTrade) {
+        case "reset_paper":
+          state.paperBalance = config.paperInitialBalance;
+          state.dailyNetRealizedPnl = 0;
+          state.paused = false;
+          state.pausedByEntryHours = false;
+          state.scanCount = 0;
+          state.lastScanAt = null;
+          state.lastResetDate = etDayPrefix();
+          state.lossStreakResumeAfterMs = 0;
+          state.lossStreakPausedAtMs = null;
+          await saveState(state);
+          const archivedTradeCount = await markAllTradesArchived();
+          await deleteAllPositions();
+          await deleteAllAlerts();
+          await clearPeakRoiFromAllPriceHistory();
+          await saveRisk({
+            dailyNetRealizedPnl: 0,
+            dailyLossUsed: 0,
+            dailyLossLimit: config.risk.dailyLossLimit,
+            openPositions: 0,
+            maxOpenPositions: config.risk.maxOpenPositions,
+            capitalDeployed: 0,
+            totalCapitalLimit: config.risk.totalCapitalLimit,
+            paperBalance: state.paperBalance,
+            kalshiBalance: null,
+          });
+          await saveSignalsAndScanned([], []);
           return {
             success: true,
-            message: "Kalshi refresh skipped (paper trading mode)",
+            message:
+              archivedTradeCount > 0
+                ? `Paper state reset (${archivedTradeCount} trade${archivedTradeCount === 1 ? "" : "s"} archived for training)`
+                : "Paper state reset",
+          };
+
+        case "fund_paper": {
+          const amount = (request.data as { amount?: number }).amount;
+          if (
+            typeof amount !== "number" ||
+            !Number.isFinite(amount) ||
+            amount <= 0
+          ) {
+            throw new HttpsError(
+              "invalid-argument",
+              "amount must be a positive number",
+            );
+          }
+          const base = state.paperBalance ?? config.paperInitialBalance;
+          state.paperBalance = base + amount;
+          await saveState(state);
+          await mergeBotRisk({ paperBalance: state.paperBalance });
+          return {
+            success: true,
+            message: `Added $${amount.toFixed(2)} — paper balance $${state.paperBalance.toFixed(2)}`,
           };
         }
-        log.info("Kalshi refresh: starting sync + P&L reconcile");
-        const result = await syncKalshiAppTradesFromApi({
-          ignoreConfig: true,
-          lookbackHours: KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS,
-          alsoReconcileSettlementPnl: true,
-          skipMarketTitleReconcile: true,
-        });
-        log.info("Kalshi refresh: sync complete");
-        await refreshLiveKalshiBalanceInRiskStatus();
-        const sr = result.settlementReconcile;
-        const syncPart = `Sync: imported ${result.imported}, fills ${result.reconciledBuyFills}, markets ${result.reconciledFromMarkets}, settled ${result.settledFromSells}, partial ${result.partialFromSells}, errors ${result.errors}`;
-        const settlePart =
-          sr != null
-            ? ` | P&L reconcile: ${sr.updated}/${sr.checked} (${sr.skipped} skipped)`
-            : "";
-        return {
-          success: true,
-          message: `${syncPart}${settlePart}`,
-          ...result,
-        };
-      }
 
-      case "dry_run_cycle": {
-        await runTradingCycle({ dryRun: true });
-        return {
-          success: true,
-          message: "Dry run complete (no trades)",
-        };
-      }
+        case "toggle_strategy":
+          if (!strategyId) {
+            throw new HttpsError("invalid-argument", "strategyId is required");
+          }
+          const sid = strategyId === "momentum" ? "custom" : strategyId;
+          const strategies = state.enabledStrategies ?? ["custom"];
+          const idx = strategies.indexOf(sid);
+          if (idx >= 0) {
+            strategies.splice(idx, 1);
+          } else {
+            strategies.push(sid);
+          }
+          state.enabledStrategies = strategies;
+          await saveState(state);
+          return {
+            success: true,
+            message: `Strategy ${sid} ${idx >= 0 ? "disabled" : "enabled"}`,
+          };
 
-      case "reset_trade_ai_fields": {
-        const { tradeCount, batchCommits } =
-          await clearAllTradeAiInferenceFields();
-        await addAlert({
-          id: uuidv4(),
-          severity: "info",
-          message: `Cleared AI fields on ${tradeCount} trade(s) (${batchCommits} batch commit(s))`,
-          timestamp: new Date().toISOString(),
-        });
-        return {
-          success: true,
-          message: `Removed AI inference fields from ${tradeCount} trade(s).`,
-          tradeCount,
-          batchCommits,
-        };
-      }
-
-      case "ai_preview_strike": {
-        const { signal, strikePrice } = request.data as {
-          command: string;
-          signal?: Signal;
-          strikePrice?: number;
-        };
-        if (!signal) {
-          throw new HttpsError("invalid-argument", "signal is required");
+        case "toggle_paper": {
+          const nowPaper = state.paperTradeOverride ?? config.paperTrade;
+          state.paperTradeOverride = !nowPaper;
+          applyPaperTradeOverride(state.paperTradeOverride);
+          if (state.paperTradeOverride) {
+            state.paperBalance =
+              state.paperBalance ?? config.paperInitialBalance;
+          }
+          await saveState(state);
+          await mergeBotConfig({ paperTrade: config.paperTrade });
+          const mode = state.paperTradeOverride ? "PAPER" : "LIVE";
+          return { success: true, message: `Switched to ${mode} trading` };
         }
-        return previewAiAtCurrentStrike({
-          signal,
-          strikeOverride: strikePrice,
-        });
-      }
 
-      default:
-        throw new HttpsError("invalid-argument", `Unknown command: ${command}`);
-    }
+        case "update_config": {
+          const { overrides, marketScope } = request.data as {
+            command: string;
+            overrides?: RiskOverrides;
+            marketScope?: "global" | MarketScope;
+          };
+          if (!overrides)
+            throw new HttpsError("invalid-argument", "overrides required");
+          const scope = marketScope ?? "global";
+          const globalSanitized =
+            scope === "global"
+              ? stripEntryGuardKeysFromGlobalOverrides(overrides)
+              : null;
+          if (scope === "global") {
+            await saveConfigOverrides(globalSanitized!);
+            await removeGlobalConfigOverridesEntryGuardFields();
+            await removePerMarketRsiExhaustionMaxEntry15mYes();
+            applyRiskOverrides(globalSanitized!);
+            resetMomentumEntryGuardsToEnvDefaults();
+            resetMomentumPositionSizingToEnvDefaults();
+          } else {
+            // Global-only knobs should never be persisted under per-market scope.
+            const {
+              maxPositionSize: _ignoredMaxPositionSize,
+              dailyLossLimit: _ignoredDailyLossLimit,
+              maxOpenPositions: _ignoredMaxOpenPositions,
+              shortTermMaxCloseHours: _ignoredShortTermMaxCloseHours,
+              shortTermMinCloseMinutes: _ignoredShortTermMinCloseMinutes,
+              minMinutesAfterOpen: _ignoredMinMinutesAfterOpen,
+              minMinutesBeforeClose: _ignoredMinMinutesBeforeClose,
+              maxMinutesToClose: _ignoredMaxMinutesToClose,
+              disabledEntryHoursEt: _ignoredDisabledEntryHoursEt,
+              entryHoursStrictModeEnabled: _ignoredEntryHoursStrictModeEnabled,
+              entryHoursStrictMinStrikeDistancePct:
+                _ignoredEntryHoursStrictMinStrikeDistancePct,
+              totalCapitalLimit: _ignoredTotalCapitalLimit,
+              lossStreakPauseEnabled: _ignoredLossStreakPauseEnabled,
+              lossStreakMinLosses: _ignoredLossStreakMinLosses,
+              lossStreakWindowMinutes: _ignoredLossStreakWindowMinutes,
+              lossStreakMaxLossAmount: _ignoredLossStreakMaxLossAmount,
+              lossStreakAutoResumeAfterHours:
+                _ignoredLossStreakAutoResumeAfterHours,
+              cryptoEventPrefixes: _ignoredCryptoEventPrefixes,
+              highEdgeDeferEnabled: _ignoredHighEdgeDeferEnabled,
+              rsiExhaustionGateEnabled: _ignoredRsiExhaustionGateEnabled,
+              rsiExhaustionMaxEntry15mYes: _ignoredRsiExhaustionMaxEntry15mYes,
+              highEdgeDeferMinEdgePct: _ignoredHighEdgeDeferMinEdgePct,
+              highEdgeDeferMaxMarketAgeMinutes:
+                _ignoredHighEdgeDeferMaxMarketAgeMinutes,
+              highEdgeDeferMinSpread: _ignoredHighEdgeDeferMinSpread,
+              highEdgeDeferThinHistoryExtraSnapshots:
+                _ignoredHighEdgeDeferThinHistoryExtraSnapshots,
+              exitMonitorEnabled: _ignoredExitMonitorEnabled,
+              stopLossPct: _ignoredStopLossPct,
+              stopLossSpotProximityPct: _ignoredStopLossSpotProximityPct,
+              earlyTakeProfitEnabled: _ignoredEarlyTakeProfitEnabled,
+              earlyTakeProfitPrice: _ignoredEarlyTakeProfitPrice,
+              earlyTakeProfitMinMinutesLeft:
+                _ignoredEarlyTakeProfitMinMinutesLeft,
+              earlyTakeProfitMaxSpotDistancePct:
+                _ignoredEarlyTakeProfitMaxSpotDistancePct,
+              earlyCutLossEnabled: _ignoredEarlyCutLossEnabled,
+              earlyCutLossPrice: _ignoredEarlyCutLossPrice,
+              earlyCutLossMinMinutesLeft: _ignoredEarlyCutLossMinMinutesLeft,
+              aiModelEnabled: _ignoredAiModelEnabled,
+              aiModelBlockInBandLosses: _ignoredAiModelBlockInBandLosses,
+              aiModelConfidenceThreshold: _ignoredAiModelConfidenceThreshold,
+              aiDecisionMultiplier: _ignoredAiDecisionMultiplier,
+              aiLossDecisionMultiplier: _ignoredAiLossDecisionMultiplier,
+              spotMovePushEnabled: _ignoredSpotMovePushEnabled,
+              spotMovePushMinMovePct: _ignoredSpotMovePushMinMovePct,
+              spotMovePushMinMovePctByPrefix:
+                _ignoredSpotMovePushMinMovePctByPrefix,
+              spotMovePushWatchPrefixes: _ignoredSpotMovePushWatchPrefixes,
+              ...marketOverrides
+            } = overrides;
+            await saveConfigOverridesForMarket(scope, marketOverrides);
+          }
+          const changedKeys = Object.keys(
+            scope === "global" ? globalSanitized! : overrides,
+          );
+          await addAlert({
+            id: uuidv4(),
+            severity: "info",
+            message:
+              changedKeys.length > 0
+                ? `Config updated via dashboard [${scope}]: ${changedKeys.join(", ")}`
+                : `Config updated via dashboard [${scope}]`,
+            timestamp: new Date().toISOString(),
+          });
+          return { success: true, message: "Config overrides saved" };
+        }
+
+        case "reconcile_pnl": {
+          const result = await reconcileSettlementPnl();
+          return {
+            success: true,
+            message: `Reconciled ${result.updated}/${result.checked} trades (${result.skipped} skipped)`,
+            ...result,
+          };
+        }
+
+        case "sync_kalshi_app_trades": {
+          const result = await syncKalshiAppTradesFromApi({
+            ignoreConfig: true,
+            lookbackHours: KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS,
+          });
+          await refreshLiveKalshiBalanceInRiskStatus();
+          return {
+            success: true,
+            message: `Kalshi app sync: imported ${result.imported}, reconciled fills ${result.reconciledBuyFills}, market refresh ${result.reconciledFromMarkets}, settled ${result.settledFromSells}, partial ${result.partialFromSells}, skipped tracked ${result.skippedAlreadyTracked}, skipped duplicate ${result.skippedLikelyDuplicate}, skipped non-buy ${result.skippedNoBuyFills}, errors ${result.errors}`,
+            ...result,
+          };
+        }
+
+        case "refresh_trades_from_kalshi": {
+          if (config.paperTrade) {
+            return {
+              success: true,
+              message: "Kalshi refresh skipped (paper trading mode)",
+            };
+          }
+          log.info("Kalshi refresh: starting sync + P&L reconcile");
+          const result = await syncKalshiAppTradesFromApi({
+            ignoreConfig: true,
+            lookbackHours: KALSHI_APP_MANUAL_SYNC_LOOKBACK_HOURS,
+            alsoReconcileSettlementPnl: true,
+            skipMarketTitleReconcile: true,
+          });
+          log.info("Kalshi refresh: sync complete");
+          await refreshLiveKalshiBalanceInRiskStatus();
+          const sr = result.settlementReconcile;
+          const syncPart = `Sync: imported ${result.imported}, fills ${result.reconciledBuyFills}, markets ${result.reconciledFromMarkets}, settled ${result.settledFromSells}, partial ${result.partialFromSells}, errors ${result.errors}`;
+          const settlePart =
+            sr != null
+              ? ` | P&L reconcile: ${sr.updated}/${sr.checked} (${sr.skipped} skipped)`
+              : "";
+          return {
+            success: true,
+            message: `${syncPart}${settlePart}`,
+            ...result,
+          };
+        }
+
+        case "dry_run_cycle": {
+          await runTradingCycle({ dryRun: true });
+          return {
+            success: true,
+            message: "Dry run complete (no trades)",
+          };
+        }
+
+        case "reset_trade_ai_fields": {
+          const { tradeCount, batchCommits } =
+            await clearAllTradeAiInferenceFields();
+          await addAlert({
+            id: uuidv4(),
+            severity: "info",
+            message: `Cleared AI fields on ${tradeCount} trade(s) (${batchCommits} batch commit(s))`,
+            timestamp: new Date().toISOString(),
+          });
+          return {
+            success: true,
+            message: `Removed AI inference fields from ${tradeCount} trade(s).`,
+            tradeCount,
+            batchCommits,
+          };
+        }
+
+        case "ai_preview_strike": {
+          const { signal, strikePrice } = request.data as {
+            command: string;
+            signal?: Signal;
+            strikePrice?: number;
+          };
+          if (!signal) {
+            throw new HttpsError("invalid-argument", "signal is required");
+          }
+          return previewAiAtCurrentStrike({
+            signal,
+            strikeOverride: strikePrice,
+          });
+        }
+
+        default:
+          throw new HttpsError(
+            "invalid-argument",
+            `Unknown command: ${command}`,
+          );
+      }
     } catch (err) {
       log.error("Command failed", {
         command,

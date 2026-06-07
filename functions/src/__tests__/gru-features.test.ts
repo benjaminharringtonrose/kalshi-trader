@@ -66,8 +66,7 @@ describe("gru-features", () => {
     process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "";
     const enabled = buildTradeFeatureVector(trade);
 
-    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] =
-      "spotentry2";
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "spotentry2";
     const disabled = buildTradeFeatureVector(trade);
 
     process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = prev;
@@ -111,9 +110,9 @@ describe("gru-features", () => {
     expect(isFeatureEnabledUnderToggles("hourCos", groups, features)).toBe(
       true,
     );
-    expect(
-      isFeatureEnabledUnderToggles("totalCost", groups, features),
-    ).toBe(true);
+    expect(isFeatureEnabledUnderToggles("totalCost", groups, features)).toBe(
+      true,
+    );
   });
 
   test("buildSequenceDataset returns normalized train/val tensors", () => {
@@ -129,13 +128,15 @@ describe("gru-features", () => {
     expect(ds!.trainXs.length).toBeGreaterThan(0);
     expect(ds!.valXs.length).toBeGreaterThan(0);
     expect(ds!.trainXs[0]![0]!.length).toBe(ds!.featureNames.length);
-    expect(ds!.normalization.stds.every((n) => Number.isFinite(n) && n > 0)).toBe(
-      true,
-    );
+    expect(
+      ds!.normalization.stds.every((n) => Number.isFinite(n) && n > 0),
+    ).toBe(true);
   });
 
   test("buildSequenceDataset returns null when sample set is too small", () => {
-    const trades = Array.from({ length: 10 }, (_, i) => makeTrade(i, i % 2 ? 1 : -1));
+    const trades = Array.from({ length: 10 }, (_, i) =>
+      makeTrade(i, i % 2 ? 1 : -1),
+    );
     const ds = buildSequenceDataset({
       settledTrades: trades,
       sequenceLength: 8,
@@ -144,7 +145,7 @@ describe("gru-features", () => {
     expect(ds).toBeNull();
   });
 
-  test("buildSequenceDataset trainInBandOnly keeps sequences with in-band stored aiPredWinProb", () => {
+  test("buildSequenceDataset trainInBandOnly keeps sequences at or above threshold", () => {
     const trades = Array.from({ length: 80 }, (_, i) => {
       const t = makeTrade(i, i % 3 === 0 ? 1.5 : -0.9);
       return {
@@ -157,21 +158,20 @@ describe("gru-features", () => {
       sequenceLength: 8,
       validationSplit: 0.2,
     });
-    const inBand = buildSequenceDataset({
+    const thresholdFiltered = buildSequenceDataset({
       settledTrades: trades,
       sequenceLength: 8,
       validationSplit: 0.2,
       trainInBandOnly: true,
-      confidenceLowerBound: 0.45,
-      confidenceUpperBound: 0.95,
+      confidenceThreshold: 0.68,
     });
     expect(all).not.toBeNull();
-    expect(inBand).not.toBeNull();
-    expect(inBand!.inBandSequenceExcludedCount).toBeGreaterThan(0);
-    expect(inBand!.trainXs.length + inBand!.valXs.length).toBeLessThan(
-      all!.trainXs.length + all!.valXs.length,
-    );
-    expect(inBand!.tradesWithStoredAiScore).toBe(80);
+    expect(thresholdFiltered).not.toBeNull();
+    expect(thresholdFiltered!.inBandSequenceExcludedCount).toBeGreaterThan(0);
+    expect(
+      thresholdFiltered!.trainXs.length + thresholdFiltered!.valXs.length,
+    ).toBeLessThan(all!.trainXs.length + all!.valXs.length);
+    expect(thresholdFiltered!.tradesWithStoredAiScore).toBe(80);
   });
 
   test("trade and signal feature vectors match AI_FEATURE_NAMES length", () => {
@@ -256,8 +256,7 @@ describe("gru-features", () => {
 
     process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "";
     const enabled = buildTradeFeatureVector(trade);
-    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] =
-      "spotentry";
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "spotentry";
     const disabled = buildTradeFeatureVector(trade);
     process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = prev;
 
@@ -268,7 +267,11 @@ describe("gru-features", () => {
   });
 
   test("evaluateBinaryMetrics computes expected values", () => {
-    const metrics = evaluateBinaryMetrics([0.9, 0.7, 0.4, 0.1], [1, 1, 0, 0], 0.5);
+    const metrics = evaluateBinaryMetrics(
+      [0.9, 0.7, 0.4, 0.1],
+      [1, 1, 0, 0],
+      0.5,
+    );
     expect(metrics.accuracy).toBe(1);
     expect(metrics.precision).toBe(1);
     expect(metrics.recall).toBe(1);

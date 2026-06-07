@@ -8,8 +8,6 @@ import {
 } from "../../utils/aiLossAnalysis";
 import { theme } from "../../utils/theme";
 
-const DEFAULT_LOWER = 0.45;
-const DEFAULT_UPPER = 0.95;
 const DEFAULT_THRESHOLD = 0.68;
 
 function fmtMoney(n: number) {
@@ -76,8 +74,7 @@ function FalsePositiveTable({ rows }: { rows: TradeRecord[] }) {
   if (rows.length === 0) {
     return (
       <Text style={styles.muted}>
-        No false positives in-band at the current threshold (pred win → actual
-        loss).
+        No false positives at the current threshold (pred win → actual loss).
       </Text>
     );
   }
@@ -141,35 +138,27 @@ function FalsePositiveTable({ rows }: { rows: TradeRecord[] }) {
 export default function AiLossAnalysisSection({
   trades,
   aiModelConfidenceThreshold,
-  aiModelConfidenceLowerBound,
-  aiModelConfidenceUpperBound,
   isPartialDataset,
 }: {
   trades: TradeRecord[];
   aiModelConfidenceThreshold?: number;
-  aiModelConfidenceLowerBound?: number;
-  aiModelConfidenceUpperBound?: number;
   isPartialDataset?: boolean;
 }) {
-  const lower = aiModelConfidenceLowerBound ?? DEFAULT_LOWER;
-  const upper = aiModelConfidenceUpperBound ?? DEFAULT_UPPER;
   const threshold = aiModelConfidenceThreshold ?? DEFAULT_THRESHOLD;
 
   const analysis = useMemo(
     () =>
       analyzeAiLosses({
         trades,
-        lowerBound: lower,
-        upperBound: upper,
         threshold,
       }),
-    [trades, lower, upper, threshold],
+    [trades, threshold],
   );
 
   const { summary, probBuckets, byAsset, falsePositives } = analysis;
   const fpShare =
-    summary.inBoundsLossCount > 0
-      ? summary.falsePositiveCount / summary.inBoundsLossCount
+    summary.withAiPredCount > 0
+      ? summary.falsePositiveCount / summary.withAiPredCount
       : 0;
 
   return (
@@ -182,9 +171,8 @@ export default function AiLossAnalysisSection({
       }
     >
       <Text style={styles.hint}>
-        Settled losses with AI predictions. False positive = in live gate band (
-        {fmtPct(lower)}–{fmtPct(upper)}), predicted win at {fmtPct(threshold)},
-        actual loss.
+        Settled losses with AI predictions. False positive = predicted win at{" "}
+        {fmtPct(threshold)}, actual loss.
       </Text>
 
       <Text style={styles.blockTitle}>Overview</Text>
@@ -197,22 +185,17 @@ export default function AiLossAnalysisSection({
           label="Losses with AI score"
           value={`${summary.withAiPredCount} (${fmtMoney(summary.withAiPredPnl)})`}
         />
-        <MetricPnlRow label="In-band losses" amount={summary.inBoundsLossPnl} />
         <MetricRow
-          label="In-band false positives"
-          value={`${summary.falsePositiveCount} (${fmtMoney(summary.falsePositivePnl)}) · ${fmtPct(fpShare)} of in-band losses`}
+          label="False positives"
+          value={`${summary.falsePositiveCount} (${fmtMoney(summary.falsePositivePnl)}) · ${fmtPct(fpShare)} of scored losses`}
         />
         <MetricRow
           label="Avg AI p on losses / on FPs"
           value={`${fmtPct(summary.avgAiProbOnLosses)} / ${summary.falsePositiveCount > 0 ? fmtPct(summary.avgAiProbOnFalsePositives) : "—"}`}
         />
         <MetricRow
-          label="Skipped wins (pred loss, in-band)"
+          label="Skipped wins (pred loss)"
           value={`${summary.skippedWinCount} (${fmtMoney(summary.skippedWinPnl)})`}
-        />
-        <MetricRow
-          label="Out-of-band losses (no gate)"
-          value={`${summary.outOfBoundsLossCount} (${fmtMoney(summary.outOfBoundsLossPnl)})`}
         />
       </View>
 

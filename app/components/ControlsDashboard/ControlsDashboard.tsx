@@ -50,7 +50,9 @@ import {
 
 export type ControlsDashboardProps = { section: SectionKey };
 
-const ControlsDashboard: FC<ControlsDashboardProps> = ({ section: sectionFilter }) => {
+const ControlsDashboard: FC<ControlsDashboardProps> = ({
+  section: sectionFilter,
+}) => {
   const {
     locked,
     sectionsOpen,
@@ -77,272 +79,270 @@ const ControlsDashboard: FC<ControlsDashboardProps> = ({ section: sectionFilter 
 
   return (
     <View style={styles.container}>
-        {show("cashLimits") && isGlobalScope && (
-          <View style={styles.groupCard}>
-            {panelOpen("cashLimits") &&
-              CASH_LIMIT_KEYS.map((key) => {
-                const def = RISK_CONTROL_MAP.get(key);
-                if (!def) return null;
-                return (
-                  <ControlRow
-                    key={def.key}
-                    def={def}
-                    value={local[def.key]}
-                    savedValue={savedValues[def.key]}
-                    onChange={update(def.key)}
-                    disabled={locked}
-                  />
-                );
-              })}
-          </View>
-        )}
-
-        {show("timeWindows") && isGlobalScope && (
-          <View style={styles.groupCard}>
-            <View style={styles.scanMarketsFoldRow}>
-              <View style={styles.scanMarketsFoldTitle}>
-                <SectionFoldHeader
-                  title="TIME WINDOWS"
-                  expanded={panelOpen("timeWindows")}
-                  onToggle={() => toggleSection("timeWindows")}
+      {show("cashLimits") && isGlobalScope && (
+        <View style={styles.groupCard}>
+          {panelOpen("cashLimits") &&
+            CASH_LIMIT_KEYS.map((key) => {
+              const def = RISK_CONTROL_MAP.get(key);
+              if (!def) return null;
+              return (
+                <ControlRow
+                  key={def.key}
+                  def={def}
+                  value={local[def.key]}
+                  savedValue={savedValues[def.key]}
+                  onChange={update(def.key)}
+                  disabled={locked}
                 />
-              </View>
+              );
+            })}
+        </View>
+      )}
+
+      {show("timeWindows") && isGlobalScope && (
+        <View style={styles.groupCard}>
+          <View style={styles.scanMarketsFoldRow}>
+            <View style={styles.scanMarketsFoldTitle}>
+              <SectionFoldHeader
+                title="TIME WINDOWS"
+                expanded={panelOpen("timeWindows")}
+                onToggle={() => toggleSection("timeWindows")}
+              />
             </View>
-            {panelOpen("timeWindows") && (
+          </View>
+          {panelOpen("timeWindows") && (
+            <Text style={styles.scanMarketsHint}>
+              15m markets: entry timing only. Scanner horizon is fixed
+              (short-term close window).
+            </Text>
+          )}
+          {panelOpen("timeWindows") &&
+            TIME_WINDOW_KEYS.map((key) => {
+              const def = RISK_CONTROL_MAP.get(key);
+              if (!def) return null;
+              return (
+                <ControlRow
+                  key={def.key}
+                  def={def}
+                  value={local[def.key]}
+                  savedValue={savedValues[def.key]}
+                  onChange={update(def.key)}
+                  disabled={locked}
+                />
+              );
+            })}
+        </View>
+      )}
+
+      {show("disabledHours") && isGlobalScope && (
+        <View style={styles.groupCard}>
+          <View style={styles.scanMarketsFoldRow}>
+            <View style={styles.scanMarketsFoldTitle}>
+              <SectionFoldHeader
+                title="RESTRICTED ENTRY HOURS (ET)"
+                expanded={panelOpen("disabledHours")}
+                onToggle={() => toggleSection("disabledHours")}
+              />
+            </View>
+          </View>
+          {panelOpen("disabledHours") && (
+            <>
               <Text style={styles.scanMarketsHint}>
-                15m markets: entry timing only. Scanner horizon is fixed
-                (short-term close window).
+                Toggled ET hours are blocked by default. Enable strict mode to
+                allow entries in those hours but require a stricter min strike
+                distance.
               </Text>
-            )}
-            {panelOpen("timeWindows") &&
-              TIME_WINDOW_KEYS.map((key) => {
-                const def = RISK_CONTROL_MAP.get(key);
+              <View style={styles.sectionToggleRow}>
+                <View style={styles.sectionTitleWithBadge}>
+                  <View style={styles.toggleTitleCol}>
+                    <Text style={styles.sectionHeaderInline}>
+                      Enable strict mode for toggled hours
+                    </Text>
+                    <Text style={styles.toggleRowSublabel}>
+                      Off: toggled hours are fully disabled. On: toggled hours
+                      can trade if strict strike distance is met.
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.sectionToggleRight}>
+                  {local.entryHoursStrictModeEnabled !==
+                    savedValues.entryHoursStrictModeEnabled && (
+                    <View style={styles.dirtyDot} />
+                  )}
+                  <HapticPressable
+                    style={[
+                      styles.toggleTrack,
+                      styles.toggleTrackSmall,
+                      local.entryHoursStrictModeEnabled && styles.toggleTrackOn,
+                      locked && { opacity: 0.45 },
+                    ]}
+                    onPress={() => {
+                      if (locked) return;
+                      setUserEdited(true);
+                      setLocal((prev) => ({
+                        ...prev,
+                        entryHoursStrictModeEnabled:
+                          !prev.entryHoursStrictModeEnabled,
+                      }));
+                    }}
+                    disabled={locked}
+                  >
+                    <View
+                      style={[
+                        styles.toggleThumb,
+                        styles.toggleThumbSmall,
+                        local.entryHoursStrictModeEnabled &&
+                          styles.toggleThumbSmallOn,
+                      ]}
+                    />
+                  </HapticPressable>
+                </View>
+              </View>
+              {(() => {
+                const def = RISK_CONTROL_MAP.get(
+                  "entryHoursStrictMinStrikeDistancePct",
+                );
                 if (!def) return null;
                 return (
                   <ControlRow
-                    key={def.key}
                     def={def}
-                    value={local[def.key]}
-                    savedValue={savedValues[def.key]}
+                    value={local.entryHoursStrictMinStrikeDistancePct}
+                    savedValue={
+                      savedValues.entryHoursStrictMinStrikeDistancePct
+                    }
                     onChange={update(def.key)}
-                    disabled={locked}
+                    disabled={locked || !local.entryHoursStrictModeEnabled}
                   />
                 );
-              })}
-          </View>
-        )}
-
-        {show("disabledHours") && isGlobalScope && (
-          <View style={styles.groupCard}>
-            <View style={styles.scanMarketsFoldRow}>
-              <View style={styles.scanMarketsFoldTitle}>
-                <SectionFoldHeader
-                  title="RESTRICTED ENTRY HOURS (ET)"
-                  expanded={panelOpen("disabledHours")}
-                  onToggle={() => toggleSection("disabledHours")}
-                />
-              </View>
-            </View>
-            {panelOpen("disabledHours") && (
-              <>
-                <Text style={styles.scanMarketsHint}>
-                  Toggled ET hours are blocked by default. Enable strict mode to
-                  allow entries in those hours but require a stricter min strike
-                  distance.
-                </Text>
-                <View style={styles.sectionToggleRow}>
-                  <View style={styles.sectionTitleWithBadge}>
-                    <View style={styles.toggleTitleCol}>
-                      <Text style={styles.sectionHeaderInline}>
-                        Enable strict mode for toggled hours
-                      </Text>
-                      <Text style={styles.toggleRowSublabel}>
-                        Off: toggled hours are fully disabled. On: toggled hours
-                        can trade if strict strike distance is met.
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.sectionToggleRight}>
-                    {local.entryHoursStrictModeEnabled !==
-                      savedValues.entryHoursStrictModeEnabled && (
-                      <View style={styles.dirtyDot} />
-                    )}
+              })()}
+              <View style={styles.scopeRow}>
+                {ET_HOUR_OPTIONS.map((h) => {
+                  const selected = local.disabledEntryHoursEt.includes(h);
+                  const saved = savedValues.disabledEntryHoursEt.includes(h);
+                  return (
                     <HapticPressable
+                      key={`et-hour-${h}`}
                       style={[
-                        styles.toggleTrack,
-                        styles.toggleTrackSmall,
-                        local.entryHoursStrictModeEnabled &&
-                          styles.toggleTrackOn,
+                        styles.scopeChip,
+                        selected && styles.scopeChipSelected,
                         locked && { opacity: 0.45 },
                       ]}
                       onPress={() => {
                         if (locked) return;
                         setUserEdited(true);
-                        setLocal((prev) => ({
-                          ...prev,
-                          entryHoursStrictModeEnabled:
-                            !prev.entryHoursStrictModeEnabled,
-                        }));
+                        setLocal((prev) => {
+                          const has = prev.disabledEntryHoursEt.includes(h);
+                          const next = has
+                            ? prev.disabledEntryHoursEt.filter((x) => x !== h)
+                            : [...prev.disabledEntryHoursEt, h];
+                          return {
+                            ...prev,
+                            disabledEntryHoursEt: normalizeEntryHoursEt(next),
+                          };
+                        });
                       }}
                       disabled={locked}
                     >
-                      <View
+                      <Text
                         style={[
-                          styles.toggleThumb,
-                          styles.toggleThumbSmall,
-                          local.entryHoursStrictModeEnabled &&
-                            styles.toggleThumbSmallOn,
+                          styles.scopeChipLabel,
+                          selected && styles.scopeChipLabelSelected,
                         ]}
-                      />
-                    </HapticPressable>
-                  </View>
-                </View>
-                {(() => {
-                  const def = RISK_CONTROL_MAP.get(
-                    "entryHoursStrictMinStrikeDistancePct",
-                  );
-                  if (!def) return null;
-                  return (
-                    <ControlRow
-                      def={def}
-                      value={local.entryHoursStrictMinStrikeDistancePct}
-                      savedValue={
-                        savedValues.entryHoursStrictMinStrikeDistancePct
-                      }
-                      onChange={update(def.key)}
-                      disabled={locked || !local.entryHoursStrictModeEnabled}
-                    />
-                  );
-                })()}
-                <View style={styles.scopeRow}>
-                  {ET_HOUR_OPTIONS.map((h) => {
-                    const selected = local.disabledEntryHoursEt.includes(h);
-                    const saved = savedValues.disabledEntryHoursEt.includes(h);
-                    return (
-                      <HapticPressable
-                        key={`et-hour-${h}`}
-                        style={[
-                          styles.scopeChip,
-                          selected && styles.scopeChipSelected,
-                          locked && { opacity: 0.45 },
-                        ]}
-                        onPress={() => {
-                          if (locked) return;
-                          setUserEdited(true);
-                          setLocal((prev) => {
-                            const has = prev.disabledEntryHoursEt.includes(h);
-                            const next = has
-                              ? prev.disabledEntryHoursEt.filter((x) => x !== h)
-                              : [...prev.disabledEntryHoursEt, h];
-                            return {
-                              ...prev,
-                              disabledEntryHoursEt: normalizeEntryHoursEt(next),
-                            };
-                          });
-                        }}
-                        disabled={locked}
                       >
-                        <Text
-                          style={[
-                            styles.scopeChipLabel,
-                            selected && styles.scopeChipLabelSelected,
-                          ]}
-                        >
-                          {formatEtHourLabel(h)}
-                        </Text>
-                        {selected !== saved ? (
-                          <View style={styles.dirtyDot} />
-                        ) : null}
-                      </HapticPressable>
-                    );
-                  })}
-                </View>
-              </>
-            )}
-          </View>
-        )}
-
-        {show("entryGuards") && !isGlobalScope && (
-          <View style={styles.groupCard}>
-            <View style={styles.scanMarketsFoldRow}>
-              <View style={styles.scanMarketsFoldTitle}>
-                <SectionFoldHeader
-                  title="ENTRY GUARDS"
-                  expanded={panelOpen("entryGuards")}
-                  onToggle={() => toggleSection("entryGuards")}
-                />
-              </View>
-            </View>
-            {panelOpen("entryGuards") && (
-              <>
-                <View style={styles.sectionToggleRow}>
-                  <View style={styles.sectionTitleWithBadge}>
-                    <View style={styles.toggleTitleCol}>
-                      <Text style={styles.sectionHeaderInline}>
-                        Dual-leg edge pick
+                        {formatEtHourLabel(h)}
                       </Text>
-                      <Text style={styles.toggleRowSublabel}>
-                        Main path only: score YES and NO, enter the side with
-                        highest edge among legs that pass gates. Opening snipe
-                        unchanged.
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.sectionToggleRight}>
-                    {local.dualLegEdgeSelectionEnabled !==
-                      savedValues.dualLegEdgeSelectionEnabled && (
-                      <View style={styles.dirtyDot} />
-                    )}
-                    <HapticPressable
-                      style={[
-                        styles.toggleTrack,
-                        styles.toggleTrackSmall,
-                        local.dualLegEdgeSelectionEnabled &&
-                          styles.toggleTrackOn,
-                        locked && { opacity: 0.45 },
-                      ]}
-                      onPress={() => {
-                        if (locked) return;
-                        setUserEdited(true);
-                        setLocal((prev) => ({
-                          ...prev,
-                          dualLegEdgeSelectionEnabled:
-                            !prev.dualLegEdgeSelectionEnabled,
-                        }));
-                      }}
-                      disabled={locked}
-                    >
-                      <View
-                        style={[
-                          styles.toggleThumb,
-                          styles.toggleThumbSmall,
-                          local.dualLegEdgeSelectionEnabled &&
-                            styles.toggleThumbSmallOn,
-                        ]}
-                      />
+                      {selected !== saved ? (
+                        <View style={styles.dirtyDot} />
+                      ) : null}
                     </HapticPressable>
-                  </View>
-                </View>
-                {ENTRY_GUARD_KEYS.map((key) => {
-                  const def = RISK_CONTROL_MAP.get(key);
-                  if (!def) return null;
-                  return (
-                    <ControlRow
-                      key={def.key}
-                      def={def}
-                      value={local[def.key]}
-                      savedValue={savedValues[def.key]}
-                      onChange={update(def.key)}
-                      disabled={locked}
-                    />
                   );
                 })}
-              </>
-            )}
-          </View>
-        )}
+              </View>
+            </>
+          )}
+        </View>
+      )}
 
-        {show("impliedAsk") && (
+      {show("entryGuards") && !isGlobalScope && (
+        <View style={styles.groupCard}>
+          <View style={styles.scanMarketsFoldRow}>
+            <View style={styles.scanMarketsFoldTitle}>
+              <SectionFoldHeader
+                title="ENTRY GUARDS"
+                expanded={panelOpen("entryGuards")}
+                onToggle={() => toggleSection("entryGuards")}
+              />
+            </View>
+          </View>
+          {panelOpen("entryGuards") && (
+            <>
+              <View style={styles.sectionToggleRow}>
+                <View style={styles.sectionTitleWithBadge}>
+                  <View style={styles.toggleTitleCol}>
+                    <Text style={styles.sectionHeaderInline}>
+                      Dual-leg edge pick
+                    </Text>
+                    <Text style={styles.toggleRowSublabel}>
+                      Main path only: score YES and NO, enter the side with
+                      highest edge among legs that pass gates. Opening snipe
+                      unchanged.
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.sectionToggleRight}>
+                  {local.dualLegEdgeSelectionEnabled !==
+                    savedValues.dualLegEdgeSelectionEnabled && (
+                    <View style={styles.dirtyDot} />
+                  )}
+                  <HapticPressable
+                    style={[
+                      styles.toggleTrack,
+                      styles.toggleTrackSmall,
+                      local.dualLegEdgeSelectionEnabled && styles.toggleTrackOn,
+                      locked && { opacity: 0.45 },
+                    ]}
+                    onPress={() => {
+                      if (locked) return;
+                      setUserEdited(true);
+                      setLocal((prev) => ({
+                        ...prev,
+                        dualLegEdgeSelectionEnabled:
+                          !prev.dualLegEdgeSelectionEnabled,
+                      }));
+                    }}
+                    disabled={locked}
+                  >
+                    <View
+                      style={[
+                        styles.toggleThumb,
+                        styles.toggleThumbSmall,
+                        local.dualLegEdgeSelectionEnabled &&
+                          styles.toggleThumbSmallOn,
+                      ]}
+                    />
+                  </HapticPressable>
+                </View>
+              </View>
+              {ENTRY_GUARD_KEYS.map((key) => {
+                const def = RISK_CONTROL_MAP.get(key);
+                if (!def) return null;
+                return (
+                  <ControlRow
+                    key={def.key}
+                    def={def}
+                    value={local[def.key]}
+                    savedValue={savedValues[def.key]}
+                    onChange={update(def.key)}
+                    disabled={locked}
+                  />
+                );
+              })}
+            </>
+          )}
+        </View>
+      )}
+
+      {show("impliedAsk") && (
         <View style={styles.groupCard}>
           <View style={styles.scanMarketsFoldRow}>
             <View style={styles.scanMarketsFoldTitle}>
@@ -376,9 +376,9 @@ const ControlsDashboard: FC<ControlsDashboardProps> = ({ section: sectionFilter 
             </>
           )}
         </View>
-        )}
+      )}
 
-        {show("positionSizing") && !isGlobalScope && (
+      {show("positionSizing") && !isGlobalScope && (
         <View style={styles.groupCard}>
           <View style={styles.scanMarketsFoldRow}>
             <View style={styles.scanMarketsFoldTitle}>
@@ -448,650 +448,618 @@ const ControlsDashboard: FC<ControlsDashboardProps> = ({ section: sectionFilter 
             </>
           )}
         </View>
-        )}
+      )}
 
-        {show("rsiExhaustionGate") && isGlobalScope && (
-          <View style={styles.groupCard}>
-            <View style={styles.scanMarketsFoldRow}>
-              <View style={styles.scanMarketsFoldTitle}>
-                <SectionFoldHeader
-                  title="RSI EXHAUSTION GATE"
-                  expanded={panelOpen("rsiExhaustionGate")}
-                  onToggle={() => toggleSection("rsiExhaustionGate")}
-                />
-              </View>
+      {show("rsiExhaustionGate") && isGlobalScope && (
+        <View style={styles.groupCard}>
+          <View style={styles.scanMarketsFoldRow}>
+            <View style={styles.scanMarketsFoldTitle}>
+              <SectionFoldHeader
+                title="RSI EXHAUSTION GATE"
+                expanded={panelOpen("rsiExhaustionGate")}
+                onToggle={() => toggleSection("rsiExhaustionGate")}
+              />
             </View>
-            {panelOpen("rsiExhaustionGate") && (
-              <>
-                <Text style={styles.scanMarketsHint}>
-                  When enabled, blocks YES entries when Coinbase RSI is above
-                  the cap (78 env default on non-15m; use the 15m YES cap below
-                  on 15m crypto). Blocks NO when RSI is below 100 − cap. Off by
-                  default so bull-market momentum is not filtered out.
-                </Text>
-                <View style={styles.sectionToggleRow}>
-                  <View style={styles.sectionTitleWithBadge}>
-                    <View style={styles.toggleTitleCol}>
-                      <Text style={styles.sectionHeaderInline}>
-                        Enable RSI exhaustion gate
-                      </Text>
-                      <Text style={styles.toggleRowSublabel}>
-                        Master switch for entry-path RSI blocks (tryFavorite +
-                        main trend path).
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.sectionToggleRight}>
-                    {local.rsiExhaustionGateEnabled !==
-                      savedValues.rsiExhaustionGateEnabled && (
-                      <View style={styles.dirtyDot} />
-                    )}
-                    <HapticPressable
-                      style={[
-                        styles.toggleTrack,
-                        styles.toggleTrackSmall,
-                        local.rsiExhaustionGateEnabled && styles.toggleTrackOn,
-                        locked && { opacity: 0.45 },
-                      ]}
-                      onPress={() => {
-                        if (locked) return;
-                        setUserEdited(true);
-                        setLocal((prev) => ({
-                          ...prev,
-                          rsiExhaustionGateEnabled:
-                            !prev.rsiExhaustionGateEnabled,
-                        }));
-                      }}
-                      disabled={locked}
-                    >
-                      <View
-                        style={[
-                          styles.toggleThumb,
-                          styles.toggleThumbSmall,
-                          local.rsiExhaustionGateEnabled &&
-                            styles.toggleThumbSmallOn,
-                        ]}
-                      />
-                    </HapticPressable>
-                  </View>
-                </View>
-                {RSI_EXHAUSTION_GATE_CONTROLS.map((def) => (
-                  <ControlRow
-                    key={def.key}
-                    def={def}
-                    value={local[def.key]}
-                    savedValue={savedValues[def.key]}
-                    onChange={update(def.key)}
-                    disabled={locked || !local.rsiExhaustionGateEnabled}
-                  />
-                ))}
-              </>
-            )}
           </View>
-        )}
-
-        {show("highEdgeDefer") && isGlobalScope && (
-          <View style={styles.groupCard}>
-            <View style={styles.scanMarketsFoldRow}>
-              <View style={styles.scanMarketsFoldTitle}>
-                <SectionFoldHeader
-                  title="HIGH-EDGE EARLY DEFER"
-                  expanded={panelOpen("highEdgeDefer")}
-                  onToggle={() => toggleSection("highEdgeDefer")}
-                />
-              </View>
-            </View>
-            {panelOpen("highEdgeDefer") && (
-              <>
-                <Text style={styles.scanMarketsHint}>
-                  When enabled, a very high edge soon after open may skip one
-                  scan if the book is wide, history is thin, or the
-                  opening-snipe path applies—then retry next cycle.
-                </Text>
-                <View style={styles.sectionToggleRow}>
-                  <View style={styles.sectionTitleWithBadge}>
-                    <View style={styles.toggleTitleCol}>
-                      <Text style={styles.sectionHeaderInline}>
-                        Enable rule
-                      </Text>
-                      <Text style={styles.toggleRowSublabel}>
-                        Master switch; thresholds are per slider below.
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.sectionToggleRight}>
-                    {local.highEdgeDeferEnabled !==
-                      savedValues.highEdgeDeferEnabled && (
-                      <View style={styles.dirtyDot} />
-                    )}
-                    <HapticPressable
-                      style={[
-                        styles.toggleTrack,
-                        styles.toggleTrackSmall,
-                        local.highEdgeDeferEnabled && styles.toggleTrackOn,
-                        locked && { opacity: 0.45 },
-                      ]}
-                      onPress={() => {
-                        if (locked) return;
-                        setUserEdited(true);
-                        setLocal((prev) => ({
-                          ...prev,
-                          highEdgeDeferEnabled: !prev.highEdgeDeferEnabled,
-                        }));
-                      }}
-                      disabled={locked}
-                    >
-                      <View
-                        style={[
-                          styles.toggleThumb,
-                          styles.toggleThumbSmall,
-                          local.highEdgeDeferEnabled &&
-                            styles.toggleThumbSmallOn,
-                        ]}
-                      />
-                    </HapticPressable>
-                  </View>
-                </View>
-                {HIGH_EDGE_DEFER_CONTROLS.map((def) => (
-                  <ControlRow
-                    key={def.key}
-                    def={def}
-                    value={local[def.key]}
-                    savedValue={savedValues[def.key]}
-                    onChange={update(def.key)}
-                    disabled={locked}
-                  />
-                ))}
-              </>
-            )}
-          </View>
-        )}
-
-        {show("scanMarkets") && isGlobalScope && (
-          <View style={styles.groupCard}>
-            <View style={styles.scanMarketsFoldRow}>
-              <View style={styles.scanMarketsFoldTitle}>
-                <SectionFoldHeader
-                  title="SCAN MARKETS"
-                  expanded={panelOpen("scanMarkets")}
-                  onToggle={() => toggleSection("scanMarkets")}
-                />
-              </View>
-            </View>
-            {panelOpen("scanMarkets") && (
+          {panelOpen("rsiExhaustionGate") && (
+            <>
               <Text style={styles.scanMarketsHint}>
-                Crypto series included when fetching open markets. Uncheck to
-                skip an asset entirely.
+                When enabled, blocks YES entries when Coinbase RSI is above the
+                cap (78 env default on non-15m; use the 15m YES cap below on 15m
+                crypto). Blocks NO when RSI is below 100 − cap. Off by default
+                so bull-market momentum is not filtered out.
               </Text>
-            )}
-            {panelOpen("scanMarkets") &&
-              SCAN_MARKET_ROWS.map(({ prefix, label }, idx) => {
-                const on = local.cryptoEventPrefixes.includes(prefix);
+              <View style={styles.sectionToggleRow}>
+                <View style={styles.sectionTitleWithBadge}>
+                  <View style={styles.toggleTitleCol}>
+                    <Text style={styles.sectionHeaderInline}>
+                      Enable RSI exhaustion gate
+                    </Text>
+                    <Text style={styles.toggleRowSublabel}>
+                      Master switch for entry-path RSI blocks (tryFavorite +
+                      main trend path).
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.sectionToggleRight}>
+                  {local.rsiExhaustionGateEnabled !==
+                    savedValues.rsiExhaustionGateEnabled && (
+                    <View style={styles.dirtyDot} />
+                  )}
+                  <HapticPressable
+                    style={[
+                      styles.toggleTrack,
+                      styles.toggleTrackSmall,
+                      local.rsiExhaustionGateEnabled && styles.toggleTrackOn,
+                      locked && { opacity: 0.45 },
+                    ]}
+                    onPress={() => {
+                      if (locked) return;
+                      setUserEdited(true);
+                      setLocal((prev) => ({
+                        ...prev,
+                        rsiExhaustionGateEnabled:
+                          !prev.rsiExhaustionGateEnabled,
+                      }));
+                    }}
+                    disabled={locked}
+                  >
+                    <View
+                      style={[
+                        styles.toggleThumb,
+                        styles.toggleThumbSmall,
+                        local.rsiExhaustionGateEnabled &&
+                          styles.toggleThumbSmallOn,
+                      ]}
+                    />
+                  </HapticPressable>
+                </View>
+              </View>
+              {RSI_EXHAUSTION_GATE_CONTROLS.map((def) => (
+                <ControlRow
+                  key={def.key}
+                  def={def}
+                  value={local[def.key]}
+                  savedValue={savedValues[def.key]}
+                  onChange={update(def.key)}
+                  disabled={locked || !local.rsiExhaustionGateEnabled}
+                />
+              ))}
+            </>
+          )}
+        </View>
+      )}
+
+      {show("highEdgeDefer") && isGlobalScope && (
+        <View style={styles.groupCard}>
+          <View style={styles.scanMarketsFoldRow}>
+            <View style={styles.scanMarketsFoldTitle}>
+              <SectionFoldHeader
+                title="HIGH-EDGE EARLY DEFER"
+                expanded={panelOpen("highEdgeDefer")}
+                onToggle={() => toggleSection("highEdgeDefer")}
+              />
+            </View>
+          </View>
+          {panelOpen("highEdgeDefer") && (
+            <>
+              <Text style={styles.scanMarketsHint}>
+                When enabled, a very high edge soon after open may skip one scan
+                if the book is wide, history is thin, or the opening-snipe path
+                applies—then retry next cycle.
+              </Text>
+              <View style={styles.sectionToggleRow}>
+                <View style={styles.sectionTitleWithBadge}>
+                  <View style={styles.toggleTitleCol}>
+                    <Text style={styles.sectionHeaderInline}>Enable rule</Text>
+                    <Text style={styles.toggleRowSublabel}>
+                      Master switch; thresholds are per slider below.
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.sectionToggleRight}>
+                  {local.highEdgeDeferEnabled !==
+                    savedValues.highEdgeDeferEnabled && (
+                    <View style={styles.dirtyDot} />
+                  )}
+                  <HapticPressable
+                    style={[
+                      styles.toggleTrack,
+                      styles.toggleTrackSmall,
+                      local.highEdgeDeferEnabled && styles.toggleTrackOn,
+                      locked && { opacity: 0.45 },
+                    ]}
+                    onPress={() => {
+                      if (locked) return;
+                      setUserEdited(true);
+                      setLocal((prev) => ({
+                        ...prev,
+                        highEdgeDeferEnabled: !prev.highEdgeDeferEnabled,
+                      }));
+                    }}
+                    disabled={locked}
+                  >
+                    <View
+                      style={[
+                        styles.toggleThumb,
+                        styles.toggleThumbSmall,
+                        local.highEdgeDeferEnabled && styles.toggleThumbSmallOn,
+                      ]}
+                    />
+                  </HapticPressable>
+                </View>
+              </View>
+              {HIGH_EDGE_DEFER_CONTROLS.map((def) => (
+                <ControlRow
+                  key={def.key}
+                  def={def}
+                  value={local[def.key]}
+                  savedValue={savedValues[def.key]}
+                  onChange={update(def.key)}
+                  disabled={locked}
+                />
+              ))}
+            </>
+          )}
+        </View>
+      )}
+
+      {show("scanMarkets") && isGlobalScope && (
+        <View style={styles.groupCard}>
+          <View style={styles.scanMarketsFoldRow}>
+            <View style={styles.scanMarketsFoldTitle}>
+              <SectionFoldHeader
+                title="SCAN MARKETS"
+                expanded={panelOpen("scanMarkets")}
+                onToggle={() => toggleSection("scanMarkets")}
+              />
+            </View>
+          </View>
+          {panelOpen("scanMarkets") && (
+            <Text style={styles.scanMarketsHint}>
+              Crypto series included when fetching open markets. Uncheck to skip
+              an asset entirely.
+            </Text>
+          )}
+          {panelOpen("scanMarkets") &&
+            SCAN_MARKET_ROWS.map(({ prefix, label }, idx) => {
+              const on = local.cryptoEventPrefixes.includes(prefix);
+              const savedOn = savedValues.cryptoEventPrefixes.includes(prefix);
+              return (
+                <View
+                  key={prefix}
+                  style={[
+                    styles.scanMarketRow,
+                    SCAN_MARKET_ROWS.length - 1 === idx && {
+                      borderBottomWidth: 0,
+                    },
+                  ]}
+                >
+                  <View style={styles.scanMarketLabelCol}>
+                    <Text style={styles.scanMarketLabel}>{label}</Text>
+                    <Text style={styles.scanMarketPrefix}>{prefix}</Text>
+                  </View>
+                  <View style={styles.sectionToggleRight}>
+                    {on !== savedOn && <View style={styles.dirtyDot} />}
+                    <HapticPressable
+                      style={[
+                        styles.toggleTrack,
+                        styles.toggleTrackSmall,
+                        on && styles.toggleTrackOn,
+                        locked && { opacity: 0.45 },
+                      ]}
+                      onPress={() => {
+                        if (locked) return;
+                        setUserEdited(true);
+                        setLocal((prev) => {
+                          const next = new Set(prev.cryptoEventPrefixes);
+                          if (next.has(prefix)) next.delete(prefix);
+                          else next.add(prefix);
+                          return {
+                            ...prev,
+                            cryptoEventPrefixes: normalizeCryptoPrefixes(next),
+                          };
+                        });
+                      }}
+                      disabled={locked}
+                    >
+                      <View
+                        style={[
+                          styles.toggleThumb,
+                          styles.toggleThumbSmall,
+                          on && styles.toggleThumbSmallOn,
+                        ]}
+                      />
+                    </HapticPressable>
+                  </View>
+                </View>
+              );
+            })}
+        </View>
+      )}
+
+      {show("notifications") && isGlobalScope && (
+        <View style={styles.groupCard}>
+          <View style={styles.scanMarketsFoldRow}>
+            <View style={styles.scanMarketsFoldTitle}>
+              <SectionFoldHeader
+                title="NOTIFICATIONS"
+                expanded={panelOpen("notifications")}
+                onToggle={() => toggleSection("notifications")}
+              />
+            </View>
+          </View>
+          {panelOpen("notifications") && (
+            <>
+              <Text style={styles.scanMarketsHint}>
+                Expo push alerts when Coinbase spot moves sharply over a short
+                window. Trade-taken pushes are always on when devices are
+                registered.
+              </Text>
+              <View style={styles.sectionToggleRow}>
+                <View style={styles.sectionTitleWithBadge}>
+                  <View style={styles.toggleTitleCol}>
+                    <Text style={styles.sectionHeaderInline}>
+                      Spot move push alerts
+                    </Text>
+                    <Text style={styles.toggleRowSublabel}>
+                      Sends at most one push per watched asset per cooldown
+                      window.
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.sectionToggleRight}>
+                  {local.spotMovePushEnabled !==
+                    savedValues.spotMovePushEnabled && (
+                    <View style={styles.dirtyDot} />
+                  )}
+                  <HapticPressable
+                    style={[
+                      styles.toggleTrack,
+                      styles.toggleTrackSmall,
+                      local.spotMovePushEnabled && styles.toggleTrackOn,
+                      locked && { opacity: 0.45 },
+                    ]}
+                    onPress={() => {
+                      if (locked) return;
+                      setUserEdited(true);
+                      setLocal((prev) => ({
+                        ...prev,
+                        spotMovePushEnabled: !prev.spotMovePushEnabled,
+                      }));
+                    }}
+                    disabled={locked}
+                  >
+                    <View
+                      style={[
+                        styles.toggleThumb,
+                        styles.toggleThumbSmall,
+                        local.spotMovePushEnabled && styles.toggleThumbSmallOn,
+                      ]}
+                    />
+                  </HapticPressable>
+                </View>
+              </View>
+              <Text style={[styles.scanMarketsHint, { marginTop: 8 }]}>
+                Choose assets and set a min move % for each. Uncheck to skip an
+                asset entirely.
+              </Text>
+              {SCAN_MARKET_ROWS.map(({ prefix, label }, idx) => {
+                const on = local.spotMovePushWatchPrefixes.includes(prefix);
                 const savedOn =
-                  savedValues.cryptoEventPrefixes.includes(prefix);
+                  savedValues.spotMovePushWatchPrefixes.includes(prefix);
+                const minMoveValue =
+                  local.spotMovePushMinMovePctByPrefix[prefix] ??
+                  DEFAULT_SPOT_MOVE_MIN_MOVE_PCT;
+                const savedMinMoveValue =
+                  savedValues.spotMovePushMinMovePctByPrefix[prefix] ??
+                  DEFAULT_SPOT_MOVE_MIN_MOVE_PCT;
                 return (
                   <View
                     key={prefix}
                     style={[
-                      styles.scanMarketRow,
-                      SCAN_MARKET_ROWS.length - 1 === idx && {
-                        borderBottomWidth: 0,
+                      styles.notificationAssetBlock,
+                      idx === SCAN_MARKET_ROWS.length - 1 &&
+                        styles.notificationAssetBlockLast,
+                      (locked || !local.spotMovePushEnabled) && {
+                        opacity: 0.45,
                       },
                     ]}
                   >
-                    <View style={styles.scanMarketLabelCol}>
-                      <Text style={styles.scanMarketLabel}>{label}</Text>
-                      <Text style={styles.scanMarketPrefix}>{prefix}</Text>
-                    </View>
-                    <View style={styles.sectionToggleRight}>
-                      {on !== savedOn && <View style={styles.dirtyDot} />}
-                      <HapticPressable
-                        style={[
-                          styles.toggleTrack,
-                          styles.toggleTrackSmall,
-                          on && styles.toggleTrackOn,
-                          locked && { opacity: 0.45 },
-                        ]}
-                        onPress={() => {
-                          if (locked) return;
-                          setUserEdited(true);
-                          setLocal((prev) => {
-                            const next = new Set(prev.cryptoEventPrefixes);
-                            if (next.has(prefix)) next.delete(prefix);
-                            else next.add(prefix);
-                            return {
-                              ...prev,
-                              cryptoEventPrefixes:
-                                normalizeCryptoPrefixes(next),
-                            };
-                          });
-                        }}
-                        disabled={locked}
-                      >
-                        <View
+                    <View
+                      style={[styles.scanMarketRow, { borderBottomWidth: 0 }]}
+                    >
+                      <View style={styles.scanMarketLabelCol}>
+                        <Text style={styles.scanMarketLabel}>{label}</Text>
+                        <Text style={styles.scanMarketPrefix}>{prefix}</Text>
+                      </View>
+                      <View style={styles.sectionToggleRight}>
+                        {on !== savedOn && <View style={styles.dirtyDot} />}
+                        <HapticPressable
                           style={[
-                            styles.toggleThumb,
-                            styles.toggleThumbSmall,
-                            on && styles.toggleThumbSmallOn,
+                            styles.toggleTrack,
+                            styles.toggleTrackSmall,
+                            on && styles.toggleTrackOn,
                           ]}
-                        />
-                      </HapticPressable>
+                          onPress={() => {
+                            if (locked || !local.spotMovePushEnabled) return;
+                            setUserEdited(true);
+                            setLocal((prev) => {
+                              const next = new Set(
+                                prev.spotMovePushWatchPrefixes,
+                              );
+                              if (next.has(prefix)) next.delete(prefix);
+                              else next.add(prefix);
+                              return {
+                                ...prev,
+                                spotMovePushWatchPrefixes:
+                                  normalizeCryptoPrefixes(next),
+                              };
+                            });
+                          }}
+                          disabled={locked || !local.spotMovePushEnabled}
+                        >
+                          <View
+                            style={[
+                              styles.toggleThumb,
+                              styles.toggleThumbSmall,
+                              on && styles.toggleThumbSmallOn,
+                            ]}
+                          />
+                        </HapticPressable>
+                      </View>
                     </View>
+                    {on && (
+                      <ControlRow
+                        def={NOTIFICATIONS_MIN_MOVE_DEF}
+                        value={minMoveValue}
+                        savedValue={savedMinMoveValue}
+                        onChange={(v) => {
+                          setUserEdited(true);
+                          setLocal((prev) => ({
+                            ...prev,
+                            spotMovePushMinMovePctByPrefix: {
+                              ...prev.spotMovePushMinMovePctByPrefix,
+                              [prefix]: v,
+                            },
+                          }));
+                        }}
+                        disabled={locked || !local.spotMovePushEnabled}
+                      />
+                    )}
                   </View>
                 );
               })}
-          </View>
-        )}
+            </>
+          )}
+        </View>
+      )}
 
-        {show("notifications") && isGlobalScope && (
-          <View style={styles.groupCard}>
-            <View style={styles.scanMarketsFoldRow}>
-              <View style={styles.scanMarketsFoldTitle}>
+      {(show("aiModel") ||
+        show("positionLimits") ||
+        show("lossStreak") ||
+        show("topUp") ||
+        show("stopLoss") ||
+        show("earlyTp") ||
+        show("earlyCl")) && (
+        <View style={styles.groupCard}>
+          <View>
+            {show("aiModel") && isGlobalScope && (
+              <View style={styles.groupCardNested}>
                 <SectionFoldHeader
-                  title="NOTIFICATIONS"
-                  expanded={panelOpen("notifications")}
-                  onToggle={() => toggleSection("notifications")}
+                  nested
+                  title="AI MODEL"
+                  expanded={panelOpen("aiModel")}
+                  onToggle={() => toggleSection("aiModel")}
                 />
-              </View>
-            </View>
-            {panelOpen("notifications") && (
-              <>
-                <Text style={styles.scanMarketsHint}>
-                  Expo push alerts when Coinbase spot moves sharply over a short
-                  window. Trade-taken pushes are always on when devices are
-                  registered.
-                </Text>
-                <View style={styles.sectionToggleRow}>
-                  <View style={styles.sectionTitleWithBadge}>
-                    <View style={styles.toggleTitleCol}>
-                      <Text style={styles.sectionHeaderInline}>
-                        Spot move push alerts
-                      </Text>
-                      <Text style={styles.toggleRowSublabel}>
-                        Sends at most one push per watched asset per cooldown
-                        window.
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.sectionToggleRight}>
-                    {local.spotMovePushEnabled !==
-                      savedValues.spotMovePushEnabled && (
-                      <View style={styles.dirtyDot} />
-                    )}
-                    <HapticPressable
-                      style={[
-                        styles.toggleTrack,
-                        styles.toggleTrackSmall,
-                        local.spotMovePushEnabled && styles.toggleTrackOn,
-                        locked && { opacity: 0.45 },
-                      ]}
-                      onPress={() => {
-                        if (locked) return;
-                        setUserEdited(true);
-                        setLocal((prev) => ({
-                          ...prev,
-                          spotMovePushEnabled: !prev.spotMovePushEnabled,
-                        }));
-                      }}
-                      disabled={locked}
-                    >
-                      <View
-                        style={[
-                          styles.toggleThumb,
-                          styles.toggleThumbSmall,
-                          local.spotMovePushEnabled &&
-                            styles.toggleThumbSmallOn,
-                        ]}
-                      />
-                    </HapticPressable>
-                  </View>
-                </View>
-                <Text style={[styles.scanMarketsHint, { marginTop: 8 }]}>
-                  Choose assets and set a min move % for each. Uncheck to skip an
-                  asset entirely.
-                </Text>
-                {SCAN_MARKET_ROWS.map(({ prefix, label }, idx) => {
-                  const on = local.spotMovePushWatchPrefixes.includes(prefix);
-                  const savedOn =
-                    savedValues.spotMovePushWatchPrefixes.includes(prefix);
-                  const minMoveValue =
-                    local.spotMovePushMinMovePctByPrefix[prefix] ??
-                    DEFAULT_SPOT_MOVE_MIN_MOVE_PCT;
-                  const savedMinMoveValue =
-                    savedValues.spotMovePushMinMovePctByPrefix[prefix] ??
-                    DEFAULT_SPOT_MOVE_MIN_MOVE_PCT;
-                  return (
-                    <View
-                      key={prefix}
-                      style={[
-                        styles.notificationAssetBlock,
-                        idx === SCAN_MARKET_ROWS.length - 1 &&
-                          styles.notificationAssetBlockLast,
-                        (locked || !local.spotMovePushEnabled) && {
-                          opacity: 0.45,
-                        },
-                      ]}
-                    >
-                      <View style={[styles.scanMarketRow, { borderBottomWidth: 0 }]}>
-                        <View style={styles.scanMarketLabelCol}>
-                          <Text style={styles.scanMarketLabel}>{label}</Text>
-                          <Text style={styles.scanMarketPrefix}>{prefix}</Text>
-                        </View>
-                        <View style={styles.sectionToggleRight}>
-                          {on !== savedOn && <View style={styles.dirtyDot} />}
-                          <HapticPressable
-                            style={[
-                              styles.toggleTrack,
-                              styles.toggleTrackSmall,
-                              on && styles.toggleTrackOn,
-                            ]}
-                            onPress={() => {
-                              if (locked || !local.spotMovePushEnabled) return;
-                              setUserEdited(true);
-                              setLocal((prev) => {
-                                const next = new Set(
-                                  prev.spotMovePushWatchPrefixes,
-                                );
-                                if (next.has(prefix)) next.delete(prefix);
-                                else next.add(prefix);
-                                return {
-                                  ...prev,
-                                  spotMovePushWatchPrefixes:
-                                    normalizeCryptoPrefixes(next),
-                                };
-                              });
-                            }}
-                            disabled={locked || !local.spotMovePushEnabled}
-                          >
-                            <View
-                              style={[
-                                styles.toggleThumb,
-                                styles.toggleThumbSmall,
-                                on && styles.toggleThumbSmallOn,
-                              ]}
-                            />
-                          </HapticPressable>
+                {panelOpen("aiModel") && (
+                  <>
+                    <Text style={styles.scanMarketsHint}>
+                      When on, skips in-band entries the model labels as loss.
+                      Predictions and the size multiplier below are unchanged
+                      when this is off.
+                    </Text>
+                    <View style={styles.sectionToggleRow}>
+                      <View style={styles.sectionTitleWithBadge}>
+                        <View style={styles.toggleTitleCol}>
+                          <Text style={styles.sectionHeaderInline}>
+                            Block in-band predicted losses
+                          </Text>
+                          <Text style={styles.toggleRowSublabel}>
+                            Global-only. Applies to all markets.
+                          </Text>
                         </View>
                       </View>
-                      {on && (
-                        <ControlRow
-                          def={NOTIFICATIONS_MIN_MOVE_DEF}
-                          value={minMoveValue}
-                          savedValue={savedMinMoveValue}
-                          onChange={(v) => {
+                      <View style={styles.sectionToggleRight}>
+                        {aiModelDirty && <View style={styles.dirtyDot} />}
+                        <HapticPressable
+                          style={[
+                            styles.toggleTrack,
+                            styles.toggleTrackSmall,
+                            local.aiModelBlockInBandLosses &&
+                              styles.toggleTrackOn,
+                            locked && { opacity: 0.45 },
+                          ]}
+                          onPress={() => {
+                            if (locked) return;
                             setUserEdited(true);
                             setLocal((prev) => ({
                               ...prev,
-                              spotMovePushMinMovePctByPrefix: {
-                                ...prev.spotMovePushMinMovePctByPrefix,
-                                [prefix]: v,
-                              },
+                              aiModelBlockInBandLosses:
+                                !prev.aiModelBlockInBandLosses,
                             }));
                           }}
-                          disabled={locked || !local.spotMovePushEnabled}
-                        />
-                      )}
-                    </View>
-                  );
-                })}
-              </>
-            )}
-          </View>
-        )}
-
-        {(show("aiModel") ||
-          show("positionLimits") ||
-          show("lossStreak") ||
-          show("topUp") ||
-          show("stopLoss") ||
-          show("earlyTp") ||
-          show("earlyCl")) && (
-        <View style={styles.groupCard}>
-            <View>
-              {show("aiModel") && isGlobalScope && (
-                <View style={styles.groupCardNested}>
-                  <SectionFoldHeader
-                    nested
-                    title="AI MODEL"
-                    expanded={panelOpen("aiModel")}
-                    onToggle={() => toggleSection("aiModel")}
-                  />
-                  {panelOpen("aiModel") && (
-                    <>
-                      <Text style={styles.scanMarketsHint}>
-                        When on, skips in-band entries the model labels as
-                        loss. Predictions and the size multiplier below are
-                        unchanged when this is off.
-                      </Text>
-                      <View style={styles.sectionToggleRow}>
-                        <View style={styles.sectionTitleWithBadge}>
-                          <View style={styles.toggleTitleCol}>
-                            <Text style={styles.sectionHeaderInline}>
-                              Block in-band predicted losses
-                            </Text>
-                            <Text style={styles.toggleRowSublabel}>
-                              Global-only. Applies to all markets.
-                            </Text>
-                          </View>
-                        </View>
-                        <View style={styles.sectionToggleRight}>
-                          {aiModelDirty && <View style={styles.dirtyDot} />}
-                          <HapticPressable
+                          disabled={locked}
+                        >
+                          <View
                             style={[
-                              styles.toggleTrack,
-                              styles.toggleTrackSmall,
+                              styles.toggleThumb,
+                              styles.toggleThumbSmall,
                               local.aiModelBlockInBandLosses &&
-                                styles.toggleTrackOn,
-                              locked && { opacity: 0.45 },
+                                styles.toggleThumbSmallOn,
                             ]}
-                            onPress={() => {
-                              if (locked) return;
-                              setUserEdited(true);
-                              setLocal((prev) => ({
-                                ...prev,
-                                aiModelBlockInBandLosses:
-                                  !prev.aiModelBlockInBandLosses,
-                              }));
-                            }}
-                            disabled={locked}
-                          >
-                            <View
-                              style={[
-                                styles.toggleThumb,
-                                styles.toggleThumbSmall,
-                                local.aiModelBlockInBandLosses &&
-                                  styles.toggleThumbSmallOn,
-                              ]}
-                            />
-                          </HapticPressable>
-                        </View>
+                          />
+                        </HapticPressable>
                       </View>
-                      {(() => {
-                        const lowerDef = RISK_CONTROL_MAP.get(
-                          "aiModelConfidenceLowerBound",
-                        );
-                        const upperDef = RISK_CONTROL_MAP.get(
-                          "aiModelConfidenceUpperBound",
-                        );
-                        if (!lowerDef || !upperDef) return null;
-                        const thresholdDef = RISK_CONTROL_MAP.get(
-                          "aiModelConfidenceThreshold",
-                        );
-                        const multDef = RISK_CONTROL_MAP.get(
-                          "aiDecisionMultiplier",
-                        );
-                        const lossMultDef = RISK_CONTROL_MAP.get(
-                          "aiLossDecisionMultiplier",
-                        );
-                        if (!thresholdDef || !multDef || !lossMultDef) {
-                          return null;
-                        }
-                        return (
-                          <>
-                            <ControlRow
-                              def={thresholdDef}
-                              value={local.aiModelConfidenceThreshold}
-                              savedValue={
-                                savedValues.aiModelConfidenceThreshold
-                              }
-                              onChange={update(thresholdDef.key)}
-                              disabled={locked}
-                            />
-                            <ControlRow
-                              def={lowerDef}
-                              value={local.aiModelConfidenceLowerBound}
-                              savedValue={
-                                savedValues.aiModelConfidenceLowerBound
-                              }
-                              onChange={update(lowerDef.key)}
-                              disabled={locked}
-                            />
-                            <ControlRow
-                              def={upperDef}
-                              value={local.aiModelConfidenceUpperBound}
-                              savedValue={
-                                savedValues.aiModelConfidenceUpperBound
-                              }
-                              onChange={update(upperDef.key)}
-                              disabled={locked}
-                            />
-                            <ControlRow
-                              def={multDef}
-                              value={local.aiDecisionMultiplier}
-                              savedValue={savedValues.aiDecisionMultiplier}
-                              onChange={update(multDef.key)}
-                              disabled={locked}
-                            />
-                            <ControlRow
-                              def={lossMultDef}
-                              value={local.aiLossDecisionMultiplier}
-                              savedValue={savedValues.aiLossDecisionMultiplier}
-                              onChange={update(lossMultDef.key)}
-                              disabled={locked}
-                            />
-                          </>
-                        );
-                      })()}
-                    </>
-                  )}
-                </View>
-              )}
-
-              {show("positionLimits") && isGlobalScope && (
-                <View style={styles.groupCardNested}>
-                  <SectionFoldHeader
-                    nested
-                    title="MAX OPEN POSITIONS"
-                    expanded={panelOpen("positionLimits")}
-                    onToggle={() => toggleSection("positionLimits")}
-                  />
-                  {panelOpen("positionLimits") && (
-                    <>
-                      <Text style={styles.scanMarketsHint}>
-                        Global cap on concurrent open positions (across
-                        markets).
-                      </Text>
-                      {POSITION_LIMIT_KEYS.map((key) => {
-                        const def = RISK_CONTROL_MAP.get(key);
-                        if (!def) return null;
-                        return (
+                    </View>
+                    {(() => {
+                      const thresholdDef = RISK_CONTROL_MAP.get(
+                        "aiModelConfidenceThreshold",
+                      );
+                      const multDef = RISK_CONTROL_MAP.get(
+                        "aiDecisionMultiplier",
+                      );
+                      const lossMultDef = RISK_CONTROL_MAP.get(
+                        "aiLossDecisionMultiplier",
+                      );
+                      if (!thresholdDef || !multDef || !lossMultDef) {
+                        return null;
+                      }
+                      return (
+                        <>
                           <ControlRow
-                            key={def.key}
-                            def={def}
-                            value={local[def.key]}
-                            savedValue={savedValues[def.key]}
-                            onChange={update(def.key)}
+                            def={thresholdDef}
+                            value={local.aiModelConfidenceThreshold}
+                            savedValue={savedValues.aiModelConfidenceThreshold}
+                            onChange={update(thresholdDef.key)}
                             disabled={locked}
                           />
-                        );
-                      })}
-                    </>
-                  )}
-                </View>
-              )}
+                          <ControlRow
+                            def={multDef}
+                            value={local.aiDecisionMultiplier}
+                            savedValue={savedValues.aiDecisionMultiplier}
+                            onChange={update(multDef.key)}
+                            disabled={locked}
+                          />
+                          <ControlRow
+                            def={lossMultDef}
+                            value={local.aiLossDecisionMultiplier}
+                            savedValue={savedValues.aiLossDecisionMultiplier}
+                            onChange={update(lossMultDef.key)}
+                            disabled={locked}
+                          />
+                        </>
+                      );
+                    })()}
+                  </>
+                )}
+              </View>
+            )}
 
-              {show("lossStreak") && isGlobalScope && (
-                <View style={styles.groupCardNested}>
-                  <SectionFoldHeader
-                    nested
-                    title="LOSS-STREAK AUTO-PAUSE"
-                    expanded={panelOpen("lossStreak")}
-                    onToggle={() => toggleSection("lossStreak")}
-                  />
-                  {panelOpen("lossStreak") && (
-                    <>
-                      <Text style={styles.scanMarketsHint}>
-                        Pauses the bot when enough settled trades with negative
-                        P&L occur within a rolling time window (same mode as
-                        paper/live).
-                      </Text>
-                      <View style={styles.sectionToggleRow}>
-                        <View style={styles.sectionTitleWithBadge}>
-                          <View style={styles.toggleTitleCol}>
-                            <Text style={styles.sectionHeaderInline}>
-                              Enable loss-streak auto-pause
-                            </Text>
-                            <Text style={styles.toggleRowSublabel}>
-                              Uses each trade&apos;s settled time; counts losses
-                              in the last window minutes.
-                            </Text>
-                          </View>
+            {show("positionLimits") && isGlobalScope && (
+              <View style={styles.groupCardNested}>
+                <SectionFoldHeader
+                  nested
+                  title="MAX OPEN POSITIONS"
+                  expanded={panelOpen("positionLimits")}
+                  onToggle={() => toggleSection("positionLimits")}
+                />
+                {panelOpen("positionLimits") && (
+                  <>
+                    <Text style={styles.scanMarketsHint}>
+                      Global cap on concurrent open positions (across markets).
+                    </Text>
+                    {POSITION_LIMIT_KEYS.map((key) => {
+                      const def = RISK_CONTROL_MAP.get(key);
+                      if (!def) return null;
+                      return (
+                        <ControlRow
+                          key={def.key}
+                          def={def}
+                          value={local[def.key]}
+                          savedValue={savedValues[def.key]}
+                          onChange={update(def.key)}
+                          disabled={locked}
+                        />
+                      );
+                    })}
+                  </>
+                )}
+              </View>
+            )}
+
+            {show("lossStreak") && isGlobalScope && (
+              <View style={styles.groupCardNested}>
+                <SectionFoldHeader
+                  nested
+                  title="LOSS-STREAK AUTO-PAUSE"
+                  expanded={panelOpen("lossStreak")}
+                  onToggle={() => toggleSection("lossStreak")}
+                />
+                {panelOpen("lossStreak") && (
+                  <>
+                    <Text style={styles.scanMarketsHint}>
+                      Pauses the bot when enough settled trades with negative
+                      P&L occur within a rolling time window (same mode as
+                      paper/live).
+                    </Text>
+                    <View style={styles.sectionToggleRow}>
+                      <View style={styles.sectionTitleWithBadge}>
+                        <View style={styles.toggleTitleCol}>
+                          <Text style={styles.sectionHeaderInline}>
+                            Enable loss-streak auto-pause
+                          </Text>
+                          <Text style={styles.toggleRowSublabel}>
+                            Uses each trade&apos;s settled time; counts losses
+                            in the last window minutes.
+                          </Text>
                         </View>
-                        <View style={styles.sectionToggleRight}>
-                          {local.lossStreakPauseEnabled !==
-                            savedValues.lossStreakPauseEnabled && (
-                            <View style={styles.dirtyDot} />
-                          )}
-                          <HapticPressable
+                      </View>
+                      <View style={styles.sectionToggleRight}>
+                        {local.lossStreakPauseEnabled !==
+                          savedValues.lossStreakPauseEnabled && (
+                          <View style={styles.dirtyDot} />
+                        )}
+                        <HapticPressable
+                          style={[
+                            styles.toggleTrack,
+                            styles.toggleTrackSmall,
+                            local.lossStreakPauseEnabled &&
+                              styles.toggleTrackOn,
+                            locked && { opacity: 0.45 },
+                          ]}
+                          onPress={() => {
+                            if (locked) return;
+                            setUserEdited(true);
+                            setLocal((prev) => ({
+                              ...prev,
+                              lossStreakPauseEnabled:
+                                !prev.lossStreakPauseEnabled,
+                            }));
+                          }}
+                          disabled={locked}
+                        >
+                          <View
                             style={[
-                              styles.toggleTrack,
-                              styles.toggleTrackSmall,
+                              styles.toggleThumb,
+                              styles.toggleThumbSmall,
                               local.lossStreakPauseEnabled &&
-                                styles.toggleTrackOn,
-                              locked && { opacity: 0.45 },
+                                styles.toggleThumbSmallOn,
                             ]}
-                            onPress={() => {
-                              if (locked) return;
-                              setUserEdited(true);
-                              setLocal((prev) => ({
-                                ...prev,
-                                lossStreakPauseEnabled:
-                                  !prev.lossStreakPauseEnabled,
-                              }));
-                            }}
-                            disabled={locked}
-                          >
-                            <View
-                              style={[
-                                styles.toggleThumb,
-                                styles.toggleThumbSmall,
-                                local.lossStreakPauseEnabled &&
-                                  styles.toggleThumbSmallOn,
-                              ]}
-                            />
-                          </HapticPressable>
-                        </View>
-                      </View>
-                      {LOSS_STREAK_SLIDER_KEYS.map((key) => {
-                        const def = RISK_CONTROL_MAP.get(key);
-                        if (!def) return null;
-                        return (
-                          <ControlRow
-                            key={def.key}
-                            def={def}
-                            value={local[def.key]}
-                            savedValue={savedValues[def.key]}
-                            onChange={update(def.key)}
-                            disabled={locked || !local.lossStreakPauseEnabled}
                           />
-                        );
-                      })}
-                    </>
-                  )}
-                </View>
-              )}
+                        </HapticPressable>
+                      </View>
+                    </View>
+                    {LOSS_STREAK_SLIDER_KEYS.map((key) => {
+                      const def = RISK_CONTROL_MAP.get(key);
+                      if (!def) return null;
+                      return (
+                        <ControlRow
+                          key={def.key}
+                          def={def}
+                          value={local[def.key]}
+                          savedValue={savedValues[def.key]}
+                          onChange={update(def.key)}
+                          disabled={locked || !local.lossStreakPauseEnabled}
+                        />
+                      );
+                    })}
+                  </>
+                )}
+              </View>
+            )}
 
-              {show("topUp") && (
+            {show("topUp") && (
               <View style={styles.groupCardNested}>
                 <SectionFoldHeader
                   nested
@@ -1165,255 +1133,253 @@ const ControlsDashboard: FC<ControlsDashboardProps> = ({ section: sectionFilter 
                   </>
                 )}
               </View>
-              )}
+            )}
 
-              {show("stopLoss") && isGlobalScope && (
-                <View style={styles.groupCardNested}>
-                  <SectionFoldHeader
-                    nested
-                    title="STOP-LOSS"
-                    expanded={panelOpen("stopLoss")}
-                    onToggle={() => toggleSection("stopLoss")}
-                  />
-                  {panelOpen("stopLoss") && (
-                    <>
-                      <View style={styles.sectionToggleRow}>
-                        <View style={styles.sectionTitleWithBadge}>
-                          <View
+            {show("stopLoss") && isGlobalScope && (
+              <View style={styles.groupCardNested}>
+                <SectionFoldHeader
+                  nested
+                  title="STOP-LOSS"
+                  expanded={panelOpen("stopLoss")}
+                  onToggle={() => toggleSection("stopLoss")}
+                />
+                {panelOpen("stopLoss") && (
+                  <>
+                    <View style={styles.sectionToggleRow}>
+                      <View style={styles.sectionTitleWithBadge}>
+                        <View
+                          style={[
+                            styles.ruleStatusBadge,
+                            local.exitMonitorEnabled
+                              ? styles.ruleStatusBadgeOn
+                              : styles.ruleStatusBadgeOff,
+                          ]}
+                        >
+                          <Text
                             style={[
-                              styles.ruleStatusBadge,
+                              styles.ruleStatusBadgeText,
                               local.exitMonitorEnabled
-                                ? styles.ruleStatusBadgeOn
-                                : styles.ruleStatusBadgeOff,
+                                ? styles.ruleStatusBadgeTextOn
+                                : styles.ruleStatusBadgeTextOff,
                             ]}
                           >
-                            <Text
-                              style={[
-                                styles.ruleStatusBadgeText,
-                                local.exitMonitorEnabled
-                                  ? styles.ruleStatusBadgeTextOn
-                                  : styles.ruleStatusBadgeTextOff,
-                              ]}
-                            >
-                              {local.exitMonitorEnabled ? "ON" : "OFF"}
-                            </Text>
-                          </View>
-                        </View>
-                        <View style={styles.sectionToggleRight}>
-                          {stopLossSectionDirty && (
-                            <View style={styles.dirtyDot} />
-                          )}
-                          <HapticPressable
-                            style={[
-                              styles.toggleTrack,
-                              styles.toggleTrackSmall,
-                              local.exitMonitorEnabled && styles.toggleTrackOn,
-                              locked && { opacity: 0.45 },
-                            ]}
-                            onPress={() => {
-                              if (locked) return;
-                              setUserEdited(true);
-                              setLocal((prev) => ({
-                                ...prev,
-                                exitMonitorEnabled: !prev.exitMonitorEnabled,
-                              }));
-                            }}
-                            disabled={locked}
-                          >
-                            <View
-                              style={[
-                                styles.toggleThumb,
-                                styles.toggleThumbSmall,
-                                local.exitMonitorEnabled &&
-                                  styles.toggleThumbSmallOn,
-                              ]}
-                            />
-                          </HapticPressable>
+                            {local.exitMonitorEnabled ? "ON" : "OFF"}
+                          </Text>
                         </View>
                       </View>
-                      {STOP_LOSS_CONTROLS.map((def) => (
-                        <ControlRow
-                          key={def.key}
-                          def={def}
-                          value={local[def.key]}
-                          savedValue={savedValues[def.key]}
-                          onChange={update(def.key)}
-                          disabled={locked || !local.exitMonitorEnabled}
-                        />
-                      ))}
-                    </>
-                  )}
-                </View>
-              )}
-
-              {show("earlyTp") && isGlobalScope && (
-                <View style={styles.groupCardNested}>
-                  <SectionFoldHeader
-                    nested
-                    title="EARLY TAKE-PROFIT"
-                    expanded={panelOpen("earlyTp")}
-                    onToggle={() => toggleSection("earlyTp")}
-                  />
-                  {panelOpen("earlyTp") && (
-                    <>
-                      <View style={styles.sectionToggleRow}>
-                        <View style={styles.sectionTitleWithBadge}>
+                      <View style={styles.sectionToggleRight}>
+                        {stopLossSectionDirty && (
+                          <View style={styles.dirtyDot} />
+                        )}
+                        <HapticPressable
+                          style={[
+                            styles.toggleTrack,
+                            styles.toggleTrackSmall,
+                            local.exitMonitorEnabled && styles.toggleTrackOn,
+                            locked && { opacity: 0.45 },
+                          ]}
+                          onPress={() => {
+                            if (locked) return;
+                            setUserEdited(true);
+                            setLocal((prev) => ({
+                              ...prev,
+                              exitMonitorEnabled: !prev.exitMonitorEnabled,
+                            }));
+                          }}
+                          disabled={locked}
+                        >
                           <View
                             style={[
-                              styles.ruleStatusBadge,
+                              styles.toggleThumb,
+                              styles.toggleThumbSmall,
+                              local.exitMonitorEnabled &&
+                                styles.toggleThumbSmallOn,
+                            ]}
+                          />
+                        </HapticPressable>
+                      </View>
+                    </View>
+                    {STOP_LOSS_CONTROLS.map((def) => (
+                      <ControlRow
+                        key={def.key}
+                        def={def}
+                        value={local[def.key]}
+                        savedValue={savedValues[def.key]}
+                        onChange={update(def.key)}
+                        disabled={locked || !local.exitMonitorEnabled}
+                      />
+                    ))}
+                  </>
+                )}
+              </View>
+            )}
+
+            {show("earlyTp") && isGlobalScope && (
+              <View style={styles.groupCardNested}>
+                <SectionFoldHeader
+                  nested
+                  title="EARLY TAKE-PROFIT"
+                  expanded={panelOpen("earlyTp")}
+                  onToggle={() => toggleSection("earlyTp")}
+                />
+                {panelOpen("earlyTp") && (
+                  <>
+                    <View style={styles.sectionToggleRow}>
+                      <View style={styles.sectionTitleWithBadge}>
+                        <View
+                          style={[
+                            styles.ruleStatusBadge,
+                            local.earlyTakeProfitEnabled
+                              ? styles.ruleStatusBadgeOn
+                              : styles.ruleStatusBadgeOff,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.ruleStatusBadgeText,
                               local.earlyTakeProfitEnabled
-                                ? styles.ruleStatusBadgeOn
-                                : styles.ruleStatusBadgeOff,
+                                ? styles.ruleStatusBadgeTextOn
+                                : styles.ruleStatusBadgeTextOff,
                             ]}
                           >
-                            <Text
-                              style={[
-                                styles.ruleStatusBadgeText,
-                                local.earlyTakeProfitEnabled
-                                  ? styles.ruleStatusBadgeTextOn
-                                  : styles.ruleStatusBadgeTextOff,
-                              ]}
-                            >
-                              {local.earlyTakeProfitEnabled
-                                ? "ENABLED"
-                                : "DISABLED"}
-                            </Text>
-                          </View>
-                        </View>
-                        <View style={styles.sectionToggleRight}>
-                          {local.earlyTakeProfitEnabled !==
-                            savedValues.earlyTakeProfitEnabled && (
-                            <View style={styles.dirtyDot} />
-                          )}
-                          <HapticPressable
-                            style={[
-                              styles.toggleTrack,
-                              styles.toggleTrackSmall,
-                              local.earlyTakeProfitEnabled &&
-                                styles.toggleTrackOn,
-                              locked && { opacity: 0.45 },
-                            ]}
-                            onPress={() => {
-                              if (locked) return;
-                              setUserEdited(true);
-                              setLocal((prev) => ({
-                                ...prev,
-                                earlyTakeProfitEnabled:
-                                  !prev.earlyTakeProfitEnabled,
-                              }));
-                            }}
-                            disabled={locked}
-                          >
-                            <View
-                              style={[
-                                styles.toggleThumb,
-                                styles.toggleThumbSmall,
-                                local.earlyTakeProfitEnabled &&
-                                  styles.toggleThumbSmallOn,
-                              ]}
-                            />
-                          </HapticPressable>
+                            {local.earlyTakeProfitEnabled
+                              ? "ENABLED"
+                              : "DISABLED"}
+                          </Text>
                         </View>
                       </View>
-                      {EARLY_TP_CONTROLS.map((def) => (
-                        <ControlRow
-                          key={def.key}
-                          def={def}
-                          value={local[def.key]}
-                          savedValue={savedValues[def.key]}
-                          onChange={update(def.key)}
-                          disabled={locked || !local.earlyTakeProfitEnabled}
-                        />
-                      ))}
-                    </>
-                  )}
-                </View>
-              )}
-
-              {show("earlyCl") && isGlobalScope && (
-                <View style={styles.groupCardNested}>
-                  <SectionFoldHeader
-                    nested
-                    title="EARLY CUT-LOSS"
-                    expanded={panelOpen("earlyCl")}
-                    onToggle={() => toggleSection("earlyCl")}
-                  />
-                  {panelOpen("earlyCl") && (
-                    <>
-                      <View style={styles.sectionToggleRow}>
-                        <View style={styles.sectionTitleWithBadge}>
+                      <View style={styles.sectionToggleRight}>
+                        {local.earlyTakeProfitEnabled !==
+                          savedValues.earlyTakeProfitEnabled && (
+                          <View style={styles.dirtyDot} />
+                        )}
+                        <HapticPressable
+                          style={[
+                            styles.toggleTrack,
+                            styles.toggleTrackSmall,
+                            local.earlyTakeProfitEnabled &&
+                              styles.toggleTrackOn,
+                            locked && { opacity: 0.45 },
+                          ]}
+                          onPress={() => {
+                            if (locked) return;
+                            setUserEdited(true);
+                            setLocal((prev) => ({
+                              ...prev,
+                              earlyTakeProfitEnabled:
+                                !prev.earlyTakeProfitEnabled,
+                            }));
+                          }}
+                          disabled={locked}
+                        >
                           <View
                             style={[
-                              styles.ruleStatusBadge,
-                              local.earlyCutLossEnabled
-                                ? styles.ruleStatusBadgeOn
-                                : styles.ruleStatusBadgeOff,
+                              styles.toggleThumb,
+                              styles.toggleThumbSmall,
+                              local.earlyTakeProfitEnabled &&
+                                styles.toggleThumbSmallOn,
                             ]}
-                          >
-                            <Text
-                              style={[
-                                styles.ruleStatusBadgeText,
-                                local.earlyCutLossEnabled
-                                  ? styles.ruleStatusBadgeTextOn
-                                  : styles.ruleStatusBadgeTextOff,
-                              ]}
-                            >
-                              {local.earlyCutLossEnabled
-                                ? "ENABLED"
-                                : "DISABLED"}
-                            </Text>
-                          </View>
-                        </View>
-                        <View style={styles.sectionToggleRight}>
-                          {local.earlyCutLossEnabled !==
-                            savedValues.earlyCutLossEnabled && (
-                            <View style={styles.dirtyDot} />
-                          )}
-                          <HapticPressable
+                          />
+                        </HapticPressable>
+                      </View>
+                    </View>
+                    {EARLY_TP_CONTROLS.map((def) => (
+                      <ControlRow
+                        key={def.key}
+                        def={def}
+                        value={local[def.key]}
+                        savedValue={savedValues[def.key]}
+                        onChange={update(def.key)}
+                        disabled={locked || !local.earlyTakeProfitEnabled}
+                      />
+                    ))}
+                  </>
+                )}
+              </View>
+            )}
+
+            {show("earlyCl") && isGlobalScope && (
+              <View style={styles.groupCardNested}>
+                <SectionFoldHeader
+                  nested
+                  title="EARLY CUT-LOSS"
+                  expanded={panelOpen("earlyCl")}
+                  onToggle={() => toggleSection("earlyCl")}
+                />
+                {panelOpen("earlyCl") && (
+                  <>
+                    <View style={styles.sectionToggleRow}>
+                      <View style={styles.sectionTitleWithBadge}>
+                        <View
+                          style={[
+                            styles.ruleStatusBadge,
+                            local.earlyCutLossEnabled
+                              ? styles.ruleStatusBadgeOn
+                              : styles.ruleStatusBadgeOff,
+                          ]}
+                        >
+                          <Text
                             style={[
-                              styles.toggleTrack,
-                              styles.toggleTrackSmall,
-                              local.earlyCutLossEnabled && styles.toggleTrackOn,
-                              locked && { opacity: 0.45 },
+                              styles.ruleStatusBadgeText,
+                              local.earlyCutLossEnabled
+                                ? styles.ruleStatusBadgeTextOn
+                                : styles.ruleStatusBadgeTextOff,
                             ]}
-                            onPress={() => {
-                              if (locked) return;
-                              setUserEdited(true);
-                              setLocal((prev) => ({
-                                ...prev,
-                                earlyCutLossEnabled: !prev.earlyCutLossEnabled,
-                              }));
-                            }}
-                            disabled={locked}
                           >
-                            <View
-                              style={[
-                                styles.toggleThumb,
-                                styles.toggleThumbSmall,
-                                local.earlyCutLossEnabled &&
-                                  styles.toggleThumbSmallOn,
-                              ]}
-                            />
-                          </HapticPressable>
+                            {local.earlyCutLossEnabled ? "ENABLED" : "DISABLED"}
+                          </Text>
                         </View>
                       </View>
-                      {EARLY_CL_CONTROLS.map((def) => (
-                        <ControlRow
-                          key={def.key}
-                          def={def}
-                          value={local[def.key]}
-                          savedValue={savedValues[def.key]}
-                          onChange={update(def.key)}
-                          disabled={locked || !local.earlyCutLossEnabled}
-                        />
-                      ))}
-                    </>
-                  )}
-                </View>
-              )}
-            </View>
+                      <View style={styles.sectionToggleRight}>
+                        {local.earlyCutLossEnabled !==
+                          savedValues.earlyCutLossEnabled && (
+                          <View style={styles.dirtyDot} />
+                        )}
+                        <HapticPressable
+                          style={[
+                            styles.toggleTrack,
+                            styles.toggleTrackSmall,
+                            local.earlyCutLossEnabled && styles.toggleTrackOn,
+                            locked && { opacity: 0.45 },
+                          ]}
+                          onPress={() => {
+                            if (locked) return;
+                            setUserEdited(true);
+                            setLocal((prev) => ({
+                              ...prev,
+                              earlyCutLossEnabled: !prev.earlyCutLossEnabled,
+                            }));
+                          }}
+                          disabled={locked}
+                        >
+                          <View
+                            style={[
+                              styles.toggleThumb,
+                              styles.toggleThumbSmall,
+                              local.earlyCutLossEnabled &&
+                                styles.toggleThumbSmallOn,
+                            ]}
+                          />
+                        </HapticPressable>
+                      </View>
+                    </View>
+                    {EARLY_CL_CONTROLS.map((def) => (
+                      <ControlRow
+                        key={def.key}
+                        def={def}
+                        value={local[def.key]}
+                        savedValue={savedValues[def.key]}
+                        onChange={update(def.key)}
+                        disabled={locked || !local.earlyCutLossEnabled}
+                      />
+                    ))}
+                  </>
+                )}
+              </View>
+            )}
+          </View>
         </View>
-        )}
+      )}
     </View>
   );
 };

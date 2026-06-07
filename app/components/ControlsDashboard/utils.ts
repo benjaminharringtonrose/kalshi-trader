@@ -115,8 +115,6 @@ export function createDefaultLocal() {
     lossStreakAutoResumeAfterHours: 0,
     aiModelBlockInBandLosses: false,
     aiModelConfidenceThreshold: 0.68,
-    aiModelConfidenceLowerBound: 0.45,
-    aiModelConfidenceUpperBound: 0.95,
     aiDecisionMultiplier: 1,
     aiLossDecisionMultiplier: 1,
     spotMovePushEnabled: true,
@@ -203,12 +201,11 @@ export function localFromRuntimeConfig(
     aiModelBlockInBandLosses:
       scopedCfg.aiModelBlockInBandLosses ?? scopedCfg.aiModelEnabled ?? false,
     aiModelConfidenceThreshold: scopedCfg.aiModelConfidenceThreshold ?? 0.68,
-    aiModelConfidenceLowerBound: scopedCfg.aiModelConfidenceLowerBound ?? 0.45,
-    aiModelConfidenceUpperBound: scopedCfg.aiModelConfidenceUpperBound ?? 0.95,
     aiDecisionMultiplier: scopedCfg.aiDecisionMultiplier ?? 1,
     aiLossDecisionMultiplier: scopedCfg.aiLossDecisionMultiplier ?? 1,
     spotMovePushEnabled: scopedCfg.spotMovePushEnabled ?? true,
-    spotMovePushMinMovePctByPrefix: resolveSpotMoveMinMovePctByPrefix(scopedCfg),
+    spotMovePushMinMovePctByPrefix:
+      resolveSpotMoveMinMovePctByPrefix(scopedCfg),
     spotMovePushWatchPrefixes: normalizeCryptoPrefixes(
       scopedCfg.spotMovePushWatchPrefixes?.length
         ? scopedCfg.spotMovePushWatchPrefixes
@@ -242,8 +239,6 @@ export function applyGlobalOnlyEarlyExitFromRoot(
     aiModelBlockInBandLosses:
       rootCfg.aiModelBlockInBandLosses ?? rootCfg.aiModelEnabled ?? false,
     aiModelConfidenceThreshold: rootCfg.aiModelConfidenceThreshold ?? 0.68,
-    aiModelConfidenceLowerBound: rootCfg.aiModelConfidenceLowerBound ?? 0.45,
-    aiModelConfidenceUpperBound: rootCfg.aiModelConfidenceUpperBound ?? 0.95,
     aiDecisionMultiplier: rootCfg.aiDecisionMultiplier ?? 1,
     aiLossDecisionMultiplier: rootCfg.aiLossDecisionMultiplier ?? 1,
     rsiExhaustionGateEnabled: rootCfg.rsiExhaustionGateEnabled ?? false,

@@ -112,8 +112,6 @@ export function buildRuntimeConfigMirror(
     aiModelEnabled: config.aiModel.blockInBandLosses,
     aiModelBlockInBandLosses: config.aiModel.blockInBandLosses,
     aiModelConfidenceThreshold: config.aiModel.confidenceThreshold,
-    aiModelConfidenceLowerBound: config.aiModel.confidenceLowerBound,
-    aiModelConfidenceUpperBound: config.aiModel.confidenceUpperBound,
     aiDecisionMultiplier: config.aiModel.aiDecisionMultiplier,
     aiLossDecisionMultiplier: config.aiModel.aiLossDecisionMultiplier,
     spotMovePushEnabled: config.spotMovePush.enabled,

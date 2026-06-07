@@ -349,34 +349,30 @@ type Config = {
     /** Cron schedule for cloud training function (ET timezone). */
     scheduleCron: string;
     /**
-     * When true, skip entries with in-band predicted loss (prob in band and below threshold).
+     * When true, skip entries with predicted loss (p below threshold).
      * Independent of `aiDecisionMultiplier`.
      */
     blockInBandLosses: boolean;
     /**
      * When true, training sequences use only label trades whose stored entry
-     * `aiPredWinProb` is in [confidenceLowerBound, confidenceUpperBound].
+     * `aiPredWinProb` is at or above `confidenceThreshold`.
      */
     trainInBandOnly: boolean;
     /** Threshold used to label predictions as win/loss. */
     confidenceThreshold: number;
-    /** Loss label when predicted win prob is <= this bound. */
-    confidenceLowerBound: number;
-    /** Win label when predicted win prob is >= this bound. */
-    confidenceUpperBound: number;
     /**
-     * Multiplies contract count when the model predicts an in-band win (1 = off).
+     * Multiplies contract count when the model predicts a win (1 = off).
      * Capped by max position size, resting depth, risk checks, and min estimated P&L.
      */
     aiDecisionMultiplier: number;
     /**
-     * Multiplies contract count when the model predicts an in-band loss (1 = off).
+     * Multiplies contract count when the model predicts a loss (1 = off).
      * Use values below 1 (e.g. 0.5) to size down instead of blocking via `blockInBandLosses`.
      */
     aiLossDecisionMultiplier: number;
     /**
      * When true and `blockInBandLosses` is false, persist `aiShadowWouldBlock` on entries
-     * that would have been blocked in-band.
+     * that would have been blocked (predicted loss).
      */
     shadowGateLoggingEnabled: boolean;
     /**
@@ -534,20 +530,8 @@ export function buildMomentumConfigFromEnv(): Config["momentum"] {
 
 /** AI model config from env only; does not require Kalshi credentials. */
 export function buildAiModelConfigFromEnv(): AiModelConfig {
-  const lowerBound = Math.min(
-    0.98,
-    Math.max(0.01, optionalNum("AI_MODEL_CONFIDENCE_LOWER_BOUND", 0.45)),
-  );
-  const upperBound = Math.min(
-    0.99,
-    Math.max(
-      lowerBound + 0.01,
-      optionalNum("AI_MODEL_CONFIDENCE_UPPER_BOUND", 0.95),
-    ),
-  );
-  const threshold = Math.min(
-    upperBound,
-    Math.max(lowerBound, optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.78)),
+  const threshold = normalizeAiThreshold(
+    optionalNum("AI_MODEL_CONFIDENCE_THRESHOLD", 0.78),
   );
   return {
     enabled: optionalBool("AI_MODEL_ENABLED", true),
@@ -609,8 +593,6 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     ),
     scheduleCron: optionalEnv("AI_MODEL_SCHEDULE_CRON", "0 */6 * * *"),
     confidenceThreshold: threshold,
-    confidenceLowerBound: lowerBound,
-    confidenceUpperBound: upperBound,
     aiDecisionMultiplier: clampAiDecisionMultiplier(
       optionalNum("AI_MODEL_DECISION_MULTIPLIER", 1),
     ),
@@ -876,36 +858,15 @@ export function clampCheapEntryMaxAsk(n: number): number {
   return Math.min(0.99, Math.max(0.01, n));
 }
 
-/** Clamp dashboard/env AI entry size multiplier (applied on in-band predicted wins). */
+/** Clamp dashboard/env AI entry size multiplier (applied on predicted wins). */
 export function clampAiDecisionMultiplier(n: number): number {
   if (!Number.isFinite(n)) return 1;
   return Math.min(3, Math.max(0.25, n));
 }
 
-function clampAiBound(n: number, fallback: number): number {
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(0.99, Math.max(0.01, n));
-}
-
-function normalizeAiConfidenceBounds(
-  lower: number,
-  upper: number,
-): { lower: number; upper: number } {
-  const low = clampAiBound(lower, 0.45);
-  const high = clampAiBound(upper, 0.6);
-  if (high <= low) {
-    return { lower: Math.max(0.01, high - 0.01), upper: high };
-  }
-  return { lower: low, upper: high };
-}
-
-function normalizeAiThreshold(
-  threshold: number,
-  lower: number,
-  upper: number,
-): number {
-  const t = clampAiBound(threshold, 0.6);
-  return Math.min(upper, Math.max(lower, t));
+function normalizeAiThreshold(threshold: number): number {
+  if (!Number.isFinite(threshold)) return 0.6;
+  return Math.min(0.99, Math.max(0.01, threshold));
 }
 
 export function applyRiskOverrides(overrides: {
@@ -973,8 +934,6 @@ export function applyRiskOverrides(overrides: {
   aiModelEnabled?: boolean;
   aiModelBlockInBandLosses?: boolean;
   aiModelConfidenceThreshold?: number;
-  aiModelConfidenceLowerBound?: number;
-  aiModelConfidenceUpperBound?: number;
   aiDecisionMultiplier?: number;
   aiLossDecisionMultiplier?: number;
   spotMovePushEnabled?: boolean;
@@ -1174,29 +1133,9 @@ export function applyRiskOverrides(overrides: {
   if (overrides.aiModelEnabled !== undefined) {
     _config.aiModel.enabled = overrides.aiModelEnabled;
   }
-  if (
-    overrides.aiModelConfidenceLowerBound !== undefined ||
-    overrides.aiModelConfidenceUpperBound !== undefined
-  ) {
-    const normalized = normalizeAiConfidenceBounds(
-      overrides.aiModelConfidenceLowerBound ??
-        _config.aiModel.confidenceLowerBound,
-      overrides.aiModelConfidenceUpperBound ??
-        _config.aiModel.confidenceUpperBound,
-    );
-    _config.aiModel.confidenceLowerBound = normalized.lower;
-    _config.aiModel.confidenceUpperBound = normalized.upper;
-    _config.aiModel.confidenceThreshold = normalizeAiThreshold(
-      _config.aiModel.confidenceThreshold,
-      _config.aiModel.confidenceLowerBound,
-      _config.aiModel.confidenceUpperBound,
-    );
-  }
   if (overrides.aiModelConfidenceThreshold !== undefined) {
     _config.aiModel.confidenceThreshold = normalizeAiThreshold(
       overrides.aiModelConfidenceThreshold,
-      _config.aiModel.confidenceLowerBound,
-      _config.aiModel.confidenceUpperBound,
     );
   }
   if (overrides.aiDecisionMultiplier !== undefined) {

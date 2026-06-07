@@ -10,58 +10,26 @@ export function inferWinLossLabelFromProb(
   return p >= confidenceThreshold ? "win" : "loss";
 }
 
-/** True when stored entry probability is inside the live gate band [lower, upper]. */
-export function isProbInAiGateBand(
-  p: number | null | undefined,
-  lowerBound: number,
-  upperBound: number,
-): boolean {
-  return (
-    p != null && Number.isFinite(p) && p >= lowerBound && p <= upperBound
-  );
-}
-
-export function isTradeInAiGateBand(
-  trade: { aiPredWinProb?: number | null },
-  lowerBound: number,
-  upperBound: number,
-): boolean {
-  return isProbInAiGateBand(trade.aiPredWinProb, lowerBound, upperBound);
-}
-
-/** True when the bot would skip the entry solely because of the AI gate (in-band + predicted loss). */
+/** True when the bot would skip the entry solely because of the AI gate (predicted loss). */
 export function executorAiGateBlocksEntry(args: {
   blockInBandLosses: boolean;
   predictionPresent: boolean;
   p: number;
-  lowerBound: number;
-  upperBound: number;
   confidenceThreshold: number;
 }): boolean {
-  const {
-    blockInBandLosses,
-    predictionPresent,
-    p,
-    lowerBound,
-    upperBound,
-    confidenceThreshold,
-  } = args;
+  const { blockInBandLosses, predictionPresent, p, confidenceThreshold } = args;
   if (!blockInBandLosses || !predictionPresent) return false;
-  const inBand = p >= lowerBound && p <= upperBound;
-  if (!inBand) return false;
   return inferWinLossLabelFromProb(p, confidenceThreshold) !== "win";
 }
 
 /**
- * When live blocking is off, record whether an in-band predicted loss would have blocked entry.
+ * When live blocking is off, record whether a predicted loss would have blocked entry.
  */
 export function aiShadowWouldBlockEntry(args: {
   shadowGateLoggingEnabled: boolean;
   blockInBandLosses: boolean;
   predictionPresent: boolean;
   p: number;
-  lowerBound: number;
-  upperBound: number;
   confidenceThreshold: number;
 }): boolean {
   const {
@@ -69,8 +37,6 @@ export function aiShadowWouldBlockEntry(args: {
     blockInBandLosses,
     predictionPresent,
     p,
-    lowerBound,
-    upperBound,
     confidenceThreshold,
   } = args;
   if (!shadowGateLoggingEnabled || blockInBandLosses || !predictionPresent) {
@@ -80,8 +46,6 @@ export function aiShadowWouldBlockEntry(args: {
     blockInBandLosses: true,
     predictionPresent,
     p,
-    lowerBound,
-    upperBound,
     confidenceThreshold,
   });
 }
@@ -91,20 +55,13 @@ export function aiShadowWouldBlockEntry(args: {
  */
 export function analyticsWouldTakeFromProb(args: {
   p: number;
-  lowerBound: number;
-  upperBound: number;
   confidenceThreshold: number;
 }): boolean {
-  const { p, lowerBound, upperBound, confidenceThreshold } = args;
-  const inRange = p >= lowerBound && p <= upperBound;
-  if (!inRange) return true;
-  return p >= confidenceThreshold;
+  return args.p >= args.confidenceThreshold;
 }
 
 export function gateBlocksMatchesAnalyticsReject(args: {
   p: number;
-  lowerBound: number;
-  upperBound: number;
   confidenceThreshold: number;
 }): boolean {
   const take = analyticsWouldTakeFromProb(args);
@@ -112,8 +69,6 @@ export function gateBlocksMatchesAnalyticsReject(args: {
     blockInBandLosses: true,
     predictionPresent: true,
     p: args.p,
-    lowerBound: args.lowerBound,
-    upperBound: args.upperBound,
     confidenceThreshold: args.confidenceThreshold,
   });
   return block === !take;

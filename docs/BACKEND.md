@@ -201,14 +201,14 @@ See [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md) for the full pipeline. Implemented ac
 
 ### How it affects the bot
 
-| Control                                               | Default | Effect                                                                                                             |
-| ----------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
-| `AI_MODEL_BLOCK_IN_BAND_LOSSES` (`blockInBandLosses`) | `false` | When **true**, skip entry if `p` is in `[confidenceLowerBound, confidenceUpperBound]` and `aiPredLabel !== "win"`. |
-| `AI_MODEL_CONFIDENCE_THRESHOLD`                       | `0.78`  | Win vs loss label; also used by block gate and analytics parity.                                                   |
-| `AI_MODEL_DECISION_MULTIPLIER`                        | `1`     | When `> 1`, in-band **win** labels can scale contract count (capped by risk and depth).                            |
-| Estimated P&L floor                                   | —       | Entries with estimated P&L &lt; **$0.50** are skipped before AI (independent of the model).                        |
+| Control                                               | Default | Effect                                                                                      |
+| ----------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------- |
+| `AI_MODEL_BLOCK_IN_BAND_LOSSES` (`blockInBandLosses`) | `false` | When **true**, skip entry if `aiPredLabel !== "win"` (`p < confidenceThreshold`).           |
+| `AI_MODEL_CONFIDENCE_THRESHOLD`                       | `0.78`  | Win vs loss label; also used by block gate and analytics parity.                            |
+| `AI_MODEL_DECISION_MULTIPLIER`                        | `1`     | When `> 1`, predicted **win** labels can scale contract count (capped by risk and depth).   |
+| Estimated P&L floor                                   | —       | Entries with estimated P&L &lt; **$0.50** are skipped before AI (independent of the model). |
 
-Out-of-band probabilities do not block entries when blocking is on. On executed trades, AI fields are persisted on `TradeRecord` for backtest and dashboard analysis.
+All predictions use `confidenceThreshold` for win/loss labeling and gating. On executed trades, AI fields are persisted on `TradeRecord` for backtest and dashboard analysis.
 
 ---
 
@@ -402,36 +402,34 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 
 Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`](../functions/src/config/index.ts). The GRU uses a **34-feature lean schema** (`AI_FEATURE_NAMES`). Feature toggles default to disabled groups `strategy,topup` and disabled feature `edgePct`; groups **`time`**, **`conviction`**, **`microstructure`**, **`spotentry`**, and **`spotentry2`** stay on unless you add them to `AI_MODEL_DISABLE_FEATURE_GROUPS`.
 
-| Variable                                        | Default          |
-| ----------------------------------------------- | ---------------- |
-| `AI_MODEL_ENABLED`                              | `true`           |
-| `AI_MODEL_BLOCK_IN_BAND_LOSSES`                 | `false`          |
-| `AI_MODEL_SEQUENCE_LENGTH`                      | `64`             |
-| `AI_MODEL_VALIDATION_SPLIT`                     | `0.25`           |
-| `AI_MODEL_EPOCHS`                               | `30`             |
-| `AI_MODEL_BATCH_SIZE`                           | `64`             |
-| `AI_MODEL_LEARNING_RATE`                        | `0.0012`         |
-| `AI_MODEL_GRU_UNITS`                            | `32`             |
-| `AI_MODEL_DENSE_UNITS`                          | `24`             |
-| `AI_MODEL_DENSE_UNITS_2`                        | `8`              |
-| `AI_MODEL_DROPOUT_RATE`                         | `0.2`            |
-| `AI_MODEL_USE_LAYER_NORM`                       | `true`           |
-| `AI_MODEL_AUTO_CLASS_WEIGHT`                    | `true`           |
-| `AI_MODEL_FOCAL_GAMMA` / `AI_MODEL_FOCAL_ALPHA` | `1.5` / `0.15`   |
-| `AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT`             | `3`              |
-| `AI_MODEL_LABEL_DEADZONE_PNL`                   | `0`              |
-| `AI_MODEL_LABEL_MODE`                           | `settlement_pnl` |
-| `AI_MODEL_TRAIN_IN_BAND_ONLY`                   | `false`          |
-| `AI_MODEL_CALIBRATION_ENABLED`                  | `true`           |
-| `AI_MODEL_MIN_SETTLED_TRADES`                   | `400`            |
-| `AI_MODEL_SCHEDULED_TRAINING_ENABLED`           | `true`           |
-| `AI_MODEL_SCHEDULE_CRON`                        | `0 */6 * * *`    |
-| `AI_MODEL_CONFIDENCE_LOWER_BOUND`               | `0.45`           |
-| `AI_MODEL_CONFIDENCE_UPPER_BOUND`               | `0.95`           |
-| `AI_MODEL_CONFIDENCE_THRESHOLD`                 | `0.78`           |
-| `AI_MODEL_DECISION_MULTIPLIER`                  | `1`              |
-| `AI_TRAINING_SYNTHETIC_JSONL`                   | `none`           |
-| `AI_SPOT_ENTRY_CYCLE_BACKFILL`                  | `true`           |
+| Variable                                        | Default                                                           |
+| ----------------------------------------------- | ----------------------------------------------------------------- |
+| `AI_MODEL_ENABLED`                              | `true`                                                            |
+| `AI_MODEL_BLOCK_IN_BAND_LOSSES`                 | `false`                                                           |
+| `AI_MODEL_SEQUENCE_LENGTH`                      | `64`                                                              |
+| `AI_MODEL_VALIDATION_SPLIT`                     | `0.25`                                                            |
+| `AI_MODEL_EPOCHS`                               | `30`                                                              |
+| `AI_MODEL_BATCH_SIZE`                           | `64`                                                              |
+| `AI_MODEL_LEARNING_RATE`                        | `0.0012`                                                          |
+| `AI_MODEL_GRU_UNITS`                            | `32`                                                              |
+| `AI_MODEL_DENSE_UNITS`                          | `24`                                                              |
+| `AI_MODEL_DENSE_UNITS_2`                        | `8`                                                               |
+| `AI_MODEL_DROPOUT_RATE`                         | `0.2`                                                             |
+| `AI_MODEL_USE_LAYER_NORM`                       | `true`                                                            |
+| `AI_MODEL_AUTO_CLASS_WEIGHT`                    | `true`                                                            |
+| `AI_MODEL_FOCAL_GAMMA` / `AI_MODEL_FOCAL_ALPHA` | `1.5` / `0.15`                                                    |
+| `AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT`             | `3`                                                               |
+| `AI_MODEL_LABEL_DEADZONE_PNL`                   | `0`                                                               |
+| `AI_MODEL_LABEL_MODE`                           | `settlement_pnl`                                                  |
+| `AI_MODEL_TRAIN_IN_BAND_ONLY`                   | `false` (keep sequences where entry `aiPredWinProb >= threshold`) |
+| `AI_MODEL_CALIBRATION_ENABLED`                  | `true`                                                            |
+| `AI_MODEL_MIN_SETTLED_TRADES`                   | `400`                                                             |
+| `AI_MODEL_SCHEDULED_TRAINING_ENABLED`           | `true`                                                            |
+| `AI_MODEL_SCHEDULE_CRON`                        | `0 */6 * * *`                                                     |
+| `AI_MODEL_CONFIDENCE_THRESHOLD`                 | `0.78`                                                            |
+| `AI_MODEL_DECISION_MULTIPLIER`                  | `1`                                                               |
+| `AI_TRAINING_SYNTHETIC_JSONL`                   | `none`                                                            |
+| `AI_SPOT_ENTRY_CYCLE_BACKFILL`                  | `true`                                                            |
 
 ---
 

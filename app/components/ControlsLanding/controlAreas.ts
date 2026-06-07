@@ -112,9 +112,9 @@ export const CONTROL_AREAS: ControlAreaConfig[] = [
     sectionKey: "aiModel",
     route: "ControlsAiModel",
     title: "AI Model",
-    description: "Confidence band, threshold, and blocking.",
+    description: "Decision threshold, multipliers, and blocking.",
     icon: "sparkles-outline",
-    overview: "GRU gate thresholds and optional in-band loss blocking.",
+    overview: "GRU decision threshold and optional predicted-loss blocking.",
     globalOnly: true,
   },
   {

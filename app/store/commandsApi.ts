@@ -78,8 +78,6 @@ interface CommandPayload {
     aiModelEnabled?: boolean;
     aiModelBlockInBandLosses?: boolean;
     aiModelConfidenceThreshold?: number;
-    aiModelConfidenceLowerBound?: number;
-    aiModelConfidenceUpperBound?: number;
     aiDecisionMultiplier?: number;
     aiLossDecisionMultiplier?: number;
     exitMonitorEnabled?: boolean;
@@ -156,11 +154,10 @@ export const commandsApi = createApi({
     >({
       queryFn: async ({ signal, strikePrice }) => {
         try {
-          const fn = httpsCallable<AiStrikePreviewPayload, AiStrikePreviewResult>(
-            functions,
-            "commandHandler",
-            { timeout: AI_PREVIEW_TIMEOUT_MS },
-          );
+          const fn = httpsCallable<
+            AiStrikePreviewPayload,
+            AiStrikePreviewResult
+          >(functions, "commandHandler", { timeout: AI_PREVIEW_TIMEOUT_MS });
           const result = await fn({
             command: "ai_preview_strike",
             signal,
@@ -186,10 +183,16 @@ export const { useSendCommandMutation, useAiStrikePreviewMutation } =
 /** RTK / Firebase callable errors → short user-facing text. */
 export function formatCommandError(err: unknown): string {
   if (err && typeof err === "object") {
-    if ("message" in err && typeof (err as { message: unknown }).message === "string") {
+    if (
+      "message" in err &&
+      typeof (err as { message: unknown }).message === "string"
+    ) {
       return (err as { message: string }).message;
     }
-    if ("error" in err && typeof (err as { error: unknown }).error === "string") {
+    if (
+      "error" in err &&
+      typeof (err as { error: unknown }).error === "string"
+    ) {
       return (err as { error: string }).error;
     }
     if ("data" in err && typeof (err as { data: unknown }).data === "string") {

@@ -110,8 +110,6 @@ export function buildGruTrainingEnvRestore(
     AI_MODEL_CALIBRATION_ENABLED: String(aiModel.calibrationEnabled),
     AI_MODEL_MIN_SETTLED_TRADES: String(aiModel.minSettledTrades),
     AI_MODEL_CONFIDENCE_THRESHOLD: String(aiModel.confidenceThreshold),
-    AI_MODEL_CONFIDENCE_LOWER_BOUND: String(aiModel.confidenceLowerBound),
-    AI_MODEL_CONFIDENCE_UPPER_BOUND: String(aiModel.confidenceUpperBound),
     AI_MODEL_BLOCK_IN_BAND_LOSSES: String(aiModel.blockInBandLosses),
     AI_MODEL_TRAIN_IN_BAND_ONLY: String(aiModel.trainInBandOnly),
     AI_MODEL_DECISION_MULTIPLIER: String(aiModel.aiDecisionMultiplier),

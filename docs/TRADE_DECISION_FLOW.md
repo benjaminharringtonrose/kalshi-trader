@@ -2,7 +2,7 @@
 
 High-level view of how the bot decides to enter, hold, exit, and settle a trade. For **entry-only** detail see [ENTRY_LOGIC_FLOW.md](./ENTRY_LOGIC_FLOW.md). For gate defaults see [STRATEGY.md](./STRATEGY.md); for AI see [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md).
 
-The cycle is structured as a **thin dispatcher** ([`functions/src/bot/trading-engine.ts`](../functions/src/bot/trading-engine.ts)) that picks one of four **cycle modes** and delegates to the matching handler in [`functions/src/bot/cycle/`](../functions/src/bot/cycle/).
+The cycle is structured as a **thin dispatcher** (`[functions/src/bot/trading-engine.ts](../functions/src/bot/trading-engine.ts)`) that picks one of four **cycle modes** and delegates to the matching handler in `[functions/src/bot/cycle/](../functions/src/bot/cycle/)`.
 
 ---
 
@@ -31,14 +31,14 @@ flowchart TD
   FULL1 --> END
 ```
 
-Selection is pure ([`bot/cycle/mode-selector.ts`](../functions/src/bot/cycle/mode-selector.ts)): no I/O, no side effects.
+Selection is pure (`[bot/cycle/mode-selector.ts](../functions/src/bot/cycle/mode-selector.ts)`): no I/O, no side effects.
 
-| Mode | When | Does |
-| --- | --- | --- |
-| `manual-pause` | Operator pressed Pause, **not** entry-hours auto-pause | Touch placeholder titles + daily P&L sync + status writes |
-| `idle-minimal` | Restricted entry hour, **and** the heavy pass already ran this ET hour | Backfill + settle + status writes |
-| `idle-heavy` | Restricted entry hour, **first** tick of the hour | Exits + settlements + scanned-markets snapshot, no entries |
-| `full` | Normal operation | Scan → strategy → entries → exits → settlements |
+| Mode           | When                                                                   | Does                                                       |
+| -------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `manual-pause` | Operator pressed Pause, **not** entry-hours auto-pause                 | Touch placeholder titles + daily P&L sync + status writes  |
+| `idle-minimal` | Restricted entry hour, **and** the heavy pass already ran this ET hour | Backfill + settle + status writes                          |
+| `idle-heavy`   | Restricted entry hour, **first** tick of the hour                      | Exits + settlements + scanned-markets snapshot, no entries |
+| `full`         | Normal operation                                                       | Scan → strategy → entries → exits → settlements            |
 
 Dry-run intentionally bypasses `manual-pause` so a paused bot can still be dry-run end-to-end.
 
@@ -63,9 +63,9 @@ flowchart TD
   RISK -->|No| SKIP2[Skip]
   RISK -->|Yes| AI[GRU predicts win prob]
 
-  AI --> AIGATE{Block in-band losses ON<br/>and AI says loss?}
+  AI --> AIGATE{Block predicted losses ON<br/>and AI says loss?}
   AIGATE -->|Yes| SKIP3[Skip]
-  AIGATE -->|No| MULT{AI says in-band win<br/>and multiplier > 1?}
+  AIGATE -->|No| MULT{AI says win<br/>and multiplier > 1?}
   MULT -->|Yes| SCALE[Scale up contracts]
   MULT -->|No| ORDER
   SCALE --> ORDER[IOC buy + retry]
@@ -101,15 +101,15 @@ The dispatcher picks a cycle mode (above). In `manual-pause` / `idle-minimal` / 
 
 ### 3. Strategy says "buy YES", "buy NO", or nothing
 
-For each market, the **EV directional** strategy runs a chain of gates (spread, trend, strike distance, RSI, spot, edge, price band, etc.). If everything passes it emits a **signal** with side, edge, and suggested size. Special paths: **opening snipe** (first snapshot, pick favorite) and **top-up** (add to an existing position). When **`dualLegEdgeSelectionEnabled`** is on (per-asset), the main path scores **both** YES and NO and picks the side with highest eligible `edgePct` instead of trend-first leg pick.
+For each market, the **EV directional** strategy runs a chain of gates (spread, trend, strike distance, RSI, spot, edge, price band, etc.). If everything passes it emits a **signal** with side, edge, and suggested size. Special paths: **opening snipe** (first snapshot, pick favorite) and **top-up** (add to an existing position). When `**dualLegEdgeSelectionEnabled`** is on (per-asset), the main path scores **both\*\* YES and NO and picks the side with highest eligible `edgePct` instead of trend-first leg pick.
 
 ### 4. Executor places the order (or skips)
 
 - Cap size by book depth and risk limits
 - Skip if estimated P&L is below the minimum
 - **AI (optional):** GRU predicts win probability using the per-cycle preloaded sequence tail
-  - **Block in-band losses** (off by default): skip if AI predicts loss inside the confidence band
-  - **Decision multiplier** (default 1×): scale contracts up on in-band predicted wins
+  - **Block predicted losses** (off by default): skip if AI predicts loss (`p < threshold`)
+  - **Decision multiplier** (default 1×): scale contracts up on predicted wins
 - Send **IOC buy** to Kalshi (immediate-or-cancel, with retry)
 
 ### 5. While holding → exit or settle
@@ -136,10 +136,10 @@ Per-asset dashboard overrides apply to many of these gates (entry guards, positi
 
 ## What AI does (and doesn't)
 
-| Toggle | Default | Effect |
-| ------ | ------- | ------ |
-| Block in-band losses | Off | Can veto entries the model labels as loss inside the band |
-| Decision multiplier | 1× | Can increase size when the model labels an in-band win |
+| Toggle                 | Default | Effect                                                      |
+| ---------------------- | ------- | ----------------------------------------------------------- |
+| Block predicted losses | Off     | Can veto entries the model labels as loss (`p < threshold`) |
+| Decision multiplier    | 1×      | Can increase size when the model labels a win               |
 
 AI does **not** pick the market or YES vs NO — the strategy does that first. AI only filters or scales **after** a signal exists.
 
@@ -147,16 +147,16 @@ AI does **not** pick the market or YES vs NO — the strategy does that first. A
 
 ## Key source files
 
-| Stage | File |
-| ----- | ---- |
-| Scheduler entry | `functions/src/index.ts` (`tradingEngine` callable) |
-| Dispatcher | `functions/src/bot/trading-engine.ts` |
-| Cycle-mode selector | `functions/src/bot/cycle/mode-selector.ts` |
-| Full cycle handler | `functions/src/bot/cycle/full-cycle.ts` |
-| Idle-heavy handler | `functions/src/bot/cycle/idle-heavy.ts` |
-| Idle-minimal / manual-pause handler | `functions/src/bot/cycle/idle-minimal.ts` |
-| Market scan | `functions/src/bot/market/scanner.ts` |
-| Entry gates + signal | `functions/src/bot/strategies/ev-directional.ts` |
-| Order + AI | `functions/src/bot/trade/executor.ts` |
-| Exits | `functions/src/bot/trade/exit-monitor.ts` |
-| Settlement (open → settled) | `functions/src/bot/settlement/live-settlement.ts` |
+| Stage                               | File                                                |
+| ----------------------------------- | --------------------------------------------------- |
+| Scheduler entry                     | `functions/src/index.ts` (`tradingEngine` callable) |
+| Dispatcher                          | `functions/src/bot/trading-engine.ts`               |
+| Cycle-mode selector                 | `functions/src/bot/cycle/mode-selector.ts`          |
+| Full cycle handler                  | `functions/src/bot/cycle/full-cycle.ts`             |
+| Idle-heavy handler                  | `functions/src/bot/cycle/idle-heavy.ts`             |
+| Idle-minimal / manual-pause handler | `functions/src/bot/cycle/idle-minimal.ts`           |
+| Market scan                         | `functions/src/bot/market/scanner.ts`               |
+| Entry gates + signal                | `functions/src/bot/strategies/ev-directional.ts`    |
+| Order + AI                          | `functions/src/bot/trade/executor.ts`               |
+| Exits                               | `functions/src/bot/trade/exit-monitor.ts`           |
+| Settlement (open → settled)         | `functions/src/bot/settlement/live-settlement.ts`   |

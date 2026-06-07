@@ -41,11 +41,9 @@ export default function AnalysisTabScreen() {
   const [analyticsWindow, setAnalyticsWindow] =
     useState<AnalyticsWindow>("allTime");
 
-  const {
-    threshold: aiModelConfidenceThreshold,
-    lower: aiModelConfidenceLowerBound,
-    upper: aiModelConfidenceUpperBound,
-  } = useSelector(selectAiModelConfidenceGate);
+  const { threshold: aiModelConfidenceThreshold } = useSelector(
+    selectAiModelConfidenceGate,
+  );
 
   const {
     datasetTrades,
@@ -109,15 +107,11 @@ export default function AnalysisTabScreen() {
         trades={windowTrades}
         aiModelStatus={aiModelStatus}
         aiModelConfidenceThreshold={aiModelConfidenceThreshold}
-        aiModelConfidenceLowerBound={aiModelConfidenceLowerBound}
-        aiModelConfidenceUpperBound={aiModelConfidenceUpperBound}
         onRefreshTrades={loadFullHistory}
       />
       <AiLossAnalysisSection
         trades={windowTrades}
         aiModelConfidenceThreshold={aiModelConfidenceThreshold}
-        aiModelConfidenceLowerBound={aiModelConfidenceLowerBound}
-        aiModelConfidenceUpperBound={aiModelConfidenceUpperBound}
         isPartialDataset={isPartialDataset}
       />
       <AiDrivenTradesSection trades={windowTrades} />

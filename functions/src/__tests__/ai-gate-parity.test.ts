@@ -8,63 +8,73 @@ import {
 } from "../ml/ai-gate";
 
 describe("AI gate parity (executor vs analytics prob path)", () => {
-  const bounds = { lowerBound: 0.45, upperBound: 0.6, confidenceThreshold: 0.6 };
+  const threshold = 0.6;
 
-  it("matches in-band below threshold: block entry and analytics would not take", () => {
+  it("matches below threshold: block entry and analytics would not take", () => {
     const p = 0.55;
-    expect(inferWinLossLabelFromProb(p, bounds.confidenceThreshold)).toBe(
-      "loss",
-    );
+    expect(inferWinLossLabelFromProb(p, threshold)).toBe("loss");
     expect(
       executorAiGateBlocksEntry({
         blockInBandLosses: true,
         predictionPresent: true,
         p,
-        ...bounds,
+        confidenceThreshold: threshold,
       }),
     ).toBe(true);
-    expect(analyticsWouldTakeFromProb({ p, ...bounds })).toBe(false);
-    expect(gateBlocksMatchesAnalyticsReject({ p, ...bounds })).toBe(true);
+    expect(
+      analyticsWouldTakeFromProb({ p, confidenceThreshold: threshold }),
+    ).toBe(false);
+    expect(
+      gateBlocksMatchesAnalyticsReject({ p, confidenceThreshold: threshold }),
+    ).toBe(true);
   });
 
-  it("matches in-band at/above threshold: no block, analytics takes", () => {
+  it("matches at/above threshold: no block, analytics takes", () => {
     const p = 0.6;
     expect(
       executorAiGateBlocksEntry({
         blockInBandLosses: true,
         predictionPresent: true,
         p,
-        ...bounds,
+        confidenceThreshold: threshold,
       }),
     ).toBe(false);
-    expect(analyticsWouldTakeFromProb({ p, ...bounds })).toBe(true);
+    expect(
+      analyticsWouldTakeFromProb({ p, confidenceThreshold: threshold }),
+    ).toBe(true);
   });
 
-  it("out-of-band low prob: executor does not block; analytics still takes", () => {
+  it("low prob blocks when gate on (no out-of-band escape)", () => {
     const p = 0.2;
     expect(
       executorAiGateBlocksEntry({
         blockInBandLosses: true,
         predictionPresent: true,
         p,
-        ...bounds,
+        confidenceThreshold: threshold,
       }),
+    ).toBe(true);
+    expect(
+      analyticsWouldTakeFromProb({ p, confidenceThreshold: threshold }),
     ).toBe(false);
-    expect(analyticsWouldTakeFromProb({ p, ...bounds })).toBe(true);
-    expect(gateBlocksMatchesAnalyticsReject({ p, ...bounds })).toBe(true);
+    expect(
+      gateBlocksMatchesAnalyticsReject({ p, confidenceThreshold: threshold }),
+    ).toBe(true);
   });
 
-  it("out-of-band high prob: neither blocks nor rejects in analytics", () => {
+  it("high prob passes gate and analytics", () => {
     const p = 0.95;
     expect(
       executorAiGateBlocksEntry({
         blockInBandLosses: true,
         predictionPresent: true,
         p,
-        ...bounds,
+        confidenceThreshold: threshold,
       }),
     ).toBe(false);
-    expect(analyticsWouldTakeFromProb({ p, ...bounds })).toBe(true);
+    expect(
+      analyticsWouldTakeFromProb({ p, confidenceThreshold: threshold }),
+    ).toBe(true);
   });
 
   it("disabled AI or missing prediction never blocks", () => {
@@ -74,7 +84,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
         blockInBandLosses: false,
         predictionPresent: true,
         p,
-        ...bounds,
+        confidenceThreshold: threshold,
       }),
     ).toBe(false);
     expect(
@@ -82,12 +92,12 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
         blockInBandLosses: true,
         predictionPresent: false,
         p,
-        ...bounds,
+        confidenceThreshold: threshold,
       }),
     ).toBe(false);
   });
 
-  it("shadow logging flags in-band predicted loss when blocking is off", () => {
+  it("shadow logging flags predicted loss when blocking is off", () => {
     const p = 0.55;
     expect(
       aiShadowWouldBlockEntry({
@@ -95,7 +105,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
         blockInBandLosses: false,
         predictionPresent: true,
         p,
-        ...bounds,
+        confidenceThreshold: threshold,
       }),
     ).toBe(true);
     expect(
@@ -104,7 +114,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
         blockInBandLosses: true,
         predictionPresent: true,
         p,
-        ...bounds,
+        confidenceThreshold: threshold,
       }),
     ).toBe(false);
     expect(
@@ -113,7 +123,7 @@ describe("AI gate parity (executor vs analytics prob path)", () => {
         blockInBandLosses: false,
         predictionPresent: true,
         p,
-        ...bounds,
+        confidenceThreshold: threshold,
       }),
     ).toBe(false);
   });

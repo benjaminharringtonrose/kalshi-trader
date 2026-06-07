@@ -17,10 +17,7 @@ import {
   formatCommandError,
 } from "../../store/commandsApi";
 import type { AiStrikePreviewResult } from "../../utils/types";
-import {
-  buildPreviewSignal,
-  type PreviewSide,
-} from "./assetMarketLiveUtils";
+import { buildPreviewSignal, type PreviewSide } from "./assetMarketLiveUtils";
 import type { useAssetMarketLive } from "./useAssetMarketLive";
 import AssetDetailSection from "./AssetDetailSection";
 import { assetDetailStyles } from "./assetDetailStyles";
@@ -148,7 +145,11 @@ const AssetAiCheckIn: FC<AssetAiCheckInProps> = ({
     >
       {!primaryMarket ? (
         <View style={styles.emptyBlock}>
-          <Ionicons name="hourglass-outline" size={22} color={theme.textFaint} />
+          <Ionicons
+            name="hourglass-outline"
+            size={22}
+            color={theme.textFaint}
+          />
           <Text style={assetDetailStyles.emptyText}>
             Need an active scanned market for {symbol} to run a check-in.
           </Text>
@@ -267,8 +268,8 @@ const AssetAiCheckIn: FC<AssetAiCheckInProps> = ({
               <Text style={styles.probCaption}>win probability</Text>
               <View style={styles.resultDivider} />
               <Text style={styles.resultMeta}>
-                Confidence {fmtPct(displayResult.prediction.aiPredConfidence)}{" "}
-                · {displayResult.prediction.aiModelVersion}
+                Confidence {fmtPct(displayResult.prediction.aiPredConfidence)} ·{" "}
+                {displayResult.prediction.aiModelVersion}
               </Text>
               <Text style={styles.resultMeta}>
                 Spot ${displayResult.spotPrice.toLocaleString()} · strike $
@@ -277,12 +278,11 @@ const AssetAiCheckIn: FC<AssetAiCheckInProps> = ({
                 {displayResult.entrySpotVsStrikePct.toFixed(2)}% from strike
               </Text>
               <Text style={styles.resultMeta}>
+                Decision threshold {displayResult.confidenceThreshold} ·{" "}
                 {displayResult.prediction.aiPredWinProb >=
-                  displayResult.confidenceLowerBound &&
-                displayResult.prediction.aiPredWinProb <=
-                  displayResult.confidenceUpperBound
-                  ? `In gate band (${displayResult.confidenceLowerBound}–${displayResult.confidenceUpperBound}) · threshold ${displayResult.confidenceThreshold}`
-                  : `Out of gate band — bot would not apply the AI gate`}
+                displayResult.confidenceThreshold
+                  ? "predicted WIN"
+                  : "predicted LOSS"}
               </Text>
             </View>
           ) : null}

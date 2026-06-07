@@ -87,8 +87,6 @@ export interface RuntimeConfig {
   aiModelEnabled?: boolean;
   aiModelBlockInBandLosses?: boolean;
   aiModelConfidenceThreshold?: number;
-  aiModelConfidenceLowerBound?: number;
-  aiModelConfidenceUpperBound?: number;
   aiDecisionMultiplier?: number;
   aiLossDecisionMultiplier?: number;
   spotMovePushEnabled?: boolean;
@@ -203,8 +201,6 @@ export type AiStrikePreviewResult =
         aiPredAt: string;
       };
       confidenceThreshold: number;
-      confidenceLowerBound: number;
-      confidenceUpperBound: number;
     }
   | { ok: false; error: string };
 

@@ -32,8 +32,6 @@ function wouldBlock(trade: TradeRecord, aiCfg: ReturnType<typeof buildAiModelCon
     blockInBandLosses: false,
     predictionPresent: true,
     p,
-    lowerBound: aiCfg.confidenceLowerBound,
-    upperBound: aiCfg.confidenceUpperBound,
     confidenceThreshold: aiCfg.confidenceThreshold,
   });
 }
@@ -78,9 +76,8 @@ async function main(): Promise<void> {
 
   const net = fpSaved - fnCost;
 
-  console.log("Shadow gate analysis (would-block in-band predicted losses)");
+  console.log("Shadow gate analysis (would-block predicted losses)");
   console.log(`  confidenceThreshold:   ${aiCfg.confidenceThreshold}`);
-  console.log(`  band:                  [${aiCfg.confidenceLowerBound}, ${aiCfg.confidenceUpperBound}]`);
   console.log(`  settled trades:        ${trades.length}`);
   console.log(`  with aiPredWinProb:    ${withPred.length}`);
   console.log(`  would-block:           ${blocked.length}`);

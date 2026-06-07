@@ -1,8 +1,6 @@
 import type { DayOfWeekSort, EntryDateSort } from "./types";
 
 /** Matches backend defaults when runtime config is unavailable. */
-export const DEFAULT_AI_LOWER_BOUND = 0.45;
-export const DEFAULT_AI_UPPER_BOUND = 0.95;
 export const DEFAULT_AI_DECISION_THRESHOLD = 0.68;
 
 export const ENTRY_DATE_SHORT_WEEKDAYS = [

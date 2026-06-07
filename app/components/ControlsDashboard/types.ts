@@ -76,8 +76,6 @@ export interface ControlDef {
     | "lossStreakMaxLossAmount"
     | "lossStreakAutoResumeAfterHours"
     | "aiModelConfidenceThreshold"
-    | "aiModelConfidenceLowerBound"
-    | "aiModelConfidenceUpperBound"
     | "aiDecisionMultiplier"
     | "aiLossDecisionMultiplier";
   label: string;

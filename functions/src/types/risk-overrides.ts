@@ -60,11 +60,7 @@ export interface GlobalRiskOverrides {
   aiModelBlockInBandLosses?: boolean;
   /** Global-only decision threshold for labeling win/loss. */
   aiModelConfidenceThreshold?: number;
-  /** Global-only lower confidence bound (<= lower => predicted loss). */
-  aiModelConfidenceLowerBound?: number;
-  /** Global-only upper confidence bound (>= upper => predicted win). */
-  aiModelConfidenceUpperBound?: number;
-  /** Global-only: scales contracts on in-band predicted wins (1 = no scaling). */
+  /** Global-only: scales contracts on predicted wins (1 = no scaling). */
   aiDecisionMultiplier?: number;
   aiLossDecisionMultiplier?: number;
   /** Global-only: Coinbase spot-move Expo push alerts. */
@@ -118,8 +114,7 @@ export interface ScopedRiskOverrides {
 }
 
 export interface RiskOverrides
-  extends GlobalRiskOverrides,
-    ScopedRiskOverrides {}
+  extends GlobalRiskOverrides, ScopedRiskOverrides {}
 
 /**
  * Entry guard / momentum gate fields — **per-market only** in Firestore (`configOverridesByMarket`).
@@ -171,4 +166,6 @@ export type MarketScope =
   | "KXBNB"
   | "KXHYPE";
 
-export type RiskOverridesByMarket = Partial<Record<MarketScope, ScopedRiskOverrides>>;
+export type RiskOverridesByMarket = Partial<
+  Record<MarketScope, ScopedRiskOverrides>
+>;

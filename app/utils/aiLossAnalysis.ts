@@ -21,6 +21,7 @@ export interface AiLossAnalysisSummary {
   totalLossPnl: number;
   withAiPredCount: number;
   withAiPredPnl: number;
+  /** Losses with AI score (legacy field name). */
   inBoundsLossCount: number;
   inBoundsLossPnl: number;
   falsePositiveCount: number;
@@ -29,6 +30,7 @@ export interface AiLossAnalysisSummary {
   falseNegativePnl: number;
   skippedWinCount: number;
   skippedWinPnl: number;
+  /** Always 0 after bounds removal (legacy field). */
   outOfBoundsLossCount: number;
   outOfBoundsLossPnl: number;
   avgAiProbOnLosses: number;
@@ -51,10 +53,6 @@ function hasAiPred(t: TradeRecord): boolean {
   return t.aiPredWinProb != null && Number.isFinite(t.aiPredWinProb);
 }
 
-function inBounds(p: number, lower: number, upper: number): boolean {
-  return p >= lower && p <= upper;
-}
-
 function predWinAtThreshold(p: number, threshold: number): boolean {
   return p >= threshold;
 }
@@ -69,16 +67,12 @@ export function assetLabelFromTicker(ticker: string): string {
 
 export function analyzeAiLosses(args: {
   trades: TradeRecord[];
-  lowerBound: number;
-  upperBound: number;
   threshold: number;
   recentLossLimit?: number;
   falsePositiveLimit?: number;
 }): AiLossAnalysisResult {
   const {
     trades,
-    lowerBound,
-    upperBound,
     threshold,
     recentLossLimit = 15,
     falsePositiveLimit = 20,
@@ -87,33 +81,18 @@ export function analyzeAiLosses(args: {
   const allLosses = trades.filter(isSettledLoss);
   const lossesWithAi = allLosses.filter(hasAiPred);
 
-  let falsePositives: TradeRecord[] = [];
-  let falseNegatives: TradeRecord[] = [];
-  let inBoundsLosses: TradeRecord[] = [];
-  let outOfBoundsLosses: TradeRecord[] = [];
+  const falsePositives: TradeRecord[] = [];
+  const falseNegatives: TradeRecord[] = [];
 
   for (const t of lossesWithAi) {
     const p = Math.max(0, Math.min(1, t.aiPredWinProb ?? 0));
-    if (!inBounds(p, lowerBound, upperBound)) {
-      outOfBoundsLosses.push(t);
-      continue;
-    }
-    inBoundsLosses.push(t);
     if (predWinAtThreshold(p, threshold)) {
       falsePositives.push(t);
     }
   }
 
   const settledWithAi = trades.filter(
-    (t) =>
-      t.status === "settled" &&
-      t.pnl != null &&
-      hasAiPred(t) &&
-      inBounds(
-        Math.max(0, Math.min(1, t.aiPredWinProb ?? 0)),
-        lowerBound,
-        upperBound,
-      ),
+    (t) => t.status === "settled" && t.pnl != null && hasAiPred(t),
   );
   for (const t of settledWithAi) {
     const p = Math.max(0, Math.min(1, t.aiPredWinProb ?? 0));
@@ -135,9 +114,7 @@ export function analyzeAiLosses(args: {
     rows.reduce((s, t) => s + (t.pnl ?? 0), 0);
   const avgProb = (rows: TradeRecord[]) => {
     if (rows.length === 0) return 0;
-    return (
-      rows.reduce((s, t) => s + (t.aiPredWinProb ?? 0), 0) / rows.length
-    );
+    return rows.reduce((s, t) => s + (t.aiPredWinProb ?? 0), 0) / rows.length;
   };
 
   const probBucketDefs = [
@@ -157,10 +134,7 @@ export function analyzeAiLosses(args: {
       });
       const fps = rows.filter((t) => {
         const p = t.aiPredWinProb ?? 0;
-        return (
-          inBounds(p, lowerBound, upperBound) &&
-          predWinAtThreshold(p, threshold)
-        );
+        return predWinAtThreshold(p, threshold);
       });
       return {
         label: b.label,
@@ -184,10 +158,7 @@ export function analyzeAiLosses(args: {
     .map(([asset, rows]) => {
       const fps = rows.filter((t) => {
         const p = t.aiPredWinProb ?? 0;
-        return (
-          inBounds(p, lowerBound, upperBound) &&
-          predWinAtThreshold(p, threshold)
-        );
+        return predWinAtThreshold(p, threshold);
       });
       return {
         asset,
@@ -204,16 +175,16 @@ export function analyzeAiLosses(args: {
     totalLossPnl: sumPnl(allLosses),
     withAiPredCount: lossesWithAi.length,
     withAiPredPnl: sumPnl(lossesWithAi),
-    inBoundsLossCount: inBoundsLosses.length,
-    inBoundsLossPnl: sumPnl(inBoundsLosses),
+    inBoundsLossCount: lossesWithAi.length,
+    inBoundsLossPnl: sumPnl(lossesWithAi),
     falsePositiveCount: falsePositives.length,
     falsePositivePnl: sumPnl(falsePositives),
     falseNegativeCount: falseNegatives.length,
     falseNegativePnl: sumPnl(falseNegatives),
     skippedWinCount: falseNegatives.length,
     skippedWinPnl: sumPnl(falseNegatives),
-    outOfBoundsLossCount: outOfBoundsLosses.length,
-    outOfBoundsLossPnl: sumPnl(outOfBoundsLosses),
+    outOfBoundsLossCount: 0,
+    outOfBoundsLossPnl: 0,
     avgAiProbOnLosses: avgProb(lossesWithAi),
     avgAiProbOnFalsePositives: avgProb(falsePositives),
   };

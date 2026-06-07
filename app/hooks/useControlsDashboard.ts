@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RuntimeConfig } from "../utils/types";
 import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "../utils/fifteenMinuteDefaults";
-import { cryptoPrefixesEqual, spotMoveMinMovePctByPrefixEqual } from "../utils/scanMarkets";
+import {
+  cryptoPrefixesEqual,
+  spotMoveMinMovePctByPrefixEqual,
+} from "../utils/scanMarkets";
 import { useSendCommandMutation } from "../store/commandsApi";
 import {
   CASH_LIMIT_KEYS,
@@ -33,9 +36,7 @@ export type { DashboardScope, SectionKey };
 export { DASHBOARD_SCOPE_OPTIONS };
 
 /** Strike / spread / trend entry gates — editable only for per-market scope. */
-const ENTRY_GUARD_FORM_KEYS = [
-  ...ENTRY_GUARD_KEYS,
-] as const;
+const ENTRY_GUARD_FORM_KEYS = [...ENTRY_GUARD_KEYS] as const;
 
 function computeDirtyAndHasChanges(
   local: ControlsFormState,
@@ -104,10 +105,6 @@ function computeDirtyAndHasChanges(
     (local.aiModelBlockInBandLosses !== savedValues.aiModelBlockInBandLosses ||
       local.aiModelConfidenceThreshold !==
         savedValues.aiModelConfidenceThreshold ||
-      local.aiModelConfidenceLowerBound !==
-        savedValues.aiModelConfidenceLowerBound ||
-      local.aiModelConfidenceUpperBound !==
-        savedValues.aiModelConfidenceUpperBound ||
       local.aiDecisionMultiplier !== savedValues.aiDecisionMultiplier ||
       local.aiLossDecisionMultiplier !== savedValues.aiLossDecisionMultiplier);
 
@@ -178,7 +175,9 @@ function computeDirtyAndHasChanges(
       savedValues.cheapEntryMinTrendStrengthMultiplier ||
     (!isGlobalScope &&
       (local.positionSizingMode !== savedValues.positionSizingMode ||
-        POSITION_SIZING_SLIDER_KEYS.some((k) => local[k] !== savedValues[k]))) ||
+        POSITION_SIZING_SLIDER_KEYS.some(
+          (k) => local[k] !== savedValues[k],
+        ))) ||
     highEdgeDeferSectionDirty ||
     rsiExhaustionGateSectionDirty ||
     topUpSectionDirty ||
@@ -343,16 +342,13 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
                 _globalOnlyLossStreakAutoResumeAfterHours,
               aiModelBlockInBandLosses: _globalOnlyAiModelBlockInBandLosses,
               aiModelConfidenceThreshold: _globalOnlyAiModelConfidenceThreshold,
-              aiModelConfidenceLowerBound:
-                _globalOnlyAiModelConfidenceLowerBound,
-              aiModelConfidenceUpperBound:
-                _globalOnlyAiModelConfidenceUpperBound,
               aiDecisionMultiplier: _globalOnlyAiDecisionMultiplier,
               aiLossDecisionMultiplier: _globalOnlyAiLossDecisionMultiplier,
               cryptoEventPrefixes: _globalOnlyScanMarkets,
               highEdgeDeferEnabled: _globalOnlyHighEdgeDeferEnabled,
               rsiExhaustionGateEnabled: _globalOnlyRsiExhaustionGateEnabled,
-              rsiExhaustionMaxEntry15mYes: _globalOnlyRsiExhaustionMaxEntry15mYes,
+              rsiExhaustionMaxEntry15mYes:
+                _globalOnlyRsiExhaustionMaxEntry15mYes,
               highEdgeDeferMinEdgePct: _globalOnlyHighEdgeDeferMinEdgePct,
               highEdgeDeferMaxMarketAgeMinutes:
                 _globalOnlyHighEdgeDeferMaxMarketAgeMinutes,

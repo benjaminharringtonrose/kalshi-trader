@@ -29,8 +29,6 @@ export type AiStrikePreviewSuccess = {
   sequenceLengthRequired: number;
   prediction: TradeAiPrediction;
   confidenceThreshold: number;
-  confidenceLowerBound: number;
-  confidenceUpperBound: number;
 };
 
 export type AiStrikePreviewFailure = {
@@ -150,7 +148,5 @@ export async function previewAiAtCurrentStrike(args: {
     sequenceLengthRequired: config.aiModel.sequenceLength,
     prediction,
     confidenceThreshold: config.aiModel.confidenceThreshold,
-    confidenceLowerBound: config.aiModel.confidenceLowerBound,
-    confidenceUpperBound: config.aiModel.confidenceUpperBound,
   };
 }

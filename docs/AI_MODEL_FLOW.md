@@ -35,9 +35,9 @@ flowchart TD
     H3 --> I[Executor decision gates]
 
     I --> I1[Skip if estimated PnL < $0.50]
-    I --> I2{blockInBandLosses ON<br/>and p in band?}
+    I --> I2{blockInBandLosses ON<br/>and p below threshold?}
     I2 -->|Yes, label loss| SKIP[Skip entry]
-    I2 -->|No / out of band| I3[Optional size mult if in-band win]
+    I2 -->|No| I3[Optional size mult if predicted win]
     I3 --> J[Place order]
 ```
 
@@ -119,11 +119,11 @@ Hypothetical **YES** trades on **settled** crypto markets (same universe filters
 
 ### Checkpoint vs multi-run pick vs live gate
 
-| Stage | What is optimized / compared |
-| ----- | ---------------------------- |
-| **Per-epoch checkpoint (single train)** | Same composite as above on **raw** epoch validation predictions (temperature not refit each epoch for speed). |
-| **`pickBestRun` (CLI `--i` / `--iterations`)** | Compares **completed** runs using each run’s final summary `valPrAucLoss`, `valFnPnlWeightedLoss`, `valLoss` — aligned with the checkpoint objective on the metrics holdout. |
-| **Live executor** | **`blockInBandLosses`** (default **off**): when on and `p` is in-band, entry requires `aiPredLabel === "win"` (`p >= confidenceThreshold`, default **0.78** in env). Out-of-band entries are never blocked by AI. Analytics “would take” matches **out-of-band always take** and **in-band take iff** `p >= threshold`; see `functions/src/ml/ai-gate.ts` and `ai-gate-parity.test.ts`. |
+| Stage                                          | What is optimized / compared                                                                                                                                                                                                                                   |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Per-epoch checkpoint (single train)**        | Same composite as above on **raw** epoch validation predictions (temperature not refit each epoch for speed).                                                                                                                                                  |
+| **`pickBestRun` (CLI `--i` / `--iterations`)** | Compares **completed** runs using each run’s final summary `valPrAucLoss`, `valFnPnlWeightedLoss`, `valLoss` — aligned with the checkpoint objective on the metrics holdout.                                                                                   |
+| **Live executor**                              | **`blockInBandLosses`** (default **off**): when on, entry requires `aiPredLabel === "win"` (`p >= confidenceThreshold`, default **0.78** in env). Analytics “would take” iff `p >= threshold`; see `functions/src/ml/ai-gate.ts` and `ai-gate-parity.test.ts`. |
 
 ## Inference Flow
 
@@ -152,15 +152,14 @@ Order of key gates:
 2. **Estimated PnL gate:** skip if estimated PnL is under `$0.50`.
 3. Risk manager checks.
 4. **AI inference** (always attempted when a loadable model exists; stores `aiPred*` on the trade).
-5. **AI block gate** (only when `AI_MODEL_BLOCK_IN_BAND_LOSSES=true`): if `p` is inside `[confidenceLowerBound, confidenceUpperBound]` and `aiPredLabel !== "win"`, skip entry.
-6. **AI size multiplier** (when `AI_MODEL_DECISION_MULTIPLIER > 1`): scale contracts for in-band **win** labels, subject to risk, depth, and min estimated P&L.
+5. **AI block gate** (only when `AI_MODEL_BLOCK_IN_BAND_LOSSES=true`): if `aiPredLabel !== "win"` (`p < confidenceThreshold`), skip entry.
+6. **AI size multiplier** (when `AI_MODEL_DECISION_MULTIPLIER > 1`): scale contracts for predicted **win** labels, subject to risk, depth, and min estimated P&L.
 7. Place paper/live order and save trade data.
 
 ## Notes On Semantics
 
 - Strike / spot context: the model is trained on **settlement P&L sign**, not a standalone “spot above/below strike” label; strike distance is an **input feature**. See [AI_TRADE_OUTCOME_AND_STRIKE.md](./AI_TRADE_OUTCOME_AND_STRIKE.md).
-- Bounds control **when AI is allowed to influence** decisions.
-- Threshold controls **win vs loss classification**.
+- Threshold controls **win vs loss classification** and gating (no separate lower/upper bounds).
 - Training can run metrics-only by default (`npm run train:gru`) and only persist with `npm run train:gru -- --save`. Each run archives metrics to `functions/training-results/{M-D-YYYY}/model-metrics-{H-MM}.json` (Eastern time).
 - Iteration count: `--i=N` (alias `--iterations=N`; default `5`).
 - Randomized multi-run seeds can be enabled with `--random`:

@@ -1,5 +1,5 @@
 /**
- * Compare Coinbase spot indicators at entry for in-band AI false positives vs wins.
+ * Compare Coinbase spot indicators at entry for AI false positives vs wins.
  *
  *   cd functions && npm run build && node lib/scripts/analyze-fp-spot-context.js
  */
@@ -151,12 +151,7 @@ async function main(): Promise<void> {
   const ai = buildAiModelConfigFromEnv();
   const trades = await loadTrades();
   const settled = trades.filter(
-    (t) =>
-      t.status === "settled" &&
-      t.pnl != null &&
-      t.aiPredWinProb != null &&
-      t.aiPredWinProb >= ai.confidenceLowerBound &&
-      t.aiPredWinProb <= ai.confidenceUpperBound,
+    (t) => t.status === "settled" && t.pnl != null && t.aiPredWinProb != null,
   );
 
   const isFp = (t: TradeRecord) =>
@@ -170,7 +165,9 @@ async function main(): Promise<void> {
   const apiKey = process.env["COINBASE_API_KEY"]?.trim();
   const apiSecret = process.env["COINBASE_API_SECRET"]?.trim();
   if (!apiKey || !apiSecret) {
-    console.error("Need COINBASE_API_KEY and COINBASE_API_SECRET in functions/.env");
+    console.error(
+      "Need COINBASE_API_KEY and COINBASE_API_SECRET in functions/.env",
+    );
     process.exit(1);
   }
   const client = new CBAdvancedTradeClient({ apiKey, apiSecret });
@@ -194,12 +191,10 @@ async function main(): Promise<void> {
     const rsi = computeRSI(candles);
     const ema5 = computeEMA(candles, 5);
     const ema9 = computeEMA(candles, 9);
-    const side =
-      (t.yesContracts ?? 0) >= (t.noContracts ?? 0) ? "YES" : "NO";
-  let mtc: number | null = null;
+    const side = (t.yesContracts ?? 0) >= (t.noContracts ?? 0) ? "YES" : "NO";
+    let mtc: number | null = null;
     if (t.marketCloseAt) {
-      mtc =
-        (Date.parse(t.marketCloseAt) - entryMs) / 60000;
+      mtc = (Date.parse(t.marketCloseAt) - entryMs) / 60000;
       if (!Number.isFinite(mtc)) mtc = null;
     }
     return {
@@ -263,7 +258,8 @@ async function main(): Promise<void> {
           pctTopUp: rows.filter((r) => r.isTopUp).length / rows.length,
           pctRsiOver70: rows.filter((r) => r.rsi > 70).length / rows.length,
           pctRsiUnder30: rows.filter((r) => r.rsi < 30).length / rows.length,
-          pctVolTrendBelow06: rows.filter((r) => r.volumeTrend < 0.6).length / rows.length,
+          pctVolTrendBelow06:
+            rows.filter((r) => r.volumeTrend < 0.6).length / rows.length,
           pctNearStrikeAbs02:
             rows.filter(
               (r) =>
@@ -279,7 +275,9 @@ async function main(): Promise<void> {
     );
   };
 
-  console.log(`In-band FP: ${fps.length}, TP: ${tps.length}`);
+  console.log(
+    `FP (pred win @ ${ai.confidenceThreshold}): ${fps.length}, TP: ${tps.length}`,
+  );
   summarize("False positives (Coinbase at entry)", fpRows);
   summarize("True positives (sample)", tpRows);
 

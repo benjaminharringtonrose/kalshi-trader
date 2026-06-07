@@ -26,11 +26,11 @@ Entry: `app/App.tsx` → `NavigationContainer` → `app/navigation/RootTabs.tsx`
 
 On startup, `PushNotificationsRegistration` ([`app/hooks/usePushNotifications.ts`](../app/hooks/usePushNotifications.ts)) registers the device for trade-taken push if running on a physical device with notification permission. See [PUSH_NOTIFICATIONS.md](./PUSH_NOTIFICATIONS.md).
 
-| Tab | File | Role |
-| --- | ---- | ---- |
-| Dashboard (initial) | `app/screens/DashboardScreen.tsx` | Main ops dashboard (status, chart, blotter, signals, alerts) |
-| Controls | `app/screens/ControlsTabScreen.tsx` | `app/components/ControlsScreen.tsx` — bot controls |
-| Analysis | `app/screens/AnalysisTabScreen.tsx` | `app/components/TradeAnalysisScreen.tsx` — trade analytics |
+| Tab                 | File                                | Role                                                         |
+| ------------------- | ----------------------------------- | ------------------------------------------------------------ |
+| Dashboard (initial) | `app/screens/DashboardScreen.tsx`   | Main ops dashboard (status, chart, blotter, signals, alerts) |
+| Controls            | `app/screens/ControlsTabScreen.tsx` | `app/components/ControlsScreen.tsx` — bot controls           |
+| Analysis            | `app/screens/AnalysisTabScreen.tsx` | `app/components/TradeAnalysisScreen.tsx` — trade analytics   |
 
 ---
 
@@ -39,6 +39,7 @@ On startup, `PushNotificationsRegistration` ([`app/hooks/usePushNotifications.ts
 ### Firestore sync (`app/hooks/useFirestoreSync.ts`)
 
 Subscriptions:
+
 - `bot/state` -> `botSlice.setStatus` + connection flag
 - `bot/risk` -> `botSlice.setRisk` (with fallback retention during brief listener gaps)
 - `bot/config` -> `botSlice.setConfig`
@@ -67,6 +68,7 @@ Subscriptions:
 ## Store Layout
 
 `app/store/store.ts` reducers:
+
 - `bot`
 - `trades`
 - `positions`
@@ -83,6 +85,7 @@ Subscriptions:
 Frontend calls `commandHandler` through `app/store/commandsApi.ts`.
 
 Supported commands:
+
 - `pause`
 - `resume`
 - `reset_paper`
@@ -95,16 +98,18 @@ Supported commands:
 - `reconcile_pnl`
 
 `update_config` supports:
+
 - global scope
 - per-market scope (`KXBTC`, `KXETH`, `KXSOL`, `KXXRP`, `KXDOGE`, `KXBNB`, `KXHYPE`)
 - override payload including risk, momentum, entry-hour, top-up, early-exit, loss-streak, spread, and sizing controls.
-- includes AI block-in-band-losses toggle (`aiModelBlockInBandLosses`, default off) at global scope.
+- includes AI block-predicted-losses toggle (`aiModelBlockInBandLosses`, default off) and decision threshold at global scope.
 
 ---
 
 ## Component Map
 
 Rendered on dashboard (in order):
+
 - `StatusBar`
 - `OverviewPanel`
 - `PnlChart`
@@ -138,7 +143,7 @@ Combines risk gauges and settled-trade stats under a single **OVERVIEW** section
   - entry-hour controls (`disabledEntryHoursEt`, strict-mode options)
   - spread/displacement/trend/sizing controls
   - high-edge defer (entry deferral when edge is high on young markets)
-  - AI block-in-band-losses toggle (`aiModelBlockInBandLosses`); size multiplier (`aiDecisionMultiplier`) is separate
+  - AI block-predicted-losses toggle (`aiModelBlockInBandLosses`); decision threshold and size multiplier (`aiDecisionMultiplier`) are separate
 - Mobile behavior:
   - lock button stays right-aligned in header row
   - scope chips render on a separate wrapped line
@@ -184,6 +189,7 @@ Combines risk gauges and settled-trade stats under a single **OVERVIEW** section
 ## Shared Frontend Types
 
 `app/lib/types.ts` mirrors backend contract shapes, including:
+
 - `RuntimeConfig` with loss-streak amount threshold + per-market overrides
 - `BotStatus` with `paperTradeOverride`
 - `TradeRecord`, `OpenPosition`, `Signal`, `ScannedMarket`, `Alert`

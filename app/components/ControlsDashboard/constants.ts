@@ -1,5 +1,10 @@
 import { theme } from "../../utils/theme";
-import type { ControlDef, DashboardScope, SectionKey, SliderControlDef } from "./types";
+import type {
+  ControlDef,
+  DashboardScope,
+  SectionKey,
+  SliderControlDef,
+} from "./types";
 
 export const MAX_LOSS_STREAK_AUTO_RESUME_HOURS = 12;
 
@@ -202,30 +207,8 @@ export const RISK_CONTROLS: ControlDef[] = [
     key: "aiModelConfidenceThreshold",
     label: "Decision threshold",
     sublabel:
-      "Inside decision bounds, predictions at or above this win-probability are treated as WIN.",
+      "Predictions at or above this win-probability are treated as WIN.",
     min: 0.01,
-    max: 0.99,
-    step: 0.01,
-    prefix: "",
-    decimals: 2,
-  },
-  {
-    key: "aiModelConfidenceLowerBound",
-    label: "Decision lower bound",
-    sublabel:
-      "Predictions at or below this win-probability are labeled LOSS. Global only.",
-    min: 0.01,
-    max: 0.98,
-    step: 0.01,
-    prefix: "",
-    decimals: 2,
-  },
-  {
-    key: "aiModelConfidenceUpperBound",
-    label: "Decision upper bound",
-    sublabel:
-      "Predictions at or above this win-probability are labeled WIN and can pass AI gating. Global only.",
-    min: 0.02,
     max: 0.99,
     step: 0.01,
     prefix: "",
@@ -235,7 +218,7 @@ export const RISK_CONTROLS: ControlDef[] = [
     key: "aiDecisionMultiplier",
     label: "Win decision size multiplier",
     sublabel:
-      "Scales contracts when the model predicts an in-band win (1× = off). Respects depth, max size, and risk.",
+      "Scales contracts when the model predicts a win (1× = off). Respects depth, max size, and risk.",
     min: 0.25,
     max: 3,
     step: 0.05,
@@ -247,7 +230,7 @@ export const RISK_CONTROLS: ControlDef[] = [
     key: "aiLossDecisionMultiplier",
     label: "Loss decision size multiplier",
     sublabel:
-      "Scales contracts when the model predicts an in-band loss (1× = off). Use 0.5× to halve size instead of blocking.",
+      "Scales contracts when the model predicts a loss (1× = off). Use 0.5× to halve size instead of blocking.",
     min: 0.25,
     max: 3,
     step: 0.05,

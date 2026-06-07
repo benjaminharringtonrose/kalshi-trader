@@ -330,14 +330,13 @@ export async function trainAndPersistGruModel(
       validationSplit: aiCfg.validationSplit,
       labelDeadzonePnl: aiCfg.labelDeadzonePnl,
       trainInBandOnly: aiCfg.trainInBandOnly,
-      confidenceLowerBound: aiCfg.confidenceLowerBound,
-      confidenceUpperBound: aiCfg.confidenceUpperBound,
+      confidenceThreshold: aiCfg.confidenceThreshold,
       entryWinProbByTradeId,
       labelMode: aiCfg.labelMode,
     });
     if (!dataset) {
       const reason = aiCfg.trainInBandOnly
-        ? "Insufficient in-band sequences after gate-band filter (need stored aiPredWinProb on label trades)"
+        ? "Insufficient sequences after threshold filter (need stored aiPredWinProb on label trades)"
         : "Insufficient data after sequence construction";
       await updateStatusOnSkip(reason);
       return { status: "skipped", reason };
@@ -352,8 +351,7 @@ export async function trainAndPersistGruModel(
       inBandSequenceExcludedCount: dataset.inBandSequenceExcludedCount,
       tradesWithStoredAiScore: dataset.tradesWithStoredAiScore,
       deadzoneExcludedCount: dataset.deadzoneExcludedCount,
-      confidenceLowerBound: aiCfg.confidenceLowerBound,
-      confidenceUpperBound: aiCfg.confidenceUpperBound,
+      confidenceThreshold: aiCfg.confidenceThreshold,
     });
 
     const { tf, backend } = await loadTensorflow();
@@ -831,23 +829,15 @@ export async function trainAndPersistGruModel(
       applyTemperatureToProb(p, calibrationTemperature),
     );
 
-    const inBoundsIdx: number[] = [];
-    for (let i = 0; i < probsMetrics.length; i++) {
-      const p = probsMetrics[i]!;
-      if (p >= aiCfg.confidenceLowerBound && p <= aiCfg.confidenceUpperBound) {
-        inBoundsIdx.push(i);
-      }
-    }
-    const probsIn = inBoundsIdx.map((i) => probsMetrics[i]!);
-    const labelsIn = inBoundsIdx.map((i) => labelsMetrics[i]!);
-    const pnlsIn = inBoundsIdx.map((i) => pnlsMetrics[i]!);
-
-    const sweepThresholds = confidenceThresholdSweepGrid(
-      aiCfg.confidenceLowerBound,
-    );
+    const sweepThresholds = confidenceThresholdSweepGrid();
     const sweepRows =
-      probsIn.length > 0
-        ? thresholdSweepFromArrays(probsIn, labelsIn, pnlsIn, sweepThresholds)
+      probsMetrics.length > 0
+        ? thresholdSweepFromArrays(
+            probsMetrics,
+            labelsMetrics,
+            pnlsMetrics,
+            sweepThresholds,
+          )
         : [];
     const bestSweep = bestThresholdByTrustPnl(sweepRows);
 
@@ -1004,7 +994,7 @@ export async function trainAndPersistGruModel(
         : {}),
       valThresholdSweepJson: JSON.stringify(sweepRows),
       valReliabilityBucketsJson: JSON.stringify(reliabilityRows),
-      valInBoundsSweepSamples: probsIn.length,
+      valInBoundsSweepSamples: probsMetrics.length,
     };
 
     if (persistModelToStorage) {

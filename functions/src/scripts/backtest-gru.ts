@@ -20,7 +20,10 @@ import * as fs from "fs";
 import * as path from "path";
 import * as dotenv from "dotenv";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
-import { loadTrades, loadAiModelStatus } from "../persistence/firestore-persistence";
+import {
+  loadTrades,
+  loadAiModelStatus,
+} from "../persistence/firestore-persistence";
 import { buildAiModelConfigFromEnv } from "../config";
 import { buildGruBacktestArchivePayload } from "../ml/gru-backtest-config-snapshot";
 import { loadLatestGruInferenceModel } from "../ml/gru-inference";
@@ -98,7 +101,16 @@ function parseArgs(argv: string[]): {
       if (p.length > 0) jsonOut = p;
     }
   }
-  return { oos, sweep, threshold, limit, jsonOut, sweepMin, sweepMax, sweepStep };
+  return {
+    oos,
+    sweep,
+    threshold,
+    limit,
+    jsonOut,
+    sweepMin,
+    sweepMax,
+    sweepStep,
+  };
 }
 
 async function runThresholdSweep(args: {
@@ -118,31 +130,12 @@ async function runThresholdSweep(args: {
     rows,
   });
 
-  const inBoundsIdx: number[] = [];
-  for (let i = 0; i < probs.length; i++) {
-    const p = probs[i]!;
-    if (
-      p >= aiCfg.confidenceLowerBound &&
-      p <= aiCfg.confidenceUpperBound
-    ) {
-      inBoundsIdx.push(i);
-    }
-  }
-  const probsIn = inBoundsIdx.map((i) => probs[i]!);
-  const labelsIn = inBoundsIdx.map((i) => labels[i]!);
-  const pnlsIn = inBoundsIdx.map((i) => pnls[i]!);
-
   const thresholds = backtestThresholdSweepGrid(sweepMin, sweepMax, sweepStep);
-  const baseRows = thresholdSweepFromArrays(
-    probsIn,
-    labelsIn,
-    pnlsIn,
-    thresholds,
-  );
+  const baseRows = thresholdSweepFromArrays(probs, labels, pnls, thresholds);
 
   const sweepRows = baseRows.map((row) => {
-    const m = evaluateBinaryMetrics(probsIn, labelsIn, row.threshold);
-    const c = confusionAtThreshold(probsIn, labelsIn, row.threshold);
+    const m = evaluateBinaryMetrics(probs, labels, row.threshold);
+    const c = confusionAtThreshold(probs, labels, row.threshold);
     return {
       ...row,
       precision: m.precision,
@@ -157,17 +150,13 @@ async function runThresholdSweep(args: {
     (r) => Math.abs(r.threshold - aiCfg.confidenceThreshold) < 1e-6,
   );
 
-  console.log("Threshold sweep (in-bounds rows, calibrated p)");
-  console.log(
-    `  band: [${aiCfg.confidenceLowerBound}, ${aiCfg.confidenceUpperBound}]  sequences: ${rows.length}  in-bounds: ${probsIn.length}`,
-  );
+  console.log("Threshold sweep (all rows, calibrated p)");
+  console.log(`  sequences: ${rows.length}  calibrated: ${probs.length}`);
   console.log(
     `  grid: ${thresholds[0]?.toFixed(2)} … ${thresholds[thresholds.length - 1]?.toFixed(2)} step ${sweepStep}`,
   );
   console.log("");
-  console.log(
-    "  thresh  accept   prec%  recall%    FP    FN  trustPnl",
-  );
+  console.log("  thresh  accept   prec%  recall%    FP    FN  trustPnl");
   for (const r of sweepRows) {
     const mark =
       Math.abs(r.threshold - aiCfg.confidenceThreshold) < 1e-6 ? " *" : "";
@@ -200,9 +189,7 @@ async function runThresholdSweep(args: {
         {
           modelVersion: loaded.modelVersion,
           sequencesEvaluated: rows.length,
-          inBoundsSamples: probsIn.length,
-          confidenceLowerBound: aiCfg.confidenceLowerBound,
-          confidenceUpperBound: aiCfg.confidenceUpperBound,
+          sweepSamples: probs.length,
           sweepRows,
           bestByTrustPnl: best,
         },
@@ -377,9 +364,10 @@ async function main(): Promise<void> {
   }
   const latestRun = aiModelStatus?.latest ?? null;
   const modelStoragePrefix =
-    latestRun?.modelStoragePrefix && latestRun.modelStoragePrefix !== "not-persisted"
+    latestRun?.modelStoragePrefix &&
+    latestRun.modelStoragePrefix !== "not-persisted"
       ? latestRun.modelStoragePrefix
-      : latestRun?.modelStoragePrefix ?? "unknown";
+      : (latestRun?.modelStoragePrefix ?? "unknown");
   const modelFeatures = latestRun?.features ?? [];
 
   const trades = await loadTrades();

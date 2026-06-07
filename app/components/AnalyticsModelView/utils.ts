@@ -4,30 +4,17 @@ import { aiPredWinAtThreshold } from "../../utils/aiPrediction";
 import { DAY_OF_WEEK_ORDER_ET } from "./constants";
 import type { DayOfWeekSort, EntryDateSort, ReportOrderSort } from "./types";
 
-export const aiWouldTakeTrade = (
-  t: TradeRecord,
-  lowerBound: number,
-  upperBound: number,
-  threshold: number,
-): boolean => {
-  const p = t.aiPredWinProb ?? 0;
-  const inRange = p >= lowerBound && p <= upperBound;
-  if (!inRange) return true;
-  return aiPredWinAtThreshold(t, threshold);
-};
+export const aiWouldTakeTrade = (t: TradeRecord, threshold: number): boolean =>
+  aiPredWinAtThreshold(t, threshold);
 
 /** Counterfactual P&L: realized P&L only when model would have taken trade; otherwise 0. */
 export const trustSuggestionPnl = (
   rows: TradeRecord[],
-  lowerBound: number,
-  upperBound: number,
   threshold: number,
 ): number =>
   rows.reduce((sum, t) => {
     const pnl = t.pnl ?? 0;
-    return (
-      sum + (aiWouldTakeTrade(t, lowerBound, upperBound, threshold) ? pnl : 0)
-    );
+    return sum + (aiWouldTakeTrade(t, threshold) ? pnl : 0);
   }, 0);
 
 export const sortedBucketRows = (

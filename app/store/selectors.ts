@@ -10,13 +10,11 @@ export const selectBotConnected = (state: RootState) => state.bot.connected;
 export const selectBotPersistedKalshiBalance = (state: RootState) =>
   state.bot.persistedKalshiBalance;
 
-/** Memoized AI gate numbers from runtime config (single subscription vs three). */
+/** Memoized AI gate threshold from runtime config. */
 export const selectAiModelConfidenceGate = createSelector(
   [selectBotConfig],
   (config) => ({
     threshold: config?.aiModelConfidenceThreshold,
-    lower: config?.aiModelConfidenceLowerBound,
-    upper: config?.aiModelConfidenceUpperBound,
   }),
 );
 
@@ -47,10 +45,10 @@ export const selectHomeFirestoreReady = createSelector(
   (connected, status, config, risk, tradesListenerHydrated) =>
     Boolean(
       connected &&
-        status !== null &&
-        config !== null &&
-        risk !== null &&
-        tradesListenerHydrated,
+      status !== null &&
+      config !== null &&
+      risk !== null &&
+      tradesListenerHydrated,
     ),
 );
 

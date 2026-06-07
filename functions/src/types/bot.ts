@@ -95,11 +95,7 @@ export interface RuntimeConfig {
   aiModelBlockInBandLosses?: boolean;
   /** Global-only decision threshold for labeling win/loss. */
   aiModelConfidenceThreshold?: number;
-  /** Global-only lower confidence bound (<= lower => predicted loss). */
-  aiModelConfidenceLowerBound?: number;
-  /** Global-only upper confidence bound (>= upper => predicted win). */
-  aiModelConfidenceUpperBound?: number;
-  /** Global-only: multiplies size when the model predicts an in-band win. */
+  /** Global-only: multiplies size when the model predicts a win. */
   aiDecisionMultiplier?: number;
   aiLossDecisionMultiplier?: number;
   /** Global-only: Coinbase spot-move Expo push alerts. */

@@ -75,8 +75,6 @@ export AI_MODEL_PROMOTION_HOLDOUT_MAX_FP="${AI_MODEL_PROMOTION_HOLDOUT_MAX_FP:-3
 # =============================================================================
 export AI_MODEL_CALIBRATION_ENABLED="${AI_MODEL_CALIBRATION_ENABLED:-true}"
 export AI_MODEL_CONFIDENCE_THRESHOLD="${AI_MODEL_CONFIDENCE_THRESHOLD:-0.78}"
-export AI_MODEL_CONFIDENCE_LOWER_BOUND="${AI_MODEL_CONFIDENCE_LOWER_BOUND:-0.45}"
-export AI_MODEL_CONFIDENCE_UPPER_BOUND="${AI_MODEL_CONFIDENCE_UPPER_BOUND:-0.95}"
 
 # =============================================================================
 # Feature toggles (must match between train and backtest)

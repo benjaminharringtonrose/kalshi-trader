@@ -79,8 +79,7 @@ export async function trainTabularBaseline(args?: {
     labelDeadzonePnl: aiCfg.labelDeadzonePnl,
     labelMode: aiCfg.labelMode,
     trainInBandOnly: aiCfg.trainInBandOnly,
-    confidenceLowerBound: aiCfg.confidenceLowerBound,
-    confidenceUpperBound: aiCfg.confidenceUpperBound,
+    confidenceThreshold: aiCfg.confidenceThreshold,
   });
   if (!dataset) {
     throw new Error("buildSequenceDataset returned null");

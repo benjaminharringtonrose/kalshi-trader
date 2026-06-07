@@ -185,13 +185,9 @@ async function executeDirectional(
     contracts,
     createdAtIso: nowIso,
   });
-  const aiDecisionInRange =
-    aiPrediction !== null &&
-    aiPrediction.aiPredWinProb >= config.aiModel.confidenceLowerBound &&
-    aiPrediction.aiPredWinProb <= config.aiModel.confidenceUpperBound;
   const aiGateBlocksEntries = config.aiModel.blockInBandLosses;
   const aiDecisionUsed =
-    aiGateBlocksEntries && aiPrediction !== null && aiDecisionInRange;
+    aiGateBlocksEntries && aiPrediction !== null;
   const aiShadowWouldBlock =
     aiPrediction !== null &&
     aiShadowWouldBlockEntry({
@@ -199,8 +195,6 @@ async function executeDirectional(
       blockInBandLosses: aiGateBlocksEntries,
       predictionPresent: true,
       p: aiPrediction.aiPredWinProb,
-      lowerBound: config.aiModel.confidenceLowerBound,
-      upperBound: config.aiModel.confidenceUpperBound,
       confidenceThreshold: config.aiModel.confidenceThreshold,
     });
 
@@ -217,16 +211,8 @@ async function executeDirectional(
   }
 
   if (aiGateBlocksEntries) {
-    if (
-      aiPrediction &&
-      aiDecisionInRange &&
-      aiPrediction.aiPredLabel !== "win"
-    ) {
+    if (aiPrediction && aiPrediction.aiPredLabel !== "win") {
       const probPct = (aiPrediction.aiPredWinProb * 100).toFixed(1);
-      const verdict =
-        aiPrediction.aiPredWinProb <= config.aiModel.confidenceLowerBound
-          ? "LOSS"
-          : "UNCERTAIN";
       log.info("AI decision gate rejected entry", {
         ticker: signal.ticker,
         side,
@@ -237,7 +223,7 @@ async function executeDirectional(
       alerts.push({
         id: uuidv4(),
         severity: "info",
-        message: `AI gate skipped ${formatTickerShort(signal.ticker)} (${side.toUpperCase()}) — predicted ${verdict} (${probPct}% win prob)`,
+        message: `AI gate skipped ${formatTickerShort(signal.ticker)} (${side.toUpperCase()}) — predicted LOSS (${probPct}% win prob)`,
         timestamp: nowIso,
       });
       return { trade: null, position: null, alerts, shouldPause: false };
@@ -250,7 +236,7 @@ async function executeDirectional(
   );
   let aiSizeMult = 1;
   let aiSizeMultKind: "win" | "loss" | null = null;
-  if (aiPrediction && aiDecisionInRange) {
+  if (aiPrediction) {
     if (
       aiPrediction.aiPredLabel === "win" &&
       Math.abs(winMult - 1) > 1e-6
