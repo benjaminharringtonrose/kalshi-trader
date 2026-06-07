@@ -43,7 +43,7 @@ for v in "$@"; do
   printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n" \
     "${v}" "${tp068}" "${fp068}" "${rec068}" "${tp078}" "${fp078}" "${tpOos}" "${fpOos}" \
     | tee -a "${RESULTS}"
-  echo "  Wrote backtesting-results/*/${v}.json" >&2
+  echo "  Wrote src/gru/reports/backtesting/*/${v}.json" >&2
 done
 
 echo "" >&2

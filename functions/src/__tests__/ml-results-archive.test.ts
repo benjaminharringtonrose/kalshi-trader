@@ -11,6 +11,7 @@ import {
   resolveModelVersionMetricsPath,
   writeModelVersionMetricsArchive,
 } from "../scripts/ml-results-archive";
+import { BACKTESTING_RESULTS_DIR } from "../scripts/backtest-gru-results";
 
 describe("ml-results-archive", () => {
   it("validates model version file names", () => {
@@ -29,7 +30,7 @@ describe("ml-results-archive", () => {
     );
   });
 
-  it("writes backtesting-results/<date>/<modelVersion>.json with slices", () => {
+  it("writes backtesting archive <date>/<modelVersion>.json with slices", () => {
     const cwd = mkdtempSync(join(tmpdir(), "gru-archive-"));
     try {
       const version = "2026-05-31-f69a03d3";
@@ -41,7 +42,7 @@ describe("ml-results-archive", () => {
         result: { metrics: { auc: 0.86 } },
       };
       writeModelVersionMetricsArchive({
-        rootDir: "backtesting-results",
+        rootDir: BACKTESTING_RESULTS_DIR,
         modelVersion: version,
         kind: "gru-backtest",
         payload: payload068,
@@ -49,14 +50,14 @@ describe("ml-results-archive", () => {
         sliceKey: "full@0.68",
       });
       const path = resolveModelVersionMetricsPath({
-        rootDir: "backtesting-results",
+        rootDir: BACKTESTING_RESULTS_DIR,
         modelVersion: version,
         cwd,
       });
       expect(path).toBe(
         join(
           cwd,
-          "backtesting-results",
+          BACKTESTING_RESULTS_DIR,
           "5-31-2026",
           "2026-05-31-f69a03d3.json",
         ),

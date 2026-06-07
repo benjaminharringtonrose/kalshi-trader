@@ -1,0 +1,952 @@
+{
+  "schemaVersion": 2,
+  "kind": "gru-backtest",
+  "modelVersion": "2026-06-02-2533b61b",
+  "updatedAt": "2026-06-02T17:43:44.070Z",
+  "latest": {
+    "generatedAt": "2026-06-02T17:43:44.070Z",
+    "backtestConfig": {
+      "schemaVersion": 1,
+      "capturedAt": "2026-06-02T17:43:44.070Z",
+      "trainingConfig": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-06-02T17:43:44.070Z",
+        "aiModel": {
+          "enabled": true,
+          "blockInBandLosses": false,
+          "trainInBandOnly": false,
+          "sequenceLength": 32,
+          "validationSplit": 0.25,
+          "epochs": 30,
+          "batchSize": 64,
+          "learningRate": 0.0012,
+          "gruUnits": 32,
+          "denseUnits": 24,
+          "dropoutRate": 0.2,
+          "autoClassWeight": true,
+          "lossClassWeightMultiplier": 1,
+          "focalLossGamma": 1.5,
+          "focalLossAlpha": 0.15,
+          "lossObjectiveFpWeight": 3,
+          "objectiveCheckpointEveryNEpochs": 1,
+          "useLayerNorm": true,
+          "denseUnits2": 8,
+          "twoHeadEnabled": false,
+          "balancedMinibatches": false,
+          "labelDeadzonePnl": 0,
+          "labelMode": "settlement_pnl",
+          "calibrationEnabled": true,
+          "minSettledTrades": 400,
+          "scheduledTrainingEnabled": true,
+          "scheduleCron": "0 */6 * * *",
+          "confidenceThreshold": 0.78,
+          "confidenceLowerBound": 0.45,
+          "confidenceUpperBound": 0.95,
+          "aiDecisionMultiplier": 1,
+          "shadowGateLoggingEnabled": true,
+          "promotionHoldoutCheckpointEnabled": true,
+          "promotionHoldoutThreshold": 0.68,
+          "promotionHoldoutMaxFp": 35,
+          "trainingSyntheticJsonl": "none",
+          "spotEntryCycleBackfill": true,
+          "spotEntryCycleBackfillMaxFetches": 48
+        },
+        "featureToggles": {
+          "disableFeatureGroups": "strategy,time,topup",
+          "disableFeatures": "edgePct",
+          "disabledFeatureNames": [
+            "edgePct"
+          ],
+          "enabledFeatureNames": [
+            "totalCost",
+            "totalFees",
+            "yesContracts",
+            "noContracts",
+            "isYesSide",
+            "isNoSide",
+            "minutesToClose",
+            "minutesToCloseLe3",
+            "minutesToCloseLe5",
+            "minutesToCloseLe8",
+            "combinedSpreadAtEntry",
+            "directionalSpreadAtEntry",
+            "entryTrendDisplacement",
+            "entryTrendVolatility",
+            "directionalSpotVsStrikePct",
+            "targetMoveZ",
+            "isMarketBtc",
+            "isMarketEth",
+            "isMarketSol",
+            "isMarketXrp",
+            "isMarketDoge",
+            "isMarketBnb",
+            "isMarketHype",
+            "isMarketOther",
+            "isStrategyDirectional",
+            "isStrategyMomentum",
+            "entryDepthImbalance",
+            "entryLogDirectionalDepth",
+            "entryLogVolume",
+            "spreadDeteriorationDelta",
+            "depthInstabilityProxy",
+            "adverseDriftProxy",
+            "eventProximityScore",
+            "regimeVolatilityProxy",
+            "hourSin",
+            "hourCos",
+            "dowSin",
+            "dowCos",
+            "isTopUp",
+            "trendChosenStrength",
+            "trendUpStrength",
+            "trendDownStrength",
+            "feeToNotionalRatio",
+            "entryRsi",
+            "entrySpotMomentumPct",
+            "nearStrikeFlag",
+            "entryVolumeTrend",
+            "entryAtrPct",
+            "entryEmaCrossAligned"
+          ]
+        },
+        "envRestore": {
+          "AI_MODEL_ENABLED": "true",
+          "AI_MODEL_SEQUENCE_LENGTH": "32",
+          "AI_MODEL_VALIDATION_SPLIT": "0.25",
+          "AI_MODEL_EPOCHS": "30",
+          "AI_MODEL_BATCH_SIZE": "64",
+          "AI_MODEL_LEARNING_RATE": "0.0012",
+          "AI_MODEL_GRU_UNITS": "32",
+          "AI_MODEL_DENSE_UNITS": "24",
+          "AI_MODEL_DROPOUT_RATE": "0.2",
+          "AI_MODEL_AUTO_CLASS_WEIGHT": "true",
+          "AI_MODEL_LOSS_CLASS_WEIGHT_MULTIPLIER": "1",
+          "AI_MODEL_FOCAL_GAMMA": "1.5",
+          "AI_MODEL_FOCAL_ALPHA": "0.15",
+          "AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT": "3",
+          "AI_MODEL_OBJECTIVE_CHECKPOINT_EVERY_N_EPOCHS": "1",
+          "AI_MODEL_USE_LAYER_NORM": "true",
+          "AI_MODEL_DENSE_UNITS_2": "8",
+          "AI_MODEL_TWO_HEAD_ENABLED": "false",
+          "AI_MODEL_BALANCED_MINIBATCHES": "false",
+          "AI_MODEL_LABEL_DEADZONE_PNL": "0",
+          "AI_MODEL_LABEL_MODE": "settlement_pnl",
+          "AI_MODEL_CALIBRATION_ENABLED": "true",
+          "AI_MODEL_MIN_SETTLED_TRADES": "400",
+          "AI_MODEL_CONFIDENCE_THRESHOLD": "0.78",
+          "AI_MODEL_CONFIDENCE_LOWER_BOUND": "0.45",
+          "AI_MODEL_CONFIDENCE_UPPER_BOUND": "0.95",
+          "AI_MODEL_BLOCK_IN_BAND_LOSSES": "false",
+          "AI_MODEL_TRAIN_IN_BAND_ONLY": "false",
+          "AI_MODEL_DECISION_MULTIPLIER": "1",
+          "AI_MODEL_SHADOW_GATE_LOGGING": "true",
+          "AI_MODEL_PROMOTION_HOLDOUT_CHECKPOINT": "true",
+          "AI_MODEL_PROMOTION_HOLDOUT_THRESHOLD": "0.68",
+          "AI_MODEL_PROMOTION_HOLDOUT_MAX_FP": "35",
+          "AI_TRAINING_SYNTHETIC_JSONL": "none",
+          "AI_MODEL_DISABLE_FEATURE_GROUPS": "strategy,time,topup",
+          "AI_MODEL_DISABLE_FEATURES": "edgePct",
+          "AI_TRAINING_SYNTHETIC_MAX_ROWS": "18700"
+        },
+        "restoreNotes": [
+          "Set envRestore in functions/.env (or export before train) to match this run.",
+          "Re-run: cd functions && npm run train:gru -- --i=1 --save (add --random and the same trainingSeed per runContext for multi-seed sweeps).",
+          "When modelStoragePrefix is not 'not-persisted', inference loads weights from that GCS prefix; re-training reproduces weights only with the same data, seed, and TensorFlow backend.",
+          "Normalization and calibration live in Storage metadata.json for persisted models."
+        ]
+      },
+      "model": {
+        "modelVersion": "2026-06-02-2533b61b",
+        "modelStoragePrefix": "ai-models/gru/runs/2026-06-02-2533b61b",
+        "sequenceLength": 32,
+        "featureCount": 50,
+        "features": [
+          "edgePct",
+          "totalCost",
+          "totalFees",
+          "yesContracts",
+          "noContracts",
+          "isYesSide",
+          "isNoSide",
+          "minutesToClose",
+          "minutesToCloseLe3",
+          "minutesToCloseLe5",
+          "minutesToCloseLe8",
+          "combinedSpreadAtEntry",
+          "directionalSpreadAtEntry",
+          "entryTrendDisplacement",
+          "entryTrendVolatility",
+          "directionalSpotVsStrikePct",
+          "targetMoveZ",
+          "isMarketBtc",
+          "isMarketEth",
+          "isMarketSol",
+          "isMarketXrp",
+          "isMarketDoge",
+          "isMarketBnb",
+          "isMarketHype",
+          "isMarketOther",
+          "isStrategyDirectional",
+          "isStrategyMomentum",
+          "entryDepthImbalance",
+          "entryLogDirectionalDepth",
+          "entryLogVolume",
+          "spreadDeteriorationDelta",
+          "depthInstabilityProxy",
+          "adverseDriftProxy",
+          "eventProximityScore",
+          "regimeVolatilityProxy",
+          "hourSin",
+          "hourCos",
+          "dowSin",
+          "dowCos",
+          "isTopUp",
+          "trendChosenStrength",
+          "trendUpStrength",
+          "trendDownStrength",
+          "feeToNotionalRatio",
+          "entryRsi",
+          "entrySpotMomentumPct",
+          "nearStrikeFlag",
+          "entryVolumeTrend",
+          "entryAtrPct",
+          "entryEmaCrossAligned"
+        ],
+        "calibrationTemperature": 0.8500000000000003,
+        "trainingRunSummary": {
+          "trainedAt": "2026-06-02T17:39:37.329Z",
+          "trainingSeed": 157921412,
+          "tensorflowBackend": "tfjs-node",
+          "recommendedValThreshold": 0.95,
+          "checkpointSelectionEpoch": 16
+        }
+      },
+      "cli": {
+        "oos": false,
+        "limit": null,
+        "confidenceThreshold": 0.68,
+        "thresholdOverridden": true
+      },
+      "slice": {
+        "settledRowsAfterDeadzone": 2327,
+        "minSequenceIndex": 0,
+        "sequencesEvaluated": 2296,
+        "oos": false,
+        "limit": null
+      },
+      "restoreNotes": [
+        "Match trainingConfig.envRestore before re-training; backtest reads the persisted GCS model from modelStoragePrefix.",
+        "Re-run: cd functions && npm run backtest -- [--oos] [--threshold=N] [--limit=N]",
+        "Use the same AI_MODEL_DISABLE_FEATURE_GROUPS / AI_MODEL_DISABLE_FEATURES as the training run that produced the artifact."
+      ]
+    },
+    "restore": {
+      "modelVersion": "2026-06-02-2533b61b",
+      "modelStoragePrefix": "ai-models/gru/runs/2026-06-02-2533b61b",
+      "confidenceThreshold": 0.68,
+      "envRestore": {
+        "AI_MODEL_ENABLED": "true",
+        "AI_MODEL_SEQUENCE_LENGTH": "32",
+        "AI_MODEL_VALIDATION_SPLIT": "0.25",
+        "AI_MODEL_EPOCHS": "30",
+        "AI_MODEL_BATCH_SIZE": "64",
+        "AI_MODEL_LEARNING_RATE": "0.0012",
+        "AI_MODEL_GRU_UNITS": "32",
+        "AI_MODEL_DENSE_UNITS": "24",
+        "AI_MODEL_DROPOUT_RATE": "0.2",
+        "AI_MODEL_AUTO_CLASS_WEIGHT": "true",
+        "AI_MODEL_LOSS_CLASS_WEIGHT_MULTIPLIER": "1",
+        "AI_MODEL_FOCAL_GAMMA": "1.5",
+        "AI_MODEL_FOCAL_ALPHA": "0.15",
+        "AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT": "3",
+        "AI_MODEL_OBJECTIVE_CHECKPOINT_EVERY_N_EPOCHS": "1",
+        "AI_MODEL_USE_LAYER_NORM": "true",
+        "AI_MODEL_DENSE_UNITS_2": "8",
+        "AI_MODEL_TWO_HEAD_ENABLED": "false",
+        "AI_MODEL_BALANCED_MINIBATCHES": "false",
+        "AI_MODEL_LABEL_DEADZONE_PNL": "0",
+        "AI_MODEL_LABEL_MODE": "settlement_pnl",
+        "AI_MODEL_CALIBRATION_ENABLED": "true",
+        "AI_MODEL_MIN_SETTLED_TRADES": "400",
+        "AI_MODEL_CONFIDENCE_THRESHOLD": "0.78",
+        "AI_MODEL_CONFIDENCE_LOWER_BOUND": "0.45",
+        "AI_MODEL_CONFIDENCE_UPPER_BOUND": "0.95",
+        "AI_MODEL_BLOCK_IN_BAND_LOSSES": "false",
+        "AI_MODEL_TRAIN_IN_BAND_ONLY": "false",
+        "AI_MODEL_DECISION_MULTIPLIER": "1",
+        "AI_MODEL_SHADOW_GATE_LOGGING": "true",
+        "AI_MODEL_PROMOTION_HOLDOUT_CHECKPOINT": "true",
+        "AI_MODEL_PROMOTION_HOLDOUT_THRESHOLD": "0.68",
+        "AI_MODEL_PROMOTION_HOLDOUT_MAX_FP": "35",
+        "AI_TRAINING_SYNTHETIC_JSONL": "none",
+        "AI_MODEL_DISABLE_FEATURE_GROUPS": "strategy,time,topup",
+        "AI_MODEL_DISABLE_FEATURES": "edgePct",
+        "AI_TRAINING_SYNTHETIC_MAX_ROWS": "18700"
+      },
+      "cliFlags": [
+        "--threshold=0.68"
+      ]
+    },
+    "result": {
+      "modelVersion": "2026-06-02-2533b61b",
+      "sequenceLength": 32,
+      "threshold": 0.68,
+      "calibrationTemperature": 0.8500000000000003,
+      "evaluatedSequences": 2296,
+      "metrics": {
+        "accuracy": 0.6310975609756098,
+        "precision": 0.9545454545454546,
+        "recall": 0.597864768683274,
+        "specificity": 0.8297872340425532,
+        "balancedAccuracy": 0.7138260013629136,
+        "brier": 0.14496551535612373,
+        "prAucLoss": 0.519060647125792,
+        "auc": 0.800031832222553
+      },
+      "accuracy": 0.6310975609756098,
+      "confusion": {
+        "tp": 1176,
+        "fp": 56,
+        "tn": 273,
+        "fn": 791
+      },
+      "meanProbActualWins": 0.7154480910583791,
+      "meanProbActualLosses": 0.43903975769552395,
+      "totalSettlementPnl": -1029.6899999999998,
+      "trustPnlPredWin": 3651.9200000000014,
+      "probDiagnostics": {
+        "rawSigmoid": {
+          "count": 2296,
+          "min": 0.09747293591499329,
+          "max": 0.9898129105567932,
+          "mean": 0.66334232055819,
+          "std": 0.2207839095893641,
+          "deciles": [
+            0.09747293591499329,
+            0.35418182611465454,
+            0.4388396143913269,
+            0.5191574394702911,
+            0.6019641160964966,
+            0.6882506608963013,
+            0.7628984451293945,
+            0.830242782831192,
+            0.8936846256256104,
+            0.9462329149246216,
+            0.9898129105567932
+          ],
+          "histogram10": [
+            {
+              "binStart": 0,
+              "binEnd": 0.1,
+              "count": 1
+            },
+            {
+              "binStart": 0.1,
+              "binEnd": 0.2,
+              "count": 23
+            },
+            {
+              "binStart": 0.2,
+              "binEnd": 0.3,
+              "count": 108
+            },
+            {
+              "binStart": 0.3,
+              "binEnd": 0.4,
+              "count": 215
+            },
+            {
+              "binStart": 0.4,
+              "binEnd": 0.5,
+              "count": 288
+            },
+            {
+              "binStart": 0.5,
+              "binEnd": 0.6,
+              "count": 280
+            },
+            {
+              "binStart": 0.6,
+              "binEnd": 0.7,
+              "count": 265
+            },
+            {
+              "binStart": 0.7,
+              "binEnd": 0.8,
+              "count": 330
+            },
+            {
+              "binStart": 0.8,
+              "binEnd": 0.9,
+              "count": 355
+            },
+            {
+              "binStart": 0.9,
+              "binEnd": 1,
+              "count": 431
+            }
+          ]
+        },
+        "calibrated": {
+          "count": 2296,
+          "min": 0.06796477323476353,
+          "max": 0.995431511173785,
+          "mean": 0.6758407993874828,
+          "std": 0.23949246618157474,
+          "deciles": [
+            0.06796477323476353,
+            0.33032515388385564,
+            0.4281845357925815,
+            0.5225339271389167,
+            0.6193178213847219,
+            0.7174221011901543,
+            0.7981652430991728,
+            0.8661651786372129,
+            0.9244663827404733,
+            0.9668792735508496,
+            0.995431511173785
+          ],
+          "histogram10": [
+            {
+              "binStart": 0,
+              "binEnd": 0.1,
+              "count": 1
+            },
+            {
+              "binStart": 0.1,
+              "binEnd": 0.2,
+              "count": 45
+            },
+            {
+              "binStart": 0.2,
+              "binEnd": 0.3,
+              "count": 130
+            },
+            {
+              "binStart": 0.3,
+              "binEnd": 0.4,
+              "count": 203
+            },
+            {
+              "binStart": 0.4,
+              "binEnd": 0.5,
+              "count": 256
+            },
+            {
+              "binStart": 0.5,
+              "binEnd": 0.6,
+              "count": 242
+            },
+            {
+              "binStart": 0.6,
+              "binEnd": 0.7,
+              "count": 241
+            },
+            {
+              "binStart": 0.7,
+              "binEnd": 0.8,
+              "count": 267
+            },
+            {
+              "binStart": 0.8,
+              "binEnd": 0.9,
+              "count": 348
+            },
+            {
+              "binStart": 0.9,
+              "binEnd": 1,
+              "count": 563
+            }
+          ]
+        },
+        "rawLogit": {
+          "count": 2296,
+          "mean": 0.9476515967402004,
+          "std": 1.307635418868833,
+          "min": -2.2256239185510327,
+          "max": 4.576394768332657
+        },
+        "meanShiftCalibration": 0.01249847882929278,
+        "fractionRawGteThreshold": 0.5091463414634146,
+        "fractionCalibratedGteThreshold": 0.5365853658536586,
+        "fractionPredAgreementRawVsCalibrated": 0.9725609756097561,
+        "meanRawActualWins": 0.6990463429740922,
+        "meanRawActualLosses": 0.4498778461141789
+      }
+    }
+  },
+  "slices": {
+    "full@0.68": {
+      "generatedAt": "2026-06-02T17:43:44.070Z",
+      "backtestConfig": {
+        "schemaVersion": 1,
+        "capturedAt": "2026-06-02T17:43:44.070Z",
+        "trainingConfig": {
+          "schemaVersion": 1,
+          "capturedAt": "2026-06-02T17:43:44.070Z",
+          "aiModel": {
+            "enabled": true,
+            "blockInBandLosses": false,
+            "trainInBandOnly": false,
+            "sequenceLength": 32,
+            "validationSplit": 0.25,
+            "epochs": 30,
+            "batchSize": 64,
+            "learningRate": 0.0012,
+            "gruUnits": 32,
+            "denseUnits": 24,
+            "dropoutRate": 0.2,
+            "autoClassWeight": true,
+            "lossClassWeightMultiplier": 1,
+            "focalLossGamma": 1.5,
+            "focalLossAlpha": 0.15,
+            "lossObjectiveFpWeight": 3,
+            "objectiveCheckpointEveryNEpochs": 1,
+            "useLayerNorm": true,
+            "denseUnits2": 8,
+            "twoHeadEnabled": false,
+            "balancedMinibatches": false,
+            "labelDeadzonePnl": 0,
+            "labelMode": "settlement_pnl",
+            "calibrationEnabled": true,
+            "minSettledTrades": 400,
+            "scheduledTrainingEnabled": true,
+            "scheduleCron": "0 */6 * * *",
+            "confidenceThreshold": 0.78,
+            "confidenceLowerBound": 0.45,
+            "confidenceUpperBound": 0.95,
+            "aiDecisionMultiplier": 1,
+            "shadowGateLoggingEnabled": true,
+            "promotionHoldoutCheckpointEnabled": true,
+            "promotionHoldoutThreshold": 0.68,
+            "promotionHoldoutMaxFp": 35,
+            "trainingSyntheticJsonl": "none",
+            "spotEntryCycleBackfill": true,
+            "spotEntryCycleBackfillMaxFetches": 48
+          },
+          "featureToggles": {
+            "disableFeatureGroups": "strategy,time,topup",
+            "disableFeatures": "edgePct",
+            "disabledFeatureNames": [
+              "edgePct"
+            ],
+            "enabledFeatureNames": [
+              "totalCost",
+              "totalFees",
+              "yesContracts",
+              "noContracts",
+              "isYesSide",
+              "isNoSide",
+              "minutesToClose",
+              "minutesToCloseLe3",
+              "minutesToCloseLe5",
+              "minutesToCloseLe8",
+              "combinedSpreadAtEntry",
+              "directionalSpreadAtEntry",
+              "entryTrendDisplacement",
+              "entryTrendVolatility",
+              "directionalSpotVsStrikePct",
+              "targetMoveZ",
+              "isMarketBtc",
+              "isMarketEth",
+              "isMarketSol",
+              "isMarketXrp",
+              "isMarketDoge",
+              "isMarketBnb",
+              "isMarketHype",
+              "isMarketOther",
+              "isStrategyDirectional",
+              "isStrategyMomentum",
+              "entryDepthImbalance",
+              "entryLogDirectionalDepth",
+              "entryLogVolume",
+              "spreadDeteriorationDelta",
+              "depthInstabilityProxy",
+              "adverseDriftProxy",
+              "eventProximityScore",
+              "regimeVolatilityProxy",
+              "hourSin",
+              "hourCos",
+              "dowSin",
+              "dowCos",
+              "isTopUp",
+              "trendChosenStrength",
+              "trendUpStrength",
+              "trendDownStrength",
+              "feeToNotionalRatio",
+              "entryRsi",
+              "entrySpotMomentumPct",
+              "nearStrikeFlag",
+              "entryVolumeTrend",
+              "entryAtrPct",
+              "entryEmaCrossAligned"
+            ]
+          },
+          "envRestore": {
+            "AI_MODEL_ENABLED": "true",
+            "AI_MODEL_SEQUENCE_LENGTH": "32",
+            "AI_MODEL_VALIDATION_SPLIT": "0.25",
+            "AI_MODEL_EPOCHS": "30",
+            "AI_MODEL_BATCH_SIZE": "64",
+            "AI_MODEL_LEARNING_RATE": "0.0012",
+            "AI_MODEL_GRU_UNITS": "32",
+            "AI_MODEL_DENSE_UNITS": "24",
+            "AI_MODEL_DROPOUT_RATE": "0.2",
+            "AI_MODEL_AUTO_CLASS_WEIGHT": "true",
+            "AI_MODEL_LOSS_CLASS_WEIGHT_MULTIPLIER": "1",
+            "AI_MODEL_FOCAL_GAMMA": "1.5",
+            "AI_MODEL_FOCAL_ALPHA": "0.15",
+            "AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT": "3",
+            "AI_MODEL_OBJECTIVE_CHECKPOINT_EVERY_N_EPOCHS": "1",
+            "AI_MODEL_USE_LAYER_NORM": "true",
+            "AI_MODEL_DENSE_UNITS_2": "8",
+            "AI_MODEL_TWO_HEAD_ENABLED": "false",
+            "AI_MODEL_BALANCED_MINIBATCHES": "false",
+            "AI_MODEL_LABEL_DEADZONE_PNL": "0",
+            "AI_MODEL_LABEL_MODE": "settlement_pnl",
+            "AI_MODEL_CALIBRATION_ENABLED": "true",
+            "AI_MODEL_MIN_SETTLED_TRADES": "400",
+            "AI_MODEL_CONFIDENCE_THRESHOLD": "0.78",
+            "AI_MODEL_CONFIDENCE_LOWER_BOUND": "0.45",
+            "AI_MODEL_CONFIDENCE_UPPER_BOUND": "0.95",
+            "AI_MODEL_BLOCK_IN_BAND_LOSSES": "false",
+            "AI_MODEL_TRAIN_IN_BAND_ONLY": "false",
+            "AI_MODEL_DECISION_MULTIPLIER": "1",
+            "AI_MODEL_SHADOW_GATE_LOGGING": "true",
+            "AI_MODEL_PROMOTION_HOLDOUT_CHECKPOINT": "true",
+            "AI_MODEL_PROMOTION_HOLDOUT_THRESHOLD": "0.68",
+            "AI_MODEL_PROMOTION_HOLDOUT_MAX_FP": "35",
+            "AI_TRAINING_SYNTHETIC_JSONL": "none",
+            "AI_MODEL_DISABLE_FEATURE_GROUPS": "strategy,time,topup",
+            "AI_MODEL_DISABLE_FEATURES": "edgePct",
+            "AI_TRAINING_SYNTHETIC_MAX_ROWS": "18700"
+          },
+          "restoreNotes": [
+            "Set envRestore in functions/.env (or export before train) to match this run.",
+            "Re-run: cd functions && npm run train:gru -- --i=1 --save (add --random and the same trainingSeed per runContext for multi-seed sweeps).",
+            "When modelStoragePrefix is not 'not-persisted', inference loads weights from that GCS prefix; re-training reproduces weights only with the same data, seed, and TensorFlow backend.",
+            "Normalization and calibration live in Storage metadata.json for persisted models."
+          ]
+        },
+        "model": {
+          "modelVersion": "2026-06-02-2533b61b",
+          "modelStoragePrefix": "ai-models/gru/runs/2026-06-02-2533b61b",
+          "sequenceLength": 32,
+          "featureCount": 50,
+          "features": [
+            "edgePct",
+            "totalCost",
+            "totalFees",
+            "yesContracts",
+            "noContracts",
+            "isYesSide",
+            "isNoSide",
+            "minutesToClose",
+            "minutesToCloseLe3",
+            "minutesToCloseLe5",
+            "minutesToCloseLe8",
+            "combinedSpreadAtEntry",
+            "directionalSpreadAtEntry",
+            "entryTrendDisplacement",
+            "entryTrendVolatility",
+            "directionalSpotVsStrikePct",
+            "targetMoveZ",
+            "isMarketBtc",
+            "isMarketEth",
+            "isMarketSol",
+            "isMarketXrp",
+            "isMarketDoge",
+            "isMarketBnb",
+            "isMarketHype",
+            "isMarketOther",
+            "isStrategyDirectional",
+            "isStrategyMomentum",
+            "entryDepthImbalance",
+            "entryLogDirectionalDepth",
+            "entryLogVolume",
+            "spreadDeteriorationDelta",
+            "depthInstabilityProxy",
+            "adverseDriftProxy",
+            "eventProximityScore",
+            "regimeVolatilityProxy",
+            "hourSin",
+            "hourCos",
+            "dowSin",
+            "dowCos",
+            "isTopUp",
+            "trendChosenStrength",
+            "trendUpStrength",
+            "trendDownStrength",
+            "feeToNotionalRatio",
+            "entryRsi",
+            "entrySpotMomentumPct",
+            "nearStrikeFlag",
+            "entryVolumeTrend",
+            "entryAtrPct",
+            "entryEmaCrossAligned"
+          ],
+          "calibrationTemperature": 0.8500000000000003,
+          "trainingRunSummary": {
+            "trainedAt": "2026-06-02T17:39:37.329Z",
+            "trainingSeed": 157921412,
+            "tensorflowBackend": "tfjs-node",
+            "recommendedValThreshold": 0.95,
+            "checkpointSelectionEpoch": 16
+          }
+        },
+        "cli": {
+          "oos": false,
+          "limit": null,
+          "confidenceThreshold": 0.68,
+          "thresholdOverridden": true
+        },
+        "slice": {
+          "settledRowsAfterDeadzone": 2327,
+          "minSequenceIndex": 0,
+          "sequencesEvaluated": 2296,
+          "oos": false,
+          "limit": null
+        },
+        "restoreNotes": [
+          "Match trainingConfig.envRestore before re-training; backtest reads the persisted GCS model from modelStoragePrefix.",
+          "Re-run: cd functions && npm run backtest -- [--oos] [--threshold=N] [--limit=N]",
+          "Use the same AI_MODEL_DISABLE_FEATURE_GROUPS / AI_MODEL_DISABLE_FEATURES as the training run that produced the artifact."
+        ]
+      },
+      "restore": {
+        "modelVersion": "2026-06-02-2533b61b",
+        "modelStoragePrefix": "ai-models/gru/runs/2026-06-02-2533b61b",
+        "confidenceThreshold": 0.68,
+        "envRestore": {
+          "AI_MODEL_ENABLED": "true",
+          "AI_MODEL_SEQUENCE_LENGTH": "32",
+          "AI_MODEL_VALIDATION_SPLIT": "0.25",
+          "AI_MODEL_EPOCHS": "30",
+          "AI_MODEL_BATCH_SIZE": "64",
+          "AI_MODEL_LEARNING_RATE": "0.0012",
+          "AI_MODEL_GRU_UNITS": "32",
+          "AI_MODEL_DENSE_UNITS": "24",
+          "AI_MODEL_DROPOUT_RATE": "0.2",
+          "AI_MODEL_AUTO_CLASS_WEIGHT": "true",
+          "AI_MODEL_LOSS_CLASS_WEIGHT_MULTIPLIER": "1",
+          "AI_MODEL_FOCAL_GAMMA": "1.5",
+          "AI_MODEL_FOCAL_ALPHA": "0.15",
+          "AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT": "3",
+          "AI_MODEL_OBJECTIVE_CHECKPOINT_EVERY_N_EPOCHS": "1",
+          "AI_MODEL_USE_LAYER_NORM": "true",
+          "AI_MODEL_DENSE_UNITS_2": "8",
+          "AI_MODEL_TWO_HEAD_ENABLED": "false",
+          "AI_MODEL_BALANCED_MINIBATCHES": "false",
+          "AI_MODEL_LABEL_DEADZONE_PNL": "0",
+          "AI_MODEL_LABEL_MODE": "settlement_pnl",
+          "AI_MODEL_CALIBRATION_ENABLED": "true",
+          "AI_MODEL_MIN_SETTLED_TRADES": "400",
+          "AI_MODEL_CONFIDENCE_THRESHOLD": "0.78",
+          "AI_MODEL_CONFIDENCE_LOWER_BOUND": "0.45",
+          "AI_MODEL_CONFIDENCE_UPPER_BOUND": "0.95",
+          "AI_MODEL_BLOCK_IN_BAND_LOSSES": "false",
+          "AI_MODEL_TRAIN_IN_BAND_ONLY": "false",
+          "AI_MODEL_DECISION_MULTIPLIER": "1",
+          "AI_MODEL_SHADOW_GATE_LOGGING": "true",
+          "AI_MODEL_PROMOTION_HOLDOUT_CHECKPOINT": "true",
+          "AI_MODEL_PROMOTION_HOLDOUT_THRESHOLD": "0.68",
+          "AI_MODEL_PROMOTION_HOLDOUT_MAX_FP": "35",
+          "AI_TRAINING_SYNTHETIC_JSONL": "none",
+          "AI_MODEL_DISABLE_FEATURE_GROUPS": "strategy,time,topup",
+          "AI_MODEL_DISABLE_FEATURES": "edgePct",
+          "AI_TRAINING_SYNTHETIC_MAX_ROWS": "18700"
+        },
+        "cliFlags": [
+          "--threshold=0.68"
+        ]
+      },
+      "result": {
+        "modelVersion": "2026-06-02-2533b61b",
+        "sequenceLength": 32,
+        "threshold": 0.68,
+        "calibrationTemperature": 0.8500000000000003,
+        "evaluatedSequences": 2296,
+        "metrics": {
+          "accuracy": 0.6310975609756098,
+          "precision": 0.9545454545454546,
+          "recall": 0.597864768683274,
+          "specificity": 0.8297872340425532,
+          "balancedAccuracy": 0.7138260013629136,
+          "brier": 0.14496551535612373,
+          "prAucLoss": 0.519060647125792,
+          "auc": 0.800031832222553
+        },
+        "accuracy": 0.6310975609756098,
+        "confusion": {
+          "tp": 1176,
+          "fp": 56,
+          "tn": 273,
+          "fn": 791
+        },
+        "meanProbActualWins": 0.7154480910583791,
+        "meanProbActualLosses": 0.43903975769552395,
+        "totalSettlementPnl": -1029.6899999999998,
+        "trustPnlPredWin": 3651.9200000000014,
+        "probDiagnostics": {
+          "rawSigmoid": {
+            "count": 2296,
+            "min": 0.09747293591499329,
+            "max": 0.9898129105567932,
+            "mean": 0.66334232055819,
+            "std": 0.2207839095893641,
+            "deciles": [
+              0.09747293591499329,
+              0.35418182611465454,
+              0.4388396143913269,
+              0.5191574394702911,
+              0.6019641160964966,
+              0.6882506608963013,
+              0.7628984451293945,
+              0.830242782831192,
+              0.8936846256256104,
+              0.9462329149246216,
+              0.9898129105567932
+            ],
+            "histogram10": [
+              {
+                "binStart": 0,
+                "binEnd": 0.1,
+                "count": 1
+              },
+              {
+                "binStart": 0.1,
+                "binEnd": 0.2,
+                "count": 23
+              },
+              {
+                "binStart": 0.2,
+                "binEnd": 0.3,
+                "count": 108
+              },
+              {
+                "binStart": 0.3,
+                "binEnd": 0.4,
+                "count": 215
+              },
+              {
+                "binStart": 0.4,
+                "binEnd": 0.5,
+                "count": 288
+              },
+              {
+                "binStart": 0.5,
+                "binEnd": 0.6,
+                "count": 280
+              },
+              {
+                "binStart": 0.6,
+                "binEnd": 0.7,
+                "count": 265
+              },
+              {
+                "binStart": 0.7,
+                "binEnd": 0.8,
+                "count": 330
+              },
+              {
+                "binStart": 0.8,
+                "binEnd": 0.9,
+                "count": 355
+              },
+              {
+                "binStart": 0.9,
+                "binEnd": 1,
+                "count": 431
+              }
+            ]
+          },
+          "calibrated": {
+            "count": 2296,
+            "min": 0.06796477323476353,
+            "max": 0.995431511173785,
+            "mean": 0.6758407993874828,
+            "std": 0.23949246618157474,
+            "deciles": [
+              0.06796477323476353,
+              0.33032515388385564,
+              0.4281845357925815,
+              0.5225339271389167,
+              0.6193178213847219,
+              0.7174221011901543,
+              0.7981652430991728,
+              0.8661651786372129,
+              0.9244663827404733,
+              0.9668792735508496,
+              0.995431511173785
+            ],
+            "histogram10": [
+              {
+                "binStart": 0,
+                "binEnd": 0.1,
+                "count": 1
+              },
+              {
+                "binStart": 0.1,
+                "binEnd": 0.2,
+                "count": 45
+              },
+              {
+                "binStart": 0.2,
+                "binEnd": 0.3,
+                "count": 130
+              },
+              {
+                "binStart": 0.3,
+                "binEnd": 0.4,
+                "count": 203
+              },
+              {
+                "binStart": 0.4,
+                "binEnd": 0.5,
+                "count": 256
+              },
+              {
+                "binStart": 0.5,
+                "binEnd": 0.6,
+                "count": 242
+              },
+              {
+                "binStart": 0.6,
+                "binEnd": 0.7,
+                "count": 241
+              },
+              {
+                "binStart": 0.7,
+                "binEnd": 0.8,
+                "count": 267
+              },
+              {
+                "binStart": 0.8,
+                "binEnd": 0.9,
+                "count": 348
+              },
+              {
+                "binStart": 0.9,
+                "binEnd": 1,
+                "count": 563
+              }
+            ]
+          },
+          "rawLogit": {
+            "count": 2296,
+            "mean": 0.9476515967402004,
+            "std": 1.307635418868833,
+            "min": -2.2256239185510327,
+            "max": 4.576394768332657
+          },
+          "meanShiftCalibration": 0.01249847882929278,
+          "fractionRawGteThreshold": 0.5091463414634146,
+          "fractionCalibratedGteThreshold": 0.5365853658536586,
+          "fractionPredAgreementRawVsCalibrated": 0.9725609756097561,
+          "meanRawActualWins": 0.6990463429740922,
+          "meanRawActualLosses": 0.4498778461141789
+        }
+      }
+    }
+  }
+}

@@ -3,7 +3,7 @@ import * as path from "path";
 import {
   TABULAR_BASELINE_DIR,
   trainTabularBaseline,
-} from "../ml/tabular-baseline";
+} from "../gru/tabular-baseline";
 
 async function main(): Promise<void> {
   const artifact = await trainTabularBaseline();

@@ -8,7 +8,7 @@ import {
 } from "./ml-results-archive";
 
 /** Under `functions/` cwd when invoked via `npm run train:gru`. */
-export const TRAINING_RESULTS_DIR = "training-results";
+export const TRAINING_RESULTS_DIR = "src/gru/reports/training";
 
 export function writeTrainingResultsForModel(
   modelVersion: string,
@@ -25,7 +25,7 @@ export function writeTrainingResultsForModel(
   });
 }
 
-/** Writes `training-results/<modelVersion>.json` when version is present in payload. */
+/** Writes `src/gru/reports/training/<M-D-YYYY>/<modelVersion>.json` when version is present. */
 export function writeTrainingResultsMetricsFile(
   payload: unknown,
   args: { cwd?: string; at?: Date; timeZone?: string } = {},

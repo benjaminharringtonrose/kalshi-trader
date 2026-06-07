@@ -9,7 +9,7 @@ import {
 } from "./ml-results-archive";
 
 /** Under `functions/` cwd when invoked via `npm run backtest`. */
-export const BACKTESTING_RESULTS_DIR = "backtesting-results";
+export const BACKTESTING_RESULTS_DIR = "src/gru/reports/backtesting";
 
 export function backtestSliceKeyFromCli(args: {
   oos: boolean;
@@ -43,7 +43,7 @@ export function writeBacktestingResultsForModel(
   });
 }
 
-/** Writes `backtesting-results/<modelVersion>.json` when version is present in payload. */
+/** Writes `src/gru/reports/backtesting/<M-D-YYYY>/<modelVersion>.json` when version is present. */
 export function writeBacktestingResultsMetricsFile(
   payload: unknown,
   args: { cwd?: string; at?: Date; timeZone?: string } = {},

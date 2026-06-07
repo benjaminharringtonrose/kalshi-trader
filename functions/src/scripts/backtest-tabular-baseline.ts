@@ -11,12 +11,12 @@ import {
   buildTrainingParityBacktestRows,
   countRowsAfterDeadzone,
   validationSplitMinSequenceIndex,
-} from "../ml/gru-backtest";
+} from "../gru/gru-backtest";
 import {
   loadTabularBaseline,
   predictTabularBatch,
-} from "../ml/tabular-baseline";
-import { evaluateBinaryMetrics } from "../ml/gru-features";
+} from "../gru/tabular-baseline";
+import { evaluateBinaryMetrics } from "../gru/gru-features";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
 
 const FUNCTIONS_ROOT = path.resolve(__dirname, "..", "..");
@@ -103,7 +103,9 @@ async function main(): Promise<void> {
 
   console.log("Tabular baseline backtest (last-step MLP)");
   console.log(`  modelVersion:          ${artifact.modelVersion}`);
-  console.log(`  sequences evaluated:   ${rows.length}${oos ? " (OOS tail)" : ""}`);
+  console.log(
+    `  sequences evaluated:   ${rows.length}${oos ? " (OOS tail)" : ""}`,
+  );
   console.log(`  confidenceThreshold:   ${confidenceThreshold}`);
   console.log("");
   console.log(`  TP  FP  (pred win / actual win | pred win / actual loss)`);

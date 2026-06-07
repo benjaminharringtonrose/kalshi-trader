@@ -8,7 +8,7 @@
 import * as dotenv from "dotenv";
 import * as path from "path";
 import { buildAiModelConfigFromEnv } from "../config";
-import { aiShadowWouldBlockEntry } from "../ml/ai-gate";
+import { aiShadowWouldBlockEntry } from "../gru/ai-gate";
 import { loadTrades } from "../persistence/firestore-persistence";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
 import { isExternalTrade } from "../utils/trade-filters";
@@ -24,7 +24,10 @@ function parseSince(argv: string[]): string | null {
   return null;
 }
 
-function wouldBlock(trade: TradeRecord, aiCfg: ReturnType<typeof buildAiModelConfigFromEnv>): boolean {
+function wouldBlock(
+  trade: TradeRecord,
+  aiCfg: ReturnType<typeof buildAiModelConfigFromEnv>,
+): boolean {
   const p = trade.aiPredWinProb;
   if (p == null || !Number.isFinite(p)) return false;
   return aiShadowWouldBlockEntry({
@@ -82,9 +85,15 @@ async function main(): Promise<void> {
   console.log(`  with aiPredWinProb:    ${withPred.length}`);
   console.log(`  would-block:           ${blocked.length}`);
   console.log("");
-  console.log(`  blocked FPs (losses):  ${fpCount}  $ saved:   $${fpSaved.toFixed(2)}`);
-  console.log(`  blocked TPs (wins):    ${fnCount}  $ forfeited: $${fnCost.toFixed(2)}`);
-  console.log(`  net shadow P&L:        ${net >= 0 ? "+" : "−"}$${Math.abs(net).toFixed(2)}`);
+  console.log(
+    `  blocked FPs (losses):  ${fpCount}  $ saved:   $${fpSaved.toFixed(2)}`,
+  );
+  console.log(
+    `  blocked TPs (wins):    ${fnCount}  $ forfeited: $${fnCost.toFixed(2)}`,
+  );
+  console.log(
+    `  net shadow P&L:        ${net >= 0 ? "+" : "−"}$${Math.abs(net).toFixed(2)}`,
+  );
   console.log("");
   if (withPred.length === 0) {
     console.log(
@@ -94,9 +103,13 @@ async function main(): Promise<void> {
       "Ensure AI_MODEL_SHADOW_GATE_LOGGING=true and AI_MODEL_BLOCK_IN_BAND_LOSSES=false during paper trading.",
     );
   } else if (net > 0) {
-    console.log("Shadow window is $-positive — blocking may be worth enabling after review.");
+    console.log(
+      "Shadow window is $-positive — blocking may be worth enabling after review.",
+    );
   } else {
-    console.log("Shadow window is $-negative — keep AI_MODEL_BLOCK_IN_BAND_LOSSES=false.");
+    console.log(
+      "Shadow window is $-negative — keep AI_MODEL_BLOCK_IN_BAND_LOSSES=false.",
+    );
   }
 }
 

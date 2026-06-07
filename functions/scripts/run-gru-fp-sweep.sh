@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 RESULTS_JSONL=".gru-fp-sweep-results.jsonl"
 BASELINE_MODEL="2026-05-31-dbe5983e"
 BASELINE_FP=29
-SWEEP_LOG="training-results/fp-sweep-$(date +%H-%M).log"
+SWEEP_LOG="src/gru/reports/training/fp-sweep-$(date +%H-%M).log"
 
 : >"${RESULTS_JSONL}"
 exec > >(tee -a "${SWEEP_LOG}") 2>&1
@@ -31,8 +31,8 @@ import json, glob, os
 id = int("${id}")
 name = """${name}"""
 
-train_files = sorted(glob.glob("training-results/5-31-2026/model-metrics-*.json"), key=os.path.getmtime)
-bt_files = sorted(glob.glob("backtesting-results/5-31-2026/backtest-metrics-*.json"), key=os.path.getmtime)
+train_files = sorted(glob.glob("src/gru/reports/training/*/model-metrics-*.json"), key=os.path.getmtime)
+bt_files = sorted(glob.glob("src/gru/reports/backtesting/*/backtest-metrics-*.json"), key=os.path.getmtime)
 train_path = train_files[-1]
 bt_path = bt_files[-1]
 t = json.load(open(train_path))

@@ -13,4 +13,4 @@ GRU_BACKTEST_SLICE_KEY=full@0.78 npm run backtest
 echo "== Backtest OOS tail @ threshold=0.68 ==" >&2
 GRU_BACKTEST_SLICE_KEY=oos@0.68 npm run backtest -- --oos --threshold=0.68
 
-echo "== Archives: backtesting-results/<modelVersion>.json (slices: full@0.68, full@0.78, oos@0.68) ==" >&2
+echo "== Archives: src/gru/reports/backtesting/<M-D-YYYY>/<modelVersion>.json (slices: full@0.68, full@0.78, oos@0.68) ==" >&2

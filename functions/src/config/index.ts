@@ -1,5 +1,5 @@
 import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "../constants/fifteenMinuteScanner";
-import { parseGruLabelMode } from "../ml/gru-labels";
+import { parseGruLabelMode } from "../gru/gru-labels";
 
 function requireEnv(key: string): string {
   const val = process.env[key];
@@ -617,7 +617,7 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
     ),
     trainingSyntheticJsonl: optionalEnv(
       "AI_TRAINING_SYNTHETIC_JSONL",
-      // "ml-datasets/synthetic-settled.jsonl",
+      // "src/gru/data/synthetic-settled.jsonl",
       "none",
     ),
     spotEntryCycleBackfill: optionalBool("AI_SPOT_ENTRY_CYCLE_BACKFILL", true),

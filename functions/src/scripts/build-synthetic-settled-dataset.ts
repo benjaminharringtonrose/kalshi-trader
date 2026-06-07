@@ -5,7 +5,8 @@
  * Does **not** write to Firestore. `train:gru` merges this file only when
  * `AI_TRAINING_SYNTHETIC_JSONL` points at it (default path in config).
  *
- *   cd functions && npm run build:synthetic-dataset -- --out ml-datasets/synthetic.jsonl
+ *   cd functions && npm run build:synthetic-dataset
+ *   cd functions && npm run build:synthetic-dataset -- --out src/gru/data/synthetic-settled.jsonl
  *
  * Requires `KALSHI_API_KEY` (and PEM if your Kalshi setup needs it) for market + candlestick APIs.
  * Loads `functions/.env` when present (same as `backtest-gru`).
@@ -22,8 +23,8 @@ import {
   harvestHistoricalCryptoMarkets,
   harvestLiveSettledCryptoMarkets,
 } from "../services/kalshi-settled-markets-harvest";
-import { DEFAULT_SYNTHETIC_SETTLED_JSONL } from "../ml/training-data";
-import { buildSyntheticTradeRecordsFromMarkets } from "../ml/synthetic-trade-dataset";
+import { DEFAULT_SYNTHETIC_SETTLED_JSONL } from "../gru/training-data";
+import { buildSyntheticTradeRecordsFromMarkets } from "../gru/synthetic-trade-dataset";
 import type { Market } from "kalshi-typescript";
 
 /** `lib/scripts` → package root; load `.env` so `npm run build:synthetic-dataset` picks up keys without `export`. */
@@ -46,10 +47,13 @@ function parseArgs(argv: string[]): {
   minSettledTs?: number;
   maxSettledTs?: number;
 } {
-  let out = "ml-datasets/synthetic-settled.jsonl";
+  let out = DEFAULT_SYNTHETIC_SETTLED_JSONL;
   let skipLive = false;
   let skipHistorical = false;
-  let maxHistoricalPages = optionalNumEnv("AI_SYNTHETIC_HISTORICAL_MARKET_PAGES", 0);
+  let maxHistoricalPages = optionalNumEnv(
+    "AI_SYNTHETIC_HISTORICAL_MARKET_PAGES",
+    0,
+  );
   let minSettledTs: number | undefined;
   let maxSettledTs: number | undefined;
 

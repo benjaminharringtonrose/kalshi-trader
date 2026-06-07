@@ -1,6 +1,7 @@
 /**
  * One-time migration: move dated `backtest-metrics-*.json` / `model-metrics-*.json`
- * into flat `backtesting-results/<modelVersion>.json` and `training-results/<modelVersion>.json`.
+ * into `src/gru/reports/backtesting/<M-D-YYYY>/<modelVersion>.json` and
+ * `src/gru/reports/training/<M-D-YYYY>/<modelVersion>.json`.
  *
  * Usage: cd functions && npm run migrate:results-names [-- --dry-run]
  */

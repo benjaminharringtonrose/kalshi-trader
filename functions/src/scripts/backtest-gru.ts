@@ -25,8 +25,8 @@ import {
   loadAiModelStatus,
 } from "../persistence/firestore-persistence";
 import { buildAiModelConfigFromEnv } from "../config";
-import { buildGruBacktestArchivePayload } from "../ml/gru-backtest-config-snapshot";
-import { loadLatestGruInferenceModel } from "../ml/gru-inference";
+import { buildGruBacktestArchivePayload } from "../gru/gru-backtest-config-snapshot";
+import { loadLatestGruInferenceModel } from "../gru/gru-inference";
 import {
   backtestSliceKeyFromCli,
   writeBacktestingResultsForModel,
@@ -41,13 +41,13 @@ import {
   validationSplitMinSequenceIndex,
   type GruProbDiagnostics,
   type ProbDistributionSummary,
-} from "../ml/gru-backtest";
+} from "../gru/gru-backtest";
 import {
   bestThresholdByTrustPnl,
   confusionAtThreshold,
   thresholdSweepFromArrays,
-} from "../ml/loss-metrics";
-import { evaluateBinaryMetrics } from "../ml/gru-features";
+} from "../gru/loss-metrics";
+import { evaluateBinaryMetrics } from "../gru/gru-features";
 
 dotenv.config();
 

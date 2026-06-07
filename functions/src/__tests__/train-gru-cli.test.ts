@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { BACKTESTING_RESULTS_DIR } from "../scripts/backtest-gru-results";
 import { resolveModelVersionMetricsPath } from "../scripts/ml-results-archive";
 import {
   formatTrainingResultsDateFolder,
   formatTrainingResultsTimeStem,
+  TRAINING_RESULTS_DIR,
 } from "../scripts/train-gru-results";
 import {
   DEFAULT_RUN_COUNT,
@@ -53,25 +55,25 @@ describe("training-results paths", () => {
     expect(formatTrainingResultsTimeStem(at)).toBe("12-19");
   });
 
-  it("resolves training-results path under date folder from model version", () => {
+  it("resolves training archive path under date folder from model version", () => {
     const p = resolveModelVersionMetricsPath({
-      rootDir: "training-results",
+      rootDir: TRAINING_RESULTS_DIR,
       modelVersion: "2026-05-31-f69a03d3",
       cwd: "/tmp/gru-test",
     });
     expect(p).toBe(
-      "/tmp/gru-test/training-results/5-31-2026/2026-05-31-f69a03d3.json",
+      `/tmp/gru-test/${TRAINING_RESULTS_DIR}/5-31-2026/2026-05-31-f69a03d3.json`,
     );
   });
 
-  it("resolves backtesting-results path under date folder from model version", () => {
+  it("resolves backtesting archive path under date folder from model version", () => {
     const p = resolveModelVersionMetricsPath({
-      rootDir: "backtesting-results",
+      rootDir: BACKTESTING_RESULTS_DIR,
       modelVersion: "2026-05-31-2cebf7ad",
       cwd: "/tmp/gru-test",
     });
     expect(p).toBe(
-      "/tmp/gru-test/backtesting-results/5-31-2026/2026-05-31-2cebf7ad.json",
+      `/tmp/gru-test/${BACKTESTING_RESULTS_DIR}/5-31-2026/2026-05-31-2cebf7ad.json`,
     );
   });
 });

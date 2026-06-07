@@ -2,7 +2,13 @@ import { v4 as uuidv4 } from "uuid";
 import { getOrdersApi, getPortfolioApi } from "../../services/kalshi-client";
 import { clampAiDecisionMultiplier, config } from "../../config";
 import type { RiskManager } from "../policy/risk";
-import type { Signal, TradeRecord, OpenPosition, Alert, TradeSide } from "../../types";
+import type {
+  Signal,
+  TradeRecord,
+  OpenPosition,
+  Alert,
+  TradeSide,
+} from "../../types";
 import {
   loadTradeTailForAiSequence,
   savePosition,
@@ -10,10 +16,19 @@ import {
 } from "../../persistence/firestore-persistence";
 import { createLogger } from "../../utils/logger";
 import { retry, RetryPredicateRejectedError } from "../../utils/retry";
-import { apiErrorLogFields, formatApiError } from "../../services/kalshi-api-error";
-import { formatTickerShort, formatTickerShortPadded } from "../../utils/ticker-display";
-import { predictTradeOutcome, type TradeAiPrediction } from "../../ml/gru-inference";
-import { aiShadowWouldBlockEntry } from "../../ml/ai-gate";
+import {
+  apiErrorLogFields,
+  formatApiError,
+} from "../../services/kalshi-api-error";
+import {
+  formatTickerShort,
+  formatTickerShortPadded,
+} from "../../utils/ticker-display";
+import {
+  predictTradeOutcome,
+  type TradeAiPrediction,
+} from "../../gru/gru-inference";
+import { aiShadowWouldBlockEntry } from "../../gru/ai-gate";
 import {
   kalshiSidePriceCentsError,
   parseKalshiOrderDollars,
@@ -30,10 +45,16 @@ const IOC_MIN_FILLED_CONTRACTS = 5;
 const IOC_ORDER_MAX_ATTEMPTS = 2;
 
 function iocMinFilledRequired(requestedContracts: number): number {
-  return Math.max(1, Math.min(IOC_MIN_FILLED_CONTRACTS, Math.floor(requestedContracts)));
+  return Math.max(
+    1,
+    Math.min(IOC_MIN_FILLED_CONTRACTS, Math.floor(requestedContracts)),
+  );
 }
 
-function directionalOrderFilledCount(order: unknown, requestedContracts: number): number {
+function directionalOrderFilledCount(
+  order: unknown,
+  requestedContracts: number,
+): number {
   if (!order || typeof order !== "object") return 0;
   const o = order as Record<string, unknown>;
   const fp = o.fill_count_fp;
@@ -44,7 +65,10 @@ function directionalOrderFilledCount(order: unknown, requestedContracts: number)
   return 0;
 }
 
-function orderResponseLogFields(order: unknown, requestedContracts: number): Record<string, unknown> {
+function orderResponseLogFields(
+  order: unknown,
+  requestedContracts: number,
+): Record<string, unknown> {
   if (!order || typeof order !== "object") return {};
   const o = order as Record<string, unknown>;
   return {
@@ -126,11 +150,19 @@ async function executeDirectional(
   const restingDepth = side === "yes" ? signal.yesDepth : signal.noDepth;
   let contracts = Math.floor(posSize / buyPrice);
   if (restingDepth > 0 && contracts > restingDepth) {
-    log.info("Capping contracts to resting depth", { ticker: signal.ticker, wanted: contracts, depth: restingDepth });
+    log.info("Capping contracts to resting depth", {
+      ticker: signal.ticker,
+      wanted: contracts,
+      depth: restingDepth,
+    });
     contracts = Math.floor(restingDepth);
   }
   if (contracts <= 0) {
-    log.warn("Contract count is 0 after sizing — skipping", { ticker: signal.ticker, posSize, buyPrice });
+    log.warn("Contract count is 0 after sizing — skipping", {
+      ticker: signal.ticker,
+      posSize,
+      buyPrice,
+    });
     return { trade: null, position: null, alerts, shouldPause: false };
   }
   let totalCost = contracts * buyPrice + contracts * fee;
@@ -186,8 +218,7 @@ async function executeDirectional(
     createdAtIso: nowIso,
   });
   const aiGateBlocksEntries = config.aiModel.blockInBandLosses;
-  const aiDecisionUsed =
-    aiGateBlocksEntries && aiPrediction !== null;
+  const aiDecisionUsed = aiGateBlocksEntries && aiPrediction !== null;
   const aiShadowWouldBlock =
     aiPrediction !== null &&
     aiShadowWouldBlockEntry({
@@ -230,17 +261,16 @@ async function executeDirectional(
     }
   }
 
-  const winMult = clampAiDecisionMultiplier(config.aiModel.aiDecisionMultiplier);
+  const winMult = clampAiDecisionMultiplier(
+    config.aiModel.aiDecisionMultiplier,
+  );
   const lossMult = clampAiDecisionMultiplier(
     config.aiModel.aiLossDecisionMultiplier,
   );
   let aiSizeMult = 1;
   let aiSizeMultKind: "win" | "loss" | null = null;
   if (aiPrediction) {
-    if (
-      aiPrediction.aiPredLabel === "win" &&
-      Math.abs(winMult - 1) > 1e-6
-    ) {
+    if (aiPrediction.aiPredLabel === "win" && Math.abs(winMult - 1) > 1e-6) {
       aiSizeMult = winMult;
       aiSizeMultKind = "win";
     } else if (
@@ -254,7 +284,10 @@ async function executeDirectional(
   let aiDecisionMultiplierApplied = false;
   let aiLossDecisionMultiplierApplied = false;
   if (aiSizeMultKind !== null) {
-    const maxContractsByRisk = Math.max(1, Math.floor(rc.maxPositionSize / buyPrice));
+    const maxContractsByRisk = Math.max(
+      1,
+      Math.floor(rc.maxPositionSize / buyPrice),
+    );
     let scaled = Math.max(1, Math.floor(contracts * aiSizeMult));
     scaled = Math.min(scaled, maxContractsByRisk);
     if (restingDepth > 0) {
@@ -397,7 +430,9 @@ async function executeDirectionalPaper(
     ticker: signal.ticker,
     title: signal.title,
     strategy: signal.strategy,
-    entryReason: isTopUp ? `top-up: ${signal.entryReason ?? ""}` : signal.entryReason,
+    entryReason: isTopUp
+      ? `top-up: ${signal.entryReason ?? ""}`
+      : signal.entryReason,
     yesOrderId: side === "yes" ? orderId : "",
     noOrderId: side === "no" ? orderId : "",
     yesPrice: side === "yes" ? buyPrice : 0,
@@ -543,7 +578,11 @@ async function executeDirectionalLive(
     const costCents = Math.round(totalCost * 100);
     if (availableCents < costCents) {
       const availDollars = (availableCents / 100).toFixed(2);
-      log.warn("Insufficient Kalshi balance", { ticker: signal.ticker, available: availDollars, needed: totalCost.toFixed(2) });
+      log.warn("Insufficient Kalshi balance", {
+        ticker: signal.ticker,
+        available: availDollars,
+        needed: totalCost.toFixed(2),
+      });
       alerts.push({
         id: uuidv4(),
         severity: "warning",
@@ -563,7 +602,9 @@ async function executeDirectionalLive(
         count: Math.floor(contracts),
         client_order_id: uuidv4(),
         time_in_force: "immediate_or_cancel" as const,
-        ...(side === "yes" ? { yes_price: priceCents } : { no_price: priceCents }),
+        ...(side === "yes"
+          ? { yes_price: priceCents }
+          : { no_price: priceCents }),
       });
       return res.data.order;
     };
@@ -578,7 +619,9 @@ async function executeDirectionalLive(
           const o = result as typeof order;
           const filled = o.fill_count_fp
             ? Math.floor(parseFloat(o.fill_count_fp))
-            : (o.status === "executed" ? contracts : 0);
+            : o.status === "executed"
+              ? contracts
+              : 0;
           return filled >= minFilled;
         },
       });
@@ -586,7 +629,10 @@ async function executeDirectionalLive(
       let detail: string;
       if (retryErr instanceof RetryPredicateRejectedError) {
         const fields = orderResponseLogFields(retryErr.lastResult, contracts);
-        const filled = directionalOrderFilledCount(retryErr.lastResult, contracts);
+        const filled = directionalOrderFilledCount(
+          retryErr.lastResult,
+          contracts,
+        );
         const st = fields.orderStatus ?? "?";
         detail = `IOC only filled ${filled} contracts (need ≥${minFilled}); last status=${st}. Thin book or price moved — not an HTTP error.`;
         log.warn("Order failed after retries (IOC below min fill)", {
@@ -623,7 +669,9 @@ async function executeDirectionalLive(
 
     const filledCount = order.fill_count_fp
       ? Math.floor(parseFloat(order.fill_count_fp))
-      : (order.status === "executed" ? contracts : 0);
+      : order.status === "executed"
+        ? contracts
+        : 0;
 
     const actualContracts = filledCount;
     const totalFees = parseKalshiOrderDollars(order.taker_fees_dollars);
@@ -632,8 +680,11 @@ async function executeDirectionalLive(
       : actualContracts * buyPrice + totalFees;
 
     log.info("IOC order filled", {
-      ticker: signal.ticker, requested: contracts, filled: actualContracts,
-      cost: actualCost.toFixed(2), fees: totalFees.toFixed(2),
+      ticker: signal.ticker,
+      requested: contracts,
+      filled: actualContracts,
+      cost: actualCost.toFixed(2),
+      fees: totalFees.toFixed(2),
     });
 
     const now = nowIso;
@@ -643,7 +694,9 @@ async function executeDirectionalLive(
       ticker: signal.ticker,
       title: signal.title,
       strategy: signal.strategy,
-      entryReason: isTopUp ? `top-up: ${signal.entryReason ?? ""}` : signal.entryReason,
+      entryReason: isTopUp
+        ? `top-up: ${signal.entryReason ?? ""}`
+        : signal.entryReason,
       yesOrderId: side === "yes" ? order.order_id : "",
       noOrderId: side === "no" ? order.order_id : "",
       yesPrice: side === "yes" ? buyPrice : 0,
@@ -686,8 +739,10 @@ async function executeDirectionalLive(
     if (existingPos) {
       position = {
         ...existingPos,
-        yesContracts: existingPos.yesContracts + (side === "yes" ? actualContracts : 0),
-        noContracts: existingPos.noContracts + (side === "no" ? actualContracts : 0),
+        yesContracts:
+          existingPos.yesContracts + (side === "yes" ? actualContracts : 0),
+        noContracts:
+          existingPos.noContracts + (side === "no" ? actualContracts : 0),
         totalCost: existingPos.totalCost + actualCost,
         topUpCount: (existingPos.topUpCount ?? 0) + 1,
         lastEntryAt: now,

@@ -9,7 +9,7 @@ import {
   getDefaultDisabledFeatureGroups,
   getDefaultDisabledFeatures,
   isFeatureEnabledUnderToggles,
-} from "../ml/gru-features";
+} from "../gru/gru-features";
 
 type TrainOutput = {
   bestRun?: Record<string, unknown>;

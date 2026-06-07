@@ -1,8 +1,8 @@
 import { writeFileSync } from "fs";
 import { resolve } from "path";
 import type { AiModelRunSummary } from "../types";
-import { buildGruTrainingConfigSnapshot } from "../ml/gru-training-config-snapshot";
-import { trainAndPersistGruModel } from "../ml/gru-trainer";
+import { buildGruTrainingConfigSnapshot } from "../gru/gru-training-config-snapshot";
+import { trainAndPersistGruModel } from "../gru/gru-trainer";
 import { saveAiModelStatus } from "../persistence/firestore-persistence";
 import { parseTrainGruCliArgs } from "./train-gru-cli";
 import {
@@ -212,9 +212,7 @@ function buildMetricsArchivePayload(args: {
   };
 }
 
-function pickBestRun(
-  runs: TrainedRun[],
-): { run: TrainedRun; index: number } {
+function pickBestRun(runs: TrainedRun[]): { run: TrainedRun; index: number } {
   if (runs.length === 0) {
     throw new Error("Cannot pick best run from an empty set.");
   }

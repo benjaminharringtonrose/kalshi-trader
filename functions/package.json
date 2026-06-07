@@ -44,7 +44,7 @@
     "analyze:shadow-gate": "npm run build && node lib/scripts/analyze-shadow-gate.js",
     "backtest:fp-eval": "bash scripts/run-fp-focus-backtest-pair.sh",
     "migrate:results-names": "npm run build && node lib/scripts/migrate-results-to-model-version-files.js",
-    "reorganize:results-names": "npm run build && node -e \"const { reorganizeFlatModelVersionArchives } = require('./lib/scripts/ml-results-archive'); const n = reorganizeFlatModelVersionArchives({ rootDir: 'backtesting-results' }) + reorganizeFlatModelVersionArchives({ rootDir: 'training-results' }); console.log('Reorganized', n, 'file(s)');\"",
+    "reorganize:results-names": "npm run build && node -e \"const { reorganizeFlatModelVersionArchives } = require('./lib/scripts/ml-results-archive'); const { BACKTESTING_RESULTS_DIR } = require('./lib/scripts/backtest-gru-results'); const { TRAINING_RESULTS_DIR } = require('./lib/scripts/train-gru-results'); const n = reorganizeFlatModelVersionArchives({ rootDir: BACKTESTING_RESULTS_DIR }) + reorganizeFlatModelVersionArchives({ rootDir: TRAINING_RESULTS_DIR }); console.log('Reorganized', n, 'file(s)');\"",
     "install:tfjs-node-native": "bash scripts/install-tfjs-node-native.sh"
   },
   "engines": {
