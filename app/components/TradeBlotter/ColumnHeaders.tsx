@@ -29,35 +29,25 @@ const ColumnHeaders: FC = () => {
       <Text style={[styles.headerLabel, col("close")]}>
         Closes
       </Text>
-      <Text
-        style={[styles.headerLabel, col("yes"), styles.right]}
-      >
+      <Text style={[styles.headerLabel, col("yes")]}>
         YES
       </Text>
-      <Text style={[styles.headerLabel, col("no"), styles.right]}>
+      <Text style={[styles.headerLabel, col("no")]}>
         NO
       </Text>
-      <Text
-        style={[styles.headerLabel, col("edge"), styles.right]}
-      >
+      <Text style={[styles.headerLabel, col("edge")]}>
         Edge
       </Text>
-      <Text
-        style={[styles.headerLabel, col("cost"), styles.right]}
-      >
+      <Text style={[styles.headerLabel, col("cost")]}>
         Cost
       </Text>
-      <Text
-        style={[styles.headerLabel, col("source"), styles.right]}
-      >
+      <Text style={[styles.headerLabel, col("source")]}>
         Src
       </Text>
       <View style={[col("ai"), styles.badgeCol]}>
-        <Text style={[styles.headerLabel, styles.right]}>AI</Text>
+        <Text style={styles.headerLabel}>AI</Text>
       </View>
-      <Text
-        style={[styles.headerLabel, col("pnl"), styles.right]}
-      >
+      <Text style={[styles.headerLabel, col("pnl")]}>
         P&L
       </Text>
       <View style={[col("status"), styles.statusCol]}>
@@ -77,16 +67,14 @@ const styles = StyleSheet.create({
     letterSpacing: 1.1,
     fontFamily: "monospace",
     textTransform: "uppercase",
-  },
-  right: {
-    textAlign: "right",
+    textAlign: "left",
   },
   statusCol: {
-    alignItems: "flex-end",
+    alignItems: "flex-start",
     justifyContent: "center",
   },
   badgeCol: {
-    alignItems: "flex-end",
+    alignItems: "flex-start",
     justifyContent: "center",
   },
 });

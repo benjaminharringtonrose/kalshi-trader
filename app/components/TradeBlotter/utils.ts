@@ -167,8 +167,17 @@ export function tradeBlotterColLayout(
   options?: TradeBlotterColLayoutOptions,
 ) {
   const mobile = options?.mobile ?? false;
-  const flex = mobile && key === "close" ? 4.5 : tradeBlotterCol[key];
-  const minWidth = mobile && key === "close" ? 76 : tradeBlotterColMin[key];
+  let flex: number = tradeBlotterCol[key];
+  let minWidth: number = tradeBlotterColMin[key];
+  if (mobile) {
+    if (key === "close") {
+      flex = 4.5;
+      minWidth = 76;
+    } else if (key === "ai") {
+      flex = 6;
+      minWidth = 96;
+    }
+  }
   return {
     flex,
     minWidth,

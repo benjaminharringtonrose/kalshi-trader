@@ -48,7 +48,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
-    alignSelf: "flex-end",
+    alignSelf: "flex-start",
   },
   chipLabel: {
     fontSize: 9,

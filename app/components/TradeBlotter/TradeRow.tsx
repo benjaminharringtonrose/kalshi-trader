@@ -136,11 +136,11 @@ export default memo(TradeRow);
 
 const styles = StyleSheet.create({
   statusCol: {
-    alignItems: "flex-end",
+    alignItems: "flex-start",
     justifyContent: "center",
   },
   badgeCol: {
-    alignItems: "flex-end",
+    alignItems: "flex-start",
     justifyContent: "center",
   },
   symCol: {
@@ -164,22 +164,24 @@ const styles = StyleSheet.create({
     color: theme.textSubtle,
     fontSize: 10,
     fontFamily: "monospace",
+    textAlign: "left",
   },
   cellNum: {
     color: theme.textMuted,
     fontSize: 10,
-    textAlign: "right",
+    textAlign: "left",
     fontFamily: "monospace",
   },
   cellStrike: {
     color: theme.textMuted,
     fontSize: 10,
     fontFamily: "monospace",
+    textAlign: "left",
   },
   cellEdge: {
     color: theme.successMuted,
     fontSize: 10,
-    textAlign: "right",
+    textAlign: "left",
     fontFamily: "monospace",
   },
   tradePnl: {
