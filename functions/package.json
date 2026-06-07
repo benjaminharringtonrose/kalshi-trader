@@ -23,6 +23,7 @@
     "reset:paper:trades": "npm run build && node lib/scripts/reset-paper-trades.js",
     "backfill:paper:flag": "npm run build && node lib/scripts/backfill-paper-flag.js",
     "backfill:spot-entry": "npm run build && node lib/scripts/backfill-spot-entry-fields.js",
+    "backfill:ai-model-config-keys": "npm run build && node lib/scripts/backfill-ai-model-config-keys.js",
     "verify:spot-entry": "npm run build && node lib/scripts/verify-spot-entry-backfill.js",
     "dump:trades": "npm run build && node lib/scripts/dump-trades.js",
     "fetch:kalshi:pnl": "npm run build && node lib/scripts/fetch-kalshi-pnl.js",

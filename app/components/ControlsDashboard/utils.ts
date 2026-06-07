@@ -199,10 +199,7 @@ export function localFromRuntimeConfig(
       scopedCfg.lossStreakAutoResumeAfterHours,
     ),
     aiModelBlockPredictedLosses:
-      scopedCfg.aiModelBlockPredictedLosses ??
-      scopedCfg.aiModelBlockInBandLosses ??
-      scopedCfg.aiModelEnabled ??
-      false,
+      scopedCfg.aiModelBlockPredictedLosses ?? false,
     aiModelConfidenceThreshold: scopedCfg.aiModelConfidenceThreshold ?? 0.68,
     aiDecisionMultiplier: scopedCfg.aiDecisionMultiplier ?? 1,
     aiLossDecisionMultiplier: scopedCfg.aiLossDecisionMultiplier ?? 1,
@@ -240,10 +237,7 @@ export function applyGlobalOnlyEarlyExitFromRoot(
     earlyCutLossPrice: rootCfg.earlyCutLossPrice ?? 0.05,
     earlyCutLossMinMinutesLeft: rootCfg.earlyCutLossMinMinutesLeft ?? 8,
     aiModelBlockPredictedLosses:
-      rootCfg.aiModelBlockPredictedLosses ??
-      rootCfg.aiModelBlockInBandLosses ??
-      rootCfg.aiModelEnabled ??
-      false,
+      rootCfg.aiModelBlockPredictedLosses ?? false,
     aiModelConfidenceThreshold: rootCfg.aiModelConfidenceThreshold ?? 0.68,
     aiDecisionMultiplier: rootCfg.aiDecisionMultiplier ?? 1,
     aiLossDecisionMultiplier: rootCfg.aiLossDecisionMultiplier ?? 1,

@@ -12,6 +12,28 @@ import {
 
 export const GRU_TRAINING_CONFIG_SNAPSHOT_SCHEMA_VERSION = 1;
 
+/** Legacy env keys from pre-threshold rename; maps legacy → canonical. */
+const LEGACY_AI_MODEL_ENV_ALIASES: Record<string, string> = {
+  AI_MODEL_BLOCK_IN_BAND_LOSSES: "AI_MODEL_BLOCK_PREDICTED_LOSSES",
+  AI_MODEL_TRAIN_IN_BAND_ONLY: "AI_MODEL_TRAIN_PRED_WIN_ONLY",
+};
+
+/**
+ * When copying `envRestore` from an older training archive into `.env`, run through
+ * this so legacy keys still apply under the canonical names.
+ */
+export function normalizeLegacyAiModelEnvRestore(
+  envRestore: Record<string, string>,
+): Record<string, string> {
+  const out = { ...envRestore };
+  for (const [legacy, canonical] of Object.entries(LEGACY_AI_MODEL_ENV_ALIASES)) {
+    if (out[canonical] === undefined && out[legacy] !== undefined) {
+      out[canonical] = out[legacy];
+    }
+  }
+  return out;
+}
+
 export interface GruTrainingDataSourcesSnapshot {
   trainingSyntheticJsonl: string;
   trainingSyntheticMaxRows: number | null;
@@ -111,9 +133,7 @@ export function buildGruTrainingEnvRestore(
     AI_MODEL_MIN_SETTLED_TRADES: String(aiModel.minSettledTrades),
     AI_MODEL_CONFIDENCE_THRESHOLD: String(aiModel.confidenceThreshold),
     AI_MODEL_BLOCK_PREDICTED_LOSSES: String(aiModel.blockPredictedLosses),
-    AI_MODEL_BLOCK_IN_BAND_LOSSES: String(aiModel.blockPredictedLosses),
     AI_MODEL_TRAIN_PRED_WIN_ONLY: String(aiModel.trainPredWinOnly),
-    AI_MODEL_TRAIN_IN_BAND_ONLY: String(aiModel.trainPredWinOnly),
     AI_MODEL_DECISION_MULTIPLIER: String(aiModel.aiDecisionMultiplier),
     AI_MODEL_LOSS_DECISION_MULTIPLIER: String(aiModel.aiLossDecisionMultiplier),
     AI_MODEL_SHADOW_GATE_LOGGING: String(aiModel.shadowGateLoggingEnabled),
@@ -160,6 +180,7 @@ export function buildGruTrainingConfigSnapshot(
     envRestore: buildGruTrainingEnvRestore(aiModel, featureToggles),
     restoreNotes: [
       "Set envRestore in functions/.env (or export before train) to match this run.",
+      "Older archives may use AI_MODEL_BLOCK_IN_BAND_LOSSES / AI_MODEL_TRAIN_IN_BAND_ONLY; run envRestore through normalizeLegacyAiModelEnvRestore() before copying.",
       "Re-run: cd functions && npm run train:gru -- --i=1 --save (add --random and the same trainingSeed per runContext for multi-seed sweeps).",
       "When modelStoragePrefix is not 'not-persisted', inference loads weights from that GCS prefix; re-training reproduces weights only with the same data, seed, and TensorFlow backend.",
       "Normalization and calibration live in Storage metadata.json for persisted models.",

@@ -110,7 +110,6 @@ export function buildRuntimeConfigMirror(
     highEdgeDeferThinHistoryExtraSnapshots:
       config.momentum.highEdgeDeferThinHistoryExtraSnapshots,
     aiModelBlockPredictedLosses: config.aiModel.blockPredictedLosses,
-    aiModelBlockInBandLosses: config.aiModel.blockPredictedLosses,
     aiModelConfidenceThreshold: config.aiModel.confidenceThreshold,
     aiDecisionMultiplier: config.aiModel.aiDecisionMultiplier,
     aiLossDecisionMultiplier: config.aiModel.aiLossDecisionMultiplier,

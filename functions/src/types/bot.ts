@@ -89,10 +89,6 @@ export interface RuntimeConfig {
   highEdgeDeferMinSpread?: number;
   /** Thin history if snapshots ≤ minSnapshots + this. */
   highEdgeDeferThinHistoryExtraSnapshots?: number;
-  /** @deprecated Use `aiModelBlockPredictedLosses`. */
-  aiModelEnabled?: boolean;
-  /** @deprecated Use `aiModelBlockPredictedLosses`. */
-  aiModelBlockInBandLosses?: boolean;
   /** Global-only: block predicted-loss entries. */
   aiModelBlockPredictedLosses?: boolean;
   /** Global-only decision threshold for labeling win/loss. */

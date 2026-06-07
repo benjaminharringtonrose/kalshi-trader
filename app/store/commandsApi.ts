@@ -74,10 +74,6 @@ interface CommandPayload {
     earlyCutLossEnabled?: boolean;
     earlyCutLossPrice?: number;
     earlyCutLossMinMinutesLeft?: number;
-    /** @deprecated Use `aiModelBlockPredictedLosses`. */
-    aiModelBlockInBandLosses?: boolean;
-    /** @deprecated Use `aiModelBlockPredictedLosses`. */
-    aiModelEnabled?: boolean;
     aiModelBlockPredictedLosses?: boolean;
     aiModelConfidenceThreshold?: number;
     aiDecisionMultiplier?: number;

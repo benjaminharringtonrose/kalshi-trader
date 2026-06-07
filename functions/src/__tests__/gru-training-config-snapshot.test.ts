@@ -4,6 +4,7 @@ import {
   buildGruTrainingConfigSnapshot,
   buildGruTrainingEnvRestore,
   listEnabledAiFeatureNames,
+  normalizeLegacyAiModelEnvRestore,
 } from "../gru/training/training-config-snapshot";
 import { ensureDefaultDisableFeatureGroupsEnv } from "../gru/training/features";
 
@@ -52,5 +53,23 @@ describe("gru-training-config-snapshot", () => {
     expect(restored.AI_MODEL_DISABLE_FEATURES).toBe(
       snap.featureToggles.disableFeatures,
     );
+  });
+
+  it("normalizeLegacyAiModelEnvRestore maps deprecated env keys", () => {
+    const normalized = normalizeLegacyAiModelEnvRestore({
+      AI_MODEL_BLOCK_IN_BAND_LOSSES: "true",
+      AI_MODEL_TRAIN_IN_BAND_ONLY: "false",
+    });
+    expect(normalized.AI_MODEL_BLOCK_PREDICTED_LOSSES).toBe("true");
+    expect(normalized.AI_MODEL_TRAIN_PRED_WIN_ONLY).toBe("false");
+    expect(normalized.AI_MODEL_BLOCK_IN_BAND_LOSSES).toBe("true");
+  });
+
+  it("normalizeLegacyAiModelEnvRestore prefers canonical keys", () => {
+    const normalized = normalizeLegacyAiModelEnvRestore({
+      AI_MODEL_BLOCK_PREDICTED_LOSSES: "false",
+      AI_MODEL_BLOCK_IN_BAND_LOSSES: "true",
+    });
+    expect(normalized.AI_MODEL_BLOCK_PREDICTED_LOSSES).toBe("false");
   });
 });

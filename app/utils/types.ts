@@ -83,10 +83,6 @@ export interface RuntimeConfig {
   highEdgeDeferMaxMarketAgeMinutes?: number;
   highEdgeDeferMinSpread?: number;
   highEdgeDeferThinHistoryExtraSnapshots?: number;
-  /** @deprecated Use `aiModelBlockPredictedLosses`. */
-  aiModelBlockInBandLosses?: boolean;
-  /** @deprecated Use `aiModelBlockPredictedLosses`. */
-  aiModelEnabled?: boolean;
   aiModelBlockPredictedLosses?: boolean;
   aiModelConfidenceThreshold?: number;
   aiDecisionMultiplier?: number;

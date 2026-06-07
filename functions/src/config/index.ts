@@ -19,17 +19,6 @@ function optionalBool(key: string, fallback: boolean): boolean {
   return raw.toLowerCase() === "true" || raw === "1";
 }
 
-/** Prefer `primary`; fall back to legacy env name when primary is unset. */
-function optionalBoolWithLegacy(
-  primary: string,
-  legacy: string,
-  fallback: boolean,
-): boolean {
-  if (envDefined(primary)) return optionalBool(primary, fallback);
-  if (envDefined(legacy)) return optionalBool(legacy, fallback);
-  return fallback;
-}
-
 function optionalNum(key: string, fallback: number): number {
   const raw = process.env[key];
   if (!raw) return fallback;
@@ -546,16 +535,8 @@ export function buildAiModelConfigFromEnv(): AiModelConfig {
   );
   return {
     enabled: optionalBool("AI_MODEL_ENABLED", true),
-    blockPredictedLosses: optionalBoolWithLegacy(
-      "AI_MODEL_BLOCK_PREDICTED_LOSSES",
-      "AI_MODEL_BLOCK_IN_BAND_LOSSES",
-      false,
-    ),
-    trainPredWinOnly: optionalBoolWithLegacy(
-      "AI_MODEL_TRAIN_PRED_WIN_ONLY",
-      "AI_MODEL_TRAIN_IN_BAND_ONLY",
-      false,
-    ),
+    blockPredictedLosses: optionalBool("AI_MODEL_BLOCK_PREDICTED_LOSSES", false),
+    trainPredWinOnly: optionalBool("AI_MODEL_TRAIN_PRED_WIN_ONLY", false),
     sequenceLength: Math.max(2, optionalNum("AI_MODEL_SEQUENCE_LENGTH", 64)),
     validationSplit: Math.min(
       0.5,
@@ -949,10 +930,6 @@ export function applyRiskOverrides(overrides: {
   cheapEntryMaxImpliedAsk?: number;
   cheapEntryMinEdgeMultiplier?: number;
   cheapEntryMinTrendStrengthMultiplier?: number;
-  /** @deprecated Use `aiModelBlockPredictedLosses`. */
-  aiModelEnabled?: boolean;
-  /** @deprecated Use `aiModelBlockPredictedLosses`. */
-  aiModelBlockInBandLosses?: boolean;
   aiModelBlockPredictedLosses?: boolean;
   aiModelConfidenceThreshold?: number;
   aiDecisionMultiplier?: number;
@@ -1148,13 +1125,6 @@ export function applyRiskOverrides(overrides: {
   }
   if (overrides.aiModelBlockPredictedLosses !== undefined) {
     _config.aiModel.blockPredictedLosses = overrides.aiModelBlockPredictedLosses;
-  } else if (overrides.aiModelBlockInBandLosses !== undefined) {
-    _config.aiModel.blockPredictedLosses = overrides.aiModelBlockInBandLosses;
-  } else if (overrides.aiModelEnabled !== undefined) {
-    _config.aiModel.blockPredictedLosses = overrides.aiModelEnabled;
-  }
-  if (overrides.aiModelEnabled !== undefined) {
-    _config.aiModel.enabled = overrides.aiModelEnabled;
   }
   if (overrides.aiModelConfidenceThreshold !== undefined) {
     _config.aiModel.confidenceThreshold = normalizeAiThreshold(
