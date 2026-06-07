@@ -2,13 +2,14 @@
 name: remove-feature
 description: >-
   A/B test removing one GRU feature: baseline backtest, disable the named feature,
-  train 1 iteration with --save, backtest again. Use when the user invokes
-  /remove-feature or asks to test dropping a single AI feature (e.g. isMarketOther).
+  train 1 iteration with --save, backtest again; re-promote baseline if removal hurt.
+  Use when the user invokes /remove-feature or asks to test dropping a single AI feature
+  (e.g. isMarketOther).
 ---
 
 # Remove feature
 
-One-feature removal experiment: **baseline backtest → disable feature → train → backtest**.
+One-feature removal experiment: **baseline backtest → disable feature → train → backtest → re-promote if worse**.
 
 ## Input
 
@@ -42,7 +43,7 @@ Repo default toggles only (do **not** export removal env yet):
 npm run backtest
 ```
 
-Record `modelVersion`, TP/FP, recall, AUC, trust P&L (note threshold — default **0.78**; use `--threshold=0.68` if comparing to [AI_GRU_RUN_LOG.md](../../docs/AI_GRU_RUN_LOG.md)).
+Record **baseline `modelVersion`** (needed for step 4), TP/FP, recall, AUC, trust P&L (note threshold — default **0.78**; use `--threshold=0.68` if comparing to [AI_GRU_RUN_LOG.md](../../docs/AI_GRU_RUN_LOG.md)).
 
 ### 2. Train without the feature
 
@@ -62,6 +63,16 @@ Same env as step 2:
 npm run backtest
 ```
 
+### 4. Re-promote baseline if removal hurt
+
+Step 2’s `--save` replaces **latest** with the removal model. If removal **hurt** at the threshold used — **FP went up** and/or **TP−FP went down** — restore the pre-experiment model:
+
+```bash
+npm run build && node lib/scripts/promote-gru-model-version.js <baselineModelVersion>
+```
+
+Use the `modelVersion` from step 1. Skip this step if removal helped or was neutral on both FP and TP−FP.
+
 ## Report
 
 Short comparison table:
@@ -73,7 +84,7 @@ Short comparison table:
 | recall | … | … |
 | AUC | … | … |
 
-State whether removal helped or hurt on **FP** and **TP−FP** at the threshold used.
+State whether removal helped or hurt on **FP** and **TP−FP** at the threshold used. If hurt, note that step 4 re-promoted the baseline model.
 
 ## Rules
 
@@ -81,3 +92,4 @@ State whether removal helped or hurt on **FP** and **TP−FP** at the threshold 
 - Do **not** commit unless asked.
 - Baseline uses the **old** latest model; after `--save`, backtest loads the **new** model automatically.
 - Fair eval: feature toggles at backtest must match how that model was trained.
+- After a hurtful removal, always re-promote the baseline — do not leave a worse model as **latest**.
