@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
 } from "react-native";
-import StatusBadge from "./StatusBadge";
 import SourceBadge from "./SourceBadge";
 import AiBadge from "./AiBadge";
 import SymbolBadge from "./SymbolBadge";
@@ -125,9 +124,6 @@ const TradeRow: FC<TradeRowProps> = ({
             ? `${maxWin >= 0 ? "+" : ""}$${formatBlotterMoney(maxWin)}`
             : "—"}
       </Text>
-      <View style={[col("status"), styles.statusCol]}>
-        <StatusBadge status={trade.status} />
-      </View>
     </View>
   );
 };
@@ -135,10 +131,6 @@ const TradeRow: FC<TradeRowProps> = ({
 export default memo(TradeRow);
 
 const styles = StyleSheet.create({
-  statusCol: {
-    alignItems: "flex-start",
-    justifyContent: "center",
-  },
   badgeCol: {
     alignItems: "flex-start",
     justifyContent: "center",

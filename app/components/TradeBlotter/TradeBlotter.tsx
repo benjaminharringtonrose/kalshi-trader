@@ -184,7 +184,7 @@ const TradeBlotter: FC = () => {
 
   const { width: windowW } = useWindowDimensions();
   const slimScreen = windowW <= 430;
-  const tableWidth = Math.max(804, windowW - 32);
+  const tableWidth = Math.max(724, windowW - 32);
 
   const tableScrollContent = {
     minWidth: tableWidth,

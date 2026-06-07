@@ -50,9 +50,6 @@ const ColumnHeaders: FC = () => {
       <Text style={[styles.headerLabel, col("pnl")]}>
         P&L
       </Text>
-      <View style={[col("status"), styles.statusCol]}>
-        <Text style={styles.headerLabel}>Status</Text>
-      </View>
     </View>
   );
 };
@@ -68,10 +65,6 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     textTransform: "uppercase",
     textAlign: "left",
-  },
-  statusCol: {
-    alignItems: "flex-start",
-    justifyContent: "center",
   },
   badgeCol: {
     alignItems: "flex-start",
