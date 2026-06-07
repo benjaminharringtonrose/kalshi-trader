@@ -32,8 +32,6 @@ export const AI_FEATURE_NAMES = [
   "isMarketBnb",
   "isMarketHype",
   "isMarketOther",
-  "isStrategyDirectional",
-  "isStrategyMomentum",
   "entryDepthImbalance",
   "entryLogDirectionalDepth",
   "entryLogVolume",
@@ -78,7 +76,6 @@ export interface AiSequenceDataset {
 
 export type AblationGroup =
   | "market"
-  | "strategy"
   | "microstructure"
   | "time"
   | "topup"
@@ -88,12 +85,11 @@ export type AblationGroup =
 
 type FeatureToggleGroup = AblationGroup | "core";
 
-export const DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS = "strategy,topup";
+export const DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS = "topup";
 export const DEFAULT_AI_MODEL_DISABLE_FEATURES = "edgePct";
 
 const ABLATION_GROUP_IDS: readonly AblationGroup[] = [
   "market",
-  "strategy",
   "microstructure",
   "time",
   "topup",
@@ -120,8 +116,6 @@ const AI_FEATURE_GROUP_BY_INDEX: readonly FeatureToggleGroup[] = [
   "market", // isMarketBnb
   "market", // isMarketHype
   "market", // isMarketOther
-  "strategy", // isStrategyDirectional
-  "strategy", // isStrategyMomentum
   "microstructure", // entryDepthImbalance
   "microstructure", // entryLogDirectionalDepth
   "microstructure", // entryLogVolume
@@ -330,17 +324,6 @@ function marketFlags(ticker: string): {
   return { isBtc, isEth, isSol, isXrp, isDoge, isBnb, isHype, isOther };
 }
 
-function strategyFlags(
-  strategy: string | undefined,
-  entryReason: string | undefined,
-): { isDirectional: number; isMomentum: number } {
-  const text = `${strategy ?? ""} ${entryReason ?? ""}`.toLowerCase();
-  return {
-    isDirectional: text.includes("directional") ? 1 : 0,
-    isMomentum: text.includes("momentum") ? 1 : 0,
-  };
-}
-
 function depthImbalance(yesDepth: number, noDepth: number): number {
   const y = Math.max(0, clampFinite(yesDepth, 0));
   const n = Math.max(0, clampFinite(noDepth, 0));
@@ -379,7 +362,6 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
   const t = timeFeatures(trade.createdAt);
   const m = minutesToClose(trade.createdAt, trade.marketCloseAt);
   const market = marketFlags(trade.ticker);
-  const strategy = strategyFlags(trade.strategy, trade.entryReason);
   const entryDepthImbalance = depthImbalance(
     trade.yesDepthAtEntry ?? 0,
     trade.noDepthAtEntry ?? 0,
@@ -400,7 +382,6 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     side.isYes,
   );
   const marketEnabled = groupEnabled("market");
-  const strategyEnabled = groupEnabled("strategy");
   const microEnabled = groupEnabled("microstructure");
   const timeEnabled = groupEnabled("time");
   const topupEnabled = groupEnabled("topup");
@@ -425,8 +406,6 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     marketEnabled ? market.isBnb : 0,
     marketEnabled ? market.isHype : 0,
     marketEnabled ? market.isOther : 0,
-    strategyEnabled ? strategy.isDirectional : 0,
-    strategyEnabled ? strategy.isMomentum : 0,
     microEnabled ? entryDepthImbalance : 0,
     microEnabled ? entryLogDirectionalDepth : 0,
     microEnabled ? entryLogVolume : 0,
@@ -465,7 +444,6 @@ export function buildSignalFeatureVector(args: {
     signal.side === "yes" ? { isYes: 1, isNo: 0 } : { isYes: 0, isNo: 1 };
   const t = timeFeatures(createdAtIso);
   const market = marketFlags(signal.ticker);
-  const strategy = strategyFlags(signal.strategy, signal.entryReason);
   const feeEstimate =
     contracts * (side.isYes ? signal.takerFeeYes : signal.takerFeeNo);
   const m = minutesToClose(createdAtIso, signal.marketCloseAt ?? null);
@@ -485,7 +463,6 @@ export function buildSignalFeatureVector(args: {
     side.isYes,
   );
   const marketEnabled = groupEnabled("market");
-  const strategyEnabled = groupEnabled("strategy");
   const microEnabled = groupEnabled("microstructure");
   const timeEnabled = groupEnabled("time");
   const topupEnabled = groupEnabled("topup");
@@ -510,8 +487,6 @@ export function buildSignalFeatureVector(args: {
     marketEnabled ? market.isBnb : 0,
     marketEnabled ? market.isHype : 0,
     marketEnabled ? market.isOther : 0,
-    strategyEnabled ? strategy.isDirectional : 0,
-    strategyEnabled ? strategy.isMomentum : 0,
     microEnabled ? entryDepthImbalance : 0,
     microEnabled ? entryLogDirectionalDepth : 0,
     microEnabled ? entryLogVolume : 0,

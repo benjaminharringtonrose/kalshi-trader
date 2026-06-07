@@ -43,9 +43,6 @@ describe("gru-training-config-snapshot", () => {
       listEnabledAiFeatureNames(),
     );
     expect(snap.featureToggles.enabledFeatureNames).not.toContain("edgePct");
-    expect(snap.featureToggles.enabledFeatureNames).not.toContain(
-      "isStrategyMomentum",
-    );
     expect(snap.featureToggles.enabledFeatureNames).not.toContain("isTopUp");
   });
 

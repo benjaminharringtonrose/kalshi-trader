@@ -81,7 +81,7 @@ export AI_MODEL_CONFIDENCE_UPPER_BOUND="${AI_MODEL_CONFIDENCE_UPPER_BOUND:-0.95}
 # =============================================================================
 # Feature toggles (must match between train and backtest)
 # =============================================================================
-export AI_MODEL_DISABLE_FEATURE_GROUPS="${AI_MODEL_DISABLE_FEATURE_GROUPS:-strategy,topup}"
+export AI_MODEL_DISABLE_FEATURE_GROUPS="${AI_MODEL_DISABLE_FEATURE_GROUPS:-topup}"
 export AI_MODEL_DISABLE_FEATURES="${AI_MODEL_DISABLE_FEATURES:-edgePct}"
 
 # =============================================================================

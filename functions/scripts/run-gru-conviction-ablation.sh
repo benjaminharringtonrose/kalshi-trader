@@ -4,7 +4,7 @@
 # `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS` in gru-features.ts so only `conviction` toggles.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-BASELINE_DISABLED="strategy,topup"
+BASELINE_DISABLED="topup"
 
 extract_averages() {
   local log="$1"
