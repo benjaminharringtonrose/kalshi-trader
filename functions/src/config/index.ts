@@ -935,8 +935,6 @@ export function applyRiskOverrides(overrides: {
   aiDecisionMultiplier?: number;
   aiLossDecisionMultiplier?: number;
   spotMovePushEnabled?: boolean;
-  /** @deprecated Use `spotMovePushMinMovePctByPrefix`. */
-  spotMovePushMinMovePct?: number;
   spotMovePushMinMovePctByPrefix?: Record<string, number>;
   spotMovePushWatchPrefixes?: string[];
 }): void {
@@ -1143,16 +1141,6 @@ export function applyRiskOverrides(overrides: {
   }
   if (overrides.spotMovePushEnabled !== undefined)
     _config.spotMovePush.enabled = overrides.spotMovePushEnabled;
-  if (overrides.spotMovePushMinMovePct !== undefined) {
-    const pct = overrides.spotMovePushMinMovePct;
-    if (Number.isFinite(pct)) {
-      const clamped = Math.max(0.05, Math.min(10, pct));
-      _config.spotMovePush.defaultMinMovePct = clamped;
-      for (const prefix of _config.spotMovePush.watchPrefixes) {
-        _config.spotMovePush.minMovePctByPrefix[prefix] = clamped;
-      }
-    }
-  }
   if (overrides.spotMovePushMinMovePctByPrefix !== undefined) {
     const merged = { ..._config.spotMovePush.minMovePctByPrefix };
     for (const [prefix, pct] of Object.entries(

@@ -1,10 +1,11 @@
+import { mkdirSync, writeFileSync } from "fs";
+import { dirname } from "path";
 import {
   extractModelVersionFromPayload,
   formatResultsDateFolder,
   formatResultsTimeStem,
   inferBacktestSliceKey,
   resolveMetricsArchivePath,
-  writeMetricsArchiveFile,
   writeModelVersionMetricsArchive,
 } from "./ml-results-archive";
 
@@ -50,11 +51,14 @@ export function writeBacktestingResultsMetricsFile(
 ): string {
   const modelVersion = extractModelVersionFromPayload(payload);
   if (!modelVersion) {
-    return writeMetricsArchiveFile(payload, {
+    const outPath = resolveMetricsArchivePath({
       rootDir: BACKTESTING_RESULTS_DIR,
       fileStem: "backtest-metrics",
       ...args,
     });
+    mkdirSync(dirname(outPath), { recursive: true });
+    writeFileSync(outPath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+    return outPath;
   }
   return writeBacktestingResultsForModel(modelVersion, payload, {
     cwd: args.cwd,

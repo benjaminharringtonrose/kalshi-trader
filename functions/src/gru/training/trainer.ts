@@ -605,7 +605,7 @@ export async function trainAndPersistGruModel(
             });
             const cand: LossObjectiveScores = {
               valPrAucLoss: pr,
-              valFnPnlWeightedLoss: fpFnLossObjective,
+              valFpFnWeightedLoss: fpFnLossObjective,
               valLoss: valLossNum,
             };
             if (
@@ -620,7 +620,7 @@ export async function trainAndPersistGruModel(
               const logPayload: Record<string, string | number> = {
                 epoch: bestCompositeEpoch,
                 valPrAucLoss: fmtMetric(pr),
-                valFnPnlWeightedLossObjective: fmtMetric(fpFnLossObjective),
+                valFpFnWeightedLossObjective: fmtMetric(fpFnLossObjective),
                 valLoss: fmtMetric(valLossNum),
                 lossObjectiveFpWeight: aiCfg.lossObjectiveFpWeight,
               };
@@ -779,8 +779,8 @@ export async function trainAndPersistGruModel(
         valPrAucLoss: bestCompositeObjectiveRef.current
           ? fmtMetric(bestCompositeObjectiveRef.current.valPrAucLoss)
           : "n/a",
-        valFnPnlWeightedLossObjective: bestCompositeObjectiveRef.current
-          ? fmtMetric(bestCompositeObjectiveRef.current.valFnPnlWeightedLoss)
+        valFpFnWeightedLossObjective: bestCompositeObjectiveRef.current
+          ? fmtMetric(bestCompositeObjectiveRef.current.valFpFnWeightedLoss)
           : "n/a",
         lossObjectiveFpWeight: aiCfg.lossObjectiveFpWeight,
       });
@@ -973,13 +973,7 @@ export async function trainAndPersistGruModel(
       valPrAucLoss,
       valBrier: metrics.brier,
       valFpFnWeightedLoss,
-      /** Backward-compatible alias. */
-      valFnPnlWeightedLoss: valFpFnWeightedLoss,
-      /** Backward-compatible alias. */
-      valFnPnlWeightedCost: valFpFnWeightedLoss,
       valTpTnAmount,
-      /** Backward-compatible alias. */
-      valTpPnlAmount: valTpTnAmount,
       valTrustPnl,
       calibrationTemperature,
       ...(checkpointSelectionEpoch !== undefined

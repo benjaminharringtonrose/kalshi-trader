@@ -88,8 +88,6 @@ export interface RuntimeConfig {
   aiDecisionMultiplier?: number;
   aiLossDecisionMultiplier?: number;
   spotMovePushEnabled?: boolean;
-  /** @deprecated Use `spotMovePushMinMovePctByPrefix`. */
-  spotMovePushMinMovePct?: number;
   spotMovePushMinMovePctByPrefix?: Record<string, number>;
   spotMovePushWatchPrefixes?: string[];
   perMarketOverrides?: Record<string, Partial<RuntimeConfig>>;
@@ -144,13 +142,7 @@ export interface AiModelRunSummary {
   valPrAucLoss?: number;
   valBrier?: number;
   valFpFnWeightedLoss?: number;
-  /** @deprecated Use `valFpFnWeightedLoss`. */
-  valFnPnlWeightedLoss?: number;
-  /** @deprecated Use `valFpFnWeightedLoss`. */
-  valFnPnlWeightedCost?: number;
   valTpTnAmount?: number;
-  /** @deprecated Use `valTpTnAmount`. */
-  valTpPnlAmount?: number;
   valTrustPnl?: number;
   calibrationTemperature?: number;
   deadzoneExcludedCount?: number;

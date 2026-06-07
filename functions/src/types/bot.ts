@@ -98,9 +98,6 @@ export interface RuntimeConfig {
   aiLossDecisionMultiplier?: number;
   /** Global-only: Coinbase spot-move Expo push alerts. */
   spotMovePushEnabled?: boolean;
-  /** @deprecated Use `spotMovePushMinMovePctByPrefix`. */
-  spotMovePushMinMovePct?: number;
-  /** Global-only: per-asset min move % thresholds for spot-move pushes. */
   spotMovePushMinMovePctByPrefix?: Record<string, number>;
   /** Global-only: Kalshi prefixes watched for spot-move pushes. */
   spotMovePushWatchPrefixes?: string[];
@@ -142,13 +139,7 @@ export interface AiModelRunSummary {
   valPrAucLoss?: number;
   valBrier?: number;
   valFpFnWeightedLoss?: number;
-  /** @deprecated Use `valFpFnWeightedLoss`. */
-  valFnPnlWeightedLoss?: number;
-  /** @deprecated Use `valFpFnWeightedLoss`. */
-  valFnPnlWeightedCost?: number;
   valTpTnAmount?: number;
-  /** @deprecated Use `valTpTnAmount`. */
-  valTpPnlAmount?: number;
   valTrustPnl?: number;
   calibrationTemperature?: number;
   deadzoneExcludedCount?: number;

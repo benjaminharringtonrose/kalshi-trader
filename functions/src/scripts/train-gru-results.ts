@@ -1,9 +1,10 @@
+import { mkdirSync, writeFileSync } from "fs";
+import { dirname, join } from "path";
 import {
   extractModelVersionFromPayload,
   formatResultsDateFolder,
   formatResultsTimeStem,
   resolveMetricsArchivePath,
-  writeMetricsArchiveFile,
   writeModelVersionMetricsArchive,
 } from "./ml-results-archive";
 
@@ -36,11 +37,14 @@ export function writeTrainingResultsMetricsFile(
       ?.modelVersion ??
     (payload as { bestRun?: { modelVersion?: string } })?.bestRun?.modelVersion;
   if (!modelVersion) {
-    return writeMetricsArchiveFile(payload, {
+    const outPath = resolveMetricsArchivePath({
       rootDir: TRAINING_RESULTS_DIR,
       fileStem: "model-metrics",
       ...args,
     });
+    mkdirSync(dirname(outPath), { recursive: true });
+    writeFileSync(outPath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+    return outPath;
   }
   return writeTrainingResultsForModel(modelVersion, payload, {
     cwd: args.cwd,

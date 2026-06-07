@@ -362,7 +362,6 @@ export const commandHandler = onCall(
               aiDecisionMultiplier: _ignoredAiDecisionMultiplier,
               aiLossDecisionMultiplier: _ignoredAiLossDecisionMultiplier,
               spotMovePushEnabled: _ignoredSpotMovePushEnabled,
-              spotMovePushMinMovePct: _ignoredSpotMovePushMinMovePct,
               spotMovePushMinMovePctByPrefix:
                 _ignoredSpotMovePushMinMovePctByPrefix,
               spotMovePushWatchPrefixes: _ignoredSpotMovePushWatchPrefixes,

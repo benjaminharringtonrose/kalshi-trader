@@ -10,6 +10,7 @@ import {
   getDefaultDisabledFeatures,
   isFeatureEnabledUnderToggles,
 } from "../gru/training/features";
+import { readArchivedValFpFnWeightedLoss } from "../gru/evaluation/loss-metrics";
 
 type TrainOutput = {
   bestRun?: Record<string, unknown>;
@@ -143,10 +144,9 @@ function rowFromRun(args: {
     disabledFeatures: args.disabledFeatures,
     valAuc: metricNumber(best, "valAuc"),
     valLoss: metricNumber(best, "valLoss"),
-    valFpFnWeightedLoss:
-      metricNumber(best, "valFpFnWeightedLoss") ??
-      metricNumber(best, "valFnPnlWeightedLoss") ??
-      metricNumber(best, "valFnPnlWeightedCost"),
+    valFpFnWeightedLoss: best
+      ? (readArchivedValFpFnWeightedLoss(best) ?? null)
+      : null,
     valTrustPnl: metricNumber(best, "valTrustPnl"),
   };
 }

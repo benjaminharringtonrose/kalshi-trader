@@ -32,6 +32,25 @@ export interface ConfusionPnlStats {
   fnAvgPnl: number;
 }
 
+/** Read FP/FN weighted loss from a metrics blob (supports pre-rename archive keys). */
+export function readArchivedValFpFnWeightedLoss(
+  record: Record<string, unknown>,
+): number | undefined {
+  const v =
+    record["valFpFnWeightedLoss"] ??
+    record["valFnPnlWeightedLoss"] ??
+    record["valFnPnlWeightedCost"];
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+
+/** Read TP/TN amount from a metrics blob (supports pre-rename archive keys). */
+export function readArchivedValTpTnAmount(
+  record: Record<string, unknown>,
+): number | undefined {
+  const v = record["valTpTnAmount"] ?? record["valTpPnlAmount"];
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+
 /**
  * Fixed 0.05-spaced thresholds from 0.50 through 0.95.
  */

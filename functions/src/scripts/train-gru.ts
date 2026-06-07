@@ -2,6 +2,10 @@ import { writeFileSync } from "fs";
 import { resolve } from "path";
 import type { AiModelRunSummary } from "../types";
 import { buildGruTrainingConfigSnapshot } from "../gru/training/training-config-snapshot";
+import {
+  readArchivedValFpFnWeightedLoss,
+  readArchivedValTpTnAmount,
+} from "../gru/evaluation/loss-metrics";
 import { trainAndPersistGruModel } from "../gru/training/trainer";
 import { saveAiModelStatus } from "../persistence/firestore-persistence";
 import { parseTrainGruCliArgs } from "./train-gru-cli";
@@ -46,6 +50,20 @@ function avg(values: number[]): number {
   return values.reduce((sum, v) => sum + v, 0) / values.length;
 }
 
+function valFpFnWeightedLossFromRun(run: TrainedRun): number {
+  return (
+    readArchivedValFpFnWeightedLoss(
+      run as unknown as Record<string, unknown>,
+    ) ?? 0
+  );
+}
+
+function valTpTnAmountFromRun(run: TrainedRun): number {
+  return (
+    readArchivedValTpTnAmount(run as unknown as Record<string, unknown>) ?? 0
+  );
+}
+
 function buildMetricsByRun(trainedRuns: TrainedRun[]): MetricsByRunRow[] {
   return trainedRuns.map((run, idx) => ({
     run: idx + 1,
@@ -61,12 +79,8 @@ function buildMetricsByRun(trainedRuns: TrainedRun[]): MetricsByRunRow[] {
     valRecall: Number(run.valRecall.toFixed(4)),
     valSpecificity: Number((run.valSpecificity ?? 0).toFixed(4)),
     valPrAucLoss: Number((run.valPrAucLoss ?? 0).toFixed(4)),
-    valFpFnWeightedLoss: Number(
-      (run.valFpFnWeightedLoss ?? run.valFnPnlWeightedLoss ?? 0).toFixed(2),
-    ),
-    valTpTnAmount: Number(
-      (run.valTpTnAmount ?? run.valTpPnlAmount ?? 0).toFixed(2),
-    ),
+    valFpFnWeightedLoss: Number(valFpFnWeightedLossFromRun(run).toFixed(2)),
+    valTpTnAmount: Number(valTpTnAmountFromRun(run).toFixed(2)),
     valTrustPnl: Number((run.valTrustPnl ?? 0).toFixed(2)),
     valBrier: Number((run.valBrier ?? 0).toFixed(4)),
     modelStoragePrefix: run.modelStoragePrefix,
@@ -87,13 +101,9 @@ function buildTrainingMetricsSummary(
   const avgValSpecificity = avg(trainedRuns.map((r) => r.valSpecificity ?? 0));
   const avgValPrAucLoss = avg(trainedRuns.map((r) => r.valPrAucLoss ?? 0));
   const avgValFpFnWeightedLoss = avg(
-    trainedRuns.map(
-      (r) => r.valFpFnWeightedLoss ?? r.valFnPnlWeightedLoss ?? 0,
-    ),
+    trainedRuns.map((r) => valFpFnWeightedLossFromRun(r)),
   );
-  const avgValTpTnAmount = avg(
-    trainedRuns.map((r) => r.valTpTnAmount ?? r.valTpPnlAmount ?? 0),
-  );
+  const avgValTpTnAmount = avg(trainedRuns.map((r) => valTpTnAmountFromRun(r)));
   const avgValTrustPnl = avg(trainedRuns.map((r) => r.valTrustPnl ?? 0));
   const avgValBrier = avg(trainedRuns.map((r) => r.valBrier ?? 0));
   const avgTrainSamples = avg(trainedRuns.map((r) => r.trainSamples));
@@ -114,17 +124,9 @@ function buildTrainingMetricsSummary(
       modelVersion: bestRun.run.modelVersion,
       valPrAucLoss: Number((bestRun.run.valPrAucLoss ?? 0).toFixed(4)),
       valFpFnWeightedLoss: Number(
-        (
-          bestRun.run.valFpFnWeightedLoss ??
-          bestRun.run.valFnPnlWeightedLoss ??
-          0
-        ).toFixed(2),
+        valFpFnWeightedLossFromRun(bestRun.run).toFixed(2),
       ),
-      valTpTnAmount: Number(
-        (bestRun.run.valTpTnAmount ?? bestRun.run.valTpPnlAmount ?? 0).toFixed(
-          2,
-        ),
-      ),
+      valTpTnAmount: Number(valTpTnAmountFromRun(bestRun.run).toFixed(2)),
       valTrustPnl: Number((bestRun.run.valTrustPnl ?? 0).toFixed(2)),
       valLoss: Number(bestRun.run.valLoss.toFixed(4)),
     },
@@ -156,17 +158,9 @@ function buildTrainingMetricsSummary(
       valSpecificity: Number((bestRun.run.valSpecificity ?? 0).toFixed(4)),
       valPrAucLoss: Number((bestRun.run.valPrAucLoss ?? 0).toFixed(4)),
       valFpFnWeightedLoss: Number(
-        (
-          bestRun.run.valFpFnWeightedLoss ??
-          bestRun.run.valFnPnlWeightedLoss ??
-          0
-        ).toFixed(2),
+        valFpFnWeightedLossFromRun(bestRun.run).toFixed(2),
       ),
-      valTpTnAmount: Number(
-        (bestRun.run.valTpTnAmount ?? bestRun.run.valTpPnlAmount ?? 0).toFixed(
-          2,
-        ),
-      ),
+      valTpTnAmount: Number(valTpTnAmountFromRun(bestRun.run).toFixed(2)),
       valTrustPnl: Number((bestRun.run.valTrustPnl ?? 0).toFixed(2)),
       valBrier: Number((bestRun.run.valBrier ?? 0).toFixed(4)),
       modelStoragePrefix: bestRun.run.modelStoragePrefix,
@@ -219,15 +213,17 @@ function pickBestRun(runs: TrainedRun[]): { run: TrainedRun; index: number } {
   const passesGuardrails = (run: (typeof runs)[number]): boolean =>
     run.valRecall >= MIN_VAL_RECALL &&
     (run.valSpecificity ?? 0) >= MIN_VAL_SPECIFICITY;
-  const scoreKey = (run: (typeof runs)[number]) => ({
-    fpFnLoss:
-      run.valFpFnWeightedLoss ??
-      run.valFnPnlWeightedLoss ??
-      Number.POSITIVE_INFINITY,
-    prAucLoss: run.valPrAucLoss ?? 0,
-    valLoss: run.valLoss,
-    valBrier: run.valBrier ?? Number.POSITIVE_INFINITY,
-  });
+  const scoreKey = (run: (typeof runs)[number]) => {
+    const fpFn = readArchivedValFpFnWeightedLoss(
+      run as unknown as Record<string, unknown>,
+    );
+    return {
+      fpFnLoss: fpFn ?? Number.POSITIVE_INFINITY,
+      prAucLoss: run.valPrAucLoss ?? 0,
+      valLoss: run.valLoss,
+      valBrier: run.valBrier ?? Number.POSITIVE_INFINITY,
+    };
+  };
   const isCandidateBetter = (
     candidate: (typeof runs)[number],
     incumbent: (typeof runs)[number],

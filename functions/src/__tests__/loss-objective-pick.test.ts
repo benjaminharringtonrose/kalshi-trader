@@ -18,8 +18,8 @@ describe("isBetterLossObjectivePickBest", () => {
   it("prefers higher valPrAucLoss", () => {
     expect(
       isBetterLossObjectivePickBest(
-        { valPrAucLoss: 0.6, valFnPnlWeightedLoss: 10, valLoss: 1 },
-        { valPrAucLoss: 0.5, valFnPnlWeightedLoss: 0, valLoss: 0 },
+        { valPrAucLoss: 0.6, valFpFnWeightedLoss: 10, valLoss: 1 },
+        { valPrAucLoss: 0.5, valFpFnWeightedLoss: 0, valLoss: 0 },
       ),
     ).toBe(true);
   });
@@ -27,8 +27,8 @@ describe("isBetterLossObjectivePickBest", () => {
   it("on PR tie prefers lower FN cost", () => {
     expect(
       isBetterLossObjectivePickBest(
-        { valPrAucLoss: 0.5, valFnPnlWeightedLoss: 5, valLoss: 2 },
-        { valPrAucLoss: 0.5, valFnPnlWeightedLoss: 8, valLoss: 0 },
+        { valPrAucLoss: 0.5, valFpFnWeightedLoss: 5, valLoss: 2 },
+        { valPrAucLoss: 0.5, valFpFnWeightedLoss: 8, valLoss: 0 },
       ),
     ).toBe(true);
   });
@@ -36,8 +36,8 @@ describe("isBetterLossObjectivePickBest", () => {
   it("on PR and FN tie prefers lower valLoss", () => {
     expect(
       isBetterLossObjectivePickBest(
-        { valPrAucLoss: 0.5, valFnPnlWeightedLoss: 3, valLoss: 0.4 },
-        { valPrAucLoss: 0.5, valFnPnlWeightedLoss: 3, valLoss: 0.5 },
+        { valPrAucLoss: 0.5, valFpFnWeightedLoss: 3, valLoss: 0.4 },
+        { valPrAucLoss: 0.5, valFpFnWeightedLoss: 3, valLoss: 0.5 },
       ),
     ).toBe(true);
   });

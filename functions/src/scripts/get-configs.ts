@@ -95,12 +95,6 @@ async function main(): Promise<void> {
       /** Keys are market prefixes (KXBTC, KXETH, …); values are override objects. */
       overrides: perMarketOverrides,
     },
-    /**
-     * @deprecated Same as `global.overrides` — kept for older tooling that expected top-level `overrides`.
-     */
-    overrides: globalOverrides,
-    docPath: "bot/configOverrides",
-    exists: globalSnap.exists,
   };
 
   fs.mkdirSync(path.dirname(out), { recursive: true });

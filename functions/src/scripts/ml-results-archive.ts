@@ -302,7 +302,6 @@ export function reorganizeFlatModelVersionArchives(args: {
   return moved;
 }
 
-/** @deprecated Prefer `writeModelVersionMetricsArchive` with `modelVersion`. */
 export function resolveMetricsArchivePath(args: {
   rootDir: string;
   fileStem: string;
@@ -324,21 +323,4 @@ export function resolveMetricsArchivePath(args: {
     suffix += 1;
   }
   return candidate;
-}
-
-/** @deprecated Prefer `writeModelVersionMetricsArchive`. */
-export function writeMetricsArchiveFile(
-  payload: unknown,
-  args: {
-    rootDir: string;
-    fileStem: string;
-    cwd?: string;
-    at?: Date;
-    timeZone?: string;
-  },
-): string {
-  const outPath = resolveMetricsArchivePath(args);
-  mkdirSync(dirname(outPath), { recursive: true });
-  writeFileSync(outPath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
-  return outPath;
 }

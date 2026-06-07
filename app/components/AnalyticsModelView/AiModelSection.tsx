@@ -10,6 +10,8 @@ import {
   computeInBoundsTrustPnl,
   confidenceThresholdSweepGrid,
   prAucLoss,
+  readArchivedValFpFnWeightedLoss,
+  readArchivedValTpTnAmount,
   thresholdSweep,
   toAiScoredTrades,
 } from "../../utils/aiMetrics";
@@ -181,10 +183,12 @@ export const AiModelSection = memo(function AiModelSection({
                   />
                 ) : null}
                 {(() => {
+                  const latest = aiModelStatus.latest as unknown as Record<
+                    string,
+                    unknown
+                  >;
                   const fpFnWeightedLoss =
-                    aiModelStatus.latest.valFpFnWeightedLoss ??
-                    aiModelStatus.latest.valFnPnlWeightedLoss ??
-                    aiModelStatus.latest.valFnPnlWeightedCost;
+                    readArchivedValFpFnWeightedLoss(latest);
                   return typeof fpFnWeightedLoss === "number" ? (
                     <MetricPnlRow
                       label="Validation FP/FN weighted loss"
@@ -192,19 +196,17 @@ export const AiModelSection = memo(function AiModelSection({
                     />
                   ) : null;
                 })()}
-                {typeof (
-                  aiModelStatus.latest.valTpTnAmount ??
-                  aiModelStatus.latest.valTpPnlAmount
-                ) === "number" ? (
-                  <MetricPnlRow
-                    label="Validation TP/TN amount"
-                    amount={
-                      aiModelStatus.latest.valTpTnAmount ??
-                      aiModelStatus.latest.valTpPnlAmount ??
-                      0
-                    }
-                  />
-                ) : null}
+                {(() => {
+                  const valTpTnAmount = readArchivedValTpTnAmount(
+                    aiModelStatus.latest as unknown as Record<string, unknown>,
+                  );
+                  return typeof valTpTnAmount === "number" ? (
+                    <MetricPnlRow
+                      label="Validation TP/TN amount"
+                      amount={valTpTnAmount}
+                    />
+                  ) : null;
+                })()}
                 {typeof aiModelStatus.latest.valTrustPnl === "number" ? (
                   <MetricPnlRow
                     label="Validation trust P&L"

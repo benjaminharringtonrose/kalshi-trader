@@ -54,9 +54,7 @@ function resolveSpotMoveMinMovePctByPrefix(
       scopedCfg.spotMovePushMinMovePctByPrefix,
     );
   }
-  const fallback =
-    scopedCfg.spotMovePushMinMovePct ?? DEFAULT_SPOT_MOVE_MIN_MOVE_PCT;
-  return buildDefaultSpotMoveMinMovePctByPrefix(fallback);
+  return buildDefaultSpotMoveMinMovePctByPrefix();
 }
 
 export function createDefaultLocal() {

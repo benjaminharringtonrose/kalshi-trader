@@ -212,7 +212,7 @@ export function applyTemperatureToProb(prob: number, temperature: number): numbe
 /** Same ordering as `pickBestRun` in `scripts/train-gru.ts` (higher PR-AUC on loss class wins). */
 export interface LossObjectiveScores {
   valPrAucLoss: number;
-  valFnPnlWeightedLoss: number;
+  valFpFnWeightedLoss: number;
   valLoss: number;
 }
 
@@ -222,9 +222,28 @@ export function isBetterLossObjectivePickBest(
 ): boolean {
   if (candidate.valPrAucLoss > best.valPrAucLoss) return true;
   if (candidate.valPrAucLoss < best.valPrAucLoss) return false;
-  if (candidate.valFnPnlWeightedLoss < best.valFnPnlWeightedLoss) return true;
-  if (candidate.valFnPnlWeightedLoss > best.valFnPnlWeightedLoss) return false;
+  if (candidate.valFpFnWeightedLoss < best.valFpFnWeightedLoss) return true;
+  if (candidate.valFpFnWeightedLoss > best.valFpFnWeightedLoss) return false;
   return candidate.valLoss < best.valLoss;
+}
+
+/** Read FP/FN weighted loss from a metrics blob (supports pre-rename archive keys). */
+export function readArchivedValFpFnWeightedLoss(
+  record: Record<string, unknown>,
+): number | undefined {
+  const v =
+    record["valFpFnWeightedLoss"] ??
+    record["valFnPnlWeightedLoss"] ??
+    record["valFnPnlWeightedCost"];
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+
+/** Read TP/TN amount from a metrics blob (supports pre-rename archive keys). */
+export function readArchivedValTpTnAmount(
+  record: Record<string, unknown>,
+): number | undefined {
+  const v = record["valTpTnAmount"] ?? record["valTpPnlAmount"];
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
 }
 
 export interface PromotionHoldoutScores {

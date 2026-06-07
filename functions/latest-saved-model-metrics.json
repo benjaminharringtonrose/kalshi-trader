@@ -398,8 +398,6 @@
     "valPrAucLoss": 0.19740260110183666,
     "valBrier": 0.13228233977214168,
     "valFpFnWeightedLoss": 588.57,
-    "valFnPnlWeightedLoss": 588.57,
-    "valFnPnlWeightedCost": 588.57,
     "valTpTnAmount": 1384.6600000000005,
     "valTpPnlAmount": 1384.6600000000005,
     "valTrustPnl": 181.69000000000005,

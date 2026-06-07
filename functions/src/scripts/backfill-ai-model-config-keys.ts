@@ -1,10 +1,10 @@
 /**
- * Migrate deprecated AI gate override keys in Firestore to `aiModelBlockPredictedLosses`.
+ * Migrate deprecated dashboard override keys in Firestore to canonical names.
  *
- * Copies `aiModelBlockInBandLosses` or `aiModelEnabled` → `aiModelBlockPredictedLosses`
- * when the new key is missing, then deletes the legacy fields from:
- *   - bot/configOverrides
- *   - bot/config (projected runtime mirror)
+ * - `aiModelBlockInBandLosses` / `aiModelEnabled` → `aiModelBlockPredictedLosses`
+ * - `spotMovePushMinMovePct` → `spotMovePushMinMovePctByPrefix` (default watch list)
+ *
+ * Deletes legacy fields from `bot/configOverrides` and `bot/config`.
  *
  * Run (dry-run default):
  *   cd functions && npm run backfill:ai-model-config-keys
@@ -19,6 +19,15 @@ import * as admin from "firebase-admin";
 
 const DEFAULT_PROJECT = "kalshi-trader-1476b";
 const LEGACY_BLOCK_KEYS = ["aiModelBlockInBandLosses", "aiModelEnabled"] as const;
+const DEFAULT_SPOT_MOVE_WATCH_PREFIXES = [
+  "KXBTC",
+  "KXETH",
+  "KXSOL",
+  "KXXRP",
+  "KXDOGE",
+  "KXBNB",
+  "KXHYPE",
+] as const;
 
 function initAdmin(): string {
   if (admin.apps.length) {
@@ -60,7 +69,16 @@ function hasLegacyBlockKeys(data: Record<string, unknown>): boolean {
   return LEGACY_BLOCK_KEYS.some((k) => data[k] !== undefined);
 }
 
-function buildOverridesPatch(
+function hasByPrefixMap(data: Record<string, unknown>): boolean {
+  const byPrefix = data["spotMovePushMinMovePctByPrefix"];
+  return (
+    !!byPrefix &&
+    typeof byPrefix === "object" &&
+    Object.keys(byPrefix as object).length > 0
+  );
+}
+
+function buildDeprecatedConfigPatch(
   data: Record<string, unknown>,
 ): Record<string, unknown> | null {
   const patch: Record<string, unknown> = {};
@@ -79,7 +97,33 @@ function buildOverridesPatch(
     }
   }
 
+  const legacySpotPct = data["spotMovePushMinMovePct"];
+  if (
+    !hasByPrefixMap(data) &&
+    typeof legacySpotPct === "number" &&
+    Number.isFinite(legacySpotPct)
+  ) {
+    const clamped = Math.max(0.05, Math.min(10, legacySpotPct));
+    const byPrefix: Record<string, number> = {};
+    for (const prefix of DEFAULT_SPOT_MOVE_WATCH_PREFIXES) {
+      byPrefix[prefix] = clamped;
+    }
+    patch["spotMovePushMinMovePctByPrefix"] = byPrefix;
+  }
+
+  if (data["spotMovePushMinMovePct"] !== undefined) {
+    patch["spotMovePushMinMovePct"] = FieldValue.delete();
+  }
+
   return Object.keys(patch).length > 0 ? patch : null;
+}
+
+function formatPatchForLog(patch: Record<string, unknown>): string {
+  return JSON.stringify(patch, (_, v) =>
+    v && typeof v === "object" && "constructor" in v
+      ? "[FieldValue.delete]"
+      : v,
+  );
 }
 
 async function main(): Promise<void> {
@@ -88,7 +132,7 @@ async function main(): Promise<void> {
   const db = admin.firestore();
 
   console.log(
-    `[backfill:ai-model-config-keys] project=${projectId} mode=${apply ? "apply" : "dry-run"}`,
+    `[backfill:deprecated-config-keys] project=${projectId} mode=${apply ? "apply" : "dry-run"}`,
   );
 
   const overridesRef = db.collection("bot").doc("configOverrides");
@@ -106,44 +150,49 @@ async function main(): Promise<void> {
     ? (configSnap.data() as Record<string, unknown>)
     : {};
 
-  const overridesPatch = buildOverridesPatch(overridesData);
-  const configPatch = buildOverridesPatch(configData);
+  const overridesPatch = buildDeprecatedConfigPatch(overridesData);
+  const configPatch = buildDeprecatedConfigPatch(configData);
 
   if (!overridesPatch && !configPatch) {
-    console.log("[backfill:ai-model-config-keys] No legacy keys found. Nothing to do.");
+    console.log(
+      "[backfill:deprecated-config-keys] No legacy keys found. Nothing to do.",
+    );
     return;
   }
 
   if (overridesPatch) {
     console.log(
-      `[backfill:ai-model-config-keys] bot/configOverrides patch:`,
-      JSON.stringify(overridesPatch, (_, v) =>
-        v && typeof v === "object" && "constructor" in v ? "[FieldValue.delete]" : v,
-      ),
+      `[backfill:deprecated-config-keys] bot/configOverrides patch:`,
+      formatPatchForLog(overridesPatch),
     );
     if (hasLegacyBlockKeys(overridesData)) {
       console.log(
-        `[backfill:ai-model-config-keys]   legacy values: ${LEGACY_BLOCK_KEYS.map(
+        `[backfill:deprecated-config-keys]   legacy AI block keys: ${LEGACY_BLOCK_KEYS.map(
           (k) => `${k}=${String(overridesData[k])}`,
         )
           .filter((s) => !s.endsWith("=undefined"))
           .join(", ")}`,
       );
     }
+    if (overridesData["spotMovePushMinMovePct"] !== undefined) {
+      console.log(
+        `[backfill:deprecated-config-keys]   legacy spotMovePushMinMovePct=${String(
+          overridesData["spotMovePushMinMovePct"],
+        )}`,
+      );
+    }
   }
 
   if (configPatch) {
     console.log(
-      `[backfill:ai-model-config-keys] bot/config patch:`,
-      JSON.stringify(configPatch, (_, v) =>
-        v && typeof v === "object" && "constructor" in v ? "[FieldValue.delete]" : v,
-      ),
+      `[backfill:deprecated-config-keys] bot/config patch:`,
+      formatPatchForLog(configPatch),
     );
   }
 
   if (!apply) {
     console.log(
-      "[backfill:ai-model-config-keys] Dry run only. Re-run with --apply to write.",
+      "[backfill:deprecated-config-keys] Dry run only. Re-run with --apply to write.",
     );
     return;
   }
@@ -155,10 +204,10 @@ async function main(): Promise<void> {
     await configRef.set(configPatch, { merge: true });
   }
 
-  console.log("[backfill:ai-model-config-keys] Done.");
+  console.log("[backfill:deprecated-config-keys] Done.");
 }
 
 main().catch((err) => {
-  console.error("[backfill:ai-model-config-keys] Failed:", err);
+  console.error("[backfill:deprecated-config-keys] Failed:", err);
   process.exitCode = 1;
 });
