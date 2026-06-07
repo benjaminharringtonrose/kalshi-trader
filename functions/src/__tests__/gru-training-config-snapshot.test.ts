@@ -17,6 +17,7 @@ describe("gru-training-config-snapshot", () => {
       "AI_MODEL_DISABLE_FEATURES",
     ]) {
       prevEnv[key] = process.env[key];
+      delete process.env[key];
     }
     resetConfigCacheForTests();
     ensureDefaultDisableFeatureGroupsEnv();
@@ -37,13 +38,12 @@ describe("gru-training-config-snapshot", () => {
     expect(snap.schemaVersion).toBe(1);
     expect(snap.aiModel.sequenceLength).toBe(32);
     expect(snap.envRestore.AI_MODEL_SEQUENCE_LENGTH).toBe("32");
-    expect(snap.envRestore.AI_MODEL_DISABLE_FEATURE_GROUPS).toBeTruthy();
+    expect(snap.envRestore.AI_MODEL_DISABLE_FEATURE_GROUPS).toBe("");
+    expect(snap.envRestore.AI_MODEL_DISABLE_FEATURES).toBe("");
     expect(snap.featureToggles.enabledFeatureNames.length).toBeGreaterThan(0);
     expect(snap.featureToggles.enabledFeatureNames).toEqual(
       listEnabledAiFeatureNames(),
     );
-    expect(snap.featureToggles.enabledFeatureNames).not.toContain("edgePct");
-    expect(snap.featureToggles.enabledFeatureNames).not.toContain("isTopUp");
   });
 
   it("envRestore round-trips feature toggles", () => {

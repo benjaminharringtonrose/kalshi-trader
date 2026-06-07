@@ -15,7 +15,6 @@ import {
 } from "./loss-metrics";
 
 export const AI_FEATURE_NAMES = [
-  "edgePct",
   "totalCost",
   "isYesSide",
   "isNoSide",
@@ -39,7 +38,6 @@ export const AI_FEATURE_NAMES = [
   "hourCos",
   "dowSin",
   "dowCos",
-  "isTopUp",
   "trendChosenStrength",
   "feeToNotionalRatio",
   "entryRsi",
@@ -78,28 +76,25 @@ export type AblationGroup =
   | "market"
   | "microstructure"
   | "time"
-  | "topup"
   | "conviction"
   | "spotentry"
   | "spotentry2";
 
 type FeatureToggleGroup = AblationGroup | "core";
 
-export const DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS = "topup";
-export const DEFAULT_AI_MODEL_DISABLE_FEATURES = "edgePct";
+export const DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS = "";
+export const DEFAULT_AI_MODEL_DISABLE_FEATURES = "";
 
 const ABLATION_GROUP_IDS: readonly AblationGroup[] = [
   "market",
   "microstructure",
   "time",
-  "topup",
   "conviction",
   "spotentry",
   "spotentry2",
 ];
 
 const AI_FEATURE_GROUP_BY_INDEX: readonly FeatureToggleGroup[] = [
-  "core", // edgePct
   "core", // totalCost
   "core", // isYesSide
   "core", // isNoSide
@@ -123,7 +118,6 @@ const AI_FEATURE_GROUP_BY_INDEX: readonly FeatureToggleGroup[] = [
   "time", // hourCos
   "time", // dowSin
   "time", // dowCos
-  "topup", // isTopUp
   "conviction", // trendChosenStrength
   "conviction", // feeToNotionalRatio
   "spotentry", // entryRsi
@@ -282,10 +276,6 @@ function minutesToClose(
   return Math.max(-120, Math.min(720, clampFinite(m, 0)));
 }
 
-function isTopUp(entryReason: string | undefined): number {
-  return entryReason?.toLowerCase().includes("top-up") ? 1 : 0;
-}
-
 function directionalSpotVsStrikePct(
   raw: number | undefined,
   isYesSide: number,
@@ -384,12 +374,10 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
   const marketEnabled = groupEnabled("market");
   const microEnabled = groupEnabled("microstructure");
   const timeEnabled = groupEnabled("time");
-  const topupEnabled = groupEnabled("topup");
   const convictionEnabled = groupEnabled("conviction");
   const spotEntryEnabled = groupEnabled("spotentry");
   const spotEntry2Enabled = groupEnabled("spotentry2");
   const vector = [
-    clampFinite(trade.edgePct, 0),
     clampFinite(trade.totalCost, 0),
     side.isYes,
     side.isNo,
@@ -413,7 +401,6 @@ export function buildTradeFeatureVector(trade: TradeRecord): number[] {
     timeEnabled ? t.hourCos : 0,
     timeEnabled ? t.dowSin : 0,
     timeEnabled ? t.dowCos : 0,
-    topupEnabled ? isTopUp(trade.entryReason) : 0,
     convictionEnabled ? clampFinite(trade.sizingStrength ?? 0, 0) : 0,
     convictionEnabled
       ? feeToNotionalRatio(trade.totalFees, trade.totalCost)
@@ -465,12 +452,10 @@ export function buildSignalFeatureVector(args: {
   const marketEnabled = groupEnabled("market");
   const microEnabled = groupEnabled("microstructure");
   const timeEnabled = groupEnabled("time");
-  const topupEnabled = groupEnabled("topup");
   const convictionEnabled = groupEnabled("conviction");
   const spotEntryEnabled = groupEnabled("spotentry");
   const spotEntry2Enabled = groupEnabled("spotentry2");
   const vector = [
-    clampFinite(signal.edgePct, 0),
     clampFinite(totalCost, 0),
     side.isYes,
     side.isNo,
@@ -494,7 +479,6 @@ export function buildSignalFeatureVector(args: {
     timeEnabled ? t.hourCos : 0,
     timeEnabled ? t.dowSin : 0,
     timeEnabled ? t.dowCos : 0,
-    topupEnabled ? isTopUp(signal.entryReason) : 0,
     convictionEnabled ? clampFinite(signal.sizingStrength ?? 0, 0) : 0,
     convictionEnabled ? feeToNotionalRatio(feeEstimate, totalCost) : 0,
     spotEntryEnabled ? clampFinite(signal.entryRsi ?? 0, 0) : 0,

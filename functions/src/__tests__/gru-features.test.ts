@@ -43,7 +43,7 @@ describe("gru-features", () => {
     ensureDefaultDisableFeatureGroupsEnv();
     const hourCosIdx = AI_FEATURE_NAMES.indexOf("hourCos");
     const vec = buildTradeFeatureVector(makeTrade(0, 1));
-    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "topup,time";
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "time";
     const withTimeOff = buildTradeFeatureVector(makeTrade(0, 1));
     process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = prev;
     expect(vec[hourCosIdx]).toBe(1);
@@ -63,11 +63,11 @@ describe("gru-features", () => {
     const eIdx = AI_FEATURE_NAMES.indexOf("entryEmaCrossAligned");
     expect(vIdx).toBeGreaterThan(-1);
 
-    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "topup";
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "";
     const enabled = buildTradeFeatureVector(trade);
 
     process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] =
-      "topup,spotentry2";
+      "spotentry2";
     const disabled = buildTradeFeatureVector(trade);
 
     process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = prev;
@@ -82,7 +82,7 @@ describe("gru-features", () => {
   test("AI_MODEL_DISABLE_FEATURES disables a single feature while keeping vector length", () => {
     const prevGroups = process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"];
     const prevFeatures = process.env["AI_MODEL_DISABLE_FEATURES"];
-    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "topup";
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "";
     process.env["AI_MODEL_DISABLE_FEATURES"] = "directionalSpotVsStrikePct";
 
     const trade = {
@@ -99,24 +99,21 @@ describe("gru-features", () => {
     expect(vec[idx]).toBe(0);
   });
 
-  test("lean schema has 32 features", () => {
-    expect(AI_FEATURE_NAMES.length).toBe(32);
+  test("lean schema has 30 features", () => {
+    expect(AI_FEATURE_NAMES.length).toBe(30);
   });
 
-  test("default toggles: edgePct off, topup group off", () => {
+  test("default toggles: no groups or features off", () => {
     const groups = getDefaultDisabledFeatureGroups();
     const features = getDefaultDisabledFeatures();
-    expect(groups.has("topup")).toBe(true);
-    expect(features.has("edgePct")).toBe(true);
-    expect(isFeatureEnabledUnderToggles("edgePct", groups, features)).toBe(
-      false,
-    );
+    expect(groups.size).toBe(0);
+    expect(features.size).toBe(0);
     expect(isFeatureEnabledUnderToggles("hourCos", groups, features)).toBe(
       true,
     );
-    expect(isFeatureEnabledUnderToggles("isTopUp", groups, features)).toBe(
-      false,
-    );
+    expect(
+      isFeatureEnabledUnderToggles("totalCost", groups, features),
+    ).toBe(true);
   });
 
   test("buildSequenceDataset returns normalized train/val tensors", () => {
@@ -257,10 +254,10 @@ describe("gru-features", () => {
     expect(rsiIdx).toBeGreaterThan(-1);
     expect(momIdx).toBeGreaterThan(-1);
 
-    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "topup";
+    process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = "";
     const enabled = buildTradeFeatureVector(trade);
     process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] =
-      "topup,spotentry";
+      "spotentry";
     const disabled = buildTradeFeatureVector(trade);
     process.env["AI_MODEL_DISABLE_FEATURE_GROUPS"] = prev;
 

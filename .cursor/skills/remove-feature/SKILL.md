@@ -16,18 +16,17 @@ One-feature removal experiment: **baseline backtest → disable feature → trai
 User supplies **one** feature name (e.g. `/remove-feature isMarketOther`).
 
 1. Confirm it exists in `AI_FEATURE_NAMES` (`functions/src/ml/gru-features.ts`).
-2. If already off under repo defaults (`topup` + `edgePct`), say so and stop.
+2. If already off under repo defaults (none disabled by default), say so and stop.
 
 ## Env (removal run)
 
-Keep repo default **groups**; append the feature to default **disabled features**:
+Append the feature to **disabled features**:
 
 ```bash
-export AI_MODEL_DISABLE_FEATURE_GROUPS=topup
-export AI_MODEL_DISABLE_FEATURES=edgePct,<FEATURE>
+export AI_MODEL_DISABLE_FEATURES=<FEATURE>
 ```
 
-Replace `<FEATURE>` with the user’s name. Example: `edgePct,isMarketOther`.
+Replace `<FEATURE>` with the user’s name. Example: `isMarketOther`.
 
 **Train and backtest must use the same env** so the artifact and eval match.
 
@@ -48,8 +47,7 @@ Record **baseline `modelVersion`** (needed for step 4), TP/FP, recall, AUC, trus
 ### 2. Train without the feature
 
 ```bash
-export AI_MODEL_DISABLE_FEATURE_GROUPS=topup
-export AI_MODEL_DISABLE_FEATURES=edgePct,<FEATURE>
+export AI_MODEL_DISABLE_FEATURES=<FEATURE>
 npm run train:gru -- --i=1 --save
 ```
 

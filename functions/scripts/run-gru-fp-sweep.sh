@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ten FP-reduction experiments (baseline env + one override each), then promote the best.
+# Nine FP-reduction experiments (baseline env + one override each), then promote the best.
 # Results: functions/.gru-fp-sweep-results.jsonl
 # Usage: cd functions && bash scripts/run-gru-fp-sweep.sh
 set -euo pipefail
@@ -21,7 +21,7 @@ run_one() {
   local name="$2"
   shift 2
   echo ""
-  echo "========== Experiment ${id}/10: ${name} =========="
+  echo "========== Experiment ${id}/9: ${name} =========="
   # shellcheck disable=SC2048,SC2086
   env TRAIN_SAVE=1 "$@" ./scripts/run-gru-train-and-backtest.sh
 
@@ -86,13 +86,10 @@ run_one 6 "focal_alpha_0.10" \
 run_one 7 "focal_alpha_0.12" \
   AI_MODEL_FOCAL_ALPHA=0.12
 
-run_one 8 "enable_edgePct" \
-  AI_MODEL_DISABLE_FEATURES=
-
-run_one 9 "class_weight_1.25" \
+run_one 8 "class_weight_1.25" \
   AI_MODEL_LOSS_CLASS_WEIGHT_MULTIPLIER=1.25
 
-run_one 10 "dropout_0.30" \
+run_one 9 "dropout_0.30" \
   AI_MODEL_DROPOUT_RATE=0.30
 
 echo ""

@@ -14,11 +14,11 @@ Use this skill to enable or disable AI model features in `functions/` so `npm ru
 Use env vars when you want a temporary run:
 
 - Disable groups:
-  - `AI_MODEL_DISABLE_FEATURE_GROUPS=topup,time npm run train:gru -- --i=1`
+  - `AI_MODEL_DISABLE_FEATURE_GROUPS=time npm run train:gru -- --i=1`
 - Disable individual features:
-  - `AI_MODEL_DISABLE_FEATURES=edgePct npm run train:gru -- --i=1` (default already disables `edgePct`; set empty to enable it)
+  - `AI_MODEL_DISABLE_FEATURES=totalCost npm run train:gru -- --i=1`
 - Combine both:
-  - `AI_MODEL_DISABLE_FEATURE_GROUPS=topup,time AI_MODEL_DISABLE_FEATURES=edgePct npm run train:gru`
+  - `AI_MODEL_DISABLE_FEATURE_GROUPS=time AI_MODEL_DISABLE_FEATURES=totalCost npm run train:gru`
 
 This does not change repo defaults.
 
@@ -38,10 +38,8 @@ Update `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS`:
 Current valid groups (see `ABLATION_GROUP_IDS` in `gru-features.ts`):
 
 - `market`
-- `strategy`
 - `microstructure`
 - `time`
-- `topup`
 - `conviction`
 - `spotentry`
 - `spotentry2`
