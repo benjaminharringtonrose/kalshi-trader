@@ -33,7 +33,7 @@ export interface LoadedInferenceModel {
   featureCount: number;
   normalization: AiFeatureNormalization;
   tf: Awaited<ReturnType<typeof loadTensorflow>>["tf"];
-  model: import("@tensorflow/tfjs").LayersModel;
+  model: tfTypes.LayersModel;
   calibrationTemperature: number;
 }
 
@@ -269,8 +269,8 @@ export async function predictTradeOutcome(args: {
     // Two-head checkpoints still only expose the win head here; the second head
     // is not combined into the live gate until a dedicated risk path exists.
     const pred = Array.isArray(predRaw)
-      ? (predRaw[0] as import("@tensorflow/tfjs").Tensor)
-      : (predRaw as import("@tensorflow/tfjs").Tensor);
+      ? (predRaw[0] as tfTypes.Tensor)
+      : (predRaw as tfTypes.Tensor);
     const predArray = await pred.data();
     const pRaw = Math.max(0, Math.min(1, predArray[0] ?? 0.5));
     const p = applyTemperatureToProb(pRaw, loaded.calibrationTemperature);
