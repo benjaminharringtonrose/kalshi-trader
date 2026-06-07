@@ -855,15 +855,15 @@ const ControlsDashboard: FC<ControlsDashboardProps> = ({
                 {panelOpen("aiModel") && (
                   <>
                     <Text style={styles.scanMarketsHint}>
-                      When on, skips in-band entries the model labels as loss.
-                      Predictions and the size multiplier below are unchanged
-                      when this is off.
+                      When on, skips entries the model labels as loss (below
+                      the decision threshold). Predictions and the size
+                      multiplier below are unchanged when this is off.
                     </Text>
                     <View style={styles.sectionToggleRow}>
                       <View style={styles.sectionTitleWithBadge}>
                         <View style={styles.toggleTitleCol}>
                           <Text style={styles.sectionHeaderInline}>
-                            Block in-band predicted losses
+                            Block predicted losses
                           </Text>
                           <Text style={styles.toggleRowSublabel}>
                             Global-only. Applies to all markets.

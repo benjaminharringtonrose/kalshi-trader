@@ -1,5 +1,5 @@
 /**
- * Estimate dollar impact of enabling AI in-band loss blocking on historical trades.
+ * Estimate dollar impact of enabling AI predicted-loss blocking on historical trades.
  * Uses stored entry `aiPredWinProb` when present; skips rows without predictions.
  *
  * Run: cd functions && npm run analyze:shadow-gate

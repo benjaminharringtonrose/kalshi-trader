@@ -279,7 +279,7 @@ flowchart TD
   EST -->|Yes| RISK{risk limits?}
   RISK -->|No| SKIP
   RISK -->|Yes| AI[GRU predict win prob]
-  AI --> GATE{block in-band loss?}
+  AI --> GATE{block predicted loss?}
   GATE -->|Yes| SKIP
   GATE -->|No| MULT[optional AI multiplier]
   MULT --> IOC[IOC buy]
