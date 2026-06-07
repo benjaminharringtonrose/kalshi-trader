@@ -5,7 +5,7 @@ description: Add a new GRU AI feature in this repo end-to-end (feature list, abl
 
 # Add AI Feature
 
-Use this workflow to add a new model feature in `functions/src/ml/gru-features.ts` safely.
+Use this workflow to add a new model feature in `functions/src/gru/training/features.ts` safely.
 
 ## Goal
 

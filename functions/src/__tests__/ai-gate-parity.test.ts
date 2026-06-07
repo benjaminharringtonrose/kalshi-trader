@@ -5,7 +5,7 @@ import {
   executorAiGateBlocksEntry,
   gateBlocksMatchesAnalyticsReject,
   inferWinLossLabelFromProb,
-} from "../ml/ai-gate";
+} from "../gru/evaluation/ai-gate";
 
 describe("AI gate parity (executor vs analytics prob path)", () => {
   const threshold = 0.6;

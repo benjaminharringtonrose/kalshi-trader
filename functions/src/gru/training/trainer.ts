@@ -5,25 +5,25 @@ import { promises as fs } from "fs";
 import * as tfTypes from "@tensorflow/tfjs";
 import { v4 as uuidv4 } from "uuid";
 import * as admin from "firebase-admin";
-import { buildAiModelConfigFromEnv } from "../config";
-import { ensureAdminApp } from "../utils/firebase-admin-init";
-import type { AiModelRunSummary, AiModelStatus, TradeRecord } from "../types";
+import { buildAiModelConfigFromEnv } from "../../config";
+import { ensureAdminApp } from "../../utils/firebase-admin-init";
+import type { AiModelRunSummary, AiModelStatus, TradeRecord } from "../../types";
 import {
   addAiModelRun,
   loadAiModelStatus,
   saveAiModelStatus,
-} from "../persistence/firestore-persistence";
-import { buildGruTrainingDataSourcesSnapshot } from "./gru-training-config-snapshot";
-import { replayEntryWinProbsForTrades } from "./gru-entry-prob-replay";
-import { loadSettledTradesForGruTraining } from "./training-data";
-import { createLogger } from "../utils/logger";
+} from "../../persistence/firestore-persistence";
+import { buildGruTrainingDataSourcesSnapshot } from "./training-config-snapshot";
+import { replayEntryWinProbsForTrades } from "../evaluation/entry-prob-replay";
+import { loadSettledTradesForGruTraining } from "../datasets/training-data";
+import { createLogger } from "../../utils/logger";
 import {
   buildSequenceDataset,
   ensureDefaultDisableFeatureGroupsEnv,
   evaluateBinaryMetrics,
   type AiFeatureNormalization,
-} from "./gru-features";
-import { loadTensorflow } from "./tf-runtime";
+} from "./features";
+import { loadTensorflow } from "../models/tf-runtime";
 import {
   applyTemperatureToProb,
   bestThresholdByTrustPnl,
@@ -41,7 +41,7 @@ import {
   tpTnAmount,
   type LossObjectiveScores,
   type PromotionHoldoutScores,
-} from "./loss-metrics";
+} from "../evaluation/loss-metrics";
 
 const log = createLogger("gru-trainer");
 

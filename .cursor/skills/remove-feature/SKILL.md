@@ -15,7 +15,7 @@ One-feature removal experiment: **baseline backtest → disable feature → trai
 
 User supplies **one** feature name (e.g. `/remove-feature isMarketOther`).
 
-1. Confirm it exists in `AI_FEATURE_NAMES` (`functions/src/ml/gru-features.ts`).
+1. Confirm it exists in `AI_FEATURE_NAMES` (`functions/src/gru/training/features.ts`).
 2. If already off under repo defaults (none disabled by default), say so and stop.
 
 ## Env (removal run)

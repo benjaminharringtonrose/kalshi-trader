@@ -1,16 +1,16 @@
 import { promises as fs } from "fs";
 import * as path from "path";
-import type { TradeRecord } from "../types";
-import { buildAiModelConfigFromEnv } from "../config";
-import { loadTrades } from "../persistence/firestore-persistence";
-import { createLogger } from "../utils/logger";
-import { isExternalTrade } from "../utils/trade-filters";
+import type { TradeRecord } from "../../types";
+import { buildAiModelConfigFromEnv } from "../../config";
+import { loadTrades } from "../../persistence/firestore-persistence";
+import { createLogger } from "../../utils/logger";
+import { isExternalTrade } from "../../utils/trade-filters";
 
 const log = createLogger("training-data");
 
 /** Default synthetic JSONL path (relative to `functions/` cwd). */
 export const DEFAULT_SYNTHETIC_SETTLED_JSONL =
-  "src/gru/data/synthetic-settled.jsonl";
+  "src/gru/datasets/synthetic-settled.jsonl";
 
 export function isTrainingSyntheticJsonlDisabled(raw: string): boolean {
   return /^(none|off|0)$/i.test(raw.trim());
@@ -84,7 +84,7 @@ export interface LoadSettledTradesForGruTrainingOptions {
 
 /**
  * Firestore settled trades + optional synthetic JSONL.
- * Merges `src/gru/data/synthetic-settled.jsonl` when `AI_TRAINING_SYNTHETIC_JSONL`
+ * Merges `src/gru/datasets/synthetic-settled.jsonl` when `AI_TRAINING_SYNTHETIC_JSONL`
  * points at it (or another path). Set `trainingSyntheticJsonl` to `none` / `off` / `0`
  * to skip synthetic rows.
  * Synthetic rows are **training only** — not used by live executor or default backtest.

@@ -4,20 +4,20 @@ import { promises as fs } from "fs";
 import * as tfTypes from "@tensorflow/tfjs";
 import * as admin from "firebase-admin";
 import type { Bucket, File } from "@google-cloud/storage";
-import type { Signal, TradeRecord } from "../types";
-import { config } from "../config";
-import { loadAiModelStatus } from "../persistence/firestore-persistence";
-import { ensureAdminApp } from "../utils/firebase-admin-init";
-import { createLogger } from "../utils/logger";
+import type { Signal, TradeRecord } from "../../types";
+import { config } from "../../config";
+import { loadAiModelStatus } from "../../persistence/firestore-persistence";
+import { ensureAdminApp } from "../../utils/firebase-admin-init";
+import { createLogger } from "../../utils/logger";
 import {
   buildSignalFeatureVector,
   buildTradeFeatureVector,
   ensureDefaultDisableFeatureGroupsEnv,
   normalizeFeatureVector,
   type AiFeatureNormalization,
-} from "./gru-features";
+} from "../training/features";
 import { loadTensorflow } from "./tf-runtime";
-import { applyTemperatureToProb } from "./loss-metrics";
+import { applyTemperatureToProb } from "../evaluation/loss-metrics";
 
 interface PersistedModelMetadata {
   modelVersion: string;

@@ -6,7 +6,7 @@
  * `AI_TRAINING_SYNTHETIC_JSONL` points at it (default path in config).
  *
  *   cd functions && npm run build:synthetic-dataset
- *   cd functions && npm run build:synthetic-dataset -- --out src/gru/data/synthetic-settled.jsonl
+ *   cd functions && npm run build:synthetic-dataset -- --out src/gru/datasets/synthetic-settled.jsonl
  *
  * Requires `KALSHI_API_KEY` (and PEM if your Kalshi setup needs it) for market + candlestick APIs.
  * Loads `functions/.env` when present (same as `backtest-gru`).
@@ -23,8 +23,8 @@ import {
   harvestHistoricalCryptoMarkets,
   harvestLiveSettledCryptoMarkets,
 } from "../services/kalshi-settled-markets-harvest";
-import { DEFAULT_SYNTHETIC_SETTLED_JSONL } from "../gru/training-data";
-import { buildSyntheticTradeRecordsFromMarkets } from "../gru/synthetic-trade-dataset";
+import { DEFAULT_SYNTHETIC_SETTLED_JSONL } from "../gru/datasets/training-data";
+import { buildSyntheticTradeRecordsFromMarkets } from "../gru/datasets/synthetic-trade-dataset";
 import type { Market } from "kalshi-typescript";
 
 /** `lib/scripts` → package root; load `.env` so `npm run build:synthetic-dataset` picks up keys without `export`. */

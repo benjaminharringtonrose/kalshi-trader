@@ -46,10 +46,10 @@ import {
 } from "./config";
 import { stripEntryGuardKeysFromGlobalOverrides } from "./types/risk-overrides";
 import { isEntryHourBlockedNow } from "./bot/policy/entry-hours";
-import { trainAndPersistGruModel } from "./gru/gru-trainer";
+import { trainAndPersistGruModel } from "./gru/training/trainer";
 import { etDayPrefix } from "./utils/pnl";
 import type { Signal, TradeRecord } from "./types";
-import { previewAiAtCurrentStrike } from "./gru/ai-strike-preview";
+import { previewAiAtCurrentStrike } from "./gru/models/strike-preview";
 import {
   shouldSendTradeTakenPush,
   sendTradeTakenPush,

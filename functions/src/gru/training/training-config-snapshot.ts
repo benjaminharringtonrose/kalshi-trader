@@ -1,4 +1,4 @@
-import { buildAiModelConfigFromEnv, type AiModelConfig } from "../config";
+import { buildAiModelConfigFromEnv, type AiModelConfig } from "../../config";
 import {
   AI_FEATURE_NAMES,
   DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS,
@@ -8,7 +8,7 @@ import {
   getDisabledFeatureGroups,
   getDisabledFeatures,
   isFeatureEnabledUnderToggles,
-} from "./gru-features";
+} from "./features";
 
 export const GRU_TRAINING_CONFIG_SNAPSHOT_SCHEMA_VERSION = 1;
 

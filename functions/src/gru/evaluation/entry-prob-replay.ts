@@ -1,8 +1,8 @@
-import type { TradeRecord } from "../types";
-import { buildTradeFeatureVector, normalizeFeatureVector } from "./gru-features";
-import { loadLatestGruInferenceModel } from "./gru-inference";
+import type { TradeRecord } from "../../types";
+import { buildTradeFeatureVector, normalizeFeatureVector } from "../training/features";
+import { loadLatestGruInferenceModel } from "../models/inference";
 import { applyTemperatureToProb } from "./loss-metrics";
-import { createLogger } from "../utils/logger";
+import { createLogger } from "../../utils/logger";
 
 const log = createLogger("gru-entry-prob-replay");
 

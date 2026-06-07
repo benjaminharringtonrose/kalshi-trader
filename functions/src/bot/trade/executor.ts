@@ -27,8 +27,8 @@ import {
 import {
   predictTradeOutcome,
   type TradeAiPrediction,
-} from "../../gru/gru-inference";
-import { aiShadowWouldBlockEntry } from "../../gru/ai-gate";
+} from "../../gru/models/inference";
+import { aiShadowWouldBlockEntry } from "../../gru/evaluation/ai-gate";
 import {
   kalshiSidePriceCentsError,
   parseKalshiOrderDollars,

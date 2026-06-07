@@ -26,7 +26,7 @@ This does not change repo defaults.
 
 Edit defaults in:
 
-- `functions/src/ml/gru-features.ts`
+- `functions/src/gru/training/features.ts`
 
 #### Toggle a group by default
 
@@ -54,8 +54,8 @@ Or, if you need code-level default behavior, add a project env default pattern i
 
 ## Source of Truth
 
-- Feature names: `AI_FEATURE_NAMES` in `functions/src/ml/gru-features.ts`
-- Feature -> group mapping: `AI_FEATURE_GROUPS` in `functions/src/ml/gru-features.ts`
+- Feature names: `AI_FEATURE_NAMES` in `functions/src/gru/training/features.ts`
+- Feature -> group mapping: `AI_FEATURE_GROUPS` in `functions/src/gru/training/features.ts`
 - Group parsing + defaults: same file (`getDisabledFeatureGroups`, `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS`)
 - Individual feature parsing: same file (`getDisabledFeatures`)
 

@@ -104,7 +104,7 @@ Promoted **`bbd7ba53`** (1296/48 @ 0.68, MAX_FP=50). Threshold sweep: best pred-
 ## Feature defaults (current)
 
 - **Sequence length:** `AI_MODEL_SEQUENCE_LENGTH=64` (`run-gru-train-and-backtest.sh` default)
-- **Feature count:** **30** (`AI_FEATURE_NAMES` in `functions/src/gru/gru-features.ts`)
+- **Feature count:** **30** (`AI_FEATURE_NAMES` in `functions/src/gru/training/features.ts`)
 - **Ablation groups (all ON by default):** `market`, `microstructure`, `time`, `conviction`, `spotentry`, `spotentry2`
 - **Disabled groups / features (repo default):** none (`AI_MODEL_DISABLE_FEATURE_GROUPS=""`, `AI_MODEL_DISABLE_FEATURES=""`)
 - **Removed from schema (2026-06-07):** `edgePct`, `isStrategyDirectional`, `isStrategyMomentum`, `isTopUp` — use `/remove-feature` only for features still in `AI_FEATURE_NAMES`

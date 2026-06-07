@@ -1,17 +1,17 @@
-import type { Signal, TradeRecord } from "../types";
+import type { Signal, TradeRecord } from "../../types";
 import {
   blockEntryLabelOptionsFromEnv,
   parseGruLabelMode,
   sequenceWinLabel,
   type GruLabelMode,
-} from "./gru-labels";
+} from "./labels";
 import {
   brierScore as calcBrierScore,
   prAucLoss as calcPrAucLoss,
   specificity as calcSpecificity,
   confusionAtThreshold,
   balancedAccuracy as calcBalancedAccuracy,
-} from "./loss-metrics";
+} from "../evaluation/loss-metrics";
 
 export const AI_FEATURE_NAMES = [
   "totalCost",

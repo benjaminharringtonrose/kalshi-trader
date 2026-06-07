@@ -11,12 +11,12 @@ import {
   buildTrainingParityBacktestRows,
   countRowsAfterDeadzone,
   validationSplitMinSequenceIndex,
-} from "../gru/gru-backtest";
+} from "../gru/evaluation/backtest";
 import {
   loadTabularBaseline,
   predictTabularBatch,
-} from "../gru/tabular-baseline";
-import { evaluateBinaryMetrics } from "../gru/gru-features";
+} from "../gru/evaluation/tabular-baseline";
+import { evaluateBinaryMetrics } from "../gru/training/features";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
 
 const FUNCTIONS_ROOT = path.resolve(__dirname, "..", "..");

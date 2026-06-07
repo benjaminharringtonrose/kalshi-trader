@@ -178,9 +178,9 @@ bot/
 See [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md) for the full pipeline. Implemented across:
 
 - Training schedule + trigger: [`functions/src/index.ts`](../functions/src/index.ts)
-- Trainer + persistence: [`functions/src/gru/gru-trainer.ts`](../functions/src/gru/gru-trainer.ts)
-- Inference + model loading: [`functions/src/gru/gru-inference.ts`](../functions/src/gru/gru-inference.ts)
-- Gate helpers (parity with analytics): [`functions/src/gru/ai-gate.ts`](../functions/src/gru/ai-gate.ts)
+- Trainer + persistence: [`functions/src/gru/training/trainer.ts`](../functions/src/gru/training/trainer.ts)
+- Inference + model loading: [`functions/src/gru/models/inference.ts`](../functions/src/gru/models/inference.ts)
+- Gate helpers (parity with analytics): [`functions/src/gru/evaluation/ai-gate.ts`](../functions/src/gru/evaluation/ai-gate.ts)
 - Trade execution: [`functions/src/bot/trade/executor.ts`](../functions/src/bot/trade/executor.ts)
 
 ### Training lifecycle
@@ -400,7 +400,7 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 
 ### AI model
 
-Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`](../functions/src/config/index.ts). The GRU uses a **30-feature** schema (`AI_FEATURE_NAMES` in [`functions/src/gru/gru-features.ts`](../functions/src/gru/gru-features.ts)). Feature toggles default to **no** disabled groups or individual features (`AI_MODEL_DISABLE_FEATURE_GROUPS=""`, `AI_MODEL_DISABLE_FEATURES=""`); ablation groups include `market`, `microstructure`, `time`, `conviction`, `spotentry`, and `spotentry2`.
+Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`](../functions/src/config/index.ts). The GRU uses a **30-feature** schema (`AI_FEATURE_NAMES` in [`functions/src/gru/training/features.ts`](../functions/src/gru/training/features.ts)). Feature toggles default to **no** disabled groups or individual features (`AI_MODEL_DISABLE_FEATURE_GROUPS=""`, `AI_MODEL_DISABLE_FEATURES=""`); ablation groups include `market`, `microstructure`, `time`, `conviction`, `spotentry`, and `spotentry2`.
 
 | Variable                                        | Default                                                           |
 | ----------------------------------------------- | ----------------------------------------------------------------- |
@@ -463,14 +463,14 @@ Every completed `train:gru` invocation writes a JSON snapshot under `functions/s
 
 ## GRU module (`functions/src/gru/`)
 
-Training, inference, backtest, and archived run reports live under `functions/src/gru/`:
+Training, inference, backtest, and archived run reports live under `functions/src/gru/` (see also [`functions/src/gru/README.md`](../functions/src/gru/README.md)):
 
 | Path | Purpose |
 | ---- | ------- |
-| `gru-features.ts`, `gru-trainer.ts`, `gru-inference.ts`, `ai-gate.ts` | Feature schema, training, inference, gate parity |
-| `training-data.ts` | Firestore settled trades + optional synthetic JSONL merge |
-| `gru-backtest.ts` | Offline backtest core |
-| `data/synthetic-settled.jsonl` | Optional synthetic training rows (`build:synthetic-dataset`) |
+| `datasets/` | `training-data.ts`, `synthetic-trade-dataset.ts`, `synthetic-settled.jsonl` |
+| `training/` | `features.ts`, `labels.ts`, `trainer.ts`, `training-config-snapshot.ts` |
+| `models/` | `inference.ts`, `tf-runtime.ts`, `strike-preview.ts` |
+| `evaluation/` | `backtest.ts`, `ai-gate.ts`, `loss-metrics.ts`, `tabular-baseline.ts` |
 | `reports/backtesting/<M-D-YYYY>/<modelVersion>.json` | Backtest archives (`npm run backtest`) |
 | `reports/training/<M-D-YYYY>/<modelVersion>.json` | Training archives (`npm run train:gru`) |
 

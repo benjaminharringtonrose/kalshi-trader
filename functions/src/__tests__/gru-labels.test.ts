@@ -4,7 +4,7 @@ import {
   blockEntryWinLabel,
   isNearStrikeEntry,
   structuralEntryBlockRisk,
-} from "../ml/gru-labels";
+} from "../gru/training/labels";
 
 function baseTrade(overrides: Partial<TradeRecord> = {}): TradeRecord {
   return {

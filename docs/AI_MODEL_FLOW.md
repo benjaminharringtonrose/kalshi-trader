@@ -93,10 +93,10 @@ Quick intuition:
 
 ## Training Flow
 
-Training entrypoint is `functions/src/scripts/train-gru.ts`, which calls `trainAndPersistGruModel()` in `functions/src/gru/gru-trainer.ts`.
+Training entrypoint is `functions/src/scripts/train-gru.ts`, which calls `trainAndPersistGruModel()` in `functions/src/gru/training/trainer.ts`.
 
-1. Load settled trades via `loadSettledTradesForGruTraining()` in `functions/src/gru/training-data.ts`: **Firestore** settled bot trades (Kalshi portfolio imports with `external: true` are excluded) plus optional **JSONL** synthetic rows when `AI_TRAINING_SYNTHETIC_JSONL` is set to a path (default env **`none`** — no merge). Set `AI_TRAINING_SYNTHETIC_JSONL=src/gru/data/synthetic-settled.jsonl` to merge the default synthetic file after `npm run build:synthetic-dataset`. Synthetic rows are generated offline (see below); they are **not** inserted into Firestore by default. Skip if merged count is below `minSettledTrades`.
-2. Build sequence dataset via `buildSequenceDataset()` in `functions/src/gru/gru-features.ts`. The schema is **30 features** (`AI_FEATURE_NAMES`). Optional ablation: env `AI_MODEL_DISABLE_FEATURE_GROUPS` is a comma list. **Default** (also applied at train/inference entry if unset) is **empty** via `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS` — all groups (`market`, `microstructure`, `time`, `conviction`, `spotentry`, `spotentry2`) stay on unless listed. Compare with vs without `conviction` via `cd functions && npm run train:gru:ablate-conviction`.
+1. Load settled trades via `loadSettledTradesForGruTraining()` in `functions/src/gru/datasets/training-data.ts`: **Firestore** settled bot trades (Kalshi portfolio imports with `external: true` are excluded) plus optional **JSONL** synthetic rows when `AI_TRAINING_SYNTHETIC_JSONL` is set to a path (default env **`none`** — no merge). Set `AI_TRAINING_SYNTHETIC_JSONL=src/gru/datasets/synthetic-settled.jsonl` to merge the default synthetic file after `npm run build:synthetic-dataset`. Synthetic rows are generated offline (see below); they are **not** inserted into Firestore by default. Skip if merged count is below `minSettledTrades`.
+2. Build sequence dataset via `buildSequenceDataset()` in `functions/src/gru/training/features.ts`. The schema is **30 features** (`AI_FEATURE_NAMES`). Optional ablation: env `AI_MODEL_DISABLE_FEATURE_GROUPS` is a comma list. **Default** (also applied at train/inference entry if unset) is **empty** via `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS` — all groups (`market`, `microstructure`, `time`, `conviction`, `spotentry`, `spotentry2`) stay on unless listed. Compare with vs without `conviction` via `cd functions && npm run train:gru:ablate-conviction`.
 3. Build model architecture from config:
    - recurrent core: GRU
    - optional layer norm
@@ -113,8 +113,8 @@ Training entrypoint is `functions/src/scripts/train-gru.ts`, which calls `trainA
 
 Hypothetical **YES** trades on **settled** crypto markets (same universe filters as the scanner) can be appended for training only:
 
-- **Build JSONL:** from `functions/`, run `npm run build:synthetic-dataset` (default `--out src/gru/data/synthetic-settled.jsonl`). Optional: `--max-historical-pages=N` (default `AI_SYNTHETIC_HISTORICAL_MARKET_PAGES`, often `0`), `--min-settled-ts` / `--max-settled-ts`, `--skip-live`. Tunables: `AI_SYNTHETIC_ENTRY_MINUTES_BEFORE_CLOSE` (default 10), `AI_SYNTHETIC_TAKER_FEE` (default `0.01`).
-- **Train with merge:** set `AI_TRAINING_SYNTHETIC_JSONL=src/gru/data/synthetic-settled.jsonl` (relative paths resolve from `functions/` cwd), or leave at default `none` to skip. Optional cap: `AI_TRAINING_SYNTHETIC_MAX_ROWS`. Trainer logs real vs synthetic counts and merged win rate.
+- **Build JSONL:** from `functions/`, run `npm run build:synthetic-dataset` (default `--out src/gru/datasets/synthetic-settled.jsonl`). Optional: `--max-historical-pages=N` (default `AI_SYNTHETIC_HISTORICAL_MARKET_PAGES`, often `0`), `--min-settled-ts` / `--max-settled-ts`, `--skip-live`. Tunables: `AI_SYNTHETIC_ENTRY_MINUTES_BEFORE_CLOSE` (default 10), `AI_SYNTHETIC_TAKER_FEE` (default `0.01`).
+- **Train with merge:** set `AI_TRAINING_SYNTHETIC_JSONL=src/gru/datasets/synthetic-settled.jsonl` (relative paths resolve from `functions/` cwd), or leave at default `none` to skip. Optional cap: `AI_TRAINING_SYNTHETIC_MAX_ROWS`. Trainer logs real vs synthetic counts and merged win rate.
 - **Caveat:** labels use a **declared** entry rule (1m candle close near `close_time`, fixed fees)—not identical to live execution. **`npm run backtest`** still evaluates **Firestore** trades only unless you extend the backtest script.
 
 ### Checkpoint vs multi-run pick vs live gate
@@ -123,11 +123,11 @@ Hypothetical **YES** trades on **settled** crypto markets (same universe filters
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Per-epoch checkpoint (single train)**        | Same composite as above on **raw** epoch validation predictions (temperature not refit each epoch for speed).                                                                                                                                                  |
 | **`pickBestRun` (CLI `--i` / `--iterations`)** | Compares **completed** runs using each run’s final summary `valPrAucLoss`, `valFnPnlWeightedLoss`, `valLoss` — aligned with the checkpoint objective on the metrics holdout.                                                                                   |
-| **Live executor**                              | **`blockInBandLosses`** (default **off**): when on, entry requires `aiPredLabel === "win"` (`p >= confidenceThreshold`, default **0.78** in env). Analytics “would take” iff `p >= threshold`; see `functions/src/gru/ai-gate.ts` and `ai-gate-parity.test.ts`. |
+| **Live executor**                              | **`blockInBandLosses`** (default **off**): when on, entry requires `aiPredLabel === "win"` (`p >= confidenceThreshold`, default **0.78** in env). Analytics “would take” iff `p >= threshold`; see `functions/src/gru/evaluation/ai-gate.ts` and `ai-gate-parity.test.ts`. |
 
 ## Inference Flow
 
-Inference lives in `functions/src/gru/gru-inference.ts`.
+Inference lives in `functions/src/gru/models/inference.ts`.
 
 1. Load latest model status from Firestore.
 2. Download latest model files from Cloud Storage.

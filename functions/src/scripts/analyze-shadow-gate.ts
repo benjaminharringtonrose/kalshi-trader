@@ -8,7 +8,7 @@
 import * as dotenv from "dotenv";
 import * as path from "path";
 import { buildAiModelConfigFromEnv } from "../config";
-import { aiShadowWouldBlockEntry } from "../gru/ai-gate";
+import { aiShadowWouldBlockEntry } from "../gru/evaluation/ai-gate";
 import { loadTrades } from "../persistence/firestore-persistence";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
 import { isExternalTrade } from "../utils/trade-filters";

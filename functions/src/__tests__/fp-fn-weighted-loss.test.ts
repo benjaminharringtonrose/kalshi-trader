@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fpFnWeightedLoss } from "../ml/loss-metrics";
+import { fpFnWeightedLoss } from "../gru/evaluation/loss-metrics";
 
 describe("fpFnWeightedLoss fpWeight", () => {
   it("defaults fpWeight to 1 (backward compatible)", () => {

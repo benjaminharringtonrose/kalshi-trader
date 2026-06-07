@@ -11,7 +11,7 @@ import {
   buildSignalFeatureVector,
   buildTradeFeatureVector,
   evaluateBinaryMetrics,
-} from "../ml/gru-features";
+} from "../gru/training/features";
 
 function makeTrade(i: number, pnl: number): TradeRecord {
   const createdAt = new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString();

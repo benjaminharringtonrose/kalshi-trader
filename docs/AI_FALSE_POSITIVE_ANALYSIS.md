@@ -100,7 +100,7 @@ Compared **11 false positives** to a sample of **33 predicted-win true positives
 
 At entry the bot computes **RSI, volumeTrend, ATR, EMA cross, spot momentum** (`functions/src/services/coinbase-service.ts`). Gates use them in `ev-directional.ts` (e.g. `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY` default 78, `MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY` default 0.6, `MOMENTUM_EMA_CROSS_CONFIRM_ENABLED`).
 
-The GRU vector (`functions/src/gru/gru-features.ts`) combines Kalshi-centric inputs with **`spotentry`** (`entryRsi`, `entrySpotMomentumPct`) and **`spotentry2`** (`entryVolumeTrend`, `entryAtrPct`, `entryEmaCrossAligned`) when those groups are enabled. Historical trades without backfilled spot fields still train/infer as **0**, which recreates blind spots until backfill completes.
+The GRU vector (`functions/src/gru/training/features.ts`) combines Kalshi-centric inputs with **`spotentry`** (`entryRsi`, `entrySpotMomentumPct`) and **`spotentry2`** (`entryVolumeTrend`, `entryAtrPct`, `entryEmaCrossAligned`) when those groups are enabled. Historical trades without backfilled spot fields still train/infer as **0**, which recreates blind spots until backfill completes.
 
 ### 2. Near-strike “high confidence trap”
 
@@ -199,8 +199,8 @@ The Analysis tab **Loss analysis** section surfaces FP counts, buckets, and a fa
 
 | Area | Path |
 | --- | --- |
-| GRU features | `functions/src/gru/gru-features.ts` |
-| Inference / gate | `functions/src/gru/gru-inference.ts`, `functions/src/gru/ai-gate.ts`, `functions/src/bot/trade/executor.ts` |
+| GRU features | `functions/src/gru/training/features.ts` |
+| Inference / gate | `functions/src/gru/models/inference.ts`, `functions/src/gru/evaluation/ai-gate.ts`, `functions/src/bot/trade/executor.ts` |
 | Spot snapshot | `functions/src/services/coinbase-service.ts`, `functions/src/types/snapshots.ts` |
 | Strategy gates (RSI, volume, EMA) | `functions/src/bot/strategies/ev-directional.ts` |
 | FP spot context script | `functions/src/scripts/analyze-fp-spot-context.ts` |

@@ -1,8 +1,8 @@
 import { writeFileSync } from "fs";
 import { resolve } from "path";
 import type { AiModelRunSummary } from "../types";
-import { buildGruTrainingConfigSnapshot } from "../gru/gru-training-config-snapshot";
-import { trainAndPersistGruModel } from "../gru/gru-trainer";
+import { buildGruTrainingConfigSnapshot } from "../gru/training/training-config-snapshot";
+import { trainAndPersistGruModel } from "../gru/training/trainer";
 import { saveAiModelStatus } from "../persistence/firestore-persistence";
 import { parseTrainGruCliArgs } from "./train-gru-cli";
 import {

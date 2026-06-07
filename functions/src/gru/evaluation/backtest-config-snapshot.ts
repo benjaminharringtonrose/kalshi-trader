@@ -1,11 +1,11 @@
-import type { AiModelConfig } from "../config";
-import type { AiModelRunSummary } from "../types";
-import type { LoadedInferenceModel } from "./gru-inference";
-import type { GruBacktestResult } from "./gru-backtest";
+import type { AiModelConfig } from "../../config";
+import type { AiModelRunSummary } from "../../types";
+import type { LoadedInferenceModel } from "../models/inference";
+import type { GruBacktestResult } from "./backtest";
 import {
   buildGruTrainingConfigSnapshot,
   type GruTrainingConfigSnapshot,
-} from "./gru-training-config-snapshot";
+} from "../training/training-config-snapshot";
 
 export const GRU_BACKTEST_CONFIG_SNAPSHOT_SCHEMA_VERSION = 1;
 

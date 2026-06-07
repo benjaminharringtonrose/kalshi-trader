@@ -4,8 +4,8 @@ import {
   buildGruTrainingConfigSnapshot,
   buildGruTrainingEnvRestore,
   listEnabledAiFeatureNames,
-} from "../ml/gru-training-config-snapshot";
-import { ensureDefaultDisableFeatureGroupsEnv } from "../ml/gru-features";
+} from "../gru/training/training-config-snapshot";
+import { ensureDefaultDisableFeatureGroupsEnv } from "../gru/training/features";
 
 describe("gru-training-config-snapshot", () => {
   const prevEnv: Record<string, string | undefined> = {};

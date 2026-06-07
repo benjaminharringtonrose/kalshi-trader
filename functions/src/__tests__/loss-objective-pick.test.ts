@@ -4,7 +4,7 @@ import {
   confidenceThresholdSweepGrid,
   isBetterLossObjectivePickBest,
   thresholdSweepFromArrays,
-} from "../ml/loss-metrics";
+} from "../gru/evaluation/loss-metrics";
 
 describe("confidenceThresholdSweepGrid", () => {
   it("returns fixed 0.05-spaced grid from 0.50 through 0.95", () => {

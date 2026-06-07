@@ -1,22 +1,22 @@
 import * as path from "path";
 import { promises as fs } from "fs";
 import * as tfTypes from "@tensorflow/tfjs";
-import { buildAiModelConfigFromEnv } from "../config";
-import { loadSettledTradesForGruTraining } from "./training-data";
+import { buildAiModelConfigFromEnv } from "../../config";
+import { loadSettledTradesForGruTraining } from "../datasets/training-data";
 import {
   buildSequenceDataset,
   ensureDefaultDisableFeatureGroupsEnv,
   evaluateBinaryMetrics,
   type AiFeatureNormalization,
   type AiFeatureName,
-} from "./gru-features";
-import { loadTensorflow } from "./tf-runtime";
+} from "../training/features";
+import { loadTensorflow } from "../models/tf-runtime";
 import {
   applyTemperatureToProb,
   calibrateTemperatureScaling,
   confusionAtThreshold,
 } from "./loss-metrics";
-import { createLogger } from "../utils/logger";
+import { createLogger } from "../../utils/logger";
 
 const log = createLogger("tabular-baseline");
 

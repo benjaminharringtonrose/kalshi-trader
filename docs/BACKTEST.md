@@ -15,7 +15,7 @@ npm run backtest -- [flags]
 ```
 
 Implementation: `functions/src/scripts/backtest-gru.ts`  
-Core logic: `functions/src/gru/gru-backtest.ts`
+Core logic: `functions/src/gru/evaluation/backtest.ts`
 
 ## Prerequisites
 
@@ -23,7 +23,7 @@ Core logic: `functions/src/gru/gru-backtest.ts`
 2. **Persisted model** — `loadLatestGruInferenceModel()` reads the **latest** training artifact from Firestore (`aiModelStatus.latest` + storage). If nothing is persisted, the script exits with an error.
 3. **Settled trades** — `loadTrades()` loads trade documents from Firestore. Rows must be **settled** with non-null `pnl`.
 
-Synthetic rows used during **training** (`src/gru/data/synthetic-settled.jsonl`, etc.) are **not** part of this default backtest path; the script evaluates **stored** trades only.
+Synthetic rows used during **training** (`src/gru/datasets/synthetic-settled.jsonl`, etc.) are **not** part of this default backtest path; the script evaluates **stored** trades only.
 
 ## Training parity vs live inference
 

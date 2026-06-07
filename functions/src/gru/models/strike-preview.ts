@@ -1,11 +1,11 @@
-import type { Signal, TradeRecord } from "../types";
-import { config, applyRiskOverrides } from "../config";
+import type { Signal, TradeRecord } from "../../types";
+import { config, applyRiskOverrides } from "../../config";
 import {
   loadConfigOverrides,
   loadTradeTailForAiSequence,
-} from "../persistence/firestore-persistence";
-import { CoinbaseService } from "../services/coinbase-service";
-import { predictTradeOutcome, type TradeAiPrediction } from "./gru-inference";
+} from "../../persistence/firestore-persistence";
+import { CoinbaseService } from "../../services/coinbase-service";
+import { predictTradeOutcome, type TradeAiPrediction } from "./inference";
 
 function parseStrikeUsdFromTitle(title: string): number | null {
   const m = title.match(/\$([\d,]+\.?\d*)/);

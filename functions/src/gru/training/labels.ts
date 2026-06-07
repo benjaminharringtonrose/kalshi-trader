@@ -1,5 +1,5 @@
-import type { TradeRecord } from "../types";
-import { NEAR_STRIKE_PCT_THRESHOLD } from "./gru-features";
+import type { TradeRecord } from "../../types";
+import { NEAR_STRIKE_PCT_THRESHOLD } from "./features";
 
 function directionalEntrySpotMomentumPct(
   raw: number | undefined,

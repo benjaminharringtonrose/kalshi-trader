@@ -1,5 +1,5 @@
-import type { TradeRecord } from "../types";
-import type { LoadedInferenceModel } from "./gru-inference";
+import type { TradeRecord } from "../../types";
+import type { LoadedInferenceModel } from "../models/inference";
 import {
   buildTradeFeatureVector,
   ensureDefaultDisableFeatureGroupsEnv,
@@ -7,7 +7,7 @@ import {
   evaluateBinaryMetrics,
   type AiFeatureNormalization,
   type BinaryEvalMetrics,
-} from "./gru-features";
+} from "../training/features";
 import { applyTemperatureToProb } from "./loss-metrics";
 
 /** Deciles, moments, and 10 equal-width bins on [0, 1] for calibration diagnostics. */
