@@ -87,7 +87,10 @@ function flipTogglesForFeature(args: {
   feature: AiFeatureName;
   baseDisabledGroups: Set<AblationGroup>;
   baseDisabledFeatures: Set<AiFeatureName>;
-}): { disabledGroups: Set<AblationGroup>; disabledFeatures: Set<AiFeatureName> } {
+}): {
+  disabledGroups: Set<AblationGroup>;
+  disabledFeatures: Set<AiFeatureName>;
+} {
   const { feature, baseDisabledGroups, baseDisabledFeatures } = args;
   const enabledByDefault = isFeatureEnabledUnderToggles(
     feature,
@@ -170,7 +173,7 @@ function main(): void {
   const baselineFeatures = toCsv(baseDisabledFeatures);
 
   console.log(
-    `Running baseline (default config: groups=${baselineGroups || "(none)"}, features=${baselineFeatures || "(none)"}, 5 iterations)...`,
+    `Running baseline (5 iterations) — repo defaults; disabled groups: ${baselineGroups || "(none)"}, disabled features: ${baselineFeatures || "(none)"}`,
   );
   const baselineRun = runSingleTrain({
     disabledGroups: baselineGroups,
@@ -201,7 +204,7 @@ function main(): void {
     });
 
     console.log(
-      `Ablation ${feature}: ${enabledByDefault ? "disable" : "enable"} (1 iteration)`,
+      `Ablation ${feature}: ${enabledByDefault ? "disabled" : "enabled"} (1 iteration)`,
     );
     const run = runSingleTrain({
       disabledGroups: toCsv(disabledGroups),
@@ -221,7 +224,11 @@ function main(): void {
   }
 
   const outPath = resolve(process.cwd(), ".gru-ablation-results.jsonl");
-  writeFileSync(outPath, rows.map((r) => JSON.stringify(r)).join("\n") + "\n", "utf8");
+  writeFileSync(
+    outPath,
+    rows.map((r) => JSON.stringify(r)).join("\n") + "\n",
+    "utf8",
+  );
   console.log(`Saved ablation rows to ${outPath}`);
   printSummary(rows.filter((r) => r.mode === "flip"));
 }
