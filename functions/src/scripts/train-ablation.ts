@@ -62,6 +62,7 @@ function runSingleTrain(args: {
     AI_MODEL_DISABLE_FEATURE_GROUPS: args.disabledGroups,
     AI_MODEL_DISABLE_FEATURES: args.disabledFeatures,
   };
+
   const result = spawnSync(
     "npm",
     ["run", "train:gru", "--", `--i=${args.iterations}`],
@@ -71,6 +72,7 @@ function runSingleTrain(args: {
       maxBuffer: 20 * 1024 * 1024,
     },
   );
+
   if (result.status !== 0) {
     throw new Error(
       `train-gru failed (exit ${result.status ?? "unknown"}):\n${result.stderr || result.stdout}`,
@@ -175,11 +177,13 @@ function main(): void {
   console.log(
     `Running baseline (5 iterations) — repo defaults; disabled groups: ${baselineGroups || "(none)"}, disabled features: ${baselineFeatures || "(none)"}`,
   );
+
   const baselineRun = runSingleTrain({
     disabledGroups: baselineGroups,
     disabledFeatures: baselineFeatures,
     iterations: 5,
   });
+
   rows.push(
     rowFromRun({
       mode: "baseline",
@@ -197,6 +201,7 @@ function main(): void {
       baseDisabledGroups,
       baseDisabledFeatures,
     );
+
     const { disabledGroups, disabledFeatures } = flipTogglesForFeature({
       feature,
       baseDisabledGroups,
@@ -206,11 +211,13 @@ function main(): void {
     console.log(
       `Ablation ${feature}: ${enabledByDefault ? "disabled" : "enabled"} (1 iteration)`,
     );
+
     const run = runSingleTrain({
       disabledGroups: toCsv(disabledGroups),
       disabledFeatures: toCsv(disabledFeatures),
       iterations: 1,
     });
+
     rows.push(
       rowFromRun({
         mode: "flip",
@@ -224,12 +231,15 @@ function main(): void {
   }
 
   const outPath = resolve(process.cwd(), ".gru-ablation-results.jsonl");
+
   writeFileSync(
     outPath,
     rows.map((r) => JSON.stringify(r)).join("\n") + "\n",
     "utf8",
   );
+
   console.log(`Saved ablation rows to ${outPath}`);
+
   printSummary(rows.filter((r) => r.mode === "flip"));
 }
 
