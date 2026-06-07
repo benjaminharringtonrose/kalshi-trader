@@ -174,6 +174,9 @@ export function tradeBlotterColLayout(
     } else if (key === "ai") {
       flex = 6;
       minWidth = 96;
+    } else if (key === "pnl") {
+      flex = 5;
+      minWidth = 80;
     }
   }
   return {
