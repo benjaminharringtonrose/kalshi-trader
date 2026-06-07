@@ -14,7 +14,6 @@ import {
   balancedAccuracy as calcBalancedAccuracy,
 } from "./loss-metrics";
 
-/** Lean GRU schema (34 features): raw Kalshi/spot + time-of-week; no redundant buckets/proxies. */
 export const AI_FEATURE_NAMES = [
   "edgePct",
   "totalCost",
@@ -43,19 +42,12 @@ export const AI_FEATURE_NAMES = [
   "dowSin",
   "dowCos",
   "isTopUp",
-  /** Chosen-leg trend score (0–1); same semantics as `Signal.sizingStrength` / persisted `TradeRecord.sizingStrength`. */
   "trendChosenStrength",
-  /** Fees divided by total entry notional (cost); comparable train vs inference. */
   "feeToNotionalRatio",
-  /** Coinbase RSI (0–100) at entry. */
   "entryRsi",
-  /** Side-aligned Coinbase spot momentum % (recent 1m window). */
   "entrySpotMomentumPct",
-  /** Recent vs prior 3-candle volume ratio at entry. */
   "entryVolumeTrend",
-  /** ATR / spot × 100 at entry. */
   "entryAtrPct",
-  /** 1 when EMA5/EMA9 micro-trend aligns with chosen side. */
   "entryEmaCrossAligned",
 ] as const;
 
@@ -77,11 +69,8 @@ export interface AiSequenceDataset {
   valPnls: number[];
   settledTradesUsed: number;
   deadzoneExcludedCount: number;
-  /** Profitable trades relabeled to loss under `block_entry` label mode. */
   blockLabelWinToLossCount: number;
-  /** Sequences dropped when `trainInBandOnly` (endpoint trade outside gate band or missing `aiPredWinProb`). */
   inBandSequenceExcludedCount: number;
-  /** Settled trades with a stored entry `aiPredWinProb` (before sequence construction). */
   tradesWithStoredAiScore: number;
   classBalanceWinRate: number;
   normalization: AiFeatureNormalization;
@@ -93,20 +82,12 @@ export type AblationGroup =
   | "microstructure"
   | "time"
   | "topup"
-  /** Chosen-leg trend score and fee/notional ratio. */
   | "conviction"
-  /** Coinbase RSI and side-aligned spot momentum at entry. */
   | "spotentry"
-  /** Volume trend, ATR%, EMA cross alignment at entry. */
   | "spotentry2";
 
 type FeatureToggleGroup = AblationGroup | "core";
 
-/**
- * Default disabled groups only. **`conviction` and `spotentry2` are omitted** so trend-strength,
- * fee/notional, and extended spot features stay on unless you add them to
- * `AI_MODEL_DISABLE_FEATURE_GROUPS`.
- */
 export const DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS = "strategy,topup";
 export const DEFAULT_AI_MODEL_DISABLE_FEATURES = "edgePct";
 
@@ -622,7 +603,8 @@ export function buildSequenceDataset(args: {
   const { sequenceLength } = args;
   const deadzone = Math.max(0, args.labelDeadzonePnl ?? 0);
   const trainInBandOnly = args.trainInBandOnly === true;
-  const labelMode = args.labelMode ?? parseGruLabelMode(process.env["AI_MODEL_LABEL_MODE"]);
+  const labelMode =
+    args.labelMode ?? parseGruLabelMode(process.env["AI_MODEL_LABEL_MODE"]);
   const blockEntryOpts = blockEntryLabelOptionsFromEnv();
   const lowerBound = args.confidenceLowerBound ?? 0.45;
   const upperBound = args.confidenceUpperBound ?? 0.95;
