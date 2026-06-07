@@ -178,9 +178,9 @@ bot/
 See [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md) for the full pipeline. Implemented across:
 
 - Training schedule + trigger: [`functions/src/index.ts`](../functions/src/index.ts)
-- Trainer + persistence: [`functions/src/ml/gru-trainer.ts`](../functions/src/ml/gru-trainer.ts)
-- Inference + model loading: [`functions/src/ml/gru-inference.ts`](../functions/src/ml/gru-inference.ts)
-- Gate helpers (parity with analytics): [`functions/src/ml/ai-gate.ts`](../functions/src/ml/ai-gate.ts)
+- Trainer + persistence: [`functions/src/gru/gru-trainer.ts`](../functions/src/gru/gru-trainer.ts)
+- Inference + model loading: [`functions/src/gru/gru-inference.ts`](../functions/src/gru/gru-inference.ts)
+- Gate helpers (parity with analytics): [`functions/src/gru/ai-gate.ts`](../functions/src/gru/ai-gate.ts)
 - Trade execution: [`functions/src/bot/trade/executor.ts`](../functions/src/bot/trade/executor.ts)
 
 ### Training lifecycle
@@ -400,7 +400,7 @@ Scanner close-time filtering uses **`shortTermMinCloseMinutes`** and **`shortTer
 
 ### AI model
 
-Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`](../functions/src/config/index.ts). The GRU uses a **34-feature lean schema** (`AI_FEATURE_NAMES`). Feature toggles default to disabled groups `strategy,topup` and disabled feature `edgePct`; groups **`time`**, **`conviction`**, **`microstructure`**, **`spotentry`**, and **`spotentry2`** stay on unless you add them to `AI_MODEL_DISABLE_FEATURE_GROUPS`.
+Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`](../functions/src/config/index.ts). The GRU uses a **30-feature** schema (`AI_FEATURE_NAMES` in [`functions/src/gru/gru-features.ts`](../functions/src/gru/gru-features.ts)). Feature toggles default to **no** disabled groups or individual features (`AI_MODEL_DISABLE_FEATURE_GROUPS=""`, `AI_MODEL_DISABLE_FEATURES=""`); ablation groups include `market`, `microstructure`, `time`, `conviction`, `spotentry`, and `spotentry2`.
 
 | Variable                                        | Default                                                           |
 | ----------------------------------------------- | ----------------------------------------------------------------- |
@@ -454,10 +454,27 @@ Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`
 | `npm run train:gru:fp-grid`               | FP-focused training grid                                            |
 | `npm run train:ablation`                  | Per-feature flip ablation                                           |
 | `npm run backtest`                        | Firestore trade backtest on latest model                            |
-| `npm run backfill:spot-entry`             | Backfill `entryRsi` / spot momentum / `nearStrikeFlag` on trades    |
+| `npm run backfill:spot-entry`             | Backfill `entryRsi`, spot momentum, volume trend, ATR, EMA cross, and strike distance on trades |
 | `./scripts/run-gru-train-and-backtest.sh` | Baseline env train + backtest                                       |
 
-Every completed `train:gru` invocation also writes a JSON snapshot under `functions/training-results/{M-D-YYYY}/model-metrics-{H-MM}.json` (US/Eastern clock). A second run in the same minute gets `-2`, `-3`, … suffixes. With `--save`, the same payload is copied to `functions/latest-saved-model-metrics.json`. Each archive includes `trainingConfig` (resolved `AI_MODEL_*` + feature toggles + `envRestore`), per-run `runContexts` (seed, backend, data sources), and `restore` (model prefix + env map) so you can reproduce or re-promote a run.
+Every completed `train:gru` invocation writes a JSON snapshot under `functions/src/gru/reports/training/{M-D-YYYY}/{modelVersion}.json` when the payload includes a model version (US/Eastern date folder). Runs without a version fall back to `model-metrics-{H-MM}.json` in the same folder; a second run in the same minute gets `-2`, `-3`, … suffixes. With `--save`, the same payload is copied to `functions/latest-saved-model-metrics.json`. Each archive includes `trainingConfig` (resolved `AI_MODEL_*` + feature toggles + `envRestore`), per-run `runContexts` (seed, backend, data sources), and `restore` (model prefix + env map) so you can reproduce or re-promote a run.
+
+---
+
+## GRU module (`functions/src/gru/`)
+
+Training, inference, backtest, and archived run reports live under `functions/src/gru/`:
+
+| Path | Purpose |
+| ---- | ------- |
+| `gru-features.ts`, `gru-trainer.ts`, `gru-inference.ts`, `ai-gate.ts` | Feature schema, training, inference, gate parity |
+| `training-data.ts` | Firestore settled trades + optional synthetic JSONL merge |
+| `gru-backtest.ts` | Offline backtest core |
+| `data/synthetic-settled.jsonl` | Optional synthetic training rows (`build:synthetic-dataset`) |
+| `reports/backtesting/<M-D-YYYY>/<modelVersion>.json` | Backtest archives (`npm run backtest`) |
+| `reports/training/<M-D-YYYY>/<modelVersion>.json` | Training archives (`npm run train:gru`) |
+
+Cloud Storage artifacts (`ai-models/gru/runs/…`, `latest`) and `functions/latest-saved-model-metrics.json` are unchanged. See [WORKFLOW.md](./WORKFLOW.md) for ops commands.
 
 ---
 

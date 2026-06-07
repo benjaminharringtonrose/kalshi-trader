@@ -10,7 +10,7 @@ Training env defaults live in `functions/scripts/run-gru-train-and-backtest.sh` 
 
 **Experiment log:** record promotions and metrics in [`docs/AI_GRU_RUN_LOG.md`](docs/AI_GRU_RUN_LOG.md).
 
-**Active model (as of last promotion):** `2026-06-02-bbd7ba53` (seq=64) — backtest with `npm run backtest` after `promote-gru-model-version.js` points `bot/aiModel.latest` at it. See [`docs/AI_GRU_RUN_LOG.md`](docs/AI_GRU_RUN_LOG.md).
+**Active model (as of last promotion):** `2026-06-07-e423b7e3` (seq=64, 30 features) — backtest with `npm run backtest` after `promote-gru-model-version.js` points `bot/aiModel.latest` at it. See [`docs/AI_GRU_RUN_LOG.md`](docs/AI_GRU_RUN_LOG.md).
 
 ---
 
@@ -42,7 +42,7 @@ It runs **`npm run backtest` three times in a row** on the **same** persisted mo
 | 2    | `backtest` (no extra flags)          | **Live-style gate** — uses `AI_MODEL_CONFIDENCE_THRESHOLD` from env (default **0.78**). This is closer to what the bot uses for win/loss labeling after calibration.              |
 | 3    | `backtest -- --oos --threshold=0.68` | **Out-of-sample tail** — only the last ~25% of sequences (same time split as `AI_MODEL_VALIDATION_SPLIT`), still @ 0.68. Checks whether full-history gains hold on “future” rows. |
 
-Each run prints the usual block: **TP/FP/FN/TN**, precision/recall, AUC, **trust P&L (pred-win @ threshold)**, and dataset P&L (all rows; not comparable across models). Each run also writes a timestamped archive under `functions/reports/` (same as standalone `npm run backtest`).
+Each run prints the usual block: **TP/FP/FN/TN**, precision/recall, AUC, **trust P&L (pred-win @ threshold)**, and dataset P&L (all rows; not comparable across models). Each run also writes an archive under `functions/src/gru/reports/backtesting/` (same as standalone `npm run backtest`).
 
 ```bash
 cd functions
@@ -214,15 +214,18 @@ All paths relative to `functions/package.json`.
 
 ### Results file layout
 
-Backtest and training archives are stored **by model version** (flat files, not dated folders):
+GRU artifacts live under `functions/src/gru/` (paths relative to `functions/` cwd):
 
-| Path                                                               | Contents                                                                                                                                                                            |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `functions/backtesting-results/5-31-2026/2026-05-31-f69a03d3.json` | Backtest archive; date folder from the model version prefix (`YYYY-MM-DD` → `M-D-YYYY`). `slices`: `full@0.68`, `full@0.78`, `oos@0.68` after `backtest:promotion` / `backtest:ab`. |
-| `functions/training-results/5-31-2026/2026-05-31-f69a03d3.json`    | Training bundle for the promoted / best run; other seed-bundle runs get their own dated `{version}.json`.                                                                           |
-| `functions/latest-saved-model-metrics.json`                        | Unchanged — last `--save` train summary (all runs in one file).                                                                                                                     |
+| Path                                                                                    | Contents                                                                                                                                                                            |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/gru/data/synthetic-settled.jsonl`                                                  | Optional synthetic training rows (`npm run build:synthetic-dataset`; merge only when `AI_TRAINING_SYNTHETIC_JSONL` points at this file — default env is `none`).                  |
+| `src/gru/reports/backtesting/5-31-2026/2026-05-31-f69a03d3.json`                        | Backtest archive; date folder from the model version prefix (`YYYY-MM-DD` → `M-D-YYYY`). `slices`: `full@0.68`, `full@0.78`, `oos@0.68` after `backtest:promotion` / `backtest:ab`. |
+| `src/gru/reports/training/5-31-2026/2026-05-31-f69a03d3.json`                           | Training bundle for the promoted / best run; other seed-bundle runs get their own dated `{version}.json`.                                                                           |
+| `latest-saved-model-metrics.json`                                                       | Last `--save` train summary (all runs in one file).                                                                                                                                 |
 
-`npm run backtest:ab` writes/updates one JSON per version compared. If archives landed in the wrong place, run `npm run migrate:results-names` (also moves flat `/<version>.json` into date folders).
+When a run payload has no `modelVersion`, scripts fall back to timestamped `backtest-metrics-{H-MM}.json` / `model-metrics-{H-MM}.json` in the same dated folders.
+
+`npm run backtest:ab` writes/updates one JSON per version compared. If legacy archives landed under old roots (`backtesting-results/`, `training-results/`), run `npm run migrate:results-names`.
 
 ### Data & trade maintenance
 

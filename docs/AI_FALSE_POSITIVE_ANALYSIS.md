@@ -1,6 +1,8 @@
 # AI false positives: market context and improvement options
 
-Analysis of **in-band false positives** (AI predicted win at the live threshold, trade settled at a loss) on real bot trades, with Coinbase 1m spot context at entry. Complements [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md) and [AI_TRADE_OUTCOME_AND_STRIKE.md](./AI_TRADE_OUTCOME_AND_STRIKE.md).
+Analysis of **predicted-win false positives** (AI labeled win at the decision threshold, trade settled at a loss) on real bot trades, with Coinbase 1m spot context at entry. Complements [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md) and [AI_TRADE_OUTCOME_AND_STRIKE.md](./AI_TRADE_OUTCOME_AND_STRIKE.md).
+
+> **Note (2026-06-07):** Live gating is **threshold-only** (`p >= threshold` = win). The cohort tables below were captured when the dashboard also used lower/upper confidence bounds; “in-band” there meant trades inside that band. Today the same failure mode is **pred win @ threshold → actual loss** (false positives).
 
 **Reproduce spot context at entry:**
 
@@ -22,38 +24,38 @@ The model is not failing on obviously low-edge trades. False positives look like
 4. **XRP concentration** (5/11 FPs in one cohort)
 5. **Time clustering** (several losses at the same clock times across assets)
 
-The strategy **already** uses RSI, volume trend, and EMA cross at entry (`ev-directional.ts`, `SpotSnapshot` in `coinbase-service.ts`). The GRU **can** ingest **`entryRsi`**, **`entrySpotMomentumPct`**, and **`nearStrikeFlag`** via the **`spotentry`** feature group (on by default). Gaps remain when Firestore rows still have **zeros** for those fields—fix with cycle backfill and `npm run backfill:spot-entry` before retraining ([AI_MODEL_FUNDAMENTAL_IMPROVEMENTS.md](./AI_MODEL_FUNDAMENTAL_IMPROVEMENTS.md)).
+The strategy **already** uses RSI, volume trend, and EMA cross at entry (`ev-directional.ts`, `SpotSnapshot` in `coinbase-service.ts`). The GRU ingests **`entryRsi`** and **`entrySpotMomentumPct`** via **`spotentry`**, and **`entryVolumeTrend`**, **`entryAtrPct`**, **`entryEmaCrossAligned`** via **`spotentry2`** (all on by default). Gaps remain when Firestore rows still have **zeros** for those fields—fix with cycle backfill and `npm run backfill:spot-entry` before retraining (see [WORKFLOW.md](./WORKFLOW.md) and [AI_GRU_RUN_LOG.md](./AI_GRU_RUN_LOG.md)).
 
 ---
 
 ## Cohort studied (dashboard snapshot)
 
-Example in-band cohort (live gate band + decision threshold):
+Example cohort (historical dashboard snapshot; **pre–threshold-only** band semantics):
 
 | Metric | Value |
 | --- | --- |
 | Total settled losses (all) | 206 (−$4,637.68) |
 | Losses with AI score | 15 (−$300.47) |
-| In-band losses | −$217.93 |
-| In-band false positives | **11** (−$217.93 = **100%** of in-band losses in that window) |
+| Pred-win losses (in band) | −$217.93 |
+| **False positives (pred win, actual loss)** | **11** (−$217.93 = **100%** of pred-win losses in that window) |
 | Avg AI p on losses / on FPs | 93.2% / 92.1% |
-| Skipped wins (pred loss, in-band) | 0 |
-| Out-of-band losses | 4 (−$82.54) |
+| Skipped wins (pred loss) | 0 |
+| Other scored losses | 4 (−$82.54) |
 
-Confusion matrix (in-band only) at threshold ~0.68:
+Confusion matrix (pred-win cohort only) at threshold ~0.68:
 
 |  | Actual win | Actual loss |
 | --- | ---: | ---: |
 | **Pred win** | 73 | **11** |
 | **Pred loss** | 0 | 0 |
 
-All in-band trades were labeled **win**; nothing scored below threshold. Mitigation requires **better features**, **calibration**, and/or a **higher threshold**—not only tuning the gate band.
+All trades in this cohort were labeled **win**; nothing scored below threshold. Mitigation requires **better features**, **calibration**, and/or a **higher threshold**—not band tuning (removed 2026-06-07).
 
 ---
 
 ## Coinbase context at entry (FP vs TP)
 
-Compared **11 false positives** to a sample of **33 in-band true positives** using 20×1m Coinbase candles ending at `createdAt`.
+Compared **11 false positives** to a sample of **33 predicted-win true positives** using 20×1m Coinbase candles ending at `createdAt`.
 
 | Metric | False positives | True positives (sample) | Read |
 | --- | ---: | ---: | --- |
@@ -98,7 +100,7 @@ Compared **11 false positives** to a sample of **33 in-band true positives** usi
 
 At entry the bot computes **RSI, volumeTrend, ATR, EMA cross, spot momentum** (`functions/src/services/coinbase-service.ts`). Gates use them in `ev-directional.ts` (e.g. `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY` default 78, `MOMENTUM_VOLUME_MIN_TREND_FOR_ENTRY` default 0.6, `MOMENTUM_EMA_CROSS_CONFIRM_ENABLED`).
 
-The GRU vector (`functions/src/ml/gru-features.ts`) is still **mostly Kalshi-centric**, but **`spotentry`** adds `entryRsi`, `entrySpotMomentumPct`, and `nearStrikeFlag` when persisted. **Volume trend, ATR, and EMA cross** are not model inputs yet. Historical trades without backfilled spot fields still train/infer as **0**, which recreates the old blind spot until backfill completes.
+The GRU vector (`functions/src/gru/gru-features.ts`) combines Kalshi-centric inputs with **`spotentry`** (`entryRsi`, `entrySpotMomentumPct`) and **`spotentry2`** (`entryVolumeTrend`, `entryAtrPct`, `entryEmaCrossAligned`) when those groups are enabled. Historical trades without backfilled spot fields still train/infer as **0**, which recreates blind spots until backfill completes.
 
 ### 2. Near-strike “high confidence trap”
 
@@ -116,7 +118,7 @@ Several FPs had **trendUpStrength = 1.0** (max Kalshi trend) but spot RSI **70�
 
 ### 5. Compressed probabilities
 
-In-band preds cluster in **0.90+**; threshold **0.68** does not reject losing trades. Needs **calibration**, **spot features**, and/or **higher threshold**.
+Pred-win scores cluster in **0.90+**; threshold **0.68** does not reject losing trades. Needs **calibration**, **complete spot backfill**, and/or **higher threshold**.
 
 ---
 
@@ -131,29 +133,31 @@ In-band preds cluster in **0.90+**; threshold **0.68** does not reject losing tr
 
 ### B. Model features
 
-**In production (group `spotentry`, default on):** `entryRsi`, `entrySpotMomentumPct`, `nearStrikeFlag` — persisted on new trades; backfill historical rows before expecting train/backtest lift.
+**In production (default on):**
+
+| Group | Features |
+| --- | --- |
+| `spotentry` | `entryRsi`, `entrySpotMomentumPct` |
+| `spotentry2` | `entryVolumeTrend`, `entryAtrPct`, `entryEmaCrossAligned` |
+
+Persisted on new trades from the executor; backfill historical rows before expecting train/backtest lift.
 
 **Still candidates** (see `.cursor/skills/add-ai-feature/SKILL.md`):
 
 | Feature | Rationale |
 | --- | --- |
-| `entryVolumeTrend` | Weak participation (e.g. XRP vol trend 0.27) |
-| `entryAtrPct` | Regime scale (ATR / spot) |
-| `entryEmaCrossAligned` | 1 if (YES ∧ emaCrossUp) ∨ (NO ∧ ¬emaCrossUp) |
 | `spotKalshiTrendDivergence` | High Kalshi trend vs opposite spot mom |
-
-Re-enable **`targetmovez`** by removing `targetmovez` from `AI_MODEL_DISABLE_FEATURE_GROUPS` (disabled in the default string).
 
 ### C. Training / selection
 
-1. `AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT=3` (default) — checkpoint favors fewer costly FPs; sweep 4–5 per [AI_FP_RETRAINING_EXPERIMENTS.md](./AI_FP_RETRAINING_EXPERIMENTS.md).
+1. `AI_MODEL_LOSS_OBJECTIVE_FP_WEIGHT=3` (default) — checkpoint favors fewer costly FPs; sweep 4–5 via `npm run train:gru:tune:bounded` ([WORKFLOW.md](./WORKFLOW.md)).
 2. Retrain with `AI_TRAINING_SYNTHETIC_JSONL=none` (real-only baseline).
 3. Report precision at **0.75** as well as **0.68** (`npm run backtest -- --threshold=…`); env default threshold is **0.78**.
 4. Optional per-asset stricter thresholds (e.g. XRP).
 
 ### D. Gate parity
 
-For borderline spot (near strike, RSI 68–78, weak volume): require **higher `aiPredWinProb`** (e.g. 0.80) before allowing entry when AI is in-band.
+For borderline spot (near strike, RSI 68–78, weak volume): require **higher `aiPredWinProb`** (e.g. 0.80) before allowing entry, or enable **Block predicted losses** with a higher dashboard threshold.
 
 ### E. Analytics
 
@@ -166,7 +170,7 @@ The Analysis tab **Loss analysis** section surfaces FP counts, buckets, and a fa
 | Idea | Why |
 | --- | --- |
 | More synthetic history only | Labels ≠ live IOC fills and fees |
-| Only raising upper confidence bound | FPs already 85–94% |
+| Only raising a legacy upper confidence bound | FPs already 85–94%; bounds removed 2026-06-07 — use threshold / calibration instead |
 | Disabling conviction / trend features | Hides part of the failure mode |
 | Strike-only classifier only | Complementary; does not fix P&L FPs without execution context |
 
@@ -177,7 +181,7 @@ The Analysis tab **Loss analysis** section surfaces FP counts, buckets, and a fa
 | Change | Status | Notes |
 | --- | --- | --- |
 | RSI cap **72** for 15m crypto YES | **Live** | `MOMENTUM_RSI_EXHAUSTION_MAX_ENTRY_15M_YES` (default 72). |
-| GRU `entryRsi`, `entrySpotMomentumPct`, `nearStrikeFlag` | **Live** | Group `spotentry`; new trades persisted from executor. |
+| GRU spot entry features (`spotentry` + `spotentry2`) | **Live** | RSI, momentum, volume, ATR, EMA cross in vector when persisted. |
 | Spot entry **cycle backfill** | **Live** | `AI_SPOT_ENTRY_CYCLE_BACKFILL` (default true) — [`trade-spot-entry-enrichment.ts`](../functions/src/bot/cycle/trade-spot-entry-enrichment.ts). |
 | Spot entry **offline backfill** | **Script** | `npm run backfill:spot-entry` — run before retrain for full-history lift. |
 | Real-only training baseline | **Default** | `AI_TRAINING_SYNTHETIC_JSONL=none`; promoted **`dbe5983e`** — 29 FP / 924 TP @ 0.68 ([AI_GRU_RUN_LOG.md](./AI_GRU_RUN_LOG.md)). |
@@ -195,8 +199,8 @@ The Analysis tab **Loss analysis** section surfaces FP counts, buckets, and a fa
 
 | Area | Path |
 | --- | --- |
-| GRU features | `functions/src/ml/gru-features.ts` |
-| Inference / gate | `functions/src/ml/gru-inference.ts`, `functions/src/bot/trade/executor.ts` |
+| GRU features | `functions/src/gru/gru-features.ts` |
+| Inference / gate | `functions/src/gru/gru-inference.ts`, `functions/src/gru/ai-gate.ts`, `functions/src/bot/trade/executor.ts` |
 | Spot snapshot | `functions/src/services/coinbase-service.ts`, `functions/src/types/snapshots.ts` |
 | Strategy gates (RSI, volume, EMA) | `functions/src/bot/strategies/ev-directional.ts` |
 | FP spot context script | `functions/src/scripts/analyze-fp-spot-context.ts` |
@@ -208,4 +212,4 @@ The Analysis tab **Loss analysis** section surfaces FP counts, buckets, and a fa
 
 ## Bottom line
 
-False positives are mostly **good-looking Kalshi momentum entries in a dangerous spot regime** (near strike, sometimes overbought or divergent on Coinbase). The model still approves many because **historical sequences lacked spot fields**, and **volume/ATR/EMA** are not in the vector yet. **Backfill + retrain on `spotentry`**, then add remaining spot features or **stricter threshold / RSI gates**, is the most direct path to fewer pred-win → actual-loss trades.
+False positives are mostly **good-looking Kalshi momentum entries in a dangerous spot regime** (near strike, sometimes overbought or divergent on Coinbase). The model still approves many when **historical sequences lack backfilled spot fields** (zeros in the vector). **Backfill + retrain**, then **stricter threshold / RSI gates**, is the most direct path to fewer pred-win → actual-loss trades.

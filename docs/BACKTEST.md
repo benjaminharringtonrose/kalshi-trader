@@ -15,7 +15,7 @@ npm run backtest -- [flags]
 ```
 
 Implementation: `functions/src/scripts/backtest-gru.ts`  
-Core logic: `functions/src/ml/gru-backtest.ts`
+Core logic: `functions/src/gru/gru-backtest.ts`
 
 ## Prerequisites
 
@@ -23,7 +23,7 @@ Core logic: `functions/src/ml/gru-backtest.ts`
 2. **Persisted model** — `loadLatestGruInferenceModel()` reads the **latest** training artifact from Firestore (`aiModelStatus.latest` + storage). If nothing is persisted, the script exits with an error.
 3. **Settled trades** — `loadTrades()` loads trade documents from Firestore. Rows must be **settled** with non-null `pnl`.
 
-Synthetic rows used during **training** (`ml-datasets/synthetic-settled.jsonl`, etc.) are **not** part of this default backtest path; the script evaluates **stored** trades only.
+Synthetic rows used during **training** (`src/gru/data/synthetic-settled.jsonl`, etc.) are **not** part of this default backtest path; the script evaluates **stored** trades only.
 
 ## Training parity vs live inference
 
@@ -64,8 +64,8 @@ Use full history for **overall** fit; use **`--oos`** for a **held-out-style** s
 | `--json-out=PATH` | Optional extra copy of the full JSON report (same payload as the archive). |
 | `--help` | Short usage. |
 
-Every completed backtest also writes  
-`functions/backtesting-results/{M-D-YYYY}/backtest-metrics-{H-MM}.json` (US/Eastern).  
+Every completed backtest writes  
+`functions/src/gru/reports/backtesting/{M-D-YYYY}/{modelVersion}.json` when the payload includes a model version (US/Eastern date folder). Runs without a version fall back to `backtest-metrics-{H-MM}.json`.  
 The archive includes `backtestConfig` (model artifact, training env parity, CLI flags, slice), `restore` (model prefix + env + suggested flags), and full `result` metrics/diagnostics.
 
 ## Output (console)
@@ -84,6 +84,6 @@ The archive includes `backtestConfig` (model artifact, training env parity, CLI 
 
 ## Further reading
 
-- [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md) — gating, thresholds, bounds.
+- [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md) — gating and decision threshold semantics.
 - [AI_TRADE_OUTCOME_AND_STRIKE.md](./AI_TRADE_OUTCOME_AND_STRIKE.md) — what the model score represents.
 - [BACKEND.md](./BACKEND.md) — training, persistence, inference overview.

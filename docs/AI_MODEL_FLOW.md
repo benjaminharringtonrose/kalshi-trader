@@ -93,10 +93,10 @@ Quick intuition:
 
 ## Training Flow
 
-Training entrypoint is `functions/src/scripts/train-gru.ts`, which calls `trainAndPersistGruModel()` in `functions/src/ml/gru-trainer.ts`.
+Training entrypoint is `functions/src/scripts/train-gru.ts`, which calls `trainAndPersistGruModel()` in `functions/src/gru/gru-trainer.ts`.
 
-1. Load settled trades via `loadSettledTradesForGruTraining()` in `functions/src/ml/training-data.ts`: **Firestore** settled bot trades (Kalshi portfolio imports with `external: true` are excluded) plus **JSONL** synthetic rows when `ml-datasets/synthetic-settled.jsonl` exists under the `functions/` cwd (default), unless `AI_TRAINING_SYNTHETIC_JSONL=none` / `off` / `0`. Set `AI_TRAINING_SYNTHETIC_JSONL` to another path to override. Synthetic rows are generated offline (see below); they are **not** inserted into Firestore by default. Skip if merged count is below `minSettledTrades`.
-2. Build sequence dataset via `buildSequenceDataset()` in `functions/src/ml/gru-features.ts`. The schema is **34 lean features** (`AI_FEATURE_NAMES`). Optional ablation: env `AI_MODEL_DISABLE_FEATURE_GROUPS` is a comma list. **Default** (also applied at train/inference entry if unset) is `strategy,topup` via `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS` — **`time`**, **`conviction`**, **`microstructure`**, **`spotentry`**, and **`spotentry2`** stay on unless listed. Compare with vs without `conviction` via `cd functions && npm run train:gru:ablate-conviction`.
+1. Load settled trades via `loadSettledTradesForGruTraining()` in `functions/src/gru/training-data.ts`: **Firestore** settled bot trades (Kalshi portfolio imports with `external: true` are excluded) plus optional **JSONL** synthetic rows when `AI_TRAINING_SYNTHETIC_JSONL` is set to a path (default env **`none`** — no merge). Set `AI_TRAINING_SYNTHETIC_JSONL=src/gru/data/synthetic-settled.jsonl` to merge the default synthetic file after `npm run build:synthetic-dataset`. Synthetic rows are generated offline (see below); they are **not** inserted into Firestore by default. Skip if merged count is below `minSettledTrades`.
+2. Build sequence dataset via `buildSequenceDataset()` in `functions/src/gru/gru-features.ts`. The schema is **30 features** (`AI_FEATURE_NAMES`). Optional ablation: env `AI_MODEL_DISABLE_FEATURE_GROUPS` is a comma list. **Default** (also applied at train/inference entry if unset) is **empty** via `DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS` — all groups (`market`, `microstructure`, `time`, `conviction`, `spotentry`, `spotentry2`) stay on unless listed. Compare with vs without `conviction` via `cd functions && npm run train:gru:ablate-conviction`.
 3. Build model architecture from config:
    - recurrent core: GRU
    - optional layer norm
@@ -106,15 +106,15 @@ Training entrypoint is `functions/src/scripts/train-gru.ts`, which calls `trainA
    - optional focal loss
    - optional balanced minibatch oversampling
 5. Train for `epochs`. Each epoch (when validation has at least two rows) scores validation with raw win-head probabilities at the configured decision threshold: **`valPrAucLoss`** (PR-AUC treating **loss as the positive class**, via score `1 - p` — higher is better at ranking losses), **`valFnPnlWeightedLoss`** (sum of positive P&L on false negatives at that threshold; persisted runs may also include legacy alias **`valFnPnlWeightedCost`**), and **`val_loss`**. Weights from the best epoch use the **same ordering as multi-run `pickBestRun`** in `scripts/train-gru.ts`: maximize `valPrAucLoss`, then minimize `valFnPnlWeightedLoss`, then minimize `val_loss`. If those scores are unavailable, we fall back to best `val_loss` only.
-6. After training, run validation predictions again on the **full** validation tensor. When there are at least eight validation rows, the first **half** (time-ordered) is used **only** to fit optional temperature scaling; **all reported validation metrics**, Brier, confusion at the live threshold, PR-AUC loss, FN cost, in-bounds **threshold sweep** (Trust P&L), and **reliability buckets** use the **second half** with temperature applied. With fewer than eight rows, temperature is fit on the full validation set and metrics use the same slice (no holdout split).
+6. After training, run validation predictions again on the **full** validation tensor. When there are at least eight validation rows, the first **half** (time-ordered) is used **only** to fit optional temperature scaling; **all reported validation metrics**, Brier, confusion at the live threshold, PR-AUC loss, FN cost, **threshold sweep** (Trust P&L), and **reliability buckets** use the **second half** with temperature applied. With fewer than eight rows, temperature is fit on the full validation set and metrics use the same slice (no holdout split).
 7. Save run summary (including `recommendedValThreshold`, sweep JSON, reliability JSON, `checkpointSelectionEpoch`); optionally persist model artifacts and metadata (`model.json`, weights, normalization, calibration temperature, same JSON fields where applicable).
 
 ### Synthetic settled dataset (optional, larger N)
 
 Hypothetical **YES** trades on **settled** crypto markets (same universe filters as the scanner) can be appended for training only:
 
-- **Build JSONL:** from `functions/`, run `npm run build:synthetic-dataset -- --out ml-datasets/synthetic-settled.jsonl`. Optional: `--max-historical-pages=N` (default `AI_SYNTHETIC_HISTORICAL_MARKET_PAGES`, often `0`), `--min-settled-ts` / `--max-settled-ts`, `--skip-live`. Tunables: `AI_SYNTHETIC_ENTRY_MINUTES_BEFORE_CLOSE` (default 10), `AI_SYNTHETIC_TAKER_FEE` (default `0.01`).
-- **Train with merge:** by default the trainer loads `ml-datasets/synthetic-settled.jsonl` if present. Set `AI_TRAINING_SYNTHETIC_JSONL` to a different path (relative paths resolve from `functions/` cwd), or `none` to skip. Optional cap: `AI_TRAINING_SYNTHETIC_MAX_ROWS`. Trainer logs real vs synthetic counts and merged win rate.
+- **Build JSONL:** from `functions/`, run `npm run build:synthetic-dataset` (default `--out src/gru/data/synthetic-settled.jsonl`). Optional: `--max-historical-pages=N` (default `AI_SYNTHETIC_HISTORICAL_MARKET_PAGES`, often `0`), `--min-settled-ts` / `--max-settled-ts`, `--skip-live`. Tunables: `AI_SYNTHETIC_ENTRY_MINUTES_BEFORE_CLOSE` (default 10), `AI_SYNTHETIC_TAKER_FEE` (default `0.01`).
+- **Train with merge:** set `AI_TRAINING_SYNTHETIC_JSONL=src/gru/data/synthetic-settled.jsonl` (relative paths resolve from `functions/` cwd), or leave at default `none` to skip. Optional cap: `AI_TRAINING_SYNTHETIC_MAX_ROWS`. Trainer logs real vs synthetic counts and merged win rate.
 - **Caveat:** labels use a **declared** entry rule (1m candle close near `close_time`, fixed fees)—not identical to live execution. **`npm run backtest`** still evaluates **Firestore** trades only unless you extend the backtest script.
 
 ### Checkpoint vs multi-run pick vs live gate
@@ -123,11 +123,11 @@ Hypothetical **YES** trades on **settled** crypto markets (same universe filters
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Per-epoch checkpoint (single train)**        | Same composite as above on **raw** epoch validation predictions (temperature not refit each epoch for speed).                                                                                                                                                  |
 | **`pickBestRun` (CLI `--i` / `--iterations`)** | Compares **completed** runs using each run’s final summary `valPrAucLoss`, `valFnPnlWeightedLoss`, `valLoss` — aligned with the checkpoint objective on the metrics holdout.                                                                                   |
-| **Live executor**                              | **`blockInBandLosses`** (default **off**): when on, entry requires `aiPredLabel === "win"` (`p >= confidenceThreshold`, default **0.78** in env). Analytics “would take” iff `p >= threshold`; see `functions/src/ml/ai-gate.ts` and `ai-gate-parity.test.ts`. |
+| **Live executor**                              | **`blockInBandLosses`** (default **off**): when on, entry requires `aiPredLabel === "win"` (`p >= confidenceThreshold`, default **0.78** in env). Analytics “would take” iff `p >= threshold`; see `functions/src/gru/ai-gate.ts` and `ai-gate-parity.test.ts`. |
 
 ## Inference Flow
 
-Inference lives in `functions/src/ml/gru-inference.ts`.
+Inference lives in `functions/src/gru/gru-inference.ts`.
 
 1. Load latest model status from Firestore.
 2. Download latest model files from Cloud Storage.
@@ -160,7 +160,7 @@ Order of key gates:
 
 - Strike / spot context: the model is trained on **settlement P&L sign**, not a standalone “spot above/below strike” label; strike distance is an **input feature**. See [AI_TRADE_OUTCOME_AND_STRIKE.md](./AI_TRADE_OUTCOME_AND_STRIKE.md).
 - Threshold controls **win vs loss classification** and gating (no separate lower/upper bounds).
-- Training can run metrics-only by default (`npm run train:gru`) and only persist with `npm run train:gru -- --save`. Each run archives metrics to `functions/training-results/{M-D-YYYY}/model-metrics-{H-MM}.json` (Eastern time).
+- Training can run metrics-only by default (`npm run train:gru`) and only persist with `npm run train:gru -- --save`. Each run archives metrics to `functions/src/gru/reports/training/{M-D-YYYY}/{modelVersion}.json` when a version is present (Eastern date folder); otherwise `model-metrics-{H-MM}.json` in the same folder.
 - Iteration count: `--i=N` (alias `--iterations=N`; default `5`).
 - Randomized multi-run seeds can be enabled with `--random`:
   - `cd functions && npm run train:gru -- --random --i=5`
@@ -185,13 +185,13 @@ Outputs:
 Expected runtime:
 
 - total runs = `1 + AI_FEATURE_NAMES.length` (baseline + one flip per feature)
-- with the lean schema (**34 features**), expect **35 runs** total
+- with the current schema (**30 features**), expect **31 runs** total
 - wall-clock estimate on typical laptop: about **2-4 minutes per run** (often ~70-140 minutes total)
 
 Toggle knobs used by the ablation runner (baseline matches repo defaults in `gru-features.ts`):
 
-- `AI_MODEL_DISABLE_FEATURE_GROUPS` — default `strategy,topup`
-- `AI_MODEL_DISABLE_FEATURES` — default `edgePct` (ablation flips this per feature like any other toggle)
+- `AI_MODEL_DISABLE_FEATURE_GROUPS` — default empty (all groups on)
+- `AI_MODEL_DISABLE_FEATURES` — default empty (ablation flips each feature individually)
 
 Related shell ablations:
 

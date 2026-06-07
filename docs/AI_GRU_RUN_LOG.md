@@ -9,7 +9,7 @@ cd functions && ./scripts/run-gru-promotion-backtests.sh
 # 3) --oos --threshold=0.68
 ```
 
-Archives: `functions/backtesting-results/<M-D-YYYY>/<modelVersion>.json` (slices: `full@0.68`, `full@0.78`, `oos@0.68`).
+Archives: `functions/src/gru/reports/backtesting/<M-D-YYYY>/<modelVersion>.json` and `functions/src/gru/reports/training/<M-D-YYYY>/<modelVersion>.json` (backtest `slices`: `full@0.68`, `full@0.78`, `oos@0.68`).
 
 **2026-06-07:** Removed AI lower/upper confidence bounds — gating and analytics use **decision threshold only** (`p >= threshold` = win). Historical training snapshots may still list old bound env keys; live behavior is threshold-only.
 
@@ -69,11 +69,11 @@ Always match `AI_MODEL_DISABLE_FEATURE_GROUPS` / `AI_MODEL_DISABLE_FEATURES` to 
 
 | Date       | modelVersion   | Backfill   |  TP@0.68 | FP@0.68 | TP@0.78 | FP@0.78 | OOS TP/FP@0.68 | Notes                                                                                                                                       |
 | ---------- | -------------- | ---------- | -------: | ------: | ------: | ------: | -------------: | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-06-07 | **`e423b7e3`** | spot cycle | **2012** |  **85** |    1656 |      56 |         591/43 | **Promoted** (seed bundle run 1/10, 2,904 settled). AUC 0.829 full @ 0.68. Archive: `backtesting-results/6-7-2026/2026-06-07-e423b7e3.json` |
+| 2026-06-07 | **`e423b7e3`** | spot cycle | **2012** |  **85** |    1656 |      56 |         591/43 | **Promoted** (seed bundle run 1/10, 2,904 settled). AUC 0.829 full @ 0.68. Archive: `src/gru/reports/backtesting/6-7-2026/2026-06-07-e423b7e3.json` |
 | 2026-06-07 | `57eb823c`     | same       |     1919 |      46 |    1562 |      32 |         512/39 | Prior bundle winner on same day; **lower FP** @ 0.78 (AUC 0.880). Legacy disable env in artifact.                                           |
 | 2026-06-07 | `d44ce5ac`     | same       |     1827 |      45 |    1407 |      36 |         537/40 | FP≤50 eligible sweep winner (not live). `/remove-feature isMarketOther` retrain hurt FP → re-promoted baseline.                             |
 | 2026-06-07 | —              | —          |        — |       — |       — |       — |              — | **Schema cleanup:** dropped `edgePct`, `isStrategy*`, `isTopUp` from `AI_FEATURE_NAMES` (34→30). Defaults: no disabled groups/features.     |
-| 2026-06-02 | `bbd7ba53`     | spot cycle |     1296 |      48 |    1009 |      30 |         351/40 | trust +$3,436 @ 0.68; OOS AUC 0.571. Archive: `backtesting-results/6-2-2026/2026-06-02-bbd7ba53.json`                                       |
+| 2026-06-02 | `bbd7ba53`     | spot cycle |     1296 |      48 |    1009 |      30 |         351/40 | trust +$3,436 @ 0.68; OOS AUC 0.571. Archive: `src/gru/reports/backtesting/6-2-2026/2026-06-02-bbd7ba53.json`                                       |
 | 2026-05-31 | `f69a03d3`     | 99.1% spot |     1203 |      39 |    1019 |      30 |         273/27 | Superseded by Jun 2 bundle                                                                                                                  |
 | 2026-05-31 | `2cebf7ad`     | same       |      997 |      32 |     737 |      20 |         186/20 | Strict FP≤35 winner (May seed bundle)                                                                                                       |
 | 2026-05-31 | `dbe5983e`     | same data  |      198 |      16 |      87 |       8 |          91/11 | Replay only; schema drift vs archived 924/29                                                                                                |
@@ -99,12 +99,12 @@ See archived table in git history; strict **FP≤35** winner: **`2cebf7ad`** (99
 
 ### Seed bundle @ 0.68 (2026-06-02, seq=64)
 
-Promoted **`bbd7ba53`** (1296/48 @ 0.68, MAX_FP=50). Threshold sweep: best in-band trust P&L at **0.70** (+$3,094); live threshold **0.78**.
+Promoted **`bbd7ba53`** (1296/48 @ 0.68, MAX_FP=50). Threshold sweep: best pred-win trust P&L at **0.70** (+$3,094); live threshold **0.78**.
 
 ## Feature defaults (current)
 
 - **Sequence length:** `AI_MODEL_SEQUENCE_LENGTH=64` (`run-gru-train-and-backtest.sh` default)
-- **Feature count:** **30** (`AI_FEATURE_NAMES` in `functions/src/ml/gru-features.ts`)
+- **Feature count:** **30** (`AI_FEATURE_NAMES` in `functions/src/gru/gru-features.ts`)
 - **Ablation groups (all ON by default):** `market`, `microstructure`, `time`, `conviction`, `spotentry`, `spotentry2`
 - **Disabled groups / features (repo default):** none (`AI_MODEL_DISABLE_FEATURE_GROUPS=""`, `AI_MODEL_DISABLE_FEATURES=""`)
 - **Removed from schema (2026-06-07):** `edgePct`, `isStrategyDirectional`, `isStrategyMomentum`, `isTopUp` — use `/remove-feature` only for features still in `AI_FEATURE_NAMES`

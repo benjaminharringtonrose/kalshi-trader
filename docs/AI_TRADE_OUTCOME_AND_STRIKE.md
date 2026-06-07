@@ -11,7 +11,7 @@ From settled trades, each sequence step uses the feature vector for that trade; 
 - **1 (“win”)** if `pnl > 0` after Kalshi settlement
 - **0 (“loss”)** if `pnl ≤ 0`
 
-Trades with very small |P&L| can be dropped when `labelDeadzonePnl` is configured (see `buildSequenceDataset` in `functions/src/ml/gru-features.ts`).
+Trades with very small |P&L| can be dropped when `labelDeadzonePnl` is configured (see `buildSequenceDataset` in `functions/src/gru/gru-features.ts`).
 
 So the model learns **P(trade ends profitable) | recent history + current inputs**, where “profitable” is **payout minus cost** on the stored position, consistent with `computeTradeSettlementPnl` in `functions/src/services/settlement-pnl-strategy.ts` (`payout - trade.totalCost` using the market result `yes` / `no`).
 
@@ -40,7 +40,7 @@ At signal time the directional strategy can attach **`entrySpotVsStrikePct`**: r
 
 That raw value is turned into a **directionally aligned** scalar before it becomes model input:
 
-```289:295:functions/src/ml/gru-features.ts
+```289:295:functions/src/gru/gru-features.ts
 function directionalSpotVsStrikePct(
   raw: number | undefined,
   isYesSide: number,
@@ -55,15 +55,15 @@ function directionalSpotVsStrikePct(
 - **YES side:** feature = raw % from strike. Positive ⇒ spot is above strike (for the usual “above” contract definition).
 - **NO side:** feature = negated raw. Positive ⇒ spot is **below** strike (the direction that tends to favor NO on an “above” contract).
 
-The feature name in the vector is still `directionalSpotVsStrikePct` (see `AI_FEATURE_NAMES` in `functions/src/ml/gru-features.ts`). If `entrySpotVsStrikePct` is missing, this input is **0**.
+The feature name in the vector is still `directionalSpotVsStrikePct` (see `AI_FEATURE_NAMES` in `functions/src/gru/gru-features.ts`). If `entrySpotVsStrikePct` is missing, this input is **0**.
 
-Strike distance in the lean schema is **`directionalSpotVsStrikePct`** only (continuous, side-aligned). `targetMoveZ` and `nearStrikeFlag` are not model inputs.
+Strike distance in the current schema is **`directionalSpotVsStrikePct`** only (continuous, side-aligned). Legacy artifacts may reference removed inputs such as `targetMoveZ` or `nearStrikeFlag`; they are not in today’s `AI_FEATURE_NAMES`.
 
-When **`spotentry`** is enabled (default — not in the disabled-groups list), the model also gets **`entryRsi`** and **`entrySpotMomentumPct`** from persisted entry context (see [AI_FALSE_POSITIVE_ANALYSIS.md](./AI_FALSE_POSITIVE_ANALYSIS.md)).
+When **`spotentry`** / **`spotentry2`** are enabled (default), the model also gets **`entryRsi`**, **`entrySpotMomentumPct`**, **`entryVolumeTrend`**, **`entryAtrPct`**, and **`entryEmaCrossAligned`** from persisted entry context (see [AI_FALSE_POSITIVE_ANALYSIS.md](./AI_FALSE_POSITIVE_ANALYSIS.md)).
 
 ## Inference: from sequence to “win” / “loss”
 
-Live prediction (`predictTradeOutcome` in `functions/src/ml/gru-inference.ts`):
+Live prediction (`predictTradeOutcome` in `functions/src/gru/gru-inference.ts`):
 
 1. Build a length-`sequenceLength` tensor: the **last N−1** trades’ feature rows (normalized) plus the **current candidate signal** as the final step.
 2. Run the recurrent model; read the **win head** (sigmoid) as `pRaw ∈ [0,1]`.
@@ -74,7 +74,7 @@ Live prediction (`predictTradeOutcome` in `functions/src/ml/gru-inference.ts`):
 
 Two-head models still only use the win head for the executor gate today; see comments in `gru-inference.ts`.
 
-The executor may **require** `aiPredLabel === "win"` when AI gating is on and the probability falls inside the configured band; see [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md#trade-gating-logic).
+The executor may **require** `aiPredLabel === "win"` when **Block predicted losses** is on (`AI_MODEL_BLOCK_IN_BAND_LOSSES=true`, i.e. `p < confidenceThreshold`); see [AI_MODEL_FLOW.md](./AI_MODEL_FLOW.md#trade-gating-logic).
 
 ## Practical summary
 
