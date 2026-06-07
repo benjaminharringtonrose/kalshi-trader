@@ -9,11 +9,13 @@ cd functions && ./scripts/run-gru-promotion-backtests.sh
 # 3) --oos --threshold=0.68
 ```
 
+Archives: `functions/backtesting-results/<M-D-YYYY>/<modelVersion>.json` (slices: `full@0.68`, `full@0.78`, `oos@0.68`).
+
 ## Primary promotion metric
 
-- **TP / FP @ threshold 0.68** on full Firestore backtest (~2000+ sequences)
-- Guardrails: **FP ≤ 35**, **recall ≥ 40%**, `labelDeadzonePnl=0`
-- Secondary: OOS month tail, dollar FN/FP cost on shadow window
+- **TP / FP @ threshold 0.68** on full Firestore backtest (~3,200 sequences as of 2026-06-07)
+- Guardrails: **FP ≤ 35** (strict) or **FP ≤ 50** (seed-bundle sweep default), **recall ≥ 40%**, `labelDeadzonePnl=0`
+- Secondary: OOS month tail, trust P&L @ 0.68 / 0.78, dollar FN/FP cost on shadow window
 
 ## Seed bundle (required before `--save` promotion)
 
@@ -21,75 +23,89 @@ cd functions && ./scripts/run-gru-promotion-backtests.sh
 cd functions
 npm run verify:spot-entry          # after backfill:spot-entry
 TRAIN_ITERATIONS=10 npm run train:gru:seed-bundle
-# eval-gru-seed-sweep @ 0.68, max_fp=35; promotes best TP within cap
+# eval-gru-seed-sweep @ 0.68, max_fp=50; promotes best TP within cap, then promotion trio
 ```
+
+`run-gru-train-and-backtest.sh` defaults **`AI_MODEL_SEQUENCE_LENGTH=64`** and **empty** feature-disable env (30-feature lean schema).
 
 ## Head-to-head compare
 
 ```bash
 cd functions
-RESTORE_WINNER=2026-06-02-bbd7ba53 npm run backtest:ab -- \
-  2026-05-31-f69a03d3 2026-06-02-bbd7ba53
+RESTORE_WINNER=2026-06-07-d44ce5ac npm run backtest:ab -- \
+  2026-06-07-e423b7e3 2026-06-07-d44ce5ac
 ```
 
-**Feature-schema note:** Models trained before `spotentry2` + `targetmovez` defaults cannot be replayed fairly on the current backtest env. Archived `dbe5983e` metrics (924/29) used the old schema; re-backtest today yields **198/16** @ 0.68 — not comparable to the log row without matching `AI_MODEL_DISABLE_FEATURE_GROUPS`.
+## Feature-schema note
+
+**Current schema (2026-06-07):** **30** features in `AI_FEATURE_NAMES`; repo defaults disable **no groups and no individual features**. Removed from the codebase (not just toggled off): `edgePct`, `isStrategyDirectional`, `isStrategyMomentum`, `isTopUp`.
+
+Older artifacts are **not fairly replayable** on today’s backtest without matching training env:
+
+| Era | Vector | Typical disable env | Fair replay? |
+| --- | ---: | --- | --- |
+| Pre–Jun 2026 | 34 | `strategy,topup` + `edgePct` | No — different feature indices |
+| Jun 7 transitional | 30 | `strategy,topup` + `edgePct` (env only) | Partial — same 30 names, zeros for removed slots in old weights |
+| **Current** | 30 | `""` / `""` | Yes |
+
+Always match `AI_MODEL_DISABLE_FEATURE_GROUPS` / `AI_MODEL_DISABLE_FEATURES` to the training snapshot in the model archive or `latest-saved-model-metrics.json`.
 
 ## Incumbent baseline
 
-| modelVersion | TP @ 0.68 | FP @ 0.68 | ~Recall | Notes |
-| --- | ---: | ---: | ---: | --- |
-| `2026-05-31-dbe5983e` | 924 | 29 | ~52% | **Archived** (old feature schema); replay today → 198/16 |
-| `2026-05-31-2cebf7ad` | 997 | 32 | 55.9% | Seed bundle winner (FP≤35 strict cap) |
-| `2026-05-31-f69a03d3` | 1203 | 39 | 67.4% | **Superseded** 2026-06-02 (+4 FP over cap vs 2cebf7ad) |
-| **`2026-06-02-bbd7ba53`** | **1296** | **48** | **65.1%** | **Active** (seq=64 seed bundle; +93 TP / +9 FP vs `f69a03d3`; OOS weak) |
+| modelVersion | TP @ 0.68 | FP @ 0.68 | TP @ 0.78 | FP @ 0.78 | ~Recall @ 0.68 | Notes |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `2026-05-31-dbe5983e` | 924 | 29 | — | — | ~52% | **Archived** (old 34-feature schema); replay today → ~198/16 |
+| `2026-05-31-2cebf7ad` | 997 | 32 | 737 | 20 | 55.9% | Strict FP≤35 seed winner (May bundle) |
+| `2026-06-02-bbd7ba53` | 1296 | 48 | 1009 | 30 | 65.1% | **Superseded** 2026-06-07; seq=64 May/June bundle |
+| `2026-06-07-57eb823c` | 1919 | 46 | 1562 | 32 | 67.9% | Best **FP @ 0.78** on recent data; trained with legacy disable env in snapshot |
+| `2026-06-07-d44ce5ac` | 1827 | 45 | 1407 | 36 | 64.6% | **FP≤50 sweep winner** (Jun 7 bundle @ 0.68) |
+| **`2026-06-07-e423b7e3`** | **2012** | **85** | **1656** | **56** | **71.1%** | **Active** (Jun 7 seed bundle run 1; +TP / +FP vs `57eb823c`) |
+
+**Promotion caveat (2026-06-07):** At `@ 0.68` with **FP ≤ 50**, sweep math favors **`d44ce5ac`** (1827/45) over **`e423b7e3`** (2012/85). Live **`e423b7e3`** trades recall for FP — re-promote `d44ce5ac` or `57eb823c` if FP guardrail matters more than raw TP.
 
 ## Run entries
 
-| Date | modelVersion | Backfill | TP@0.68 | FP@0.68 | TP@0.78 | OOS TP/FP@0.68 | Notes |
-| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
-| 2026-06-02 | **`bbd7ba53`** | spot cycle | **1296** | **48** | 1009/30 | 351/40 | **Promoted** via `train:gru:seed-bundle` + sweep (MAX_FP=50). `AI_MODEL_SEQUENCE_LENGTH=64`. trust +$3,436 @ 0.68, +$2,004 @ 0.78; OOS trust −$536, AUC 0.571. Archive: `backtesting-results/6-2-2026/2026-06-02-bbd7ba53.json` |
-| 2026-06-02 | `127071d8` | same | — | — | — | — | Training `--save` val checkpoint (not live): val AUC 0.578, val trust −$73 |
-| 2026-05-31 | `f69a03d3` | 99.1% spot | 1203 | 39 | 1019/30 | 273/27 | trust +$3,774 @ 0.68; AUC 0.864 |
-| 2026-05-31 | `2cebf7ad` | same | 997 | 32 | 737/20 | 186/20 | Strict FP≤35 winner from seed bundle |
-| 2026-05-31 | `dbe5983e` | same data | 198 | 16 | 87/8 | 91/11 | Replay only; schema drift vs archived 924/29 |
+| Date | modelVersion | Backfill | TP@0.68 | FP@0.68 | TP@0.78 | FP@0.78 | OOS TP/FP@0.68 | Notes |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 2026-06-07 | **`e423b7e3`** | spot cycle | **2012** | **85** | 1656 | 56 | 591/43 | **Promoted** (seed bundle run 1/10, 2,904 settled). AUC 0.829 full @ 0.68. Archive: `backtesting-results/6-7-2026/2026-06-07-e423b7e3.json` |
+| 2026-06-07 | `57eb823c` | same | 1919 | 46 | 1562 | 32 | 512/39 | Prior bundle winner on same day; **lower FP** @ 0.78 (AUC 0.880). Legacy disable env in artifact. |
+| 2026-06-07 | `d44ce5ac` | same | 1827 | 45 | 1407 | 36 | 537/40 | FP≤50 eligible sweep winner (not live). `/remove-feature isMarketOther` retrain hurt FP → re-promoted baseline. |
+| 2026-06-07 | — | — | — | — | — | — | — | **Schema cleanup:** dropped `edgePct`, `isStrategy*`, `isTopUp` from `AI_FEATURE_NAMES` (34→30). Defaults: no disabled groups/features. |
+| 2026-06-02 | `bbd7ba53` | spot cycle | 1296 | 48 | 1009 | 30 | 351/40 | trust +$3,436 @ 0.68; OOS AUC 0.571. Archive: `backtesting-results/6-2-2026/2026-06-02-bbd7ba53.json` |
+| 2026-05-31 | `f69a03d3` | 99.1% spot | 1203 | 39 | 1019 | 30 | 273/27 | Superseded by Jun 2 bundle |
+| 2026-05-31 | `2cebf7ad` | same | 997 | 32 | 737 | 20 | 186/20 | Strict FP≤35 winner (May seed bundle) |
+| 2026-05-31 | `dbe5983e` | same data | 198 | 16 | 87 | 8 | 91/11 | Replay only; schema drift vs archived 924/29 |
 
-### Seed bundle @ 0.68 (all 10 runs, 2026-05-31)
+### Seed bundle @ 0.68 (2026-06-07, seq=64, 30 features)
 
-| modelVersion | TP | FP | recall | AUC | Eligible (FP≤35) |
+Command: `TRAIN_ITERATIONS=10 npm run train:gru:seed-bundle` (2,904 settled, real-only).
+
+Full-history backtest (~3,224 sequences). **FP ≤ 50 eligible** runs only:
+
+| modelVersion | TP | FP | recall | AUC | Eligible |
 | --- | ---: | ---: | ---: | ---: | --- |
-| `09c4b373` | 1358 | 61 | 76.1% | 0.847 | no |
-| `020277b1` | 1337 | 52 | 74.9% | 0.865 | no |
-| `6bac6244` | 1300 | 75 | 72.8% | 0.808 | no |
-| `8446a974` | 1275 | 68 | 71.4% | 0.829 | no |
-| **`f69a03d3`** | **1203** | **39** | 67.4% | 0.864 | no (+4 FP) |
-| `0c7a8029` | 1200 | 75 | 67.2% | 0.800 | no |
-| `a2bfc334` | 1164 | 52 | 65.2% | 0.852 | no |
-| `1fe44431` | 1115 | 39 | 62.5% | 0.838 | no |
-| **`2cebf7ad`** | **997** | **32** | **55.9%** | 0.834 | **yes (promoted)** |
-| `4a623d79` | 1049 | 41 | 58.8% | 0.826 | no |
+| **`d44ce5ac`** | **1827** | **45** | 64.6% | 0.850 | **yes (sweep winner @ FP≤50)** |
+| `d816ac69` | 1762 | 40 | 62.3% | 0.864 | yes (best FP, lower TP) |
+| `17472412` | 2043 | 72 | 72.2% | 0.852 | no |
+| **`e423b7e3`** | **2012** | **85** | 71.1% | 0.829 | no (**live**) |
 
-Threshold sweep on `2cebf7ad`: best in-band Trust P&L at **0.50** (+$2,946); live threshold still 0.78.
+Training `--save` on run 1 left **`e423b7e3`** as latest before/alongside sweep — confirm promotion intent when FP cap binds.
+
+### Seed bundle @ 0.68 (2026-05-31)
+
+See archived table in git history; strict **FP≤35** winner: **`2cebf7ad`** (997/32).
 
 ### Seed bundle @ 0.68 (2026-06-02, seq=64)
 
-Command: `AI_MODEL_SEQUENCE_LENGTH=64 TRAIN_ITERATIONS=10 npm run train:gru:seed-bundle` (real-only data, 1,996 settled).
+Promoted **`bbd7ba53`** (1296/48 @ 0.68, MAX_FP=50). Threshold sweep: best in-band trust P&L at **0.70** (+$3,094); live threshold **0.78**.
 
-`eval-gru-seed-sweep.sh` @ 0.68 with **MAX_FP=50** auto-promoted **`bbd7ba53`** (run 6). Full-history backtest on promoted model (~2,308 sequences):
+## Feature defaults (current)
 
-| modelVersion | TP | FP | recall | AUC | Eligible (FP≤50) |
-| --- | ---: | ---: | ---: | ---: | --- |
-| **`bbd7ba53`** | **1296** | **48** | 65.1% | 0.841 | **yes (promoted)** |
-
-Training `--save` checkpoint (val selection, not sweep winner): **`127071d8`** (run 10) — val AUC 0.578, lowest val FP/FN weighted loss in bundle.
-
-Threshold sweep on `bbd7ba53`: best in-band Trust P&L at **0.70** (+$3,094); live threshold still **0.78**.
-
-## Feature defaults (2026-05 plan)
-
-- **Sequence length:** `AI_MODEL_SEQUENCE_LENGTH=64` (promoted bundle 2026-06-02; seed-bundle script still defaults 32 unless overridden)
-- **Enabled:** `spotentry`, `spotentry2`, `conviction`, `targetmovez`
-- **Disabled groups:** `strategy`, `time`, `topup`
-- **Disabled feature:** `edgePct`
+- **Sequence length:** `AI_MODEL_SEQUENCE_LENGTH=64` (`run-gru-train-and-backtest.sh` default)
+- **Feature count:** **30** (`AI_FEATURE_NAMES` in `functions/src/ml/gru-features.ts`)
+- **Ablation groups (all ON by default):** `market`, `microstructure`, `time`, `conviction`, `spotentry`, `spotentry2`
+- **Disabled groups / features (repo default):** none (`AI_MODEL_DISABLE_FEATURE_GROUPS=""`, `AI_MODEL_DISABLE_FEATURES=""`)
+- **Removed from schema (2026-06-07):** `edgePct`, `isStrategyDirectional`, `isStrategyMomentum`, `isTopUp` — use `/remove-feature` only for features still in `AI_FEATURE_NAMES`
 
 ## Shadow gate (Phase F)
 
@@ -102,10 +118,10 @@ Analyze historical shadow impact:
 
 ```bash
 cd functions && npm run analyze:shadow-gate
-cd functions && npm run analyze:shadow-gate -- --since=2026-05-01
+cd functions && npm run analyze:shadow-gate -- --since=2026-06-01
 ```
 
-**2026-05-31 snapshot:** Only **4** settled trades have stored `aiPredWinProb` — insufficient for a shadow week on history. Run **paper trading** with the active model for ~1 week, then re-run `analyze:shadow-gate`. Enable blocking only if net shadow P&L is positive.
+Re-run after ~1 week of paper/live entries with stored `aiPredWinProb` before enabling `AI_MODEL_BLOCK_IN_BAND_LOSSES`.
 
 ## Bounded tuning (Phase E)
 
@@ -120,4 +136,11 @@ cd functions && npm run train:gru:tune:bounded
 cd functions && npm run train:tabular
 npm run backtest:tabular -- --threshold=0.68
 npm run backtest:tabular -- --oos --threshold=0.68
+```
+
+## Feature ablation (one-off)
+
+```bash
+cd functions && npm run train:ablation
+# or /remove-feature <name> workflow — log TP/FP @ 0.68 here
 ```
