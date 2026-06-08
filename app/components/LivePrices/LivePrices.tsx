@@ -10,6 +10,7 @@ import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useAppSelector } from "../../store/store";
+import type { RootState } from "../../store/store";
 import type { DashboardStackParamList } from "../../navigation/TabStacks";
 import { getLiveCryptoAssetBySymbol } from "../../utils/liveCryptoAssets";
 import { selectBotConfig } from "../../store/selectors";
@@ -36,8 +37,13 @@ import {
 import { chunkIntoRows } from "./utils";
 
 const LivePrices: FC = () => {
+  const { width } = useWindowDimensions();
+
   const navigation =
     useNavigation<NativeStackNavigationProp<DashboardStackParamList>>();
+
+  const connected = useAppSelector(selectCryptoPricesConnected);
+  const cfg = useAppSelector(selectBotConfig);
 
   const openAssetDetail = useCallback(
     (productId: string, symbol: string) => {
@@ -52,11 +58,6 @@ const LivePrices: FC = () => {
     },
     [navigation],
   );
-
-  const connected = useAppSelector(selectCryptoPricesConnected);
-  const cfg = useAppSelector(selectBotConfig);
-
-  const { width } = useWindowDimensions();
 
   const columns =
     width >= CRYPTO_PRICES_GRID_WIDE_MIN_PX
@@ -90,18 +91,54 @@ const LivePrices: FC = () => {
   );
 
   const [tickerGridReady, setTickerGridReady] = useState(false);
-  const firstProductId = visibleProducts[0]?.id;
-  const firstTickerLoaded = useAppSelector((state) =>
-    firstProductId
-      ? selectCryptoTickerByProductId(state, firstProductId) != null
-      : false,
+
+  const selectAnyVisibleTickerLoaded = useMemo(
+    () => (state: RootState) =>
+      visibleProducts.some(
+        (p) => selectCryptoTickerByProductId(state, p.id) != null,
+      ),
+    [visibleProducts],
   );
 
+  const anyVisibleTickerLoaded = useAppSelector(selectAnyVisibleTickerLoaded);
+
   useEffect(() => {
-    if (firstTickerLoaded) {
+    if (anyVisibleTickerLoaded) {
       setTickerGridReady(true);
     }
-  }, [firstTickerLoaded]);
+  }, [anyVisibleTickerLoaded]);
+
+  const LivePricesMasonry = useMemo(
+    () =>
+      rows.map((row, ri) => (
+        <View key={ri} style={styles.row}>
+          {row.map((p) => (
+            <View key={p.id} style={styles.cell}>
+              <LivePriceCard
+                productId={p.id}
+                symbol={p.symbol}
+                distanceStrike={distanceStrikeBySymbol[p.symbol] ?? null}
+                isActive={activeBySymbol[p.symbol] ?? false}
+                aiEntryLabel={aiEntryLabelBySymbol[p.symbol] ?? null}
+                onPress={() => openAssetDetail(p.id, p.symbol)}
+              />
+            </View>
+          ))}
+          {row.length < columns &&
+            Array.from({ length: columns - row.length }).map((_, j) => (
+              <View key={`pad-${j}`} style={styles.cell} />
+            ))}
+        </View>
+      )),
+    [
+      rows,
+      columns,
+      distanceStrikeBySymbol,
+      activeBySymbol,
+      aiEntryLabelBySymbol,
+      openAssetDetail,
+    ],
+  );
 
   const awaitingTickerData = visibleProducts.length > 0 && !tickerGridReady;
 
@@ -141,29 +178,7 @@ const LivePrices: FC = () => {
               </View>
             </View>
           </View>
-
-          <View style={styles.grid}>
-            {rows.map((row, ri) => (
-              <View key={ri} style={styles.row}>
-                {row.map((p) => (
-                  <View key={p.id} style={styles.cell}>
-                    <LivePriceCard
-                      productId={p.id}
-                      symbol={p.symbol}
-                      distanceStrike={distanceStrikeBySymbol[p.symbol] ?? null}
-                      isActive={activeBySymbol[p.symbol] ?? false}
-                      aiEntryLabel={aiEntryLabelBySymbol[p.symbol] ?? null}
-                      onPress={() => openAssetDetail(p.id, p.symbol)}
-                    />
-                  </View>
-                ))}
-                {row.length < columns &&
-                  Array.from({ length: columns - row.length }).map((_, j) => (
-                    <View key={`pad-${j}`} style={styles.cell} />
-                  ))}
-              </View>
-            ))}
-          </View>
+          <View style={styles.grid}>{LivePricesMasonry}</View>
         </>
       )}
     </View>

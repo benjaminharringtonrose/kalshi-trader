@@ -58,4 +58,4 @@ const LivePriceCard: FC<LivePriceCardProps> = ({
   );
 };
 
-export default LivePriceCard;
+export default memo(LivePriceCard);

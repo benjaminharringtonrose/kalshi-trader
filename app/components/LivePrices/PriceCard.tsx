@@ -349,4 +349,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default PriceCard;
+export default memo(PriceCard);
