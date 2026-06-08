@@ -1,6 +1,5 @@
 import React, { memo, useMemo, type FC } from "react";
 import { View, Text, ScrollView } from "react-native";
-import { useSelector } from "react-redux";
 import type { Alert } from "../../utils/types";
 import { selectAlerts } from "../../store/selectors";
 import {
@@ -9,14 +8,12 @@ import {
   SEVERITY_COLOR,
 } from "./constants";
 import { styles } from "./styles";
+import { useAppSelector } from "@/store/store";
 
 const AlertFeed: FC = () => {
-  const alerts = useSelector(selectAlerts);
+  const alerts = useAppSelector(selectAlerts);
 
-  const visible = useMemo(
-    () => alerts.slice(0, ALERT_DISPLAY_LIMIT),
-    [alerts],
-  );
+  const visible = useMemo(() => alerts.slice(0, ALERT_DISPLAY_LIMIT), [alerts]);
 
   const countLabel =
     alerts.length > ALERT_DISPLAY_LIMIT
@@ -47,9 +44,7 @@ const AlertFeed: FC = () => {
             >
               {visible.map((a, idx) => {
                 const last = idx === visible.length - 1;
-                return (
-                  <AlertRow key={a.id} alert={a} isLast={last} />
-                );
+                return <AlertRow key={a.id} alert={a} isLast={last} />;
               })}
             </ScrollView>
           ) : (
@@ -63,37 +58,36 @@ const AlertFeed: FC = () => {
   );
 };
 
-const AlertRow: FC<{ alert: Alert; isLast: boolean }> = memo(
-  function AlertRow({ alert, isLast }) {
-    const tone = SEVERITY_COLOR[alert.severity];
-    const label = ALERT_SEVERITY_LABEL[alert.severity];
+const AlertRow: FC<{ alert: Alert; isLast: boolean }> = memo(function AlertRow({
+  alert,
+  isLast,
+}) {
+  const tone = SEVERITY_COLOR[alert.severity];
+  const label = ALERT_SEVERITY_LABEL[alert.severity];
 
-    return (
-      <View style={[styles.alertRow, isLast && styles.alertRowLast]}>
-        <View style={styles.railSlot}>
-          <View
-            style={[styles.severityRail, { backgroundColor: tone }]}
-          />
-        </View>
+  return (
+    <View style={[styles.alertRow, isLast && styles.alertRowLast]}>
+      <View style={styles.railSlot}>
+        <View style={[styles.severityRail, { backgroundColor: tone }]} />
+      </View>
 
-        <View style={styles.alertBody}>
-          <View style={styles.metaRow}>
-            <View style={styles.severityBadge}>
-              <Text style={[styles.severityBadgeText, { color: tone }]}>
-                {label}
-              </Text>
-            </View>
-            <Text style={styles.timestamp}>
-              {new Date(alert.timestamp).toLocaleTimeString()}
+      <View style={styles.alertBody}>
+        <View style={styles.metaRow}>
+          <View style={styles.severityBadge}>
+            <Text style={[styles.severityBadgeText, { color: tone }]}>
+              {label}
             </Text>
           </View>
-          <Text style={styles.message} numberOfLines={4}>
-            {alert.message}
+          <Text style={styles.timestamp}>
+            {new Date(alert.timestamp).toLocaleTimeString()}
           </Text>
         </View>
+        <Text style={styles.message} numberOfLines={4}>
+          {alert.message}
+        </Text>
       </View>
-    );
-  },
-);
+    </View>
+  );
+});
 
 export default memo(AlertFeed);

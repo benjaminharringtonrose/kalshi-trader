@@ -1,6 +1,5 @@
 import React, { FC, memo, useMemo } from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { useSelector } from "react-redux";
 import {
   selectLiveTrades,
   selectPositions,
@@ -11,6 +10,7 @@ import { isOpenSectionTrade } from "../TradeBlotter/utils";
 import { formatPrice } from "../LivePrices/utils";
 import AssetDetailSection from "./AssetDetailSection";
 import { assetDetailStyles } from "./assetDetailStyles";
+import { useAppSelector } from "@/store/store";
 
 interface AssetOpenActivityProps {
   kalshiPrefix: string;
@@ -21,14 +21,13 @@ const AssetOpenActivity: FC<AssetOpenActivityProps> = ({
   kalshiPrefix,
   symbol,
 }) => {
-  const liveTrades = useSelector(selectLiveTrades);
-  const positions = useSelector(selectPositions);
-  const recentTrades = useSelector(selectRecentTrades);
+  const liveTrades = useAppSelector(selectLiveTrades);
+  const positions = useAppSelector(selectPositions);
+  const recentTrades = useAppSelector(selectRecentTrades);
 
   const { openTrades, position, recentSettled } = useMemo(() => {
     const open = liveTrades.filter(
-      (t) =>
-        isOpenSectionTrade(t) && t.ticker.startsWith(kalshiPrefix),
+      (t) => isOpenSectionTrade(t) && t.ticker.startsWith(kalshiPrefix),
     );
     const pos = positions.find(
       (p) =>
