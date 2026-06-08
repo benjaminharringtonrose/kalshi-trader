@@ -33,11 +33,13 @@ export function kalshiPrefixMatchesTicker(
 
 /** Asset scan prefix (e.g. `KXBTC`) for a Kalshi market ticker, or null if unknown. */
 export function kalshiPrefixForTicker(ticker: string): string | null {
+  const normalized = ticker.trim().toUpperCase();
+  if (!normalized) return null;
   const sorted = [...LIVE_CRYPTO_ASSETS].sort(
     (a, b) => b.kalshiPrefix.length - a.kalshiPrefix.length,
   );
   for (const asset of sorted) {
-    if (kalshiPrefixMatchesTicker(ticker, asset.kalshiPrefix)) {
+    if (normalized.startsWith(asset.kalshiPrefix)) {
       return asset.kalshiPrefix;
     }
   }
@@ -46,13 +48,10 @@ export function kalshiPrefixForTicker(ticker: string): string | null {
 
 /** Short symbol for display (e.g. `KXXRP15M-…` → `XRP`). */
 export function liveCryptoSymbolFromKalshiTicker(ticker: string): string {
-  const sorted = [...LIVE_CRYPTO_ASSETS].sort(
-    (a, b) => b.kalshiPrefix.length - a.kalshiPrefix.length,
-  );
-  for (const asset of sorted) {
-    if (kalshiPrefixMatchesTicker(ticker, asset.kalshiPrefix)) {
-      return asset.symbol;
-    }
+  const prefix = kalshiPrefixForTicker(ticker);
+  if (prefix) {
+    const asset = LIVE_CRYPTO_ASSETS.find((a) => a.kalshiPrefix === prefix);
+    if (asset) return asset.symbol;
   }
   const head = ticker.split("-")[0] ?? ticker;
   return head.length > 12 ? `${head.slice(0, 11)}…` : head;

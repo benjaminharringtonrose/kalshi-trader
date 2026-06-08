@@ -245,7 +245,10 @@ function startFirestoreSyncSession(dispatch: AppDispatch): () => void {
     subscribeCollectionQuery("positions", "allDocuments", (onNext) =>
       onSnapshot(positionsQuery, onNext),
     (snap) => {
-      const positions = snap.docs.map((d) => d.data() as OpenPosition);
+      const positions = snap.docs.map((d) => {
+        const data = d.data() as OpenPosition;
+        return { ...data, ticker: data.ticker || d.id };
+      });
       dispatch(setPositions(positions));
     }),
   );

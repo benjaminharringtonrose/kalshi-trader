@@ -1,6 +1,7 @@
 import { createSelector } from "@reduxjs/toolkit";
 import type { TradeRecord } from "../utils/types";
 import { isLiveTradeStatus } from "../utils/mergeLiveTrades";
+import { mergeLiveAndRecentTrades } from "../utils/mergeLiveAndRecentTrades";
 import { isOpenSectionTrade } from "../components/TradeBlotter/utils";
 import { kalshiPrefixForTicker } from "../utils/liveCryptoAssets";
 import {
@@ -18,12 +19,13 @@ export type PriceCardMarketIndex = {
 };
 
 export const selectPriceCardMarketIndex = createSelector(
-  [selectLiveTrades, selectPositions],
-  (liveTrades, positions): PriceCardMarketIndex => {
+  [selectLiveTrades, selectRecentTrades, selectPositions],
+  (liveTrades, recentTrades, positions): PriceCardMarketIndex => {
     const openTradeByPrefix: Record<string, TradeRecord | undefined> = {};
     const liveAiTradesByPrefix: Record<string, TradeRecord[]> = {};
+    const trades = mergeLiveAndRecentTrades(liveTrades, recentTrades);
 
-    for (const trade of liveTrades) {
+    for (const trade of trades) {
       const prefix = kalshiPrefixForTicker(trade.ticker);
       if (!prefix) continue;
       if (isOpenSectionTrade(trade) && openTradeByPrefix[prefix] === undefined) {
@@ -38,7 +40,7 @@ export const selectPriceCardMarketIndex = createSelector(
     for (const pos of positions) {
       const prefix = kalshiPrefixForTicker(pos.ticker);
       if (!prefix) continue;
-      if (pos.yesContracts > 0 || pos.noContracts > 0) {
+      if (Number(pos.yesContracts) > 0 || Number(pos.noContracts) > 0) {
         positionActiveByPrefix[prefix] = true;
       }
     }
