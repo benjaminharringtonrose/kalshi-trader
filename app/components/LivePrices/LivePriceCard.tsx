@@ -30,12 +30,15 @@ const LivePriceCard: FC<LivePriceCardProps> = ({
   const ticker = useAppSelector((state) =>
     selectCryptoTickerByProductId(state, productId),
   );
+
   const rsi = useAppSelector((state) =>
     selectCryptoRsiByProductId(state, productId),
   );
+
   const momentum5mPct = useAppSelector((state) =>
     selectCryptoMomentumByProductId(state, productId),
   );
+
   const sparklinePrices = useAppSelector((state) =>
     selectCryptoSparklineByProductId(state, productId),
   );
@@ -44,7 +47,7 @@ const LivePriceCard: FC<LivePriceCardProps> = ({
     <PriceCard
       symbol={symbol}
       ticker={ticker}
-      sparklinePrices={sparklinePrices ?? []}
+      sparklinePrices={sparklinePrices}
       rsi={rsi}
       momentum5mPct={momentum5mPct}
       distanceStrike={distanceStrike}
@@ -55,4 +58,4 @@ const LivePriceCard: FC<LivePriceCardProps> = ({
   );
 };
 
-export default memo(LivePriceCard);
+export default LivePriceCard;

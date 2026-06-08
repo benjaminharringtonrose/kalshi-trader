@@ -1,6 +1,8 @@
 import type { RootState } from "./store";
 import { createSelectorCreator, weakMapMemoize } from "reselect";
 
+const EMPTY_ARRAY: number[] = [];
+
 const createWeakMapSelector = createSelectorCreator({
   memoize: weakMapMemoize,
   argsMemoize: weakMapMemoize,
@@ -40,7 +42,7 @@ export const selectCryptoSparklineByProductId = createWeakMapSelector(
     (state: RootState) => state.cryptoPrices.sparklineByProductId,
     (_state: RootState, productId: string) => productId,
   ],
-  (sparklines, productId) => sparklines[productId],
+  (sparklines, productId) => sparklines[productId] ?? EMPTY_ARRAY,
 );
 
 export const selectCryptoPricesConnected = (state: RootState) =>

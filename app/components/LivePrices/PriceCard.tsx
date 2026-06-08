@@ -1,5 +1,11 @@
 import React, { FC, memo } from "react";
-import { View, Text, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import ScalePressable from "../ScalePressable/ScalePressable";
 import type { TickerData } from "../../store/cryptoPricesSlice";
 import { theme } from "../../utils/theme";
@@ -65,7 +71,10 @@ const PriceCard: FC<PriceCardProps> = ({
                 <Text style={styles.symbol}>{symbol}</Text>
                 <View style={styles.badgeRow}>
                   {isActive ? (
-                    <View style={styles.activeBadge} accessibilityLabel="Open position">
+                    <View
+                      style={styles.activeBadge}
+                      accessibilityLabel="Open position"
+                    >
                       <Text style={styles.activeBadgeText}>ACTIVE</Text>
                     </View>
                   ) : null}
@@ -340,4 +349,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default memo(PriceCard);
+export default PriceCard;
