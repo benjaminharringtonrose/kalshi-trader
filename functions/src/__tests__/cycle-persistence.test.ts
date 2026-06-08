@@ -13,7 +13,7 @@ const deletePosition = vi.fn().mockResolvedValue(undefined);
 const saveTrade = vi.fn().mockResolvedValue(undefined);
 const addAlerts = vi.fn().mockResolvedValue(undefined);
 
-vi.mock("../persistence/firestore-persistence", () => ({
+vi.mock("../services/firestore-service", () => ({
   saveState: (...args: unknown[]) => saveState(...args),
   updateTradesBatch: (...args: unknown[]) => updateTradesBatch(...args),
   savePosition: (...args: unknown[]) => savePosition(...args),

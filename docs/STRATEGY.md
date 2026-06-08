@@ -20,7 +20,7 @@ flowchart LR
   R --> E[trade/executor<br/>IOC + retry]
   E --> X[trade/exit-monitor<br/>time / reversal / TP / CL / stop / trail]
   X --> ST[settlement/live-settlement<br/>open → settled with per-trade P&L]
-  ST --> PS[persistence/firestore<br/>updateTradesBatch]
+  ST --> PS[services/firestore-service<br/>updateTradesBatch]
 ```
 
 ---

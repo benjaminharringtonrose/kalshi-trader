@@ -145,8 +145,7 @@ bot/
 | `functions/src/bot/trade/`                           | IOC executor + exit monitor (the two largest files)                                                        |
 | `functions/src/bot/settlement/`                      | `checkSettlements` (open → settled with per-trade P&L)                                                     |
 | `functions/src/bot/strategies/`                      | `StrategyRegistry`, `ev-directional`, `momentum-trend` helper                                              |
-| `functions/src/services/`                            | Kalshi SDK client, Coinbase, settlement reconcile, app trade sync, push                                    |
-| `functions/src/persistence/firestore-persistence.ts` | All Firestore reads/writes/deletes/pruning helpers                                                         |
+| `functions/src/services/`                            | Firestore (`firestore-service.ts`), Kalshi SDK (`kalshi-service.ts`), Coinbase, settlement reconcile, app trade sync, push |
 | `functions/src/config/index.ts`                      | Env/default source of truth + runtime override application                                                 |
 | `functions/src/types/`                               | Shared domain types (barrel)                                                                               |
 | `functions/src/utils/`                               | `logger`, `concurrency`, `retry`, `fill-compat`, `market-title`, `pnl`, `stable-json`, `ticker-display`, … |
@@ -453,7 +452,7 @@ Defaults match `buildAiModelConfigFromEnv()` in [`functions/src/config/index.ts`
 | `npm run train:gru:tune`                  | Ten-iteration hyperparameter sweep (`run-gru-tuning-iterations.sh`) |
 | `npm run train:gru:fp-grid`               | FP-focused training grid                                            |
 | `npm run train:ablation`                  | Per-feature flip ablation                                           |
-| `npm run backtest`                        | Firestore trade backtest on latest model                            |
+| `npm run backtest`                        | Firestore settled-trade backtest on latest model ([BACKTEST.md](./BACKTEST.md)) |
 | `npm run backfill:spot-entry`             | Backfill `entryRsi`, spot momentum, volume trend, ATR, EMA cross, and strike distance on trades |
 | `./scripts/run-gru-train-and-backtest.sh` | Baseline env train + backtest                                       |
 
@@ -474,7 +473,7 @@ Training, inference, backtest, and archived run reports live under `functions/sr
 | `reports/backtesting/<M-D-YYYY>/<modelVersion>.json` | Backtest archives (`npm run backtest`) |
 | `reports/training/<M-D-YYYY>/<modelVersion>.json` | Training archives (`npm run train:gru`) |
 
-Cloud Storage artifacts (`ai-models/gru/runs/…`, `latest`) and `functions/latest-saved-model-metrics.json` are unchanged. See [WORKFLOW.md](./WORKFLOW.md) for ops commands.
+Cloud Storage artifacts (`ai-models/gru/runs/…`, `latest`) and `functions/latest-saved-model-metrics.json` are unchanged. See [WORKFLOW.md](./WORKFLOW.md) for ops commands and [BACKTEST.md](./BACKTEST.md) for what the backtest slice contains.
 
 ---
 
@@ -486,5 +485,5 @@ Cloud Storage artifacts (`ai-models/gru/runs/…`, `latest`) and `functions/late
 - Settlement: `functions/src/bot/settlement/live-settlement.ts`
 - Pre-trade gates: `functions/src/bot/policy/{risk,entry-hours,loss-streak-pause}.ts`
 - Commands and schedules: `functions/src/index.ts`
-- Firestore schema and override docs: `functions/src/persistence/firestore-persistence.ts`
+- Firestore schema and override docs: `functions/src/services/firestore-service.ts`
 - Env names/defaults: `functions/src/config/index.ts`

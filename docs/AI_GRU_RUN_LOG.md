@@ -9,7 +9,7 @@ cd functions && ./scripts/run-gru-promotion-backtests.sh
 # 3) --oos --threshold=0.68
 ```
 
-Archives: `functions/src/gru/reports/backtesting/<M-D-YYYY>/<modelVersion>.json` and `functions/src/gru/reports/training/<M-D-YYYY>/<modelVersion>.json` (backtest `slices`: `full@0.68`, `full@0.78`, `oos@0.68`).
+Archives: `functions/src/gru/reports/backtesting/<M-D-YYYY>/<modelVersion>.json` and `functions/src/gru/reports/training/<M-D-YYYY>/<modelVersion>.json` (backtest `slices`: `full@0.68`, `full@0.78`, `oos@0.68`). What those backtests score: [BACKTEST.md](./BACKTEST.md).
 
 **2026-06-07:** Removed AI lower/upper confidence bounds — gating and analytics use **decision threshold only** (`p >= threshold` = win). Historical training snapshots may still list old bound env keys; live behavior is threshold-only.
 

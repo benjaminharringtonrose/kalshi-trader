@@ -9,7 +9,7 @@ import { RiskManager } from "../bot/policy/risk";
 import type { OpenPosition, PersistedState } from "../types";
 import { etDayPrefix } from "../utils/pnl";
 
-vi.mock("../persistence/firestore-persistence", () => ({
+vi.mock("../services/firestore-service", () => ({
   saveState: vi.fn().mockResolvedValue(undefined),
 }));
 

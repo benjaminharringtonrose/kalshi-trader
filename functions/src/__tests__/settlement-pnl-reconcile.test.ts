@@ -10,7 +10,7 @@ import {
 
 const updateTradesBatch = vi.fn().mockResolvedValue(undefined);
 
-vi.mock("../persistence/firestore-persistence", () => ({
+vi.mock("../services/firestore-service", () => ({
   updateTradesBatch: (...args: unknown[]) => updateTradesBatch(...args),
   loadState: vi.fn(),
   loadTrades: vi.fn(),

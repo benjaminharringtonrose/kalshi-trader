@@ -115,7 +115,7 @@ Hypothetical **YES** trades on **settled** crypto markets (same universe filters
 
 - **Build JSONL:** from `functions/`, run `npm run build:synthetic-dataset` (default `--out src/gru/datasets/synthetic-settled.jsonl`). Optional: `--max-historical-pages=N` (default `AI_SYNTHETIC_HISTORICAL_MARKET_PAGES`, often `0`), `--min-settled-ts` / `--max-settled-ts`, `--skip-live`. Tunables: `AI_SYNTHETIC_ENTRY_MINUTES_BEFORE_CLOSE` (default 10), `AI_SYNTHETIC_TAKER_FEE` (default `0.01`).
 - **Train with merge:** set `AI_TRAINING_SYNTHETIC_JSONL=src/gru/datasets/synthetic-settled.jsonl` (relative paths resolve from `functions/` cwd), or leave at default `none` to skip. Optional cap: `AI_TRAINING_SYNTHETIC_MAX_ROWS`. Trainer logs real vs synthetic counts and merged win rate.
-- **Caveat:** labels use a **declared** entry rule (1m candle close near `close_time`, fixed fees)—not identical to live execution. **`npm run backtest`** still evaluates **Firestore** trades only unless you extend the backtest script.
+- **Caveat:** labels use a **declared** entry rule (1m candle close near `close_time`, fixed fees)—not identical to live execution. **`npm run backtest`** evaluates **Firestore** settled trades only (no synthetic JSONL); see [BACKTEST.md](./BACKTEST.md) for sequence construction, external-import inclusion, and how that differs from `loadSettledTradesForGruTraining`.
 
 ### Checkpoint vs multi-run pick vs live gate
 

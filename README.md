@@ -37,9 +37,8 @@ kalshi-trader/
         trade/               # live order placement + exit lifecycle
         settlement/          # open → settled transition + Kalshi sanity-check
         strategies/          # EV-directional + registry + momentum-trend helper
-      services/              # Kalshi/Coinbase clients, reconcile helpers
-      persistence/           # Firestore reads/writes
-      ml/                    # GRU trainer + inference
+      services/              # Firestore, Kalshi/Coinbase clients, reconcile helpers
+      gru/                   # GRU trainer + inference + backtest
       utils/                 # logger, retry, concurrency, fill-compat, ...
       types/                 # shared domain types
       config/                # env defaults + runtime overrides

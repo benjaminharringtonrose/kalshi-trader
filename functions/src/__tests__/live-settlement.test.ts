@@ -13,7 +13,7 @@ const reconcileSettlementPnlAgainstMarkets = vi.fn().mockResolvedValue({
   details: [],
 });
 
-vi.mock("../persistence/firestore-persistence", () => ({
+vi.mock("../services/firestore-service", () => ({
   updateTradesBatch: (...args: unknown[]) => updateTradesBatch(...args),
   deletePosition: (...args: unknown[]) => deletePosition(...args),
   saveState: vi.fn(),

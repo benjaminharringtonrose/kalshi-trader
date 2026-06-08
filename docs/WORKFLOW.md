@@ -18,7 +18,7 @@ Training env defaults live in `functions/scripts/run-gru-train-and-backtest.sh` 
 
 ### 1. Backtest the model currently promoted in Firestore
 
-`npm run backtest` loads **`bot/aiModel.latest`** + weights from GCS (`ai-models/gru/runs/<version>`).
+`npm run backtest` loads **`bot/aiModel.latest`** + weights from GCS (`ai-models/gru/runs/<version>`), then scores **settled Firestore trades** as training-parity sequences (sliding windows of 64 trades; label = P&L on the last trade). Default slice is **full history**; `--oos` limits to the validation tail. See [`docs/BACKTEST.md`](docs/BACKTEST.md) for data filters (includes external imports; excludes synthetic JSONL), metrics, and how this differs from live inference.
 
 ```bash
 cd functions
@@ -195,7 +195,7 @@ All paths relative to `functions/package.json`.
 
 | Script                        | What it does                                                                                                                                                                                          |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run backtest`            | Full-history backtest on **Firestore `latest`** model.                                                                                                                                                |
+| `npm run backtest`            | Full-history backtest on **Firestore `latest`** model. Data + metrics: [`docs/BACKTEST.md`](docs/BACKTEST.md).                                                                                        |
 | `npm run backtest:promotion`  | Runs three backtests on **current `latest`** model (no train/promote): full history @0.68, full @0.78, OOS @0.68. See [What `npm run backtest:promotion` does](#what-npm-run-backtestpromotion-does). |
 | `npm run backtest:ab`         | Multi-version compare; restores `RESTORE_WINNER`.                                                                                                                                                     |
 | `npm run backtest:fp-eval`    | FP-focused backtest pair script.                                                                                                                                                                      |
@@ -321,4 +321,5 @@ npm run backtest -- --help
 | `functions/scripts/run-gru-train-and-backtest.sh` | Default training env exports        |
 | `functions/src/config/index.ts`                   | Runtime + env defaults              |
 | `docs/AI_GRU_RUN_LOG.md`                          | Promotion history & baselines       |
+| `docs/BACKTEST.md`                                | What backtest evaluates & CLI flags |
 | `.cursor/skills/train/SKILL.md`                   | Agent-driven tuning loop (`/train`) |

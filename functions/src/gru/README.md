@@ -21,4 +21,6 @@ src/gru/
 | `evaluation/` | `backtest.ts`, `ai-gate.ts`, `loss-metrics.ts`, `tabular-baseline.ts` |
 | `reports/` | `backtesting/<M-D-YYYY>/<modelVersion>.json`, `training/…` |
 
+**Docs:** [`docs/BACKTEST.md`](../../../docs/BACKTEST.md) — what `npm run backtest` evaluates (Firestore settled trades, sequence windows, OOS slice, metrics). Ops commands: [`docs/WORKFLOW.md`](../../../docs/WORKFLOW.md).
+
 Persisted model weights remain in Cloud Storage (`ai-models/gru/…`), not under this tree.
