@@ -1,18 +1,20 @@
-import React, { FC, memo, useCallback, useMemo } from "react";
+import React, { FC, memo, useCallback, useEffect, useMemo, useState } from "react";
 import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSelector } from "react-redux";
+import type { RootState } from "../../store/store";
 import type { DashboardStackParamList } from "../../navigation/TabStacks";
 import { getLiveCryptoAssetBySymbol } from "../../utils/liveCryptoAssets";
+import { selectBotConfig } from "../../store/selectors";
 import {
-  selectBotConfig,
-  selectCryptoPricesState,
-} from "../../store/selectors";
+  selectCryptoPricesConnected,
+  selectCryptoTickerByProductId,
+} from "../../store/cryptoPriceSelectors";
 import { LIVE_PRICE_PRODUCTS } from "../../utils/liveCryptoAssets";
 import { DEFAULT_CRYPTO_EVENT_PREFIXES } from "../../utils/scanMarkets";
 import { theme } from "../../utils/theme";
-import PriceCard from "./PriceCard";
+import LivePriceCard from "./LivePriceCard";
 import CryptoPricesSkeleton from "./LivePricesSkeleton";
 import { useCryptoPriceStrikeAndActive } from "./hooks/useCryptoPriceStrikeAndActive";
 import {
@@ -45,14 +47,7 @@ const LivePrices: FC = () => {
     [navigation],
   );
 
-  const {
-    tickers,
-    rsiByProductId,
-    momentum5mByProductId,
-    sparklineByProductId,
-    connected,
-  } = useSelector(selectCryptoPricesState);
-
+  const connected = useSelector(selectCryptoPricesConnected);
   const cfg = useSelector(selectBotConfig);
 
   const { width } = useWindowDimensions();
@@ -88,10 +83,22 @@ const LivePrices: FC = () => {
     [visibleProducts, columns],
   );
 
-  /** No ticker rows yet — mirror other dashboard panels instead of `--` placeholders. */
+  const [tickerGridReady, setTickerGridReady] = useState(false);
+  const firstProductId = visibleProducts[0]?.id;
+  const firstTickerLoaded = useSelector((state: RootState) =>
+    firstProductId
+      ? selectCryptoTickerByProductId(firstProductId)(state) != null
+      : false,
+  );
+
+  useEffect(() => {
+    if (firstTickerLoaded) {
+      setTickerGridReady(true);
+    }
+  }, [firstTickerLoaded]);
+
   const awaitingTickerData =
-    visibleProducts.length > 0 &&
-    !visibleProducts.some((p) => tickers[p.id] != null);
+    visibleProducts.length > 0 && !tickerGridReady;
 
   return (
     <View
@@ -135,16 +142,9 @@ const LivePrices: FC = () => {
               <View key={ri} style={styles.row}>
                 {row.map((p) => (
                   <View key={p.id} style={styles.cell}>
-                    <PriceCard
+                    <LivePriceCard
+                      productId={p.id}
                       symbol={p.symbol}
-                      ticker={tickers[p.id]}
-                      sparklinePrices={sparklineByProductId[p.id]}
-                      rsi={rsiByProductId[p.id] ?? tickers[p.id]?.rsi ?? null}
-                      momentum5mPct={
-                        momentum5mByProductId[p.id] ??
-                        tickers[p.id]?.momentum5mPct ??
-                        null
-                      }
                       distanceStrike={distanceStrikeBySymbol[p.symbol] ?? null}
                       isActive={activeBySymbol[p.symbol] ?? false}
                       aiEntryLabel={aiEntryLabelBySymbol[p.symbol] ?? null}

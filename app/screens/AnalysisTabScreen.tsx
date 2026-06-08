@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { useToast } from "@/context/ToastContext";
 import ShowExternalTradesToggle from "@/components/ShowExternalTradesToggle/ShowExternalTradesToggle";
@@ -59,11 +59,14 @@ export default function AnalysisTabScreen() {
     () => filterTradesByAnalyticsWindow(analyticsTrades, analyticsWindow),
     [analyticsTrades, analyticsWindow],
   );
+  const deferredWindowTrades = useDeferredValue(windowTrades);
+  const analyticsModelPending = deferredWindowTrades !== windowTrades;
   const windowMeta = useMemo(
-    () => analyticsWindowMetaFromTrades(windowTrades, analyticsWindow),
-    [windowTrades, analyticsWindow],
+    () =>
+      analyticsWindowMetaFromTrades(deferredWindowTrades, analyticsWindow),
+    [deferredWindowTrades, analyticsWindow],
   );
-  const model = useCliPrintModel(windowTrades);
+  const model = useCliPrintModel(deferredWindowTrades);
 
   const handleRefreshDataset = useCallback(async () => {
     const ok = await loadFullHistory();
@@ -104,17 +107,17 @@ export default function AnalysisTabScreen() {
         datasetRefreshError={fullHistoryError}
       />
       <AiModelSection
-        trades={windowTrades}
+        trades={deferredWindowTrades}
         aiModelStatus={aiModelStatus}
         aiModelConfidenceThreshold={aiModelConfidenceThreshold}
         onRefreshTrades={loadFullHistory}
       />
       <AiLossAnalysisSection
-        trades={windowTrades}
+        trades={deferredWindowTrades}
         aiModelConfidenceThreshold={aiModelConfidenceThreshold}
         isPartialDataset={isPartialDataset}
       />
-      <AiDrivenTradesSection trades={windowTrades} />
+      <AiDrivenTradesSection trades={deferredWindowTrades} />
       {model.settled ? (
         <BestWorstHighlightsSection
           best5={model.settled.best5}
@@ -145,9 +148,12 @@ export default function AnalysisTabScreen() {
       <EntryDateBucketTable rows={model.buckets.byEntryDateEt} />
       <AssetPrefixSection model={model} />
       <RecentLossesDiagnosticsSection
-        trades={windowTrades}
+        trades={deferredWindowTrades}
         isPartialDataset={isPartialDataset}
       />
+      {analyticsModelPending ? (
+        <Text style={analyticsStyles.meta}>Updating analytics…</Text>
+      ) : null}
     </TabScreenScroll>
   );
 }

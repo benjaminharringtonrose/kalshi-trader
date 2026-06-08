@@ -14,7 +14,13 @@ import AssetPriceChart from "../components/AssetDetail/AssetPriceChart";
 import AssetOpenActivity from "../components/AssetDetail/AssetOpenActivity";
 import { useAssetMarketLive } from "../components/AssetDetail/useAssetMarketLive";
 import { useCryptoPriceStrikeAndActive } from "../components/LivePrices/hooks/useCryptoPriceStrikeAndActive";
-import { selectCryptoPricesState } from "../store/selectors";
+import {
+  selectCryptoMomentumByProductId,
+  selectCryptoPricesConnected,
+  selectCryptoRsiByProductId,
+  selectCryptoSparklineByProductId,
+  selectCryptoTickerByProductId,
+} from "../store/cryptoPriceSelectors";
 import type { DashboardStackParamList } from "../navigation/TabStacks";
 import { assetDetailStyles } from "../components/AssetDetail/assetDetailStyles";
 
@@ -28,24 +34,18 @@ export default function AssetDetailScreen() {
     [coinbaseProductId, symbol],
   );
 
-  const {
-    tickers,
-    rsiByProductId,
-    momentum5mByProductId,
-    sparklineByProductId,
-    connected,
-  } = useSelector(selectCryptoPricesState);
+  const ticker = useSelector(selectCryptoTickerByProductId(coinbaseProductId));
+  const liveRsi = useSelector(selectCryptoRsiByProductId(coinbaseProductId));
+  const liveMom = useSelector(selectCryptoMomentumByProductId(coinbaseProductId));
+  const sparklinePrices = useSelector(
+    selectCryptoSparklineByProductId(coinbaseProductId),
+  );
+  const connected = useSelector(selectCryptoPricesConnected);
 
   const { activeBySymbol, aiEntryLabelBySymbol } =
     useCryptoPriceStrikeAndActive([product]);
 
-  const ticker = tickers[coinbaseProductId];
   const livePrice = ticker?.price ?? null;
-  const liveRsi = rsiByProductId[coinbaseProductId] ?? ticker?.rsi ?? null;
-  const liveMom =
-    momentum5mByProductId[coinbaseProductId] ??
-    ticker?.momentum5mPct ??
-    null;
 
   const liveMarket = useAssetMarketLive(kalshiPrefix, livePrice);
 
@@ -58,7 +58,7 @@ export default function AssetDetailScreen() {
         symbol={symbol}
         label={label}
         ticker={ticker}
-        sparklinePrices={sparklineByProductId[coinbaseProductId] ?? []}
+        sparklinePrices={sparklinePrices ?? []}
         isActive={activeBySymbol[symbol] ?? false}
         aiEntryLabel={aiEntryLabelBySymbol[symbol] ?? null}
         connected={connected}

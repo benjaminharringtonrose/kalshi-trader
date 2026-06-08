@@ -158,10 +158,14 @@ const TradeBlotter: FC = () => {
     }
   };
 
-  const openTrades = trades.filter(isOpenSectionTrade);
-  const pendingTrades = trades.filter(isPendingTrade);
-  const closedTrades = trades.filter(
-    (t) => t.status === "settled" || t.status === "failed",
+  const openTrades = useMemo(
+    () => trades.filter(isOpenSectionTrade),
+    [trades],
+  );
+  const pendingTrades = useMemo(() => trades.filter(isPendingTrade), [trades]);
+  const closedTrades = useMemo(
+    () => trades.filter((t) => t.status === "settled" || t.status === "failed"),
+    [trades],
   );
 
   const totalPossibleOpenPnl = useMemo(() => {

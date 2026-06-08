@@ -7,6 +7,7 @@ import {
   setTickerRsi,
   setTickerMomentum5m,
   setSparkline,
+  type TickerData,
 } from "../store/cryptoPricesSlice";
 import {
   appendSparklineSample,
@@ -29,8 +30,12 @@ import {
 const WS_URL = "wss://ws-feed.exchange.coinbase.com";
 
 const MAX_RECONNECT_MS = 30_000;
-/** Min ms between spot-metric Redux updates per product (live ticker can be very fast). */
+/** Min ms between ticker Redux updates per product (WS can fire many times per second). */
+const TICKER_PUBLISH_MIN_MS = 150;
+/** Min ms between spot-metric Redux updates per product (RSI / 5m momentum). */
 const SPOT_METRICS_PUBLISH_MIN_MS = 250;
+/** Min ms between sparkline Redux updates per product (SVG redraw cost). */
+const SPARKLINE_PUBLISH_MIN_MS = 1_000;
 /** Re-sync 1m history from REST in case WS candles lag (web CORS may skip REST). */
 const REST_CANDLE_REFRESH_MS = 120_000;
 /** 1m bars to seed ~30m sparkline + RSI buffer on connect / refresh. */
@@ -54,6 +59,12 @@ export function useCoinbaseTicker() {
   const candleBuffers = useRef<Record<string, CandleClose[]>>({});
   const sparklineBuffers = useRef<Record<string, SparklineSample[]>>({});
   const lastSpotMetricsPublishMs = useRef<Record<string, number>>({});
+  const lastTickerPublishMs = useRef<Record<string, number>>({});
+  const lastSparklinePublishMs = useRef<Record<string, number>>({});
+  const pendingTickerByProductId = useRef<Record<string, TickerData>>({});
+  const tickerFlushTimerByProductId = useRef<
+    Record<string, ReturnType<typeof setTimeout>>
+  >({});
 
   const stopStreaming = useCallback(() => {
     if (!streamingRef.current) return;
@@ -67,6 +78,11 @@ export function useCoinbaseTicker() {
       clearInterval(restRefreshIntervalRef.current);
       restRefreshIntervalRef.current = null;
     }
+    for (const timer of Object.values(tickerFlushTimerByProductId.current)) {
+      clearTimeout(timer);
+    }
+    tickerFlushTimerByProductId.current = {};
+    pendingTickerByProductId.current = {};
 
     const ws = wsRef.current;
     wsRef.current = null;
@@ -109,7 +125,47 @@ export function useCoinbaseTicker() {
       if (!force && now - last < SPOT_METRICS_PUBLISH_MIN_MS) return;
       lastSpotMetricsPublishMs.current[productId] = now;
       publishSpotMetrics(productId);
+      publishSparklineThrottled(productId, force);
+    }
+
+    function publishSparklineThrottled(productId: string, force = false) {
+      const now = Date.now();
+      const last = lastSparklinePublishMs.current[productId] ?? 0;
+      if (!force && now - last < SPARKLINE_PUBLISH_MIN_MS) return;
+      lastSparklinePublishMs.current[productId] = now;
       publishSparkline(productId);
+    }
+
+    function clearTickerFlush(productId: string) {
+      const timer = tickerFlushTimerByProductId.current[productId];
+      if (timer) {
+        clearTimeout(timer);
+        delete tickerFlushTimerByProductId.current[productId];
+      }
+    }
+
+    function scheduleTickerFlush(productId: string) {
+      if (tickerFlushTimerByProductId.current[productId]) return;
+      const last = lastTickerPublishMs.current[productId] ?? 0;
+      const delay = Math.max(0, TICKER_PUBLISH_MIN_MS - (Date.now() - last));
+      tickerFlushTimerByProductId.current[productId] = setTimeout(() => {
+        delete tickerFlushTimerByProductId.current[productId];
+        publishTicker(productId, true);
+      }, delay);
+    }
+
+    function publishTicker(productId: string, force = false) {
+      const pending = pendingTickerByProductId.current[productId];
+      if (!pending) return;
+      const now = Date.now();
+      const last = lastTickerPublishMs.current[productId] ?? 0;
+      if (!force && now - last < TICKER_PUBLISH_MIN_MS) {
+        scheduleTickerFlush(productId);
+        return;
+      }
+      lastTickerPublishMs.current[productId] = now;
+      clearTickerFlush(productId);
+      dispatch(updateTicker({ productId, data: pending }));
     }
 
     function publishSparkline(productId: string) {
@@ -217,21 +273,16 @@ export function useCoinbaseTicker() {
           const open24h = parseFloat(msg.open_24h);
           if (!Number.isFinite(price) || price <= 0) return;
 
-          dispatch(
-            updateTicker({
-              productId,
-              data: {
-                price,
-                open24h,
-                high24h: parseFloat(msg.high_24h) || 0,
-                low24h: parseFloat(msg.low_24h) || 0,
-                volume24h: parseFloat(msg.volume_24h) || 0,
-                changePct:
-                  open24h > 0 ? ((price - open24h) / open24h) * 100 : 0,
-                lastUpdated: Date.now(),
-              },
-            }),
-          );
+          pendingTickerByProductId.current[productId] = {
+            price,
+            open24h,
+            high24h: parseFloat(msg.high_24h) || 0,
+            low24h: parseFloat(msg.low_24h) || 0,
+            volume24h: parseFloat(msg.volume_24h) || 0,
+            changePct: open24h > 0 ? ((price - open24h) / open24h) * 100 : 0,
+            lastUpdated: Date.now(),
+          };
+          publishTicker(productId);
           appendSparklinePrice(productId, price);
           applyLivePriceToSpotMetrics(productId, price);
         } catch {
