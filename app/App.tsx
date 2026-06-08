@@ -6,7 +6,6 @@ import { Provider } from "react-redux";
 import { PersistGate } from "redux-persist/integration/react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppBottomSheetProvider } from "./components/BottomSheet/AppBottomSheetProvider";
-import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { store, persistor } from "./store/store";
 import { useFirestoreSync } from "./hooks/useFirestoreSync";

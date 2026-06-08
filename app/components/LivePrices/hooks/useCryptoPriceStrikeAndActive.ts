@@ -14,6 +14,7 @@ import {
   priceCardAiEntryLabelFromTrade,
   type PriceCardAiEntryLabel,
 } from "../aiEntryLabel";
+import { getLiveCryptoAssetBySymbol } from "../../../utils/liveCryptoAssets";
 import { referenceStrikeForDistance, parseStrike } from "../utils";
 
 export interface LivePriceProductRow {
@@ -43,7 +44,8 @@ export const useCryptoPriceStrikeAndActive = (
     const aiEntryLabel: Record<string, PriceCardAiEntryLabel> = {};
 
     for (const p of visibleProducts) {
-      const prefix = `KX${p.symbol}`;
+      const prefix =
+        getLiveCryptoAssetBySymbol(p.symbol)?.kalshiPrefix ?? `KX${p.symbol}`;
       const openTrade = marketIndex.openTradeByPrefix[prefix];
       const hasOpenTrade = openTrade !== undefined;
       const hasPosition = marketIndex.positionActiveByPrefix[prefix] ?? false;

@@ -1,7 +1,10 @@
 import React, { useCallback } from "react";
 import { View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import type { BottomTabBarProps, BottomTabNavigationOptions } from "@react-navigation/bottom-tabs";
+import type {
+  BottomTabBarProps,
+  BottomTabNavigationOptions,
+} from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import AppTabBar from "../components/AppTabBar/AppTabBar";
 import {

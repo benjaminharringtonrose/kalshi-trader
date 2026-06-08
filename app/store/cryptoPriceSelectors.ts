@@ -7,9 +7,11 @@ const createWeakMapSelector = createSelectorCreator({
 });
 
 export const selectCryptoTickerByProductId = createWeakMapSelector(
-  (state: RootState, productId: string) =>
-    state.cryptoPrices.tickers[productId],
-  (ticker) => ticker,
+  [
+    (state: RootState) => state.cryptoPrices.tickers,
+    (_state: RootState, productId: string) => productId,
+  ],
+  (tickers, productId) => tickers[productId],
 );
 
 export const selectCryptoRsiByProductId = createWeakMapSelector(
@@ -34,9 +36,11 @@ export const selectCryptoMomentumByProductId = createWeakMapSelector(
 );
 
 export const selectCryptoSparklineByProductId = createWeakMapSelector(
-  (state: RootState, productId: string) =>
-    state.cryptoPrices.sparklineByProductId[productId],
-  (sparkline) => sparkline,
+  [
+    (state: RootState) => state.cryptoPrices.sparklineByProductId,
+    (_state: RootState, productId: string) => productId,
+  ],
+  (sparklines, productId) => sparklines[productId],
 );
 
 export const selectCryptoPricesConnected = (state: RootState) =>

@@ -2,30 +2,8 @@ import React, { useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView } from "react-native";
 import CollapsibleSection from "../CollapsibleSection/CollapsibleSection";
 import type { TradeRecord } from "../../utils/types";
-import { LIVE_CRYPTO_ASSETS } from "../../utils/liveCryptoAssets";
+import { liveCryptoSymbolFromKalshiTicker } from "../../utils/liveCryptoAssets";
 import { theme } from "../../utils/theme";
-
-/** True when `prefix` is a Kalshi series/event root for this ticker (not a longer ticker’s prefix). */
-function kalshiPrefixMatchesTicker(ticker: string, prefix: string): boolean {
-  if (!ticker.startsWith(prefix)) return false;
-  if (ticker.length === prefix.length) return true;
-  const rest = ticker.slice(prefix.length);
-  return rest.startsWith("15M") || rest.startsWith("-");
-}
-
-/** Short symbol for table (e.g. `KXXRP15M-…` → `XRP`). */
-function assetSymbolFromKalshiTicker(ticker: string): string {
-  const sorted = [...LIVE_CRYPTO_ASSETS].sort(
-    (a, b) => b.kalshiPrefix.length - a.kalshiPrefix.length,
-  );
-  for (const a of sorted) {
-    if (kalshiPrefixMatchesTicker(ticker, a.kalshiPrefix)) {
-      return a.symbol;
-    }
-  }
-  const head = ticker.split("-")[0] ?? ticker;
-  return head.length > 12 ? `${head.slice(0, 11)}…` : head;
-}
 
 function parseTimeMs(s: string | null | undefined): number {
   if (!s?.trim()) return 0;
@@ -176,7 +154,7 @@ export default function RecentLossesDiagnosticsSection({
                     {fmtShortDate(t.settledAt)}
                   </Text>
                   <Text style={[styles.td, styles.colTicker]} numberOfLines={1}>
-                    {assetSymbolFromKalshiTicker(t.ticker)}
+                    {liveCryptoSymbolFromKalshiTicker(t.ticker)}
                   </Text>
                   <Text style={[styles.td, styles.colNarrow]}>{side}</Text>
                   <Text style={[styles.td, styles.colPnl, styles.lossPnl]}>
