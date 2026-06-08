@@ -1,4 +1,4 @@
-import React, { memo, useRef, type FC } from "react";
+import React, { useRef, type FC } from "react";
 import { Animated } from "react-native";
 import { PlatformPressable } from "@react-navigation/elements";
 import type { BottomTabBarButtonProps } from "@react-navigation/bottom-tabs";
@@ -60,4 +60,4 @@ const AnimatedTabBarButton: FC<BottomTabBarButtonProps> = ({
   );
 };
 
-export default memo(AnimatedTabBarButton);
+export default AnimatedTabBarButton;

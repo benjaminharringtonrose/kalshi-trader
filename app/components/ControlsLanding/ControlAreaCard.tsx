@@ -3,23 +3,18 @@ import { View, Text, StyleSheet } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import HapticPressable from "../HapticPressable/HapticPressable";
-import type { ControlAreaConfig } from "./controlAreas";
+import type { ControlAreaConfig, ControlAreaRoute } from "./controlAreas";
 import { theme } from "../../utils/theme";
-import {
-  C_ACCENT,
-  C_BORDER,
-  C_BORDER_STRONG,
-  C_SURFACE,
-} from "../ControlsDashboard/constants";
+import { C_ACCENT, C_BORDER, C_SURFACE } from "../ControlsDashboard/constants";
 
 type Props = {
   area: ControlAreaConfig;
   dirty?: boolean;
-  onPress: () => void;
+  onPress: (route: ControlAreaRoute) => void;
 };
 
 const ControlAreaCard: FC<Props> = ({ area, dirty, onPress }) => (
-  <HapticPressable style={styles.card} onPress={onPress}>
+  <HapticPressable style={styles.card} onPress={() => onPress(area.route)}>
     <LinearGradient
       colors={["rgba(99, 102, 241, 0.4)", "rgba(129, 140, 248, 0.12)"]}
       style={styles.iconWrap}

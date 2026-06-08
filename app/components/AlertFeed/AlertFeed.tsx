@@ -90,4 +90,4 @@ const AlertRow: FC<{ alert: Alert; isLast: boolean }> = memo(function AlertRow({
   );
 });
 
-export default memo(AlertFeed);
+export default AlertFeed;

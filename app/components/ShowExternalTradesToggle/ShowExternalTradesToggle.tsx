@@ -1,4 +1,4 @@
-import React, { memo, type FC } from "react";
+import React, { useCallback, type FC } from "react";
 import { View, Text } from "react-native";
 import { useDispatch } from "react-redux";
 import { useAppSelector } from "../../store/store";
@@ -16,6 +16,11 @@ const ShowExternalTradesToggle: FC = () => {
   const showExternalTrades = useAppSelector(selectShowExternalTrades);
   const tradesHydrated = useAppSelector(selectRecentTradesHydrated);
 
+  const onToggleExternalTrades = useCallback(
+    (next: boolean) => dispatch(setShowExternalTrades(next)),
+    [dispatch],
+  );
+
   if (!tradesHydrated) {
     return <ShowExternalTradesToggleSkeleton />;
   }
@@ -25,11 +30,11 @@ const ShowExternalTradesToggle: FC = () => {
       <Text style={styles.label}>SHOW EXTERNAL TRADES</Text>
       <ToggleSwitch
         value={showExternalTrades}
-        onValueChange={(next) => dispatch(setShowExternalTrades(next))}
+        onValueChange={onToggleExternalTrades}
         accessibilityLabel="SHOW EXTERNAL TRADES"
       />
     </View>
   );
 };
 
-export default memo(ShowExternalTradesToggle);
+export default ShowExternalTradesToggle;

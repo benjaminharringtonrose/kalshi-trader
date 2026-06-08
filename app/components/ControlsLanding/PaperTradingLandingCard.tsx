@@ -4,12 +4,15 @@ import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAppSelector } from "../../store/store";
 import HapticPressable from "../HapticPressable/HapticPressable";
-import { selectBotConfig, selectBotRisk, selectBotStatus } from "../../store/selectors";
+import {
+  selectBotConfig,
+  selectBotRisk,
+  selectBotStatus,
+} from "../../store/selectors";
 import { isPaperTradingEffective } from "../../utils/paperTrading";
 import { resolvePaperTradingDisplay } from "../../utils/resolvePaperTradingDisplay";
 import { theme } from "../../utils/theme";
 import {
-  C_ACCENT,
   C_BORDER_STRONG,
   C_SURFACE_ELEVATED,
 } from "../ControlsDashboard/constants";

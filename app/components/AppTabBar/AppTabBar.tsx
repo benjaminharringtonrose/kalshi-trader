@@ -1,4 +1,4 @@
-import React, { memo, useContext, useEffect, useState, type FC } from "react";
+import React, { useContext, useEffect, useState, type FC } from "react";
 import { Keyboard, Platform, StyleSheet, View } from "react-native";
 import {
   BottomTabBarHeightCallbackContext,
@@ -149,7 +149,7 @@ const AppTabBar: FC<BottomTabBarProps> = ({
   );
 };
 
-export default memo(AppTabBar);
+export default AppTabBar;
 
 const styles = StyleSheet.create({
   shell: {

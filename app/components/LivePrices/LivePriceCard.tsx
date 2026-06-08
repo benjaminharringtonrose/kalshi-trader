@@ -1,4 +1,4 @@
-import React, { memo, type FC } from "react";
+import React, { memo, useCallback, type FC } from "react";
 import {
   selectCryptoMomentumByProductId,
   selectCryptoRsiByProductId,
@@ -15,7 +15,7 @@ export type LivePriceCardProps = {
   distanceStrike: number | null;
   isActive: boolean;
   aiEntryLabel: PriceCardAiEntryLabel | null;
-  onPress: () => void;
+  onPress: (productId: string, symbol: string) => void;
 };
 
 /** Subscribes only to Redux fields for a single Coinbase product. */
@@ -43,6 +43,11 @@ const LivePriceCard: FC<LivePriceCardProps> = ({
     selectCryptoSparklineByProductId(state, productId),
   );
 
+  const handlePress = useCallback(
+    () => onPress(productId, symbol),
+    [onPress, productId, symbol],
+  );
+
   return (
     <PriceCard
       symbol={symbol}
@@ -53,7 +58,7 @@ const LivePriceCard: FC<LivePriceCardProps> = ({
       distanceStrike={distanceStrike}
       isActive={isActive}
       aiEntryLabel={aiEntryLabel}
-      onPress={onPress}
+      onPress={handlePress}
     />
   );
 };

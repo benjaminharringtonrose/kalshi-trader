@@ -1,6 +1,5 @@
 import React, {
   FC,
-  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -120,7 +119,7 @@ const LivePrices: FC = () => {
                 distanceStrike={distanceStrikeBySymbol[p.symbol] ?? null}
                 isActive={activeBySymbol[p.symbol] ?? false}
                 aiEntryLabel={aiEntryLabelBySymbol[p.symbol] ?? null}
-                onPress={() => openAssetDetail(p.id, p.symbol)}
+                onPress={openAssetDetail}
               />
             </View>
           ))}
@@ -243,4 +242,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default memo(LivePrices);
+export default LivePrices;

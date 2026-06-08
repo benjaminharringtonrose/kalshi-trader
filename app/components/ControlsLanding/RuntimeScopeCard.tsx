@@ -1,4 +1,4 @@
-import React, { FC, memo } from "react";
+import React, { FC } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -69,7 +69,7 @@ const RuntimeScopeCard: FC = () => {
   );
 };
 
-export default memo(RuntimeScopeCard);
+export default RuntimeScopeCard;
 
 const styles = StyleSheet.create({
   card: {
