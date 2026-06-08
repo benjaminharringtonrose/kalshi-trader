@@ -8,7 +8,10 @@
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "com.benjaminrowz.kalshitrader",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIViewControllerBasedStatusBarAppearance": true
+      }
     },
     "android": {
       "package": "com.benjaminrowz.kalshitrader",

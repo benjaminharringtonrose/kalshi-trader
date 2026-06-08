@@ -46,7 +46,6 @@ function AppChrome() {
       <FirestoreSync />
       <CoinbaseTickerSync />
       <PushNotificationsRegistration />
-      <StatusBar style="light" />
       <AppBottomSheetProvider>
         <NavigationContainer theme={appNavigationTheme}>
           <View style={styles.appRoot}>

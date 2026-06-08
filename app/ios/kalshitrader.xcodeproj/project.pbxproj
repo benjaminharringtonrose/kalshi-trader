@@ -7,12 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0F99F1E5DD5887DCD9A8C36F /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFB4DE1EACDED33CD70E75F0 /* ExpoModulesProvider.swift */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
-		31F1D38AD0B239123E602492 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FFFF462E7970724849FE30C /* ExpoModulesProvider.swift */; };
+		17328700F3EF6109EA7E8266 /* libPods-kalshitrader.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B8F307354FDB96A7866A9D50 /* libPods-kalshitrader.a */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
-		BA7EC272C994F0AD693D27C1 /* libPods-kalshitrader.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 6E5FCED01D7CBB0CF5237245 /* libPods-kalshitrader.a */; };
-		BA8CEE32FBC7241134EF8A57 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 3EB9536720AAF8D1E6BE9C12 /* PrivacyInfo.xcprivacy */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
+		E742613FE6DD12E75D1AD665 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 827EA59BD340BF2DA75171E0 /* PrivacyInfo.xcprivacy */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
 /* End PBXBuildFile section */
 
@@ -20,16 +20,16 @@
 		13B07F961A680F5B00A75B9A /* kalshitrader.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = kalshitrader.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = kalshitrader/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = kalshitrader/Info.plist; sourceTree = "<group>"; };
-		3EB9536720AAF8D1E6BE9C12 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = kalshitrader/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		6E0C8C84747A30A487F6F9B4 /* Pods-kalshitrader.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kalshitrader.release.xcconfig"; path = "Target Support Files/Pods-kalshitrader/Pods-kalshitrader.release.xcconfig"; sourceTree = "<group>"; };
-		6E5FCED01D7CBB0CF5237245 /* libPods-kalshitrader.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-kalshitrader.a"; sourceTree = BUILT_PRODUCTS_DIR; };
-		8FFFF462E7970724849FE30C /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-kalshitrader/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
+		827EA59BD340BF2DA75171E0 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = kalshitrader/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = kalshitrader/SplashScreen.storyboard; sourceTree = "<group>"; };
+		ADD053273BF0DB8D27AEE2F8 /* Pods-kalshitrader.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kalshitrader.debug.xcconfig"; path = "Target Support Files/Pods-kalshitrader/Pods-kalshitrader.debug.xcconfig"; sourceTree = "<group>"; };
+		B8F307354FDB96A7866A9D50 /* libPods-kalshitrader.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-kalshitrader.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
-		EA7DD7231C4C84809EC6F5DF /* Pods-kalshitrader.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kalshitrader.debug.xcconfig"; path = "Target Support Files/Pods-kalshitrader/Pods-kalshitrader.debug.xcconfig"; sourceTree = "<group>"; };
+		DFB4DE1EACDED33CD70E75F0 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-kalshitrader/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = kalshitrader/AppDelegate.swift; sourceTree = "<group>"; };
 		F11748442D0722820044C1D9 /* kalshitrader-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "kalshitrader-Bridging-Header.h"; path = "kalshitrader/kalshitrader-Bridging-Header.h"; sourceTree = "<group>"; };
+		FECBB9C03FD085359EAB10EF /* Pods-kalshitrader.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kalshitrader.release.xcconfig"; path = "Target Support Files/Pods-kalshitrader/Pods-kalshitrader.release.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -37,21 +37,13 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				BA7EC272C994F0AD693D27C1 /* libPods-kalshitrader.a in Frameworks */,
+				17328700F3EF6109EA7E8266 /* libPods-kalshitrader.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		0F3ABA13C0294F494EF0BF27 /* ExpoModulesProviders */ = {
-			isa = PBXGroup;
-			children = (
-				FDFDA5EF40709CF1C213A260 /* kalshitrader */,
-			);
-			name = ExpoModulesProviders;
-			sourceTree = "<group>";
-		};
 		13B07FAE1A68108700A75B9A /* kalshitrader */ = {
 			isa = PBXGroup;
 			children = (
@@ -61,7 +53,7 @@
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */,
-				3EB9536720AAF8D1E6BE9C12 /* PrivacyInfo.xcprivacy */,
+				827EA59BD340BF2DA75171E0 /* PrivacyInfo.xcprivacy */,
 			);
 			name = kalshitrader;
 			sourceTree = "<group>";
@@ -70,19 +62,9 @@
 			isa = PBXGroup;
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
-				6E5FCED01D7CBB0CF5237245 /* libPods-kalshitrader.a */,
+				B8F307354FDB96A7866A9D50 /* libPods-kalshitrader.a */,
 			);
 			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		38832A8836FAE1B23ED93EC1 /* Pods */ = {
-			isa = PBXGroup;
-			children = (
-				EA7DD7231C4C84809EC6F5DF /* Pods-kalshitrader.debug.xcconfig */,
-				6E0C8C84747A30A487F6F9B4 /* Pods-kalshitrader.release.xcconfig */,
-			);
-			name = Pods;
-			path = Pods;
 			sourceTree = "<group>";
 		};
 		832341AE1AAA6A7D00B99B32 /* Libraries */ = {
@@ -99,8 +81,8 @@
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
-				38832A8836FAE1B23ED93EC1 /* Pods */,
-				0F3ABA13C0294F494EF0BF27 /* ExpoModulesProviders */,
+				BDF921CF63F8204736B002D5 /* Pods */,
+				CE7387636929395D6AE585E9 /* ExpoModulesProviders */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -124,12 +106,30 @@
 			path = kalshitrader/Supporting;
 			sourceTree = "<group>";
 		};
-		FDFDA5EF40709CF1C213A260 /* kalshitrader */ = {
+		BDF921CF63F8204736B002D5 /* Pods */ = {
 			isa = PBXGroup;
 			children = (
-				8FFFF462E7970724849FE30C /* ExpoModulesProvider.swift */,
+				ADD053273BF0DB8D27AEE2F8 /* Pods-kalshitrader.debug.xcconfig */,
+				FECBB9C03FD085359EAB10EF /* Pods-kalshitrader.release.xcconfig */,
+			);
+			name = Pods;
+			path = Pods;
+			sourceTree = "<group>";
+		};
+		CDC961E90284DD7ECF3162FD /* kalshitrader */ = {
+			isa = PBXGroup;
+			children = (
+				DFB4DE1EACDED33CD70E75F0 /* ExpoModulesProvider.swift */,
 			);
 			name = kalshitrader;
+			sourceTree = "<group>";
+		};
+		CE7387636929395D6AE585E9 /* ExpoModulesProviders */ = {
+			isa = PBXGroup;
+			children = (
+				CDC961E90284DD7ECF3162FD /* kalshitrader */,
+			);
+			name = ExpoModulesProviders;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -140,13 +140,13 @@
 			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "kalshitrader" */;
 			buildPhases = (
 				08A4A3CD28434E44B6B9DE2E /* [CP] Check Pods Manifest.lock */,
-				CEF94812B1FFC3651D59667B /* [Expo] Configure project */,
+				1137B15F888E8AF58D0A811A /* [Expo] Configure project */,
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */,
-				624073B229FF135E9EA0B0CF /* [CP] Embed Pods Frameworks */,
+				B4920F8ADD74542C4A72ADEA /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
@@ -167,8 +167,6 @@
 				TargetAttributes = {
 					13B07F861A680F5B00A75B9A = {
 						LastSwiftMigration = 1250;
-						DevelopmentTeam = "8N9LXDQ33D";
-						ProvisioningStyle = Automatic;
 					};
 				};
 			};
@@ -198,7 +196,7 @@
 				BB2F792D24A3F905000567C9 /* Expo.plist in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */,
-				BA8CEE32FBC7241134EF8A57 /* PrivacyInfo.xcprivacy in Resources */,
+				E742613FE6DD12E75D1AD665 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -244,27 +242,29 @@
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
 		};
-		624073B229FF135E9EA0B0CF /* [CP] Embed Pods Frameworks */ = {
+		1137B15F888E8AF58D0A811A /* [Expo] Configure project */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
-			inputPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-kalshitrader/Pods-kalshitrader-frameworks.sh",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/React-Core-prebuilt/React.framework/React",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ReactNativeDependencies/ReactNativeDependencies.framework/ReactNativeDependencies",
-				"${PODS_XCFRAMEWORKS_BUILD_DIR}/hermes-engine/Pre-built/hermesvm.framework/hermesvm",
+			inputFileListPaths = (
 			);
-			name = "[CP] Embed Pods Frameworks";
+			inputPaths = (
+				"$(SRCROOT)/.xcode.env",
+				"$(SRCROOT)/.xcode.env.local",
+				"$(SRCROOT)/kalshitrader/kalshitrader.entitlements",
+				"$(SRCROOT)/Pods/Target Support Files/Pods-kalshitrader/expo-configure-project.sh",
+			);
+			name = "[Expo] Configure project";
+			outputFileListPaths = (
+			);
 			outputPaths = (
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/React.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ReactNativeDependencies.framework",
-				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/hermesvm.framework",
+				"$(SRCROOT)/Pods/Target Support Files/Pods-kalshitrader/ExpoModulesProvider.swift",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-kalshitrader/Pods-kalshitrader-frameworks.sh\"\n";
-			showEnvVarsInLog = 0;
+			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-kalshitrader/expo-configure-project.sh\"\n";
 		};
 		800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -304,29 +304,27 @@
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-kalshitrader/Pods-kalshitrader-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
-		CEF94812B1FFC3651D59667B /* [Expo] Configure project */ = {
+		B4920F8ADD74542C4A72ADEA /* [CP] Embed Pods Frameworks */ = {
 			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
-			inputFileListPaths = (
-			);
 			inputPaths = (
-				"$(SRCROOT)/.xcode.env",
-				"$(SRCROOT)/.xcode.env.local",
-				"$(SRCROOT)/kalshitrader/kalshitrader.entitlements",
-				"$(SRCROOT)/Pods/Target Support Files/Pods-kalshitrader/expo-configure-project.sh",
+				"${PODS_ROOT}/Target Support Files/Pods-kalshitrader/Pods-kalshitrader-frameworks.sh",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/React-Core-prebuilt/React.framework/React",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/ReactNativeDependencies/ReactNativeDependencies.framework/ReactNativeDependencies",
+				"${PODS_XCFRAMEWORKS_BUILD_DIR}/hermes-engine/Pre-built/hermesvm.framework/hermesvm",
 			);
-			name = "[Expo] Configure project";
-			outputFileListPaths = (
-			);
+			name = "[CP] Embed Pods Frameworks";
 			outputPaths = (
-				"$(SRCROOT)/Pods/Target Support Files/Pods-kalshitrader/ExpoModulesProvider.swift",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/React.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ReactNativeDependencies.framework",
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/hermesvm.framework",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-kalshitrader/expo-configure-project.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-kalshitrader/Pods-kalshitrader-frameworks.sh\"\n";
+			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -336,7 +334,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */,
-				31F1D38AD0B239123E602492 /* ExpoModulesProvider.swift in Sources */,
+				0F99F1E5DD5887DCD9A8C36F /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -345,7 +343,7 @@
 /* Begin XCBuildConfiguration section */
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = EA7DD7231C4C84809EC6F5DF /* Pods-kalshitrader.debug.xcconfig */;
+			baseConfigurationReference = ADD053273BF0DB8D27AEE2F8 /* Pods-kalshitrader.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -370,21 +368,18 @@
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = com.benjaminrowz.kalshitrader;
-				PRODUCT_NAME = kalshitrader;
+				PRODUCT_NAME = "kalshitrader";
 				SWIFT_OBJC_BRIDGING_HEADER = "kalshitrader/kalshitrader-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VERSIONING_SYSTEM = "apple-generic";
-				DEVELOPMENT_TEAM = "8N9LXDQ33D";
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 			};
 			name = Debug;
 		};
 		13B07F951A680F5B00A75B9A /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 6E0C8C84747A30A487F6F9B4 /* Pods-kalshitrader.release.xcconfig */;
+			baseConfigurationReference = FECBB9C03FD085359EAB10EF /* Pods-kalshitrader.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -404,14 +399,11 @@
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = com.benjaminrowz.kalshitrader;
-				PRODUCT_NAME = kalshitrader;
+				PRODUCT_NAME = "kalshitrader";
 				SWIFT_OBJC_BRIDGING_HEADER = "kalshitrader/kalshitrader-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VERSIONING_SYSTEM = "apple-generic";
-				DEVELOPMENT_TEAM = "8N9LXDQ33D";
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
 			};
 			name = Release;
 		};
