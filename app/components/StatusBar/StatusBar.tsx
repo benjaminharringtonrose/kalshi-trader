@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useState, type FC } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { theme } from "../../utils/theme";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../../store/store";
 import {
   selectBotConfig,
   selectBotConnected,
@@ -27,10 +27,10 @@ type StatusBarProps = {
 };
 
 const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
-  const status = useSelector(selectBotStatus);
-  const risk = useSelector(selectBotRisk);
-  const cfg = useSelector(selectBotConfig);
-  const connected = useSelector(selectBotConnected);
+  const status = useAppSelector(selectBotStatus);
+  const risk = useAppSelector(selectBotRisk);
+  const cfg = useAppSelector(selectBotConfig);
+  const connected = useAppSelector(selectBotConnected);
 
   const [sendCommand, { isLoading: toggling }] = useSendCommandMutation();
   const { showToast } = useToast();

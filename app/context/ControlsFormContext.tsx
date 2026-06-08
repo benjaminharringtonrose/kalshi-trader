@@ -6,7 +6,7 @@ import React, {
   useState,
   type ReactNode,
 } from "react";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../store/store";
 import { selectBotConfig } from "../store/selectors";
 import {
   useControlsDashboard,
@@ -74,7 +74,7 @@ function computeEarlyClDirty(
 }
 
 export function ControlsFormProvider({ children }: { children: ReactNode }) {
-  const cfg = useSelector(selectBotConfig);
+  const cfg = useAppSelector(selectBotConfig);
   const dashboard = useControlsDashboard(cfg);
   const [scopeSheetOpen, setScopeSheetOpen] = useState(false);
 

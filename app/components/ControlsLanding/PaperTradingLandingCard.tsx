@@ -2,7 +2,7 @@ import React, { FC, memo } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../../store/store";
 import HapticPressable from "../HapticPressable/HapticPressable";
 import { selectBotConfig, selectBotRisk, selectBotStatus } from "../../store/selectors";
 import { isPaperTradingEffective } from "../../utils/paperTrading";
@@ -19,9 +19,9 @@ type Props = {
 };
 
 const PaperTradingLandingCard: FC<Props> = ({ onPress }) => {
-  const status = useSelector(selectBotStatus);
-  const risk = useSelector(selectBotRisk);
-  const cfg = useSelector(selectBotConfig);
+  const status = useAppSelector(selectBotStatus);
+  const risk = useAppSelector(selectBotRisk);
+  const cfg = useAppSelector(selectBotConfig);
   const paperDisplay = resolvePaperTradingDisplay(status, cfg);
   const isPaper = isPaperTradingEffective(status, cfg);
   const paperBalance = status?.paperBalance ?? risk?.paperBalance ?? null;

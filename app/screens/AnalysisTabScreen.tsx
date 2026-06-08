@@ -7,7 +7,7 @@ import TabScreenScroll from "@/components/TabScreenScroll/TabScreenScroll";
 import { useAnalyticsFilteredTrades } from "@/hooks/useAnalyticsFilteredTrades";
 import { useCliPrintModel } from "@/hooks/useCliPrintModel";
 import { useFullHistoryTrades } from "@/hooks/useFullHistoryTrades";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../store/store";
 import {
   selectAiModelConfidenceGate,
   selectBotAiModel,
@@ -37,11 +37,11 @@ import { styles as analyticsStyles } from "@/components/AnalyticsModelView/style
 
 export default function AnalysisTabScreen() {
   const { showToast } = useToast();
-  const aiModelStatus = useSelector(selectBotAiModel);
+  const aiModelStatus = useAppSelector(selectBotAiModel);
   const [analyticsWindow, setAnalyticsWindow] =
     useState<AnalyticsWindow>("allTime");
 
-  const { threshold: aiModelConfidenceThreshold } = useSelector(
+  const { threshold: aiModelConfidenceThreshold } = useAppSelector(
     selectAiModelConfidenceGate,
   );
 

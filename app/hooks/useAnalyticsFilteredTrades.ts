@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../store/store";
 import {
   selectBotConfig,
   selectBotStatus,
@@ -14,9 +14,9 @@ import type { TradeRecord } from "../utils/types";
 
 /** External imports (toggle) + paper/live mode for stats, chart, blotter, analytics. */
 export function useAnalyticsFilteredTrades(trades: TradeRecord[]): TradeRecord[] {
-  const showExternalTrades = useSelector(selectShowExternalTrades);
-  const status = useSelector(selectBotStatus);
-  const cfg = useSelector(selectBotConfig);
+  const showExternalTrades = useAppSelector(selectShowExternalTrades);
+  const status = useAppSelector(selectBotStatus);
+  const cfg = useAppSelector(selectBotConfig);
   const isPaper = isPaperTradingEffective(status, cfg);
   return useMemo(() => {
     const withoutExternal = filterTradesForAnalytics(trades, showExternalTrades);

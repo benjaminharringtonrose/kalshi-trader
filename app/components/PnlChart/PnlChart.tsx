@@ -7,7 +7,7 @@ import React, {
   useState,
 } from "react";
 import { View, Text, StyleSheet, useWindowDimensions, type LayoutChangeEvent } from "react-native";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../../store/store";
 import {
   selectBotConfig,
   selectBotStatus,
@@ -49,9 +49,9 @@ const PnlChart: FC = () => {
     error: fullHistoryError,
   } = useFullHistoryTrades();
 
-  const status = useSelector(selectBotStatus);
-  const cfg = useSelector(selectBotConfig);
-  const tradesHydrated = useSelector(selectRecentTradesHydrated);
+  const status = useAppSelector(selectBotStatus);
+  const cfg = useAppSelector(selectBotConfig);
+  const tradesHydrated = useAppSelector(selectRecentTradesHydrated);
   const { showToast } = useToast();
 
   const isPaper = isPaperTradingEffective(status, cfg);

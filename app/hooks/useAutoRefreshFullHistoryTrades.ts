@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
+import { useAppSelector } from "../store/store";
 import {
   selectFullHistoryTrades,
   selectRecentTrades,
@@ -29,8 +30,8 @@ const SETTLEMENT_REFRESH_DEBOUNCE_MS = 800;
  */
 export function useAutoRefreshFullHistoryTrades(): void {
   const dispatch = useDispatch();
-  const recentTrades = useSelector(selectRecentTrades);
-  const fullHistoryTrades = useSelector(selectFullHistoryTrades);
+  const recentTrades = useAppSelector(selectRecentTrades);
+  const fullHistoryTrades = useAppSelector(selectFullHistoryTrades);
   const epoch = settlementEpochFromTrades(recentTrades);
   const prevEpochRef = useRef<string | null>(null);
   const refreshGenRef = useRef(0);

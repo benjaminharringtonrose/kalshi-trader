@@ -1,6 +1,6 @@
 import React from "react";
 import { View, StyleSheet, useWindowDimensions } from "react-native";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../store/store";
 import {
   selectBotConfig,
   selectBotStatus,
@@ -31,9 +31,9 @@ export default function DashboardScreen() {
 
   const isWide = width >= DASHBOARD_WIDE_MIN_WIDTH;
 
-  const status = useSelector(selectBotStatus);
-  const cfg = useSelector(selectBotConfig);
-  const homeFirestoreReady = useSelector(selectHomeFirestoreReady);
+  const status = useAppSelector(selectBotStatus);
+  const cfg = useAppSelector(selectBotConfig);
+  const homeFirestoreReady = useAppSelector(selectHomeFirestoreReady);
 
   const {
     datasetTrades,

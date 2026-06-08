@@ -9,7 +9,7 @@ import {
 import { useNavigation } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../../store/store";
 import TabScreenScroll from "../../components/TabScreenScroll/TabScreenScroll";
 import HapticPressable from "../../components/HapticPressable/HapticPressable";
 import ToggleSwitch from "../../components/ToggleSwitch/ToggleSwitch";
@@ -52,9 +52,9 @@ function formatUsd(n: number): string {
 const ControlsPaperTradingScreen: FC = () => {
   const navigation = useNavigation();
   const { showToast } = useToast();
-  const status = useSelector(selectBotStatus);
-  const risk = useSelector(selectBotRisk);
-  const cfg = useSelector(selectBotConfig);
+  const status = useAppSelector(selectBotStatus);
+  const risk = useAppSelector(selectBotRisk);
+  const cfg = useAppSelector(selectBotConfig);
   const paperDisplay = resolvePaperTradingDisplay(status, cfg);
   const paperBalance = status?.paperBalance ?? risk?.paperBalance ?? null;
 

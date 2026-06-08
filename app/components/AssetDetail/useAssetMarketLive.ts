@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../../store/store";
 import {
   selectBotConfig,
   selectRecentTrades,
@@ -22,10 +22,10 @@ export function useAssetMarketLive(
   kalshiPrefix: string,
   liveSpot: number | null,
 ) {
-  const signals = useSelector(selectSignals);
-  const scanned = useSelector(selectScannedMarkets);
-  const trades = useSelector(selectRecentTrades);
-  const cfg = useSelector(selectBotConfig);
+  const signals = useAppSelector(selectSignals);
+  const scanned = useAppSelector(selectScannedMarkets);
+  const trades = useAppSelector(selectRecentTrades);
+  const cfg = useAppSelector(selectBotConfig);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {

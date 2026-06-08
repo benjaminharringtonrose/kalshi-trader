@@ -1,6 +1,6 @@
 import React, { memo, useState, type FC } from "react";
 import { View, Text } from "react-native";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../../store/store";
 import {
   selectBotConfig,
   selectBotRisk,
@@ -14,9 +14,9 @@ import PaperTradingToggleSkeleton from "./PaperTradingToggleSkeleton";
 import { styles } from "./styles";
 
 const PaperTradingToggle: FC = () => {
-  const status = useSelector(selectBotStatus);
-  const risk = useSelector(selectBotRisk);
-  const cfg = useSelector(selectBotConfig);
+  const status = useAppSelector(selectBotStatus);
+  const risk = useAppSelector(selectBotRisk);
+  const cfg = useAppSelector(selectBotConfig);
   const paperDisplay = resolvePaperTradingDisplay(status, cfg);
   const paperBalance = status?.paperBalance ?? risk?.paperBalance ?? null;
 

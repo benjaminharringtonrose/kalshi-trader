@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
+import { useAppSelector } from "../store/store";
 import {
   selectFullHistoryStale,
   selectFullHistoryTrades,
@@ -15,9 +16,9 @@ import { setFullHistoryTrades } from "../store/tradesSlice";
  */
 export function useFullHistoryTrades() {
   const dispatch = useDispatch();
-  const recentTrades = useSelector(selectRecentTrades);
-  const fullHistoryTrades = useSelector(selectFullHistoryTrades);
-  const fullHistoryStale = useSelector(selectFullHistoryStale);
+  const recentTrades = useAppSelector(selectRecentTrades);
+  const fullHistoryTrades = useAppSelector(selectFullHistoryTrades);
+  const fullHistoryStale = useAppSelector(selectFullHistoryStale);
   const datasetTrades = fullHistoryTrades ?? recentTrades;
   const isPartialDataset = fullHistoryTrades === null;
 

@@ -1,6 +1,6 @@
 import React, { FC, memo, useMemo } from "react";
 import { View, Text } from "react-native";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../../store/store";
 import { selectScannedMarkets, selectSignals } from "../../store/selectors";
 import { formatKalshiTickerLabel } from "../../utils/formatKalshiTickerLabel";
 import { legLabel } from "./utils";
@@ -11,8 +11,8 @@ function signalRowKey(s: { ticker: string; detectedAt: string }, i: number) {
 }
 
 const SignalFeed: FC = () => {
-  const signals = useSelector(selectSignals);
-  const scanned = useSelector(selectScannedMarkets);
+  const signals = useAppSelector(selectSignals);
+  const scanned = useAppSelector(selectScannedMarkets);
 
   const sortedScanned = useMemo(
     () =>

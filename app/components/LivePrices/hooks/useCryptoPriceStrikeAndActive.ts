@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../../../store/store";
 import {
   selectAiModelConfidenceGate,
   selectLiveTradesHydrated,
@@ -28,14 +28,14 @@ export interface LivePriceProductRow {
 export const useCryptoPriceStrikeAndActive = (
   visibleProducts: readonly LivePriceProductRow[],
 ) => {
-  const { threshold: aiConfidenceThreshold } = useSelector(
+  const { threshold: aiConfidenceThreshold } = useAppSelector(
     selectAiModelConfidenceGate,
   );
   const activeAiThreshold =
     aiConfidenceThreshold ?? DEFAULT_AI_DECISION_THRESHOLD;
-  const liveTradesHydrated = useSelector(selectLiveTradesHydrated);
-  const marketIndex = useSelector(selectPriceCardMarketIndex);
-  const referenceInputs = useSelector(selectPriceCardReferenceStrikeInputs);
+  const liveTradesHydrated = useAppSelector(selectLiveTradesHydrated);
+  const marketIndex = useAppSelector(selectPriceCardMarketIndex);
+  const referenceInputs = useAppSelector(selectPriceCardReferenceStrikeInputs);
 
   return useMemo(() => {
     const distanceStrikes: Record<string, number> = {};

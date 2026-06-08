@@ -1,6 +1,7 @@
 import React, { memo, type FC } from "react";
 import { View, Text } from "react-native";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
+import { useAppSelector } from "../../store/store";
 import { setShowExternalTrades } from "../../store/uiSlice";
 import {
   selectRecentTradesHydrated,
@@ -12,8 +13,8 @@ import { styles } from "./styles";
 
 const ShowExternalTradesToggle: FC = () => {
   const dispatch = useDispatch();
-  const showExternalTrades = useSelector(selectShowExternalTrades);
-  const tradesHydrated = useSelector(selectRecentTradesHydrated);
+  const showExternalTrades = useAppSelector(selectShowExternalTrades);
+  const tradesHydrated = useAppSelector(selectRecentTradesHydrated);
 
   if (!tradesHydrated) {
     return <ShowExternalTradesToggleSkeleton />;

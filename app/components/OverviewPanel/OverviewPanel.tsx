@@ -1,6 +1,6 @@
 import React, { memo, useMemo, type FC } from "react";
 import { View, Text, useWindowDimensions } from "react-native";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../../store/store";
 import {
   selectBotConfig,
   selectBotPersistedKalshiBalance,
@@ -22,14 +22,14 @@ const OverviewPanel: FC = () => {
   const { width } = useWindowDimensions();
   const compactStats = width < COMPACT_STATS_MAX_WIDTH;
 
-  const risk = useSelector(selectBotRisk);
-  const persistedKalshiBalance = useSelector(selectBotPersistedKalshiBalance);
-  const cfg = useSelector(selectBotConfig);
-  const status = useSelector(selectBotStatus);
+  const risk = useAppSelector(selectBotRisk);
+  const persistedKalshiBalance = useAppSelector(selectBotPersistedKalshiBalance);
+  const cfg = useAppSelector(selectBotConfig);
+  const status = useAppSelector(selectBotStatus);
 
-  const recentTrades = useSelector(selectRecentTrades);
-  const fullHistoryTrades = useSelector(selectFullHistoryTrades);
-  const overviewReady = useSelector(selectOverviewPanelReady);
+  const recentTrades = useAppSelector(selectRecentTrades);
+  const fullHistoryTrades = useAppSelector(selectFullHistoryTrades);
+  const overviewReady = useAppSelector(selectOverviewPanelReady);
 
   const isPaper = isPaperTradingEffective(status, cfg);
 

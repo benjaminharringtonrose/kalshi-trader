@@ -6,7 +6,7 @@ import {
   StyleSheet,
   useWindowDimensions,
 } from "react-native";
-import { useSelector } from "react-redux";
+import { useAppSelector } from "../../store/store";
 import {
   selectAiModelConfidenceGate,
   selectRecentTrades,
@@ -130,8 +130,8 @@ const BlotterTableSection = memo(function BlotterTableSection({
 });
 
 const TradeBlotter: FC = () => {
-  const recentTrades = useSelector(selectRecentTrades);
-  const { threshold: aiConfidenceThreshold } = useSelector(
+  const recentTrades = useAppSelector(selectRecentTrades);
+  const { threshold: aiConfidenceThreshold } = useAppSelector(
     selectAiModelConfidenceGate,
   );
   const activeAiThreshold =

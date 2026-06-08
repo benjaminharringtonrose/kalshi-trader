@@ -9,7 +9,6 @@ import React, {
 import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useSelector } from "react-redux";
 import { useAppSelector } from "../../store/store";
 import type { DashboardStackParamList } from "../../navigation/TabStacks";
 import { getLiveCryptoAssetBySymbol } from "../../utils/liveCryptoAssets";
