@@ -4,7 +4,7 @@ import type { Market } from "kalshi-typescript";
 const getMarket = vi.fn();
 const getHistoricalMarket = vi.fn();
 
-vi.mock("../services/kalshi-client", () => ({
+vi.mock("../services/kalshi-service", () => ({
   getMarketApi: () => ({ getMarket }),
   getHistoricalApi: () => ({ getHistoricalMarket }),
 }));
