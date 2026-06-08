@@ -21,13 +21,10 @@ import { theme } from "../../utils/theme";
 
 export type SkeletonProps = {
   style?: StyleProp<ViewStyle>;
-  /** Corner radius of the placeholder (default 4). */
   borderRadius?: number;
-  /** One full sweep duration in ms (default 1200). */
   durationMs?: number;
 };
 
-/** Dark base + sliding highlight; container size comes from `style` (width/height/flex). */
 const Skeleton: FC<SkeletonProps> = ({
   style,
   borderRadius = 4,
@@ -93,7 +90,10 @@ const Skeleton: FC<SkeletonProps> = ({
         style={[StyleSheet.absoluteFill, { borderRadius, overflow: "hidden" }]}
       >
         <View style={[styles.base, { borderRadius }]} />
-        <Animated.View pointerEvents="none" style={[styles.shineTrack, shineStyle]}>
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.shineTrack, shineStyle]}
+        >
           <LinearGradient
             style={StyleSheet.absoluteFill}
             colors={[
@@ -111,7 +111,7 @@ const Skeleton: FC<SkeletonProps> = ({
   );
 };
 
-export default memo(Skeleton);
+export default Skeleton;
 
 const styles = StyleSheet.create({
   wrap: {

@@ -302,7 +302,7 @@ const TabScreenScroll: FC<TabScreenScrollProps> = ({
   );
 };
 
-export default memo(TabScreenScroll);
+export default TabScreenScroll;
 
 const styles = StyleSheet.create({
   root: {

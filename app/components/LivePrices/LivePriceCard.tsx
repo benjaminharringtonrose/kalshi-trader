@@ -1,11 +1,11 @@
 import React, { memo, type FC } from "react";
-import { useSelector } from "react-redux";
 import {
   selectCryptoMomentumByProductId,
   selectCryptoRsiByProductId,
   selectCryptoSparklineByProductId,
   selectCryptoTickerByProductId,
 } from "../../store/cryptoPriceSelectors";
+import { useAppSelector } from "../../store/store";
 import PriceCard from "./PriceCard";
 import type { PriceCardAiEntryLabel } from "./aiEntryLabel";
 
@@ -27,11 +27,17 @@ const LivePriceCard: FC<LivePriceCardProps> = ({
   aiEntryLabel,
   onPress,
 }) => {
-  const ticker = useSelector(selectCryptoTickerByProductId(productId));
-  const rsi = useSelector(selectCryptoRsiByProductId(productId));
-  const momentum5mPct = useSelector(selectCryptoMomentumByProductId(productId));
-  const sparklinePrices = useSelector(
-    selectCryptoSparklineByProductId(productId),
+  const ticker = useAppSelector((state) =>
+    selectCryptoTickerByProductId(state, productId),
+  );
+  const rsi = useAppSelector((state) =>
+    selectCryptoRsiByProductId(state, productId),
+  );
+  const momentum5mPct = useAppSelector((state) =>
+    selectCryptoMomentumByProductId(state, productId),
+  );
+  const sparklinePrices = useAppSelector((state) =>
+    selectCryptoSparklineByProductId(state, productId),
   );
 
   return (

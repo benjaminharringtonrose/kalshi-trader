@@ -48,4 +48,4 @@ const SkeletonPanelFade: FC<SkeletonPanelFadeProps> = ({
   </Animated.View>
 );
 
-export default memo(SkeletonPanelFade);
+export default SkeletonPanelFade;

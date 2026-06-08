@@ -50,11 +50,13 @@ const TabBarBlurBackground: FC<TabBarBlurBackgroundProps> = ({
           overflow: "hidden",
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: theme.borderStrong,
-          marginHorizontal: fillContainer ? 0 : TAB_BAR_NATIVE_MARGIN_HORIZONTAL,
+          marginHorizontal: fillContainer
+            ? 0
+            : TAB_BAR_NATIVE_MARGIN_HORIZONTAL,
         },
       ]}
     />
   );
 };
 
-export default memo(TabBarBlurBackground);
+export default TabBarBlurBackground;

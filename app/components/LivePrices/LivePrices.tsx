@@ -1,9 +1,16 @@
-import React, { FC, memo, useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  FC,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { View, Text, StyleSheet, useWindowDimensions } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSelector } from "react-redux";
-import type { RootState } from "../../store/store";
+import { useAppSelector } from "../../store/store";
 import type { DashboardStackParamList } from "../../navigation/TabStacks";
 import { getLiveCryptoAssetBySymbol } from "../../utils/liveCryptoAssets";
 import { selectBotConfig } from "../../store/selectors";
@@ -47,8 +54,8 @@ const LivePrices: FC = () => {
     [navigation],
   );
 
-  const connected = useSelector(selectCryptoPricesConnected);
-  const cfg = useSelector(selectBotConfig);
+  const connected = useAppSelector(selectCryptoPricesConnected);
+  const cfg = useAppSelector(selectBotConfig);
 
   const { width } = useWindowDimensions();
 
@@ -85,9 +92,9 @@ const LivePrices: FC = () => {
 
   const [tickerGridReady, setTickerGridReady] = useState(false);
   const firstProductId = visibleProducts[0]?.id;
-  const firstTickerLoaded = useSelector((state: RootState) =>
+  const firstTickerLoaded = useAppSelector((state) =>
     firstProductId
-      ? selectCryptoTickerByProductId(firstProductId)(state) != null
+      ? selectCryptoTickerByProductId(state, firstProductId) != null
       : false,
   );
 
@@ -97,8 +104,7 @@ const LivePrices: FC = () => {
     }
   }, [firstTickerLoaded]);
 
-  const awaitingTickerData =
-    visibleProducts.length > 0 && !tickerGridReady;
+  const awaitingTickerData = visibleProducts.length > 0 && !tickerGridReady;
 
   return (
     <View

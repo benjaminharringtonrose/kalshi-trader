@@ -1,5 +1,9 @@
 import React, { memo, type FC, type ReactNode } from "react";
-import { type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import {
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -41,9 +45,11 @@ const ScalePressable: FC<ScalePressableProps> = ({
         onPressOut?.(e);
       }}
     >
-      <Animated.View style={[animatedStyle, contentStyle]}>{children}</Animated.View>
+      <Animated.View style={[animatedStyle, contentStyle]}>
+        {children}
+      </Animated.View>
     </HapticPressable>
   );
 };
 
-export default memo(ScalePressable);
+export default ScalePressable;

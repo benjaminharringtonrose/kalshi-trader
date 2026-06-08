@@ -1,73 +1,43 @@
 import type { RootState } from "./store";
-import type { TickerData } from "./cryptoPricesSlice";
+import { createSelectorCreator, weakMapMemoize } from "reselect";
 
-type CryptoPriceSelector<T> = (state: RootState) => T;
+const createWeakMapSelector = createSelectorCreator({
+  memoize: weakMapMemoize,
+  argsMemoize: weakMapMemoize,
+});
 
-const tickerByProductId = new Map<string, CryptoPriceSelector<TickerData | undefined>>();
-const rsiByProductId = new Map<string, CryptoPriceSelector<number | null>>();
-const momentumByProductId = new Map<
-  string,
-  CryptoPriceSelector<number | null>
->();
-const sparklineByProductId = new Map<
-  string,
-  CryptoPriceSelector<number[] | undefined>
->();
+export const selectCryptoTickerByProductId = createWeakMapSelector(
+  (state: RootState, productId: string) =>
+    state.cryptoPrices.tickers[productId],
+  (ticker) => ticker,
+);
 
-/** Stable selector instance per product — only re-renders when that product's ticker changes. */
-export function selectCryptoTickerByProductId(
-  productId: string,
-): CryptoPriceSelector<TickerData | undefined> {
-  let selector = tickerByProductId.get(productId);
-  if (!selector) {
-    selector = (state) => state.cryptoPrices.tickers[productId];
-    tickerByProductId.set(productId, selector);
-  }
-  return selector;
-}
+export const selectCryptoRsiByProductId = createWeakMapSelector(
+  [
+    (state: RootState, productId: string) =>
+      state.cryptoPrices.tickers[productId],
+    (state: RootState, productId: string) =>
+      state.cryptoPrices.rsiByProductId[productId],
+  ],
+  (ticker, rsiByProductId) => rsiByProductId ?? ticker?.rsi ?? null,
+);
 
-export function selectCryptoRsiByProductId(
-  productId: string,
-): CryptoPriceSelector<number | null> {
-  let selector = rsiByProductId.get(productId);
-  if (!selector) {
-    selector = (state) => {
-      const ticker = state.cryptoPrices.tickers[productId];
-      return state.cryptoPrices.rsiByProductId[productId] ?? ticker?.rsi ?? null;
-    };
-    rsiByProductId.set(productId, selector);
-  }
-  return selector;
-}
+export const selectCryptoMomentumByProductId = createWeakMapSelector(
+  [
+    (state: RootState, productId: string) =>
+      state.cryptoPrices.tickers[productId],
+    (state: RootState, productId: string) =>
+      state.cryptoPrices.momentum5mByProductId[productId],
+  ],
+  (ticker, momentumByProductId) =>
+    momentumByProductId ?? ticker?.momentum5mPct ?? null,
+);
 
-export function selectCryptoMomentumByProductId(
-  productId: string,
-): CryptoPriceSelector<number | null> {
-  let selector = momentumByProductId.get(productId);
-  if (!selector) {
-    selector = (state) => {
-      const ticker = state.cryptoPrices.tickers[productId];
-      return (
-        state.cryptoPrices.momentum5mByProductId[productId] ??
-        ticker?.momentum5mPct ??
-        null
-      );
-    };
-    momentumByProductId.set(productId, selector);
-  }
-  return selector;
-}
-
-export function selectCryptoSparklineByProductId(
-  productId: string,
-): CryptoPriceSelector<number[] | undefined> {
-  let selector = sparklineByProductId.get(productId);
-  if (!selector) {
-    selector = (state) => state.cryptoPrices.sparklineByProductId[productId];
-    sparklineByProductId.set(productId, selector);
-  }
-  return selector;
-}
+export const selectCryptoSparklineByProductId = createWeakMapSelector(
+  (state: RootState, productId: string) =>
+    state.cryptoPrices.sparklineByProductId[productId],
+  (sparkline) => sparkline,
+);
 
 export const selectCryptoPricesConnected = (state: RootState) =>
   state.cryptoPrices.connected;

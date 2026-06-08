@@ -99,6 +99,26 @@ export const AiModelSection = memo(function AiModelSection({
     }).filter((r) => r.count > 0);
   }, [settledWithPredTrades, activeThreshold]);
 
+  const latestTraining = aiModelStatus?.latest;
+  const valFpFnWeightedLoss = useMemo(
+    () =>
+      latestTraining
+        ? readArchivedValFpFnWeightedLoss(
+            latestTraining as unknown as Record<string, unknown>,
+          )
+        : undefined,
+    [latestTraining],
+  );
+  const valTpTnAmount = useMemo(
+    () =>
+      latestTraining
+        ? readArchivedValTpTnAmount(
+            latestTraining as unknown as Record<string, unknown>,
+          )
+        : undefined,
+    [latestTraining],
+  );
+
   const runClearTradeAiFields = useCallback(() => {
     void (async () => {
       try {
@@ -182,31 +202,18 @@ export const AiModelSection = memo(function AiModelSection({
                     value={fmtPct(aiModelStatus.latest.valSpecificity)}
                   />
                 ) : null}
-                {(() => {
-                  const latest = aiModelStatus.latest as unknown as Record<
-                    string,
-                    unknown
-                  >;
-                  const fpFnWeightedLoss =
-                    readArchivedValFpFnWeightedLoss(latest);
-                  return typeof fpFnWeightedLoss === "number" ? (
-                    <MetricPnlRow
-                      label="Validation FP/FN weighted loss"
-                      amount={-Math.abs(fpFnWeightedLoss)}
-                    />
-                  ) : null;
-                })()}
-                {(() => {
-                  const valTpTnAmount = readArchivedValTpTnAmount(
-                    aiModelStatus.latest as unknown as Record<string, unknown>,
-                  );
-                  return typeof valTpTnAmount === "number" ? (
-                    <MetricPnlRow
-                      label="Validation TP/TN amount"
-                      amount={valTpTnAmount}
-                    />
-                  ) : null;
-                })()}
+                {typeof valFpFnWeightedLoss === "number" ? (
+                  <MetricPnlRow
+                    label="Validation FP/FN weighted loss"
+                    amount={-Math.abs(valFpFnWeightedLoss)}
+                  />
+                ) : null}
+                {typeof valTpTnAmount === "number" ? (
+                  <MetricPnlRow
+                    label="Validation TP/TN amount"
+                    amount={valTpTnAmount}
+                  />
+                ) : null}
                 {typeof aiModelStatus.latest.valTrustPnl === "number" ? (
                   <MetricPnlRow
                     label="Validation trust P&L"

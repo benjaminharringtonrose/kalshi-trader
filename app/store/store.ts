@@ -18,6 +18,7 @@ import alertsReducer from "./alertsSlice";
 import cryptoPricesReducer from "./cryptoPricesSlice";
 import uiReducer from "./uiSlice";
 import { commandsApi } from "./commandsApi";
+import { useDispatch, useSelector } from "react-redux";
 
 const uiPersistConfig = {
   key: "kalshi-trader:ui",
@@ -38,7 +39,10 @@ const botPersistConfig = {
   whitelist: ["persistedKalshiBalance"],
 };
 
-const persistedTradesReducer = persistReducer(tradesPersistConfig, tradesReducer);
+const persistedTradesReducer = persistReducer(
+  tradesPersistConfig,
+  tradesReducer,
+);
 const persistedBotReducer = persistReducer(botPersistConfig, botReducer);
 const persistedUiReducer = persistReducer(uiPersistConfig, uiReducer);
 
@@ -65,3 +69,6 @@ export const persistor = persistStore(store);
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
+
+export const useAppDispatch = useDispatch.withTypes<AppDispatch>();
+export const useAppSelector = useSelector.withTypes<RootState>();

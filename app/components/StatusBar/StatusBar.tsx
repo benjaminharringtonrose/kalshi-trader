@@ -1,4 +1,4 @@
-import React, { memo, useState, type FC } from "react";
+import React, { memo, useCallback, useState, type FC } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { theme } from "../../utils/theme";
 import { useSelector } from "react-redux";
@@ -18,11 +18,11 @@ import SkeletonPanelFade from "../Skeleton/SkeletonPanelFade";
 import ActionButton from "../ActionButton/ActionButton";
 import { styles } from "./styles";
 
+const SKELETON_ARRAY = Array.from({ length: 2 }).map(
+  (_, idx) => `action-skel-${idx}`,
+);
+
 type StatusBarProps = {
-  /**
-   * When false, Pause / Dry run render as shimmer skeletons instead of actionable buttons until ready
-   * (e.g. dashboard P&L chart + history).
-   */
   showActionButtons?: boolean;
 };
 
@@ -67,7 +67,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
     sendCommand({ command: isPaused ? "resume" : "pause" });
   };
 
-  const runDryRunCycle = async () => {
+  const runDryRunCycle = useCallback(async () => {
     setDryRunLoading(true);
     try {
       await sendCommand({ command: "dry_run_cycle" }).unwrap();
@@ -77,7 +77,7 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
     } finally {
       setDryRunLoading(false);
     }
-  };
+  }, [sendCommand, showToast]);
 
   return (
     <View style={styles.container}>
@@ -154,9 +154,9 @@ const StatusBar: FC<StatusBarProps> = ({ showActionButtons = true }) => {
         ) : (
           <SkeletonPanelFade style={styles.actionsSkeletonFadeHost}>
             <View style={styles.actions}>
-              {[...Array(2)].map((_, idx) => (
+              {SKELETON_ARRAY.map((item) => (
                 <View
-                  key={`action-skel-${idx}`}
+                  key={item}
                   pointerEvents="none"
                   style={[
                     actionButtonStyles.btn,

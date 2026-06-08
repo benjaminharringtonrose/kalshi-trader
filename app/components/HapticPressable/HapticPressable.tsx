@@ -22,4 +22,4 @@ const HapticPressable: FC<PressableProps> = ({ onPress, ...rest }) => {
   );
 };
 
-export default memo(HapticPressable);
+export default HapticPressable;

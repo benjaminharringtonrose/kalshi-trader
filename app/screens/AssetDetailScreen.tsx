@@ -5,7 +5,6 @@ import {
   useRoute,
   type RouteProp,
 } from "@react-navigation/native";
-import { useSelector } from "react-redux";
 import TabScreenScroll from "../components/TabScreenScroll/TabScreenScroll";
 import AssetDetailHero from "../components/AssetDetail/AssetDetailHero";
 import AssetDetailLiveSection from "../components/AssetDetail/AssetDetailLiveSection";
@@ -23,6 +22,7 @@ import {
 } from "../store/cryptoPriceSelectors";
 import type { DashboardStackParamList } from "../navigation/TabStacks";
 import { assetDetailStyles } from "../components/AssetDetail/assetDetailStyles";
+import { useAppSelector } from "@/store/store";
 
 export default function AssetDetailScreen() {
   const navigation = useNavigation();
@@ -34,13 +34,20 @@ export default function AssetDetailScreen() {
     [coinbaseProductId, symbol],
   );
 
-  const ticker = useSelector(selectCryptoTickerByProductId(coinbaseProductId));
-  const liveRsi = useSelector(selectCryptoRsiByProductId(coinbaseProductId));
-  const liveMom = useSelector(selectCryptoMomentumByProductId(coinbaseProductId));
-  const sparklinePrices = useSelector(
-    selectCryptoSparklineByProductId(coinbaseProductId),
+  const ticker = useAppSelector((state) =>
+    selectCryptoTickerByProductId(state, coinbaseProductId),
   );
-  const connected = useSelector(selectCryptoPricesConnected);
+
+  const liveRsi = useAppSelector((state) =>
+    selectCryptoRsiByProductId(state, coinbaseProductId),
+  );
+  const liveMom = useAppSelector((state) =>
+    selectCryptoMomentumByProductId(state, coinbaseProductId),
+  );
+  const sparklinePrices = useAppSelector((state) =>
+    selectCryptoSparklineByProductId(state, coinbaseProductId),
+  );
+  const connected = useAppSelector(selectCryptoPricesConnected);
 
   const { activeBySymbol, aiEntryLabelBySymbol } =
     useCryptoPriceStrikeAndActive([product]);
@@ -50,10 +57,7 @@ export default function AssetDetailScreen() {
   const liveMarket = useAssetMarketLive(kalshiPrefix, livePrice);
 
   return (
-    <TabScreenScroll
-      title={symbol}
-      onBackPress={() => navigation.goBack()}
-    >
+    <TabScreenScroll title={symbol} onBackPress={() => navigation.goBack()}>
       <AssetDetailHero
         symbol={symbol}
         label={label}
