@@ -7,6 +7,7 @@ functions/.gru-tuning-results.jsonl
 functions/.gru-ablation-results.jsonl
 functions/training-results/
 functions/backtesting-results/
+functions/src/gru/reports/
 **/dist/
 .expo/
 *.local
