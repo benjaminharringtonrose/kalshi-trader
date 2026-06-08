@@ -20,10 +20,7 @@ import * as fs from "fs";
 import * as path from "path";
 import * as dotenv from "dotenv";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
-import {
-  loadTrades,
-  loadAiModelStatus,
-} from "../persistence/firestore-persistence";
+import { loadTrades, loadAiModelStatus } from "../services/firestore-service";
 import { buildAiModelConfigFromEnv } from "../config";
 import { buildGruBacktestArchivePayload } from "../gru/evaluation/backtest-config-snapshot";
 import { loadLatestGruInferenceModel } from "../gru/models/inference";

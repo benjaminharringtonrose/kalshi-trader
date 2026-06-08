@@ -7,7 +7,7 @@ import * as dotenv from "dotenv";
 import * as path from "path";
 import { CBAdvancedTradeClient } from "coinbase-api";
 import { buildAiModelConfigFromEnv } from "../config";
-import { loadTrades } from "../persistence/firestore-persistence";
+import { loadTrades } from "../services/firestore-service";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
 import {
   KALSHI_PREFIX_TO_COINBASE,

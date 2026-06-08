@@ -1,5 +1,5 @@
 import type { Market } from "kalshi-typescript";
-import { getHistoricalApi, getMarketApi } from "./kalshi-client";
+import { getHistoricalApi, getMarketApi } from "./kalshi-service";
 import { validateGetMarketsResponse } from "./kalshi-response-validation";
 import { createLogger } from "../utils/logger";
 

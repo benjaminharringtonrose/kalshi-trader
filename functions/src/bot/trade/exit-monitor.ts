@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import { config } from "../../config";
-import { getOrdersApi } from "../../services/kalshi-client";
+import { getOrdersApi } from "../../services/kalshi-service";
 import { fetchOrderbookWithRetry } from "../market/scanner";
 import {
   deletePosition,
@@ -11,13 +11,23 @@ import {
   loadPriceHistoryDoc,
   savePeakRoi,
   deletePeakRoi,
-} from "../../persistence/firestore-persistence";
-import type { RiskOverridesByMarket } from "../../persistence/firestore-persistence";
+} from "../../services/firestore-service";
+import type { RiskOverridesByMarket } from "../../services/firestore-service";
 import type { RiskManager } from "../policy/risk";
-import type { OpenPosition, TradeRecord, Alert, ParsedOrderbook, PriceSnapshot, SpotSnapshot } from "../../types";
+import type {
+  OpenPosition,
+  TradeRecord,
+  Alert,
+  ParsedOrderbook,
+  PriceSnapshot,
+  SpotSnapshot,
+} from "../../types";
 import { impliedYesTrendStrength } from "../strategies/momentum-trend";
 import { createLogger } from "../../utils/logger";
-import { apiErrorLogFields, formatApiError } from "../../services/kalshi-api-error";
+import {
+  apiErrorLogFields,
+  formatApiError,
+} from "../../services/kalshi-api-error";
 import {
   kalshiSidePriceCentsError,
   parseKalshiOrderDollars,
@@ -30,11 +40,13 @@ const log = createLogger("exit-monitor");
 const TAKER_FEE_RATE = 0.07;
 
 export function takerFee(priceDollars: number): number {
-  return Math.ceil(TAKER_FEE_RATE * priceDollars * (1 - priceDollars) * 100) / 100;
+  return (
+    Math.ceil(TAKER_FEE_RATE * priceDollars * (1 - priceDollars) * 100) / 100
+  );
 }
 
 function isDirectionalPosition(pos: OpenPosition): boolean {
-  return (pos.yesContracts > 0) !== (pos.noContracts > 0);
+  return pos.yesContracts > 0 !== pos.noContracts > 0;
 }
 
 export function impliedHeldLegStrictlyDecliningLastN(
@@ -45,8 +57,12 @@ export function impliedHeldLegStrictlyDecliningLastN(
   if (snapshotCount < 2 || history.length < snapshotCount) return false;
   const slice = history.slice(-snapshotCount);
   for (let i = 1; i < slice.length; i++) {
-    const prev = holdingSide === "yes" ? slice[i - 1]!.impliedYesAsk : slice[i - 1]!.impliedNoAsk;
-    const curr = holdingSide === "yes" ? slice[i]!.impliedYesAsk : slice[i]!.impliedNoAsk;
+    const prev =
+      holdingSide === "yes"
+        ? slice[i - 1]!.impliedYesAsk
+        : slice[i - 1]!.impliedNoAsk;
+    const curr =
+      holdingSide === "yes" ? slice[i]!.impliedYesAsk : slice[i]!.impliedNoAsk;
     if (prev <= curr) return false;
   }
   return true;
@@ -74,7 +90,15 @@ export interface ExitResult {
   updatedTrades: TradeRecord[];
 }
 
-type ExitReason = "take_profit" | "stop_loss" | "reversal" | "trailing_stop" | "time_exit" | "hedge" | "early_take_profit" | "early_cut_loss";
+type ExitReason =
+  | "take_profit"
+  | "stop_loss"
+  | "reversal"
+  | "trailing_stop"
+  | "time_exit"
+  | "hedge"
+  | "early_take_profit"
+  | "early_cut_loss";
 
 function allocatePnlAcrossTrades(
   openTrades: TradeRecord[],
@@ -97,7 +121,8 @@ function allocatePnlAcrossTrades(
       out.push({ trade, pnl: remainder });
       continue;
     }
-    const share = totalCost > 0 ? trade.totalCost / totalCost : 1 / openTrades.length;
+    const share =
+      totalCost > 0 ? trade.totalCost / totalCost : 1 / openTrades.length;
     const tradePnl = Math.round(totalPnl * share * 100) / 100;
     out.push({ trade, pnl: tradePnl });
     allocated = Math.round((allocated + tradePnl) * 100) / 100;
@@ -166,7 +191,8 @@ export async function checkExits(
   const alerts: Alert[] = [];
 
   const directional = positions.filter(isDirectionalPosition);
-  if (directional.length === 0) return { exitedPositions, alerts, updatedTrades: trades };
+  if (directional.length === 0)
+    return { exitedPositions, alerts, updatedTrades: trades };
 
   const minProfitPct = config.exit.minProfitPct;
   const stopLossPct = config.exit.stopLossPct;
@@ -180,7 +206,8 @@ export async function checkExits(
       const ob: ParsedOrderbook = await fetchOrderbookWithRetry(pos.ticker);
 
       const holdingSide: "yes" | "no" = pos.yesContracts > 0 ? "yes" : "no";
-      const contracts = holdingSide === "yes" ? pos.yesContracts : pos.noContracts;
+      const contracts =
+        holdingSide === "yes" ? pos.yesContracts : pos.noContracts;
 
       const bestBid = holdingSide === "yes" ? ob.bestYesBid : ob.bestNoBid;
       if (!bestBid || bestBid.price <= 0) continue;
@@ -211,7 +238,10 @@ export async function checkExits(
       const openTrade = openTradesForTicker[0];
       let exitReason: ExitReason | null = null;
 
-      const nearClose = isWithinCloseDeadline(openTrade?.marketCloseAt, closeDeadlineMin);
+      const nearClose = isWithinCloseDeadline(
+        openTrade?.marketCloseAt,
+        closeDeadlineMin,
+      );
       if (nearClose && netProfitPct < 0) {
         let spotSavesPosition = false;
         if (spotDataMap) {
@@ -220,15 +250,22 @@ export async function checkExits(
           if (spot && strike !== null) {
             spotSavesPosition =
               spotConfirmsPosition(spot, strike, holdingSide) ||
-              spotNearStrike(spot, strike, config.exit.stopLossSpotProximityPct);
+              spotNearStrike(
+                spot,
+                strike,
+                config.exit.stopLossSpotProximityPct,
+              );
           }
         }
         if (spotSavesPosition) {
-          log.info("Time-exit suppressed — spot price confirms position near close", {
-            ticker: pos.ticker,
-            side: holdingSide,
-            netProfitPct: netProfitPct.toFixed(2),
-          });
+          log.info(
+            "Time-exit suppressed — spot price confirms position near close",
+            {
+              ticker: pos.ticker,
+              side: holdingSide,
+              netProfitPct: netProfitPct.toFixed(2),
+            },
+          );
         } else {
           exitReason = "time_exit";
         }
@@ -278,14 +315,23 @@ export async function checkExits(
               const strike = parseStrikePrice(pos.title);
               if (spot && strike !== null) {
                 if (spotConfirmsPosition(spot, strike, holdingSide)) {
-                  log.info("Reversal suppressed — spot price confirms position", {
-                    ticker: pos.ticker,
-                    side: holdingSide,
-                    spotPrice: spot.spotPrice,
-                    strike,
-                  });
+                  log.info(
+                    "Reversal suppressed — spot price confirms position",
+                    {
+                      ticker: pos.ticker,
+                      side: holdingSide,
+                      spotPrice: spot.spotPrice,
+                      strike,
+                    },
+                  );
                   reversed = false;
-                } else if (spotNearStrike(spot, strike, config.exit.stopLossSpotProximityPct)) {
+                } else if (
+                  spotNearStrike(
+                    spot,
+                    strike,
+                    config.exit.stopLossSpotProximityPct,
+                  )
+                ) {
                   log.info("Reversal suppressed — spot price near strike", {
                     ticker: pos.ticker,
                     side: holdingSide,
@@ -341,14 +387,18 @@ export async function checkExits(
         !exitReason &&
         config.exit.earlyTakeProfitEnabled &&
         sellPrice >= config.exit.earlyTakeProfitPrice &&
-        !isWithinCloseDeadline(openTrade?.marketCloseAt, config.exit.earlyTakeProfitMinMinutesLeft)
+        !isWithinCloseDeadline(
+          openTrade?.marketCloseAt,
+          config.exit.earlyTakeProfitMinMinutesLeft,
+        )
       ) {
         let spotConfirmsWin = false;
         if (spotDataMap) {
           const spot = spotDataMap.get(assetPrefix(pos.ticker));
           const strike = parseStrikePrice(pos.title);
           if (spot && strike !== null) {
-            const distancePct = (Math.abs(spot.spotPrice - strike) / strike) * 100;
+            const distancePct =
+              (Math.abs(spot.spotPrice - strike) / strike) * 100;
             spotConfirmsWin =
               distancePct <= config.exit.earlyTakeProfitMaxSpotDistancePct &&
               spotConfirmsPosition(spot, strike, holdingSide);
@@ -363,15 +413,26 @@ export async function checkExits(
         !exitReason &&
         config.exit.earlyCutLossEnabled &&
         sellPrice <= config.exit.earlyCutLossPrice &&
-        !isWithinCloseDeadline(openTrade?.marketCloseAt, config.exit.earlyCutLossMinMinutesLeft)
+        !isWithinCloseDeadline(
+          openTrade?.marketCloseAt,
+          config.exit.earlyCutLossMinMinutesLeft,
+        )
       ) {
         let spotConfirmsLoss = false;
         if (spotDataMap) {
           const spot = spotDataMap.get(assetPrefix(pos.ticker));
           const strike = parseStrikePrice(pos.title);
           if (spot && strike !== null) {
-            const isLosingSide = !spotConfirmsPosition(spot, strike, holdingSide);
-            const nearStrike = spotNearStrike(spot, strike, config.exit.stopLossSpotProximityPct);
+            const isLosingSide = !spotConfirmsPosition(
+              spot,
+              strike,
+              holdingSide,
+            );
+            const nearStrike = spotNearStrike(
+              spot,
+              strike,
+              config.exit.stopLossSpotProximityPct,
+            );
             spotConfirmsLoss = isLosingSide && !nearStrike;
           }
         }
@@ -390,7 +451,9 @@ export async function checkExits(
             if (spotConfirmsPosition(spot, strike, holdingSide)) {
               suppressStopLoss = true;
               suppressReason = "spot confirms position";
-            } else if (spotNearStrike(spot, strike, config.exit.stopLossSpotProximityPct)) {
+            } else if (
+              spotNearStrike(spot, strike, config.exit.stopLossSpotProximityPct)
+            ) {
               suppressStopLoss = true;
               suppressReason = `spot within ${config.exit.stopLossSpotProximityPct}% of strike`;
             }
@@ -419,7 +482,10 @@ export async function checkExits(
 
       if (!exitReason && minProfitPct > 0 && netProfitPct >= minProfitPct) {
         const hist = priceHistoryMap.get(pos.ticker) ?? [];
-        if (tpDecliningN < 2 || impliedHeldLegStrictlyDecliningLastN(hist, holdingSide, tpDecliningN)) {
+        if (
+          tpDecliningN < 2 ||
+          impliedHeldLegStrictlyDecliningLastN(hist, holdingSide, tpDecliningN)
+        ) {
           exitReason = "take_profit";
         }
       }
@@ -433,7 +499,13 @@ export async function checkExits(
         netProfitPct: netProfitPct.toFixed(2),
       });
 
-      const exitPnl = await executeSell(pos, holdingSide, contracts, sellPrice, alerts);
+      const exitPnl = await executeSell(
+        pos,
+        holdingSide,
+        contracts,
+        sellPrice,
+        alerts,
+      );
       if (exitPnl === null) continue;
 
       await deletePeakRoi(pos.ticker);
@@ -441,7 +513,10 @@ export async function checkExits(
 
       if (openTradesForTicker.length > 0) {
         const settledAt = new Date().toISOString();
-        const allocations = allocatePnlAcrossTrades(openTradesForTicker, exitPnl);
+        const allocations = allocatePnlAcrossTrades(
+          openTradesForTicker,
+          exitPnl,
+        );
         await updateTradesBatch(
           allocations.map(({ trade, pnl }) => ({
             id: trade.id,
@@ -528,7 +603,9 @@ async function executeSell(
       count: Math.floor(contracts),
       client_order_id: clientId,
       time_in_force: "fill_or_kill" as const,
-      ...(side === "yes" ? { yes_price: priceCents } : { no_price: priceCents }),
+      ...(side === "yes"
+        ? { yes_price: priceCents }
+        : { no_price: priceCents }),
     });
 
     if (result.data.order.status !== "executed") {
@@ -541,11 +618,17 @@ async function executeSell(
       return null;
     }
 
-    const actualFees = parseKalshiOrderDollars(result.data.order.taker_fees_dollars);
+    const actualFees = parseKalshiOrderDollars(
+      result.data.order.taker_fees_dollars,
+    );
     return grossProceeds - actualFees - pos.totalCost;
   } catch (err) {
     const detail = formatApiError(err);
-    log.warn("Exit sell failed", { ticker: pos.ticker, detail, ...apiErrorLogFields(err) });
+    log.warn("Exit sell failed", {
+      ticker: pos.ticker,
+      detail,
+      ...apiErrorLogFields(err),
+    });
     alerts.push({
       id: uuidv4(),
       severity: "warning",
@@ -595,7 +678,9 @@ async function executeHedge(
   if (netPayoutPerHedge <= 0) return null;
 
   const breakEvenContracts = Math.ceil(pos.totalCost / netPayoutPerHedge);
-  const targetContracts = Math.ceil(breakEvenContracts * config.exit.hedgeSizeMultiplier);
+  const targetContracts = Math.ceil(
+    breakEvenContracts * config.exit.hedgeSizeMultiplier,
+  );
   if (targetContracts <= 0) return null;
 
   const hedgeTotalCost = targetContracts * costPerHedge;
@@ -676,7 +761,11 @@ async function executeHedge(
       orderId = result.data.order.order_id;
     } catch (err) {
       const detail = formatApiError(err);
-      log.warn("Hedge buy failed", { ticker: pos.ticker, detail, ...apiErrorLogFields(err) });
+      log.warn("Hedge buy failed", {
+        ticker: pos.ticker,
+        detail,
+        ...apiErrorLogFields(err),
+      });
       alerts.push({
         id: uuidv4(),
         severity: "warning",

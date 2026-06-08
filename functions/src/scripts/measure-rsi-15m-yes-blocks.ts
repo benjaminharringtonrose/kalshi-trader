@@ -8,7 +8,7 @@ import * as dotenv from "dotenv";
 import * as path from "path";
 import { CBAdvancedTradeClient } from "coinbase-api";
 import { buildMomentumConfigFromEnv } from "../config";
-import { loadTrades } from "../persistence/firestore-persistence";
+import { loadTrades } from "../services/firestore-service";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
 import {
   KALSHI_PREFIX_TO_COINBASE,
@@ -134,7 +134,9 @@ async function main(): Promise<void> {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 120);
 
-  console.log(`15m YES trades in Firestore: ${yes15m.length} (sampling ${sample.length} most recent)`);
+  console.log(
+    `15m YES trades in Firestore: ${yes15m.length} (sampling ${sample.length} most recent)`,
+  );
   console.log(`RSI caps: legacy YES=${cap78}, 15m YES=${cap72}`);
 
   for (const t of sample) {
@@ -175,7 +177,10 @@ async function main(): Promise<void> {
       });
     }
     const settledLoss =
-      t.status === "settled" && t.pnl != null && t.pnl < 0 && t.aiPredWinProb != null;
+      t.status === "settled" &&
+      t.pnl != null &&
+      t.pnl < 0 &&
+      t.aiPredWinProb != null;
     if (settledLoss) {
       fpTotal++;
       if (b72) fpBlock72++;
@@ -184,30 +189,40 @@ async function main(): Promise<void> {
   }
 
   console.log("\n=== Summary (Coinbase RSI at entry) ===");
-  console.log(JSON.stringify({
-    yes15mTrades: yes15m.length,
-    sampleSize: sample.length,
-    fetchErrors,
-    firstFetchError: firstError,
-    withRsiAtEntry: withRsi,
-    blockedAt78: block78,
-    blockedAt72: block72,
-    additionalBlocked72Only: block72Only,
-    pctBlockedAt72: withRsi > 0 ? block72 / withRsi : 0,
-    settledLossesWithAi: fpTotal,
-    settledLossesBlockedAt72: fpBlock72,
-  }, null, 2));
+  console.log(
+    JSON.stringify(
+      {
+        yes15mTrades: yes15m.length,
+        sampleSize: sample.length,
+        fetchErrors,
+        firstFetchError: firstError,
+        withRsiAtEntry: withRsi,
+        blockedAt78: block78,
+        blockedAt72: block72,
+        additionalBlocked72Only: block72Only,
+        pctBlockedAt72: withRsi > 0 ? block72 / withRsi : 0,
+        settledLossesWithAi: fpTotal,
+        settledLossesBlockedAt72: fpBlock72,
+      },
+      null,
+      2,
+    ),
+  );
 
   if (newlyBlocked.length > 0) {
     const losses = newlyBlocked.filter((r) => r.pnl < 0);
     const wins = newlyBlocked.filter((r) => r.pnl > 0);
     console.log("\n=== Additional blocks at 72 only (not 78) ===");
-    console.log(`Count: ${newlyBlocked.length} (wins: ${wins.length}, losses: ${losses.length})`);
+    console.log(
+      `Count: ${newlyBlocked.length} (wins: ${wins.length}, losses: ${losses.length})`,
+    );
     console.log(
       `Would-have-been P&L sum: ${newlyBlocked.reduce((s, r) => s + r.pnl, 0).toFixed(2)}`,
     );
     console.log("Worst 8 by P&L:");
-    for (const r of [...newlyBlocked].sort((a, b) => a.pnl - b.pnl).slice(0, 8)) {
+    for (const r of [...newlyBlocked]
+      .sort((a, b) => a.pnl - b.pnl)
+      .slice(0, 8)) {
       console.log(
         `  ${r.createdAt.slice(0, 16)} ${r.ticker.split("-")[0]} rsi=${r.rsi.toFixed(0)} pnl=${r.pnl.toFixed(2)} ai=${r.aiP != null ? (r.aiP * 100).toFixed(0) + "%" : "—"}`,
       );

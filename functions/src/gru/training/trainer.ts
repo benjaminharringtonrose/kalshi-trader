@@ -7,12 +7,16 @@ import { v4 as uuidv4 } from "uuid";
 import * as admin from "firebase-admin";
 import { buildAiModelConfigFromEnv } from "../../config";
 import { ensureAdminApp } from "../../utils/firebase-admin-init";
-import type { AiModelRunSummary, AiModelStatus, TradeRecord } from "../../types";
+import type {
+  AiModelRunSummary,
+  AiModelStatus,
+  TradeRecord,
+} from "../../types";
 import {
   addAiModelRun,
   loadAiModelStatus,
   saveAiModelStatus,
-} from "../../persistence/firestore-persistence";
+} from "../../services/firestore-service";
 import { buildGruTrainingDataSourcesSnapshot } from "./training-config-snapshot";
 import { replayEntryWinProbsForTrades } from "../evaluation/entry-prob-replay";
 import { loadSettledTradesForGruTraining } from "../datasets/training-data";
@@ -348,7 +352,8 @@ export async function trainAndPersistGruModel(
       blockLabelWinToLossCount: dataset.blockLabelWinToLossCount,
       trainSequences: dataset.trainXs.length,
       valSequences: dataset.valXs.length,
-      belowThresholdSequenceExcludedCount: dataset.belowThresholdSequenceExcludedCount,
+      belowThresholdSequenceExcludedCount:
+        dataset.belowThresholdSequenceExcludedCount,
       tradesWithStoredAiScore: dataset.tradesWithStoredAiScore,
       deadzoneExcludedCount: dataset.deadzoneExcludedCount,
       confidenceThreshold: aiCfg.confidenceThreshold,
@@ -392,7 +397,8 @@ export async function trainAndPersistGruModel(
       labelMode: aiCfg.labelMode,
       deadzoneExcludedCount: dataset.deadzoneExcludedCount,
       blockLabelWinToLossCount: dataset.blockLabelWinToLossCount,
-      belowThresholdSequenceExcludedCount: dataset.belowThresholdSequenceExcludedCount,
+      belowThresholdSequenceExcludedCount:
+        dataset.belowThresholdSequenceExcludedCount,
       tradesWithStoredAiScore: dataset.tradesWithStoredAiScore,
       objectiveCheckpointEveryNEpochs: aiCfg.objectiveCheckpointEveryNEpochs,
     });
@@ -956,7 +962,8 @@ export async function trainAndPersistGruModel(
       settledTradesUsed: dataset.settledTradesUsed,
       deadzoneExcludedCount: dataset.deadzoneExcludedCount,
       blockLabelWinToLossCount: dataset.blockLabelWinToLossCount,
-      belowThresholdSequenceExcludedCount: dataset.belowThresholdSequenceExcludedCount,
+      belowThresholdSequenceExcludedCount:
+        dataset.belowThresholdSequenceExcludedCount,
       tradesWithStoredAiScore: dataset.tradesWithStoredAiScore,
       classBalanceWinRate: dataset.classBalanceWinRate,
       valLoss:

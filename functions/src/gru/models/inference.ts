@@ -6,7 +6,7 @@ import * as admin from "firebase-admin";
 import type { Bucket, File } from "@google-cloud/storage";
 import type { Signal, TradeRecord } from "../../types";
 import { config } from "../../config";
-import { loadAiModelStatus } from "../../persistence/firestore-persistence";
+import { loadAiModelStatus } from "../../services/firestore-service";
 import { ensureAdminApp } from "../../utils/firebase-admin-init";
 import { createLogger } from "../../utils/logger";
 import {
@@ -74,7 +74,10 @@ async function getModelBucket(): Promise<Bucket> {
   );
 }
 
-async function downloadLatestModelFiles(prefix: string, localDir: string): Promise<void> {
+async function downloadLatestModelFiles(
+  prefix: string,
+  localDir: string,
+): Promise<void> {
   const bucket = await getModelBucket();
   const [files] = await bucket.getFiles({ prefix });
   const named = files.filter((f: File) => !f.name.endsWith("/"));
@@ -108,7 +111,10 @@ async function loadModelFromStatus(): Promise<LoadedInferenceModel | null> {
   const { tf } = await loadTensorflow();
   const localDir = path.join(os.tmpdir(), `gru-infer-${latest.modelVersion}`);
   await downloadLatestModelFiles(latest.modelStoragePrefix, localDir);
-  const metadataRaw = await fs.readFile(path.join(localDir, "metadata.json"), "utf8");
+  const metadataRaw = await fs.readFile(
+    path.join(localDir, "metadata.json"),
+    "utf8",
+  );
   const metadata = JSON.parse(metadataRaw) as PersistedModelMetadata;
   const model = await loadPortableModel({
     tf,
@@ -140,7 +146,10 @@ async function loadPortableModel(args: {
   if (backend === "tfjs-node") {
     return tf.loadLayersModel(`file://${path.join(localDir, "model.json")}`);
   }
-  const modelJsonRaw = await fs.readFile(path.join(localDir, "model.json"), "utf8");
+  const modelJsonRaw = await fs.readFile(
+    path.join(localDir, "model.json"),
+    "utf8",
+  );
   const modelJson = JSON.parse(modelJsonRaw) as {
     modelTopology: tfTypes.io.ModelJSON["modelTopology"];
     weightsManifest?: Array<{
@@ -195,7 +204,10 @@ function buildInferenceSequence(args: {
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .slice(-(sequenceLength - 1))
     .map((t) =>
-      normalizeFeatureVector(alignFeatures(buildTradeFeatureVector(t)), normalization),
+      normalizeFeatureVector(
+        alignFeatures(buildTradeFeatureVector(t)),
+        normalization,
+      ),
     );
   const current = normalizeFeatureVector(
     alignFeatures(
@@ -239,9 +251,12 @@ export async function predictTradeOutcome(args: {
     return null;
   }
   if (!loaded) {
-    log.warn("AI prediction skipped: no loadable model (check bot/aiModel and storage prefix)", {
-      ticker: args.signal.ticker,
-    });
+    log.warn(
+      "AI prediction skipped: no loadable model (check bot/aiModel and storage prefix)",
+      {
+        ticker: args.signal.ticker,
+      },
+    );
     return null;
   }
   const seq = buildInferenceSequence({
@@ -263,7 +278,10 @@ export async function predictTradeOutcome(args: {
     return null;
   }
 
-  const xs = loaded.tf.tensor3d([seq], [1, loaded.sequenceLength, seq[0]!.length]);
+  const xs = loaded.tf.tensor3d(
+    [seq],
+    [1, loaded.sequenceLength, seq[0]!.length],
+  );
   try {
     const predRaw = loaded.model.predict(xs);
     // Two-head checkpoints still only expose the win head here; the second head
@@ -274,7 +292,8 @@ export async function predictTradeOutcome(args: {
     const predArray = await pred.data();
     const pRaw = Math.max(0, Math.min(1, predArray[0] ?? 0.5));
     const p = applyTemperatureToProb(pRaw, loaded.calibrationTemperature);
-    const aiPredLabel = p >= config.aiModel.confidenceThreshold ? "win" : "loss";
+    const aiPredLabel =
+      p >= config.aiModel.confidenceThreshold ? "win" : "loss";
     if (Array.isArray(predRaw)) {
       loaded.tf.dispose([xs, ...predRaw]);
     } else {

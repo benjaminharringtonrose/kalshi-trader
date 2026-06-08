@@ -15,8 +15,8 @@
  * are being placed and the per-prefix loss gate is only consulted by the
  * executor / strategies (which don't run here).
  */
-import { loadTradesForTradingCycle } from "../../persistence/firestore-persistence";
-import { addAlerts, saveState } from "../../persistence/firestore-persistence";
+import { loadTradesForTradingCycle } from "../../services/firestore-service";
+import { addAlerts, saveState } from "../../services/firestore-service";
 import { createLogger } from "../../utils/logger";
 import type { Alert } from "../../types";
 import type { CycleContext } from "./context";

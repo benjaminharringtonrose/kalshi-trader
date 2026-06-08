@@ -22,14 +22,11 @@ import {
   resetMomentumPositionSizingToEnvDefaults,
 } from "../config";
 import { getMarketLiveOrHistorical } from "../services/kalshi-market-lookup";
-import { getPortfolioApi } from "../services/kalshi-client";
+import { getPortfolioApi } from "../services/kalshi-service";
 import { isEntryHourBlockedNow } from "./policy/entry-hours";
 import { computeTradesLowerBoundIso } from "./cycle/trades-window";
 import { RiskManager } from "./policy/risk";
-import type {
-  PersistedState,
-  RunTradingCycleOptions,
-} from "../types";
+import type { PersistedState, RunTradingCycleOptions } from "../types";
 import {
   loadState,
   saveState,
@@ -39,7 +36,7 @@ import {
   addAlerts,
   loadConfigOverrides,
   loadConfigOverridesByMarket,
-} from "../persistence/firestore-persistence";
+} from "../services/firestore-service";
 import { createLogger } from "../utils/logger";
 import { syncKalshiAppTradesFromApi } from "../services/kalshi-external-trade-sync";
 import { maybeNotifySpotPriceMoves } from "../services/spot-move-push";
@@ -52,10 +49,7 @@ import { selectCycleMode, type CycleMode } from "./cycle/mode-selector";
 import { getCoinbaseService } from "./cycle/cycle-shared";
 import { runFullCycle } from "./cycle/full-cycle";
 import { runIdleHeavyCycle } from "./cycle/idle-heavy";
-import {
-  runIdleMinimalCycle,
-  runManualPauseCycle,
-} from "./cycle/idle-minimal";
+import { runIdleMinimalCycle, runManualPauseCycle } from "./cycle/idle-minimal";
 
 export type { RunTradingCycleOptions };
 
@@ -202,7 +196,10 @@ async function maybeRunKalshiAppSync(
   }
 }
 
-async function dispatchCycleMode(mode: CycleMode, ctx: ReturnType<typeof createCycleContext>): Promise<void> {
+async function dispatchCycleMode(
+  mode: CycleMode,
+  ctx: ReturnType<typeof createCycleContext>,
+): Promise<void> {
   switch (mode) {
     case "manual-pause":
       return runManualPauseCycle(ctx);

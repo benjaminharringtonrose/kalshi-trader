@@ -7,7 +7,7 @@ import {
   readArchivedValTpTnAmount,
 } from "../gru/evaluation/loss-metrics";
 import { trainAndPersistGruModel } from "../gru/training/trainer";
-import { saveAiModelStatus } from "../persistence/firestore-persistence";
+import { saveAiModelStatus } from "../services/firestore-service";
 import { parseTrainGruCliArgs } from "./train-gru-cli";
 import {
   writeTrainingResultsForModel,

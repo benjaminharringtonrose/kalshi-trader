@@ -20,8 +20,8 @@ import {
   savePosition,
   saveTrade,
   updateTradesBatch,
-} from "../../persistence/firestore-persistence";
-import { addAlerts } from "../../persistence/firestore-persistence";
+} from "../../services/firestore-service";
+import { addAlerts } from "../../services/firestore-service";
 import type {
   Alert,
   OpenPosition,
@@ -124,8 +124,7 @@ export class CyclePersistence {
 
     if (stateDirty) work.push(saveState(state));
     for (const trade of pendingInserts) work.push(saveTrade(trade));
-    if (pendingPatches.length > 0)
-      work.push(updateTradesBatch(pendingPatches));
+    if (pendingPatches.length > 0) work.push(updateTradesBatch(pendingPatches));
     for (const pos of pendingUpserts) work.push(savePosition(pos));
     for (const ticker of pendingDeletes) work.push(deletePosition(ticker));
     if (pendingAlerts.length > 0) work.push(addAlerts(pendingAlerts));

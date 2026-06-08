@@ -22,7 +22,7 @@ import {
 } from "../services/settlement-pnl-strategy";
 import { reconcileSettlementPnlAgainstMarkets } from "../services/settlement-pnl-reconcile";
 import { getMarketLiveOrHistorical } from "../services/kalshi-market-lookup";
-import { getPortfolioApi } from "../services/kalshi-client";
+import { getPortfolioApi } from "../services/kalshi-service";
 
 const DEFAULT_PROJECT = "kalshi-trader-1476b";
 

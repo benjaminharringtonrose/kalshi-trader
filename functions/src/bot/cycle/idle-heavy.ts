@@ -13,7 +13,7 @@ import {
   addAlerts,
   loadTradesForTradingCycle,
   saveState,
-} from "../../persistence/firestore-persistence";
+} from "../../services/firestore-service";
 import { config } from "../../config";
 import { checkExits } from "../trade/exit-monitor";
 import { StrategyRegistry } from "../strategies/registry";
@@ -115,8 +115,7 @@ export async function runIdleHeavyCycle(ctx: CycleContext): Promise<void> {
     refreshKalshiBalanceIfLive(ctx.riskManager),
   ]);
 
-  const dashboardScannedIdle =
-    await fetchScannedMarketsForDashboardSnapshot();
+  const dashboardScannedIdle = await fetchScannedMarketsForDashboardSnapshot();
   await writeStatusDocs(
     ctx.state,
     ctx.riskManager,

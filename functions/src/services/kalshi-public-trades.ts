@@ -1,5 +1,5 @@
 import type { Trade } from "kalshi-typescript";
-import { getHistoricalApi, getMarketApi } from "./kalshi-client";
+import { getHistoricalApi, getMarketApi } from "./kalshi-service";
 import { createLogger } from "../utils/logger";
 
 const log = createLogger("kalshi-public-trades");
@@ -24,7 +24,9 @@ export interface FetchPublicTradesOptions {
   maxPages?: number;
 }
 
-function normalizeCursor(cursor: string | null | undefined): string | undefined {
+function normalizeCursor(
+  cursor: string | null | undefined,
+): string | undefined {
   if (cursor == null || cursor === "") return undefined;
   return cursor;
 }
@@ -138,9 +140,12 @@ export async function fetchPublicTradesForWindow(args: {
   const { ticker, minTs, maxTs, limitPerPage, maxPages } = args;
 
   if (!Number.isFinite(S) || S < 2) {
-    log.warn("Invalid or missing tradesCreatedTs from cutoff; using live trades only", {
-      tradesCreatedTs: S,
-    });
+    log.warn(
+      "Invalid or missing tradesCreatedTs from cutoff; using live trades only",
+      {
+        tradesCreatedTs: S,
+      },
+    );
     const trades = await fetchAllPublicTradesLive({
       ticker,
       minTs,

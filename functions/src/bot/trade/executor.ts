@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
-import { getOrdersApi, getPortfolioApi } from "../../services/kalshi-client";
+import { getOrdersApi, getPortfolioApi } from "../../services/kalshi-service";
 import { clampAiDecisionMultiplier, config } from "../../config";
 import type { RiskManager } from "../policy/risk";
 import type {
@@ -13,7 +13,7 @@ import {
   loadTradeTailForAiSequence,
   savePosition,
   saveTrade,
-} from "../../persistence/firestore-persistence";
+} from "../../services/firestore-service";
 import { createLogger } from "../../utils/logger";
 import { retry, RetryPredicateRejectedError } from "../../utils/retry";
 import {

@@ -1,4 +1,4 @@
-import { getPortfolioApi } from "./kalshi-client";
+import { getPortfolioApi } from "./kalshi-service";
 import { config } from "../config";
 import type { TradeRecord } from "../types";
 import {
@@ -198,4 +198,3 @@ export function isEarlyExitSettledTrade(trade: TradeRecord): boolean {
     reason.includes("partially closed via kalshi app sync")
   );
 }
-

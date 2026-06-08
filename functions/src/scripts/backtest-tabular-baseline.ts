@@ -6,7 +6,7 @@
 import * as dotenv from "dotenv";
 import * as path from "path";
 import { buildAiModelConfigFromEnv } from "../config";
-import { loadTrades } from "../persistence/firestore-persistence";
+import { loadTrades } from "../services/firestore-service";
 import {
   buildTrainingParityBacktestRows,
   countRowsAfterDeadzone,

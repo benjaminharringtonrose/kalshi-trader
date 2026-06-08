@@ -7,7 +7,10 @@
 import * as admin from "firebase-admin";
 import type { Bucket } from "@google-cloud/storage";
 import type { AiModelRunSummary } from "../types";
-import { loadAiModelStatus, saveAiModelStatus } from "../persistence/firestore-persistence";
+import {
+  loadAiModelStatus,
+  saveAiModelStatus,
+} from "../services/firestore-service";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
 
 const MODEL_ROOT_PREFIX = "ai-models/gru";
@@ -61,7 +64,9 @@ async function copyPrefix(
   );
 }
 
-async function findRunSummary(modelVersion: string): Promise<AiModelRunSummary> {
+async function findRunSummary(
+  modelVersion: string,
+): Promise<AiModelRunSummary> {
   const snap = await admin
     .firestore()
     .collection("modelTrainingRuns")

@@ -32,7 +32,9 @@ let _portfolioApi: PortfolioApi | null = null;
 function getSdkConfig(): Configuration {
   if (!_sdkConfig) {
     _sdkConfig = buildConfiguration();
-    log.info("Kalshi SDK clients initialized", { baseUrl: config.kalshi.baseUrl });
+    log.info("Kalshi SDK clients initialized", {
+      baseUrl: config.kalshi.baseUrl,
+    });
   }
   return _sdkConfig;
 }

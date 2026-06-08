@@ -17,12 +17,9 @@ import type {
 import type {
   RiskOverrides,
   RiskOverridesByMarket,
-} from "../../persistence/firestore-persistence";
+} from "../../services/firestore-service";
 import type { RiskManager } from "../policy/risk";
-import {
-  CyclePersistence,
-  createCyclePersistence,
-} from "./persistence";
+import { CyclePersistence, createCyclePersistence } from "./persistence";
 
 export type CycleContext = {
   readonly state: PersistedState;

@@ -23,10 +23,7 @@ import {
 } from "../bot/cycle/trade-spot-entry-enrichment";
 import type { CandleRow } from "../services/coinbase-service";
 import { CoinbaseService } from "../services/coinbase-service";
-import {
-  loadTrades,
-  updateTradesBatch,
-} from "../persistence/firestore-persistence";
+import { loadTrades, updateTradesBatch } from "../services/firestore-service";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
 import { isExternalTrade } from "../utils/trade-filters";
 import type { TradeRecord } from "../types";
@@ -84,7 +81,9 @@ async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
 
   if (!buildAiModelConfigFromEnv().enabled) {
-    console.warn("[backfill:spot-entry] AI_MODEL_ENABLED is false (continuing anyway)");
+    console.warn(
+      "[backfill:spot-entry] AI_MODEL_ENABLED is false (continuing anyway)",
+    );
   }
 
   ensureAdminApp();

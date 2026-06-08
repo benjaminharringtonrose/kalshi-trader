@@ -27,12 +27,8 @@ import {
 import {
   deletePosition,
   updateTradesBatch,
-} from "../../persistence/firestore-persistence";
-import type {
-  OpenPosition,
-  TradeRecord,
-  Alert,
-} from "../../types";
+} from "../../services/firestore-service";
+import type { OpenPosition, TradeRecord, Alert } from "../../types";
 import { formatTickerShort } from "../../utils/ticker-display";
 import { isExternalTrade } from "../../utils/trade-filters";
 import { createLogger } from "../../utils/logger";
@@ -59,7 +55,9 @@ function computePositionSettlementPnl(
 }
 
 function isStillOpen(t: TradeRecord): boolean {
-  return t.status === "open" || t.status === "partial" || t.status === "pending";
+  return (
+    t.status === "open" || t.status === "partial" || t.status === "pending"
+  );
 }
 
 export async function checkSettlements(
@@ -194,8 +192,7 @@ async function settleOpenTradesOnTicker(
   let computedTickerPnl = 0;
   for (const trade of openTrades) {
     const tradePnl = computeTradeSettlementPnl(trade, result);
-    computedTickerPnl =
-      Math.round((computedTickerPnl + tradePnl) * 100) / 100;
+    computedTickerPnl = Math.round((computedTickerPnl + tradePnl) * 100) / 100;
     batch.push({
       id: trade.id,
       patch: { status: "settled", pnl: tradePnl, settledAt },

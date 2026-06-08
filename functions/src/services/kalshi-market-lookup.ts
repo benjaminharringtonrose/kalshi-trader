@@ -1,5 +1,5 @@
 import type { Market } from "kalshi-typescript";
-import { getHistoricalApi, getMarketApi } from "./kalshi-client";
+import { getHistoricalApi, getMarketApi } from "./kalshi-service";
 import { validateGetMarketResponse } from "./kalshi-response-validation";
 import {
   isRateLimitedError,
@@ -32,10 +32,8 @@ export function marketHasBinaryOutcome<
 
 async function fetchLiveMarket(ticker: string): Promise<Market | undefined> {
   try {
-    const resp = await withRateLimitRetries(
-      "getMarket",
-      () =>
-        throttleKalshiRest(() => getMarketApi().getMarket(ticker)),
+    const resp = await withRateLimitRetries("getMarket", () =>
+      throttleKalshiRest(() => getMarketApi().getMarket(ticker)),
     );
     return validateGetMarketResponse(resp.data).market;
   } catch (err) {
@@ -49,15 +47,15 @@ async function fetchLiveMarket(ticker: string): Promise<Market | undefined> {
 }
 
 async function fetchHistoricalMarket(ticker: string): Promise<Market> {
-  const h = await withRateLimitRetries(
-    "getHistoricalMarket",
-    () =>
-      throttleKalshiRest(() => getHistoricalApi().getHistoricalMarket(ticker)),
+  const h = await withRateLimitRetries("getHistoricalMarket", () =>
+    throttleKalshiRest(() => getHistoricalApi().getHistoricalMarket(ticker)),
   );
   return validateGetMarketResponse(h.data).market;
 }
 
-async function getMarketLiveOrHistoricalUncached(ticker: string): Promise<Market> {
+async function getMarketLiveOrHistoricalUncached(
+  ticker: string,
+): Promise<Market> {
   const live = await fetchLiveMarket(ticker);
 
   if (live && marketHasBinaryOutcome(live)) {

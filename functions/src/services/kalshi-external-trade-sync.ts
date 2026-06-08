@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import type { Fill, Market } from "kalshi-typescript";
-import { getPortfolioApi } from "./kalshi-client";
+import { getPortfolioApi } from "./kalshi-service";
 import {
   getMarketLiveOrHistorical,
   marketHasBinaryOutcome,
@@ -13,7 +13,7 @@ import {
   saveTradeIfOrderIdUnused,
   updateTrade,
   updateTradesBatch,
-} from "../persistence/firestore-persistence";
+} from "./firestore-service";
 import { throttleKalshiRest, withRateLimitRetries } from "./kalshi-rate-limit";
 import { createLogger } from "../utils/logger";
 import { config } from "../config";
@@ -149,7 +149,8 @@ function findTradeByKalshiOrderId(
   const oid = normOrderId(orderId);
   if (!oid) return undefined;
   return trades.find(
-    (t) => normOrderId(t.yesOrderId) === oid || normOrderId(t.noOrderId) === oid,
+    (t) =>
+      normOrderId(t.yesOrderId) === oid || normOrderId(t.noOrderId) === oid,
   );
 }
 
@@ -197,7 +198,10 @@ async function reconcileKnownBuyOrderWithFills(
   }
 
   const effectiveCost = patch.totalCost ?? existing.totalCost;
-  if (marketHasBinaryOutcome(market) && isKalshiReconcilableStatus(existing.status)) {
+  if (
+    marketHasBinaryOutcome(market) &&
+    isKalshiReconcilableStatus(existing.status)
+  ) {
     const result = market.result;
     const pnl = computeTradeSettlementPnl(
       {
@@ -243,7 +247,10 @@ function reconcileTradeFieldsFromMarket(
   }
 
   const effectiveCost = trade.totalCost;
-  if (marketHasBinaryOutcome(market) && isKalshiReconcilableStatus(trade.status)) {
+  if (
+    marketHasBinaryOutcome(market) &&
+    isKalshiReconcilableStatus(trade.status)
+  ) {
     const result = market.result;
     const pnl = computeTradeSettlementPnl(
       {
@@ -261,7 +268,11 @@ function reconcileTradeFieldsFromMarket(
         : null) ?? new Date().toISOString();
   }
 
-  if (trade.status === "settled" && trade.pnl == null && marketHasBinaryOutcome(market)) {
+  if (
+    trade.status === "settled" &&
+    trade.pnl == null &&
+    marketHasBinaryOutcome(market)
+  ) {
     const result = market.result;
     patch.pnl = computeTradeSettlementPnl(
       {
@@ -365,7 +376,9 @@ export function aggregateBuyFillsForOrder(fills: Fill[]): {
     if (fillOutcomeSide(f) !== side) continue;
     const c = toNum(f.count_fp);
     const price =
-      fillOutcomeSide(f) === "yes" ? toNum(f.yes_price_dollars) : toNum(f.no_price_dollars);
+      fillOutcomeSide(f) === "yes"
+        ? toNum(f.yes_price_dollars)
+        : toNum(f.no_price_dollars);
     contracts += c;
     gross += c * price;
     fees += toNum(f.fee_cost);
@@ -507,7 +520,8 @@ export async function syncKalshiAppTradesFromApi(
   }
 
   log.info("Kalshi app trade sync started", {
-    lookbackHours: options?.lookbackHours ?? config.syncKalshiAppTradesLookbackHours,
+    lookbackHours:
+      options?.lookbackHours ?? config.syncKalshiAppTradesLookbackHours,
     skipMarketTitleReconcile: options?.skipMarketTitleReconcile ?? false,
     alsoReconcileSettlementPnl: options?.alsoReconcileSettlementPnl ?? false,
   });
@@ -595,7 +609,8 @@ export async function syncKalshiAppTradesFromApi(
     let remainingSell = soldContracts;
     for (const trade of open) {
       if (remainingSell <= 0) break;
-      const sideContracts = side === "yes" ? trade.yesContracts : trade.noContracts;
+      const sideContracts =
+        side === "yes" ? trade.yesContracts : trade.noContracts;
       if (sideContracts <= 0) continue;
       const alloc = Math.min(sideContracts, remainingSell);
       if (alloc <= 0) continue;
@@ -605,7 +620,8 @@ export async function syncKalshiAppTradesFromApi(
       if (beforeTotalContracts <= 0) continue;
       const entryCostAlloc = (trade.totalCost * alloc) / beforeTotalContracts;
       const entryFeesAlloc = (trade.totalFees * alloc) / beforeTotalContracts;
-      const exitProceeds = alloc * sellPrice - sellFee * (alloc / soldContracts);
+      const exitProceeds =
+        alloc * sellPrice - sellFee * (alloc / soldContracts);
       const realizedPnl =
         Math.round((exitProceeds - entryCostAlloc) * 100) / 100;
       const nextYes =
@@ -725,8 +741,10 @@ export async function syncKalshiAppTradesFromApi(
         out.skippedAlreadyTracked++;
         continue;
       }
-      if (normOrderId(record.yesOrderId)) known.add(normOrderId(record.yesOrderId));
-      if (normOrderId(record.noOrderId)) known.add(normOrderId(record.noOrderId));
+      if (normOrderId(record.yesOrderId))
+        known.add(normOrderId(record.yesOrderId));
+      if (normOrderId(record.noOrderId))
+        known.add(normOrderId(record.noOrderId));
       out.imported++;
       log.info("Imported Kalshi app trade", {
         orderId: oid,

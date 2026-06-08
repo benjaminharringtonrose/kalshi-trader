@@ -10,7 +10,7 @@ import {
   tradeNeedsSpotEntryBackfill,
 } from "../bot/cycle/trade-spot-entry-enrichment";
 import { coinbaseProductId } from "../services/coinbase-service";
-import { loadTrades } from "../persistence/firestore-persistence";
+import { loadTrades } from "../services/firestore-service";
 import { ensureAdminApp } from "../utils/firebase-admin-init";
 import { isExternalTrade } from "../utils/trade-filters";
 import type { TradeRecord } from "../types";
@@ -18,7 +18,10 @@ import type { TradeRecord } from "../types";
 const FUNCTIONS_ROOT = path.resolve(__dirname, "..", "..");
 dotenv.config({ path: path.join(FUNCTIONS_ROOT, ".env") });
 
-function fieldStats(trades: TradeRecord[], key: keyof TradeRecord): {
+function fieldStats(
+  trades: TradeRecord[],
+  key: keyof TradeRecord,
+): {
   populated: number;
   nonzero: number;
 } {

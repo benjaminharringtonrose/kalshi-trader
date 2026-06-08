@@ -6,7 +6,7 @@
  * fetch fails or no candidates have orderbooks. Status-doc writes always happen
  * so the dashboard stays fresh even on quiet cycles.
  */
-import { addAlerts, saveState } from "../../persistence/firestore-persistence";
+import { addAlerts, saveState } from "../../services/firestore-service";
 import { config } from "../../config";
 import {
   fetchOpenMarkets,
@@ -117,9 +117,7 @@ export async function runFullCycle(ctx: CycleContext): Promise<void> {
   let trades = ctx.trades;
   await backfillOpenTitlesFromMarketData(ctx.riskManager, trades, ctx.dryRun);
 
-  ctx.riskManager.setDailyRealizedPnlByPrefix(
-    dailyRealizedPnlByPrefix(trades),
-  );
+  ctx.riskManager.setDailyRealizedPnlByPrefix(dailyRealizedPnlByPrefix(trades));
 
   syncDailyNetRealizedPnlFromTrades(ctx.state, trades);
 

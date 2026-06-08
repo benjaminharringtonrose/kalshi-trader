@@ -9,17 +9,13 @@
  * service.
  */
 import { config } from "../../config";
-import type {
-  PersistedState,
-  Signal,
-  ScannedMarket,
-} from "../../types";
+import type { PersistedState, Signal, ScannedMarket } from "../../types";
 import {
   saveRisk,
   saveConfig,
   saveSignalsAndScanned,
   type RiskOverridesByMarket,
-} from "../../persistence/firestore-persistence";
+} from "../../services/firestore-service";
 import { stableJson } from "../../utils/stable-json";
 import type { RiskManager } from "../policy/risk";
 

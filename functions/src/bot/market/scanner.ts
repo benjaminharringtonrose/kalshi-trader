@@ -1,5 +1,5 @@
 import type { Market } from "kalshi-typescript";
-import { getMarketApi } from "../../services/kalshi-client";
+import { getMarketApi } from "../../services/kalshi-service";
 import { config } from "../../config";
 import {
   validateGetMarketOrderbookResponse,
@@ -32,8 +32,7 @@ function sleep(ms: number): Promise<void> {
 
 function isRateLimitedError(err: unknown): boolean {
   if (err && typeof err === "object" && "response" in err) {
-    const status = (err as { response?: { status?: number } }).response
-      ?.status;
+    const status = (err as { response?: { status?: number } }).response?.status;
     if (status === 429) return true;
   }
   if (err instanceof Error && err.message.includes("429")) return true;
@@ -42,9 +41,8 @@ function isRateLimitedError(err: unknown): boolean {
 
 function retryAfterMsFromError(err: unknown): number | null {
   if (!err || typeof err !== "object" || !("response" in err)) return null;
-  const headers = (
-    err as { response?: { headers?: Record<string, unknown> } }
-  ).response?.headers;
+  const headers = (err as { response?: { headers?: Record<string, unknown> } })
+    .response?.headers;
   if (!headers) return null;
   const raw =
     headers["retry-after"] ?? headers["Retry-After"] ?? headers["retry_after"];
@@ -155,7 +153,13 @@ export function marketEligibleForTrading(
 export function yesMidFromMarket(m: Market): number | null {
   const bid = parseFloat(m.yes_bid_dollars);
   const ask = parseFloat(m.yes_ask_dollars);
-  if (!Number.isNaN(bid) && !Number.isNaN(ask) && ask > 0 && bid > 0 && ask >= bid) {
+  if (
+    !Number.isNaN(bid) &&
+    !Number.isNaN(ask) &&
+    ask > 0 &&
+    bid > 0 &&
+    ask >= bid
+  ) {
     return (bid + ask) / 2;
   }
   const last = parseFloat(m.last_price_dollars);
@@ -163,7 +167,10 @@ export function yesMidFromMarket(m: Market): number | null {
   return null;
 }
 
-export function coinFlipMatchesMid(mid: number | null, maxDeviation: number): boolean {
+export function coinFlipMatchesMid(
+  mid: number | null,
+  maxDeviation: number,
+): boolean {
   if (maxDeviation <= 0) return true;
   if (mid === null) return false;
   return Math.abs(mid - 0.5) <= maxDeviation + 1e-9;
@@ -180,13 +187,14 @@ function expandCryptoSeriesTickers(): string[] {
   return [...out];
 }
 
-function applyCloseTimeWindowFilter(allMarkets: Market[], nowSec: number): Market[] {
+function applyCloseTimeWindowFilter(
+  allMarkets: Market[],
+  nowSec: number,
+): Market[] {
   const minHorizonMin = config.signal.shortTermMinCloseMinutes;
   /** When > 0, drop markets that settle sooner than this many minutes from now. */
-  const minCloseSec =
-    minHorizonMin > 0 ? nowSec + minHorizonMin * 60 : null;
-  const maxCloseSec =
-    nowSec + config.signal.shortTermMaxCloseHours * 3600;
+  const minCloseSec = minHorizonMin > 0 ? nowSec + minHorizonMin * 60 : null;
+  const maxCloseSec = nowSec + config.signal.shortTermMaxCloseHours * 3600;
 
   return allMarkets.filter((m) => {
     const t = marketCloseUnixSec(m);
@@ -301,7 +309,12 @@ export function filterCandidates(markets: Market[]): Market[] {
     if (m.market_type !== "binary") return false;
     const contracts = marketContractVolume(m);
     if (contracts < minContractVolumeForMarket(m)) return false;
-    if (!coinFlipMatchesMid(yesMidFromMarket(m), config.signal.coinFlipMaxMidDeviation)) {
+    if (
+      !coinFlipMatchesMid(
+        yesMidFromMarket(m),
+        config.signal.coinFlipMaxMidDeviation,
+      )
+    ) {
       return false;
     }
     return true;
@@ -317,7 +330,9 @@ export function filterMomentumListing(markets: Market[]): Market[] {
   });
 }
 
-export function tradeableMarketsForActiveStrategies(markets: Market[]): Market[] {
+export function tradeableMarketsForActiveStrategies(
+  markets: Market[],
+): Market[] {
   return config.momentum.useLooseListingFilter
     ? filterMomentumListing(markets)
     : filterCandidates(markets);
@@ -330,7 +345,9 @@ export async function fetchOrderbook(ticker: string): Promise<ParsedOrderbook> {
   return parseOrderbook(ob.yes_dollars, ob.no_dollars);
 }
 
-export async function fetchOrderbookWithRetry(ticker: string): Promise<ParsedOrderbook> {
+export async function fetchOrderbookWithRetry(
+  ticker: string,
+): Promise<ParsedOrderbook> {
   const { maxRetries, retryBaseMs } = config.orderbook;
   let delay = retryBaseMs;
 

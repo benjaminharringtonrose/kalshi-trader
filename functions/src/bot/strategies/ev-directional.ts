@@ -17,10 +17,7 @@ import type {
 } from "../../types";
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { takerFeePerContract } from "./types";
-import {
-  impliedYesTrendStrength,
-  type TrendResult,
-} from "./momentum-trend";
+import { impliedYesTrendStrength, type TrendResult } from "./momentum-trend";
 import { BuyDeferralCode, BUY_DEFERRAL_CODE_COUNT } from "./buy-deferral-codes";
 import { createLogger } from "../../utils/logger";
 import {
@@ -32,7 +29,7 @@ import type {
   MarketScope,
   RiskOverrides,
   RiskOverridesByMarket,
-} from "../../persistence/firestore-persistence";
+} from "../../services/firestore-service";
 
 const log = createLogger("strategy:ev-directional");
 
@@ -53,12 +50,8 @@ function spotEntryFeaturesFromSnapshot(
       side,
     ),
     entryVolumeTrend: spot.volumeTrend,
-    entryAtrPct:
-      spot.spotPrice > 0 ? (spot.atr / spot.spotPrice) * 100 : 0,
-    entryEmaCrossAligned: entryEmaCrossAligned(
-      side === "yes",
-      spot.emaCrossUp,
-    ),
+    entryAtrPct: spot.spotPrice > 0 ? (spot.atr / spot.spotPrice) * 100 : 0,
+    entryEmaCrossAligned: entryEmaCrossAligned(side === "yes", spot.emaCrossUp),
   };
 }
 const STRATEGY_ID = "custom" as const;
@@ -552,9 +545,7 @@ function marketHasTbdTargetTitle(market: Market): boolean {
 }
 
 /** Effective min strike distance (% points): fixed `minStrikeDistancePct`. */
-export function resolveMinStrikeDistancePct(
-  mc: typeof config.momentum,
-): {
+export function resolveMinStrikeDistancePct(mc: typeof config.momentum): {
   threshold: number;
 } {
   return { threshold: mc.minStrikeDistancePct };
@@ -668,8 +659,7 @@ export function scoreLegCandidate(args: ScoreLegCandidateArgs): LegScore {
     nowMs,
   } = args;
 
-  const strength =
-    side === "yes" ? trend.upStrength : trend.downStrength;
+  const strength = side === "yes" ? trend.upStrength : trend.downStrength;
   let eligible = true;
   let rejectCode: BuyDeferralCode | undefined;
   let rejectReason: string | undefined;
@@ -712,10 +702,12 @@ export function scoreLegCandidate(args: ScoreLegCandidateArgs): LegScore {
 
   if (spot && strikePrice && strikeThresholdEff > 0) {
     const distPct = ((spot.spotPrice - strikePrice) / strikePrice) * 100;
-    const required =
-      side === "yes" ? strikeThresholdEff : -strikeThresholdEff;
+    const required = side === "yes" ? strikeThresholdEff : -strikeThresholdEff;
     if (side === "yes" ? distPct < required : distPct > required) {
-      fail(BuyDeferralCode.MinStrikeDistanceNotMet, "min strike distance not met");
+      fail(
+        BuyDeferralCode.MinStrikeDistanceNotMet,
+        "min strike distance not met",
+      );
     }
   }
 
@@ -740,11 +732,7 @@ export function scoreLegCandidate(args: ScoreLegCandidateArgs): LegScore {
 
   if (mc.spotConfirmationRequired && spot) {
     const spotDir =
-      spot.spotMomentumPct > 0
-        ? "yes"
-        : spot.spotMomentumPct < 0
-          ? "no"
-          : null;
+      spot.spotMomentumPct > 0 ? "yes" : spot.spotMomentumPct < 0 ? "no" : null;
     if (spotDir !== null && spotDir !== side) {
       fail(
         BuyDeferralCode.SpotMomentumConfirmationFailed,
@@ -812,10 +800,7 @@ export function scoreLegCandidate(args: ScoreLegCandidateArgs): LegScore {
   let minEdge = isTopUp
     ? mc.minEdgePct * mc.topUpEdgeMultiplier
     : mc.minEdgePct;
-  if (
-    mc.cheapEntryMaxImpliedAsk > 0 &&
-    buyPrice < mc.cheapEntryMaxImpliedAsk
-  ) {
+  if (mc.cheapEntryMaxImpliedAsk > 0 && buyPrice < mc.cheapEntryMaxImpliedAsk) {
     minEdge *= mc.cheapEntryMinEdgeMultiplier;
   }
   if (edgePct < minEdge) {

@@ -7,7 +7,7 @@ import {
   saveState,
   saveRisk,
   updateTradesBatch,
-} from "../persistence/firestore-persistence";
+} from "./firestore-service";
 import { RiskManager } from "../bot/policy/risk";
 import { sumSettledPnlForEtDay } from "../utils/pnl";
 import { createLogger } from "../utils/logger";
@@ -83,7 +83,14 @@ function applyPnlUpdates(
     const oldPnl = trade.pnl ?? 0;
     if (Math.abs(newPnl - oldPnl) < 0.005) continue;
     batch.push({ id: trade.id, patch: { pnl: newPnl } });
-    details.push({ tradeId: trade.id, ticker, oldPnl, newPnl, source, strategy });
+    details.push({
+      tradeId: trade.id,
+      ticker,
+      oldPnl,
+      newPnl,
+      source,
+      strategy,
+    });
     log.info("Reconcile: updated trade P&L", {
       tradeId: trade.id,
       ticker,

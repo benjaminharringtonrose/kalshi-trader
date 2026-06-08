@@ -3,7 +3,7 @@
  * @see docs/PUSH_NOTIFICATIONS.md
  */
 import { Expo, type ExpoPushMessage } from "expo-server-sdk";
-import { db } from "../persistence/firestore-persistence";
+import { db } from "./firestore-service";
 import type { TradeRecord } from "../types";
 import { formatTickerShort } from "../utils/ticker-display";
 import { createLogger } from "../utils/logger";

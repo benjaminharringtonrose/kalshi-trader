@@ -149,8 +149,10 @@ export async function removePerMarketRsiExhaustionMaxEntry15mYes(): Promise<void
   const snap = await botConfigOverridesByMarketRef().get();
   if (!snap.exists) return;
   const data = snap.data() as RiskOverridesByMarket;
-  const patch: Record<string, Record<string, ReturnType<typeof FieldValue.delete>>> =
-    {};
+  const patch: Record<
+    string,
+    Record<string, ReturnType<typeof FieldValue.delete>>
+  > = {};
   for (const [market, ov] of Object.entries(data)) {
     if (
       ov &&
@@ -208,7 +210,9 @@ export function stripUndefinedForFirestore<T>(value: T): T {
 }
 
 export async function saveAiModelStatus(status: AiModelStatus): Promise<void> {
-  await botAiModelRef().set(stripUndefinedForFirestore(status), { merge: true });
+  await botAiModelRef().set(stripUndefinedForFirestore(status), {
+    merge: true,
+  });
 }
 
 export async function loadAiModelStatus(): Promise<AiModelStatus | null> {
@@ -226,9 +230,7 @@ export async function addAiModelRun(run: AiModelRunSummary): Promise<void> {
 /** Cap per cycle for `status === settled` + `pnl == null` backfill reads (see `loadTradesForTradingCycle`). */
 export const TRADING_CYCLE_NULL_PNL_BACKFILL_LIMIT = 300;
 
-function tradeFromDoc(
-  d: admin.firestore.QueryDocumentSnapshot,
-): TradeRecord {
+function tradeFromDoc(d: admin.firestore.QueryDocumentSnapshot): TradeRecord {
   const data = d.data() as TradeRecord;
   return { ...data, id: data.id ?? d.id };
 }
@@ -343,7 +345,9 @@ export async function loadTradeTailForAiSequence(
  * Kalshi app import dedup: `syncKalshiAppTradesFromApi` only needs trades on one ticker
  * for fingerprint checks (same logic as scanning all trades — other tickers never match).
  */
-export async function loadTradesForTicker(ticker: string): Promise<TradeRecord[]> {
+export async function loadTradesForTicker(
+  ticker: string,
+): Promise<TradeRecord[]> {
   const snap = await tradesCol().where("ticker", "==", ticker).get();
   return snap.docs.map((d) => tradeFromDoc(d));
 }
@@ -464,7 +468,10 @@ export async function updateTradesBatch(
   if (updates.length === 0) return;
   for (let i = 0; i < updates.length; i += TRADE_BATCH_UPDATE_LIMIT) {
     const batch = db.batch();
-    for (const { id, patch } of updates.slice(i, i + TRADE_BATCH_UPDATE_LIMIT)) {
+    for (const { id, patch } of updates.slice(
+      i,
+      i + TRADE_BATCH_UPDATE_LIMIT,
+    )) {
       batch.update(tradesCol().doc(id), patch);
     }
     await batch.commit();
@@ -604,8 +611,7 @@ function firestoreTimestampMs(raw: unknown): number | null {
       return o.seconds * 1000 + Math.floor(nanos / 1e6);
     }
     if (typeof o._seconds === "number") {
-      const nanos =
-        typeof o._nanoseconds === "number" ? o._nanoseconds : 0;
+      const nanos = typeof o._nanoseconds === "number" ? o._nanoseconds : 0;
       return o._seconds * 1000 + Math.floor(nanos / 1e6);
     }
   }
@@ -686,8 +692,15 @@ export async function clearPeakRoiFromAllPriceHistory(): Promise<void> {
     let ops = 0;
     for (const d of snap.docs.slice(i, i + chunk)) {
       const data = d.data();
-      if (data && typeof (data as { peakRoiPct?: unknown }).peakRoiPct === "number") {
-        batch.set(d.ref, { peakRoiPct: admin.firestore.FieldValue.delete() }, { merge: true });
+      if (
+        data &&
+        typeof (data as { peakRoiPct?: unknown }).peakRoiPct === "number"
+      ) {
+        batch.set(
+          d.ref,
+          { peakRoiPct: admin.firestore.FieldValue.delete() },
+          { merge: true },
+        );
         ops++;
       }
     }
@@ -861,11 +874,7 @@ export async function prunePriceHistoryToEasternToday(): Promise<{
       snapshots.every((row) => {
         if (!row || typeof row !== "object") return false;
         const ts = (row as Record<string, unknown>)["timestamp"];
-        return (
-          typeof ts === "number" &&
-          ts >= start &&
-          ts < end
-        );
+        return typeof ts === "number" && ts >= start && ts < end;
       });
 
     if (alreadyCleanNumericToday) continue;

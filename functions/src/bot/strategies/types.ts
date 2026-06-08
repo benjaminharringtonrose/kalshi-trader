@@ -6,7 +6,7 @@ import type {
   SpotSnapshot,
 } from "../../types";
 import type { MarketCandidate } from "../market/scanner";
-import type { RiskOverridesByMarket } from "../../persistence/firestore-persistence";
+import type { RiskOverridesByMarket } from "../../services/firestore-service";
 
 export type TradeMode = "directional";
 export type TradeSide = "yes" | "no" | "both";

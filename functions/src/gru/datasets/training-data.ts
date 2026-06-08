@@ -2,7 +2,7 @@ import { promises as fs } from "fs";
 import * as path from "path";
 import type { TradeRecord } from "../../types";
 import { buildAiModelConfigFromEnv } from "../../config";
-import { loadTrades } from "../../persistence/firestore-persistence";
+import { loadTrades } from "../../services/firestore-service";
 import { createLogger } from "../../utils/logger";
 import { isExternalTrade } from "../../utils/trade-filters";
 
@@ -122,10 +122,13 @@ export async function loadSettledTradesForGruTraining(
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code;
       if (code === "ENOENT") {
-        log.info("Synthetic training JSONL not found; training without synthetic rows", {
-          path: synPath,
-          trainingSyntheticJsonl,
-        });
+        log.info(
+          "Synthetic training JSONL not found; training without synthetic rows",
+          {
+            path: synPath,
+            trainingSyntheticJsonl,
+          },
+        );
         synPath = undefined;
       } else {
         throw err;

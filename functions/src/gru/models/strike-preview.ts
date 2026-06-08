@@ -3,7 +3,7 @@ import { config, applyRiskOverrides } from "../../config";
 import {
   loadConfigOverrides,
   loadTradeTailForAiSequence,
-} from "../../persistence/firestore-persistence";
+} from "../../services/firestore-service";
 import { CoinbaseService } from "../../services/coinbase-service";
 import { predictTradeOutcome, type TradeAiPrediction } from "./inference";
 
@@ -36,7 +36,9 @@ export type AiStrikePreviewFailure = {
   error: string;
 };
 
-export type AiStrikePreviewResult = AiStrikePreviewSuccess | AiStrikePreviewFailure;
+export type AiStrikePreviewResult =
+  | AiStrikePreviewSuccess
+  | AiStrikePreviewFailure;
 
 /**
  * Run the same GRU path as live `predictTradeOutcome`, but recompute
@@ -57,7 +59,9 @@ export async function previewAiAtCurrentStrike(args: {
   }
 
   const strikePrice =
-    strikeOverride !== undefined && Number.isFinite(strikeOverride) && strikeOverride > 0
+    strikeOverride !== undefined &&
+    Number.isFinite(strikeOverride) &&
+    strikeOverride > 0
       ? strikeOverride
       : parseStrikeUsdFromTitle(signal.title);
   if (strikePrice === null || strikePrice <= 0) {
@@ -71,7 +75,8 @@ export async function previewAiAtCurrentStrike(args: {
   if (!config.coinbase.enabled) {
     return {
       ok: false,
-      error: "Coinbase is disabled in config; cannot fetch spot for strike distance.",
+      error:
+        "Coinbase is disabled in config; cannot fetch spot for strike distance.",
     };
   }
 
@@ -96,17 +101,18 @@ export async function previewAiAtCurrentStrike(args: {
   };
 
   const side = signal.side;
-  const buyPrice =
-    side === "yes" ? signal.impliedYesAsk : signal.impliedNoAsk;
+  const buyPrice = side === "yes" ? signal.impliedYesAsk : signal.impliedNoAsk;
   if (!(buyPrice > 0)) {
-    return { ok: false, error: "Invalid implied ask on signal for chosen side." };
+    return {
+      ok: false,
+      error: "Invalid implied ask on signal for chosen side.",
+    };
   }
   const contracts = Math.max(
     1,
     Math.floor(signal.suggestedPositionSize ?? config.momentum.minPositionSize),
   );
-  const feePer =
-    side === "yes" ? signal.takerFeeYes : signal.takerFeeNo;
+  const feePer = side === "yes" ? signal.takerFeeYes : signal.takerFeeNo;
   const totalCost = contracts * buyPrice + contracts * feePer;
 
   const recentTrades = await loadTradeTailForAiSequence(

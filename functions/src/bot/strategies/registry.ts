@@ -8,7 +8,7 @@ import type {
 import type { Strategy, StrategySignal, StrategyContext } from "./types";
 import { custom } from "./ev-directional";
 import { createLogger } from "../../utils/logger";
-import type { RiskOverridesByMarket } from "../../persistence/firestore-persistence";
+import type { RiskOverridesByMarket } from "../../services/firestore-service";
 
 const log = createLogger("strategy-registry");
 

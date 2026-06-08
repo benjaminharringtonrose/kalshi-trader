@@ -9,10 +9,7 @@
  */
 import { v4 as uuidv4 } from "uuid";
 import { config } from "../../config";
-import {
-  getMarketApi,
-  getPortfolioApi,
-} from "../../services/kalshi-client";
+import { getMarketApi, getPortfolioApi } from "../../services/kalshi-service";
 import { getMarketLiveOrHistorical } from "../../services/kalshi-market-lookup";
 import { validateGetMarketResponse } from "../../services/kalshi-response-validation";
 import {
@@ -34,7 +31,7 @@ import {
   updateTradesBatch,
   addAlerts,
   type RiskOverridesByMarket,
-} from "../../persistence/firestore-persistence";
+} from "../../services/firestore-service";
 import type {
   PersistedState,
   TradeRecord,
@@ -56,7 +53,10 @@ import { isExternalTrade } from "../../utils/trade-filters";
 import { createLogger } from "../../utils/logger";
 import type { RiskManager } from "../policy/risk";
 import type { CycleContext } from "./context";
-import { enrichTradesSpotAtEntry, tradeNeedsSpotEntryBackfill } from "./trade-spot-entry-enrichment";
+import {
+  enrichTradesSpotAtEntry,
+  tradeNeedsSpotEntryBackfill,
+} from "./trade-spot-entry-enrichment";
 
 export { checkSettlements } from "../settlement/live-settlement";
 
@@ -107,7 +107,9 @@ export function dailyRealizedPnlByPrefix(
 }
 
 /** Firestore may still list legacy `momentum` after strategy rename. */
-export function normalizeEnabledStrategies(ids: string[] | undefined): string[] {
+export function normalizeEnabledStrategies(
+  ids: string[] | undefined,
+): string[] {
   const base = ids?.length ? ids : ["custom"];
   return base.map((id) => (id === "momentum" ? "custom" : id));
 }
@@ -128,9 +130,7 @@ async function fetchCoinbaseSpotMap(
   if (!cb) return undefined;
   try {
     const prefixes = [
-      ...new Set(
-        candidates.map((c) => assetPrefixFromTicker(c.market.ticker)),
-      ),
+      ...new Set(candidates.map((c) => assetPrefixFromTicker(c.market.ticker))),
     ];
     return await cb.buildSpotDataMap(prefixes);
   } catch (err) {
@@ -449,7 +449,9 @@ export function unionTradesById(...lists: TradeRecord[][]): TradeRecord[] {
  * Parallel Firestore load for risk-window trades + GRU prior tail. Sets `ctx.trades`
  * and `ctx.aiPriorTrades` (empty array when AI disabled).
  */
-export async function loadCycleTradesWithAiContext(ctx: CycleContext): Promise<void> {
+export async function loadCycleTradesWithAiContext(
+  ctx: CycleContext,
+): Promise<void> {
   const aiPriorCount = Math.max(0, config.aiModel.sequenceLength - 1);
   const needAiTail = config.aiModel.enabled && aiPriorCount > 0;
 
