@@ -1,4 +1,5 @@
-import { buildAiModelConfigFromEnv, type AiModelConfig } from "../../config";
+import { buildAiModelConfigFromEnv } from "../../config";
+import { AiModelConfig } from "../../config/types";
 import {
   AI_FEATURE_NAMES,
   DEFAULT_AI_MODEL_DISABLE_FEATURE_GROUPS,
@@ -26,7 +27,9 @@ export function normalizeLegacyAiModelEnvRestore(
   envRestore: Record<string, string>,
 ): Record<string, string> {
   const out = { ...envRestore };
-  for (const [legacy, canonical] of Object.entries(LEGACY_AI_MODEL_ENV_ALIASES)) {
+  for (const [legacy, canonical] of Object.entries(
+    LEGACY_AI_MODEL_ENV_ALIASES,
+  )) {
     if (out[canonical] === undefined && out[legacy] !== undefined) {
       out[canonical] = out[legacy];
     }

@@ -1,4 +1,4 @@
-import type { AiModelConfig } from "../../config";
+import type { AiModelConfig } from "../../config/types";
 import type { AiModelRunSummary } from "../../types";
 import type { LoadedInferenceModel } from "../models/inference";
 import type { GruBacktestResult } from "./backtest";
