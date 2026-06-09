@@ -124,32 +124,32 @@ export const prunePriceHistoryDaily = onSchedule(
 );
 
 /** Twice-daily AI model retraining (ET) for offline prediction analysis. */
-export const trainGruModel = onSchedule(
-  {
-    schedule: aiModelConfig.scheduleCron,
-    timeZone: "America/New_York",
-    timeoutSeconds: 1200,
-    memory: "1GiB",
-    maxInstances: 1,
-  },
-  async () => {
-    if (!aiModelConfig.scheduledTrainingEnabled) {
-      log.info("AI model training schedule disabled; skipping");
-      return;
-    }
-    const result = await trainAndPersistGruModel({ source: "scheduled" });
-    if (result.status === "failed") {
-      throw new Error(result.reason ?? "Unknown GRU training failure");
-    }
-    log.info("AI model training finished", {
-      status: result.status,
-      reason: result.reason,
-      modelVersion: result.run?.modelVersion,
-      valAccuracy: result.run?.valAccuracy,
-      valAuc: result.run?.valAuc,
-    });
-  },
-);
+// export const trainGruModel = onSchedule(
+//   {
+//     schedule: aiModelConfig.scheduleCron,
+//     timeZone: "America/New_York",
+//     timeoutSeconds: 1200,
+//     memory: "1GiB",
+//     maxInstances: 1,
+//   },
+//   async () => {
+//     if (!aiModelConfig.scheduledTrainingEnabled) {
+//       log.info("AI model training schedule disabled; skipping");
+//       return;
+//     }
+//     const result = await trainAndPersistGruModel({ source: "scheduled" });
+//     if (result.status === "failed") {
+//       throw new Error(result.reason ?? "Unknown GRU training failure");
+//     }
+//     log.info("AI model training finished", {
+//       status: result.status,
+//       reason: result.reason,
+//       modelVersion: result.run?.modelVersion,
+//       valAccuracy: result.run?.valAccuracy,
+//       valAuc: result.run?.valAuc,
+//     });
+//   },
+// );
 
 export const commandHandler = onCall(
   {
