@@ -1,6 +1,16 @@
 import { FIFTEEN_MINUTE_SCANNER_DEFAULTS } from "../constants/fifteenMinuteScanner";
 import { parseGruLabelMode } from "../gru/training/labels";
 import { AiModelConfig, Config, MomentumConfig } from "./types";
+import {
+  envDefined,
+  normalizeHoursEt,
+  optionalBool,
+  optionalCommaList,
+  optionalEnv,
+  optionalNum,
+  optionalPositionSizingMode,
+  requireEnv,
+} from "./utils";
 
 let _config: Config | null = null;
 

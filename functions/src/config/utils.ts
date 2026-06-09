@@ -1,4 +1,4 @@
-function requireEnv(key: string): string {
+export function requireEnv(key: string): string {
   const val = process.env[key];
   if (!val) {
     throw new Error(`Missing required environment variable: ${key}`);
@@ -6,17 +6,17 @@ function requireEnv(key: string): string {
   return val;
 }
 
-function optionalEnv(key: string, fallback: string): string {
+export function optionalEnv(key: string, fallback: string): string {
   return process.env[key] ?? fallback;
 }
 
-function optionalBool(key: string, fallback: boolean): boolean {
+export function optionalBool(key: string, fallback: boolean): boolean {
   const raw = process.env[key];
   if (!raw) return fallback;
   return raw.toLowerCase() === "true" || raw === "1";
 }
 
-function optionalNum(key: string, fallback: number): number {
+export function optionalNum(key: string, fallback: number): number {
   const raw = process.env[key];
   if (!raw) return fallback;
   const parsed = Number(raw);
@@ -28,7 +28,7 @@ function optionalNum(key: string, fallback: number): number {
   return parsed;
 }
 
-function optionalCommaList(key: string, fallback: string[]): string[] {
+export function optionalCommaList(key: string, fallback: string[]): string[] {
   const raw = process.env[key];
   if (!raw?.trim()) return fallback;
   return raw
@@ -37,13 +37,13 @@ function optionalCommaList(key: string, fallback: string[]): string[] {
     .filter(Boolean);
 }
 
-function normalizeHoursEt(hours: number[]): number[] {
+export function normalizeHoursEt(hours: number[]): number[] {
   return [...new Set(hours)]
     .filter((h) => Number.isInteger(h) && h >= 0 && h <= 23)
     .sort((a, b) => a - b);
 }
 
-function optionalPositionSizingMode(
+export function optionalPositionSizingMode(
   key: string,
   fallback: "edge" | "trend_spread",
 ): "edge" | "trend_spread" {
@@ -54,7 +54,7 @@ function optionalPositionSizingMode(
   return "edge";
 }
 
-function envDefined(key: string): boolean {
+export function envDefined(key: string): boolean {
   return (
     process.env[key] !== undefined && String(process.env[key]).trim() !== ""
   );
