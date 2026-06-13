@@ -106,7 +106,8 @@ function computeDirtyAndHasChanges(
       local.aiModelConfidenceThreshold !==
         savedValues.aiModelConfidenceThreshold ||
       local.aiDecisionMultiplier !== savedValues.aiDecisionMultiplier ||
-      local.aiLossDecisionMultiplier !== savedValues.aiLossDecisionMultiplier);
+      local.aiLossDecisionMultiplier !== savedValues.aiLossDecisionMultiplier ||
+      local.minEstimatedPnlDollars !== savedValues.minEstimatedPnlDollars);
 
   const notificationsSectionDirty =
     isGlobalScope &&
@@ -344,6 +345,7 @@ export function useControlsDashboard(cfg: RuntimeConfig | null) {
               aiModelConfidenceThreshold: _globalOnlyAiModelConfidenceThreshold,
               aiDecisionMultiplier: _globalOnlyAiDecisionMultiplier,
               aiLossDecisionMultiplier: _globalOnlyAiLossDecisionMultiplier,
+              minEstimatedPnlDollars: _globalOnlyMinEstimatedPnlDollars,
               cryptoEventPrefixes: _globalOnlyScanMarkets,
               highEdgeDeferEnabled: _globalOnlyHighEdgeDeferEnabled,
               rsiExhaustionGateEnabled: _globalOnlyRsiExhaustionGateEnabled,

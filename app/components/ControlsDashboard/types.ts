@@ -77,7 +77,8 @@ export interface ControlDef {
     | "lossStreakAutoResumeAfterHours"
     | "aiModelConfidenceThreshold"
     | "aiDecisionMultiplier"
-    | "aiLossDecisionMultiplier";
+    | "aiLossDecisionMultiplier"
+    | "minEstimatedPnlDollars";
   label: string;
   sublabel?: string;
   min: number;

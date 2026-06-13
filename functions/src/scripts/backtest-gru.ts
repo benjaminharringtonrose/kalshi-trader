@@ -28,6 +28,7 @@ import {
   backtestSliceKeyFromCli,
   writeBacktestingResultsForModel,
 } from "./backtest-gru-results";
+import { refreshBacktestMetricCanvases } from "../gru/reports/generate-backtest-canvases";
 import {
   buildTrainingParityBacktestRows,
   backtestThresholdSweepGrid,
@@ -511,6 +512,20 @@ async function main(): Promise<void> {
     },
   );
   console.log(`Wrote backtest archive to ${archivePath}`);
+
+  try {
+    const canvasPaths = refreshBacktestMetricCanvases({
+      generatedAt,
+    });
+    if (canvasPaths.length > 0) {
+      console.log(`Refreshed ${canvasPaths.length} backtest canvas(es)`);
+    }
+  } catch (err) {
+    console.warn(
+      "Backtest canvas refresh skipped:",
+      err instanceof Error ? err.message : String(err),
+    );
+  }
 
   if (jsonOut) {
     const abs = path.isAbsolute(jsonOut)

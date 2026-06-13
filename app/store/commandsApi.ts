@@ -78,6 +78,7 @@ interface CommandPayload {
     aiModelConfidenceThreshold?: number;
     aiDecisionMultiplier?: number;
     aiLossDecisionMultiplier?: number;
+    minEstimatedPnlDollars?: number;
     exitMonitorEnabled?: boolean;
     stopLossPct?: number;
     stopLossSpotProximityPct?: number;

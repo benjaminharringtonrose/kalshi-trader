@@ -87,6 +87,7 @@ export interface RuntimeConfig {
   aiModelConfidenceThreshold?: number;
   aiDecisionMultiplier?: number;
   aiLossDecisionMultiplier?: number;
+  minEstimatedPnlDollars?: number;
   spotMovePushEnabled?: boolean;
   spotMovePushMinMovePctByPrefix?: Record<string, number>;
   spotMovePushWatchPrefixes?: string[];

@@ -7,8 +7,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 TRAIN_ITERATIONS="${TRAIN_ITERATIONS:-10}"
-THRESHOLD="${THRESHOLD:-0.68}"
-MAX_FP="${MAX_FP:-50}"
+THRESHOLD="${THRESHOLD:-0.65}"
+MAX_FP="${MAX_FP:-70}"
 TRAIN_SAVE="${TRAIN_SAVE:-1}"
 
 export TRAIN_RANDOM=1

@@ -128,6 +128,8 @@ Every completed backtest writes
 `functions/src/gru/reports/backtesting/{M-D-YYYY}/{modelVersion}.json` when the payload includes a model version (US/Eastern date folder). Runs without a version fall back to `backtest-metrics-{H-MM}.json`.  
 The archive includes `backtestConfig` (model artifact, training env parity, CLI flags, slice), `restore` (model prefix + env + suggested flags), and full `result` metrics/diagnostics.
 
+After each normal backtest (not `--sweep`), **`npm run backtest` auto-refreshes** three Cursor canvas charts (precision, recall, specificity) under `.cursor/projects/<repo>/canvases/`. Set `GRU_BACKTEST_CANVAS=0` to skip, or `GRU_BACKTEST_CANVAS_DIR` to override the output folder. Manual refresh: `npm run backtest:canvases`.
+
 ## Output (console)
 
 1. **Run summary** — `modelVersion`, `sequenceLength`, `calibrationTemp`, deadzone, row counts, whether OOS, threshold.

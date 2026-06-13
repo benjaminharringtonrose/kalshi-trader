@@ -361,6 +361,7 @@ export const commandHandler = onCall(
               aiModelConfidenceThreshold: _ignoredAiModelConfidenceThreshold,
               aiDecisionMultiplier: _ignoredAiDecisionMultiplier,
               aiLossDecisionMultiplier: _ignoredAiLossDecisionMultiplier,
+              minEstimatedPnlDollars: _ignoredMinEstimatedPnlDollars,
               spotMovePushEnabled: _ignoredSpotMovePushEnabled,
               spotMovePushMinMovePctByPrefix:
                 _ignoredSpotMovePushMinMovePctByPrefix,

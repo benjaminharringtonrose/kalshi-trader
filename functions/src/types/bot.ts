@@ -96,6 +96,7 @@ export interface RuntimeConfig {
   /** Global-only: multiplies size when the model predicts a win. */
   aiDecisionMultiplier?: number;
   aiLossDecisionMultiplier?: number;
+  minEstimatedPnlDollars?: number;
   /** Global-only: Coinbase spot-move Expo push alerts. */
   spotMovePushEnabled?: boolean;
   spotMovePushMinMovePctByPrefix?: Record<string, number>;

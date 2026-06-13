@@ -195,7 +195,8 @@ All paths relative to `functions/package.json`.
 
 | Script                        | What it does                                                                                                                                                                                          |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run backtest`            | Full-history backtest on **Firestore `latest`** model. Data + metrics: [`docs/BACKTEST.md`](docs/BACKTEST.md).                                                                                        |
+| `npm run backtest`            | Full-history backtest on **Firestore `latest`** model. Data + metrics: [`docs/BACKTEST.md`](docs/BACKTEST.md). Auto-refreshes precision/recall/specificity Cursor canvases. |
+| `npm run backtest:canvases`   | Regenerate backtest metric canvases from archived JSON (no new backtest run).                                                                                               |
 | `npm run backtest:promotion`  | Runs three backtests on **current `latest`** model (no train/promote): full history @0.68, full @0.78, OOS @0.68. See [What `npm run backtest:promotion` does](#what-npm-run-backtestpromotion-does). |
 | `npm run backtest:ab`         | Multi-version compare; restores `RESTORE_WINNER`.                                                                                                                                                     |
 | `npm run backtest:fp-eval`    | FP-focused backtest pair script.                                                                                                                                                                      |

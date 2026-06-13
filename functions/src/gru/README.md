@@ -19,7 +19,7 @@ src/gru/
 | `training/` | `features.ts`, `labels.ts`, `trainer.ts`, `training-config-snapshot.ts` |
 | `models/` | `inference.ts`, `tf-runtime.ts`, `strike-preview.ts` |
 | `evaluation/` | `backtest.ts`, `ai-gate.ts`, `loss-metrics.ts`, `tabular-baseline.ts` |
-| `reports/` | `backtesting/<M-D-YYYY>/<modelVersion>.json`, `training/…` |
+| `reports/` | `backtesting/<M-D-YYYY>/<modelVersion>.json`, `training/…`, `generate-backtest-canvases.ts` |
 
 **Docs:** [`docs/BACKTEST.md`](../../../docs/BACKTEST.md) — what `npm run backtest` evaluates (Firestore settled trades, sequence windows, OOS slice, metrics). Ops commands: [`docs/WORKFLOW.md`](../../../docs/WORKFLOW.md).
 

@@ -239,6 +239,17 @@ export const RISK_CONTROLS: ControlDef[] = [
     decimals: 2,
   },
   {
+    key: "minEstimatedPnlDollars",
+    label: "Min estimated P&L",
+    sublabel:
+      "Skip entries when edge × cost is below this ($). 0 = off. Applies before and after AI size scaling.",
+    min: 0,
+    max: 25,
+    step: 0.05,
+    prefix: "$",
+    decimals: 2,
+  },
+  {
     key: "minMinutesAfterOpen",
     label: "Min minutes after open",
     sublabel: "Wait after the 15m period opens before allowing entry.",

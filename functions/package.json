@@ -39,6 +39,7 @@
     "train:tabular": "npm run build && node --disable-warning=DEP0051 --disable-warning=DEP0044 lib/scripts/train-tabular-baseline.js",
     "train:gru:ablate-conviction": "bash scripts/run-gru-conviction-ablation.sh",
     "backtest": "npm run build && node --disable-warning=DEP0051 --disable-warning=DEP0044 lib/scripts/backtest-gru.js",
+    "backtest:canvases": "npm run build && node lib/scripts/generate-backtest-canvases.js",
     "backtest:tabular": "npm run build && node --disable-warning=DEP0051 --disable-warning=DEP0044 lib/scripts/backtest-tabular-baseline.js",
     "backtest:promotion": "bash scripts/run-gru-promotion-backtests.sh",
     "backtest:ab": "bash scripts/run-gru-model-ab-compare.sh",

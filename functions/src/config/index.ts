@@ -316,6 +316,9 @@ function buildConfig(): Config {
         "ENTRY_HOURS_STRICT_MIN_STRIKE_DISTANCE_PCT",
         0.5,
       ),
+      minEstimatedPnlDollars: clampMinEstimatedPnlDollars(
+        optionalNum("SIGNAL_MIN_ESTIMATED_PNL_DOLLARS", 0.5),
+      ),
     },
 
     paperTrade: optionalBool("PAPER_TRADE", false),
@@ -478,6 +481,12 @@ export function clampAiDecisionMultiplier(n: number): number {
   return Math.min(3, Math.max(0.25, n));
 }
 
+/** Min edge × cost ($) to allow entry; 0 disables the gate. */
+export function clampMinEstimatedPnlDollars(n: number): number {
+  if (!Number.isFinite(n)) return 0.5;
+  return Math.min(25, Math.max(0, Math.round(n * 100) / 100));
+}
+
 function normalizeAiThreshold(threshold: number): number {
   if (!Number.isFinite(threshold)) return 0.6;
   return Math.min(0.99, Math.max(0.01, threshold));
@@ -548,6 +557,7 @@ export function applyRiskOverrides(overrides: {
   aiModelConfidenceThreshold?: number;
   aiDecisionMultiplier?: number;
   aiLossDecisionMultiplier?: number;
+  minEstimatedPnlDollars?: number;
   spotMovePushEnabled?: boolean;
   spotMovePushMinMovePctByPrefix?: Record<string, number>;
   spotMovePushWatchPrefixes?: string[];
@@ -604,6 +614,11 @@ export function applyRiskOverrides(overrides: {
   if (overrides.entryHoursStrictMinStrikeDistancePct !== undefined)
     _config.signal.entryHoursStrictMinStrikeDistancePct =
       overrides.entryHoursStrictMinStrikeDistancePct;
+  if (overrides.minEstimatedPnlDollars !== undefined) {
+    _config.signal.minEstimatedPnlDollars = clampMinEstimatedPnlDollars(
+      overrides.minEstimatedPnlDollars,
+    );
+  }
   if (overrides.minStrikeDistancePct !== undefined)
     _config.momentum.minStrikeDistancePct = overrides.minStrikeDistancePct;
   if (overrides.maxSpread !== undefined)

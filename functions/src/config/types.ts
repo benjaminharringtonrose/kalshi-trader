@@ -28,6 +28,8 @@ export interface SignalConfig {
   disabledEntryHoursEt: number[];
   entryHoursStrictModeEnabled: boolean;
   entryHoursStrictMinStrikeDistancePct: number;
+  /** Skip entries when edge × cost is below this ($); 0 = off. */
+  minEstimatedPnlDollars: number;
 }
 
 export interface ExitConfig {

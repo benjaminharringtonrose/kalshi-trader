@@ -211,6 +211,7 @@ export function ControlsFormProvider({ children }: { children: ReactNode }) {
             next.aiDecisionMultiplier = savedValues.aiDecisionMultiplier;
             next.aiLossDecisionMultiplier =
               savedValues.aiLossDecisionMultiplier;
+            next.minEstimatedPnlDollars = savedValues.minEstimatedPnlDollars;
             break;
           case "positionLimits":
             assignKeys(POSITION_LIMIT_KEYS);

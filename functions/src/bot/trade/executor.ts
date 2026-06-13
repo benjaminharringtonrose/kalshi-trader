@@ -36,7 +36,6 @@ import {
 } from "../../services/kalshi-order-params";
 
 const log = createLogger("executor");
-const MIN_ESTIMATED_PNL_DOLLARS = 0.5;
 
 /** IOC directional buys: accept only if at least this many contracts fill (else retry). Capped by requested size. */
 const IOC_MIN_FILLED_CONTRACTS = 5;
@@ -144,6 +143,7 @@ async function executeDirectional(
   }
 
   const rc = riskCfgOverride ?? config.risk;
+  const minEstimatedPnlDollars = config.signal.minEstimatedPnlDollars;
   const posSize = signal.suggestedPositionSize ?? rc.maxPositionSize;
   const buyPrice = side === "yes" ? signal.impliedYesAsk : signal.impliedNoAsk;
   const fee = side === "yes" ? signal.takerFeeYes : signal.takerFeeNo;
@@ -167,7 +167,7 @@ async function executeDirectional(
   }
   let totalCost = contracts * buyPrice + contracts * fee;
   const estimatedPnl = totalCost * (signal.edgePct / 100);
-  if (estimatedPnl < MIN_ESTIMATED_PNL_DOLLARS) {
+  if (minEstimatedPnlDollars > 0 && estimatedPnl < minEstimatedPnlDollars) {
     const now = new Date().toISOString();
     log.info("Skipping trade due to low estimated P&L", {
       ticker: signal.ticker,
@@ -176,12 +176,12 @@ async function executeDirectional(
       totalCost,
       edgePct: signal.edgePct,
       estimatedPnl,
-      minEstimatedPnl: MIN_ESTIMATED_PNL_DOLLARS,
+      minEstimatedPnl: minEstimatedPnlDollars,
     });
     alerts.push({
       id: uuidv4(),
       severity: "info",
-      message: `Skipped ${formatTickerShort(signal.ticker)} (${side.toUpperCase()}) — estimated P&L ${estimatedPnl.toFixed(2)} is below $${MIN_ESTIMATED_PNL_DOLLARS.toFixed(2)}`,
+      message: `Skipped ${formatTickerShort(signal.ticker)} (${side.toUpperCase()}) — estimated P&L ${estimatedPnl.toFixed(2)} is below $${minEstimatedPnlDollars.toFixed(2)}`,
       timestamp: now,
     });
     return { trade: null, position: null, alerts, shouldPause: false };
@@ -297,12 +297,12 @@ async function executeDirectional(
       const scaledCost = scaled * buyPrice + scaled * fee;
       const scaledEstimated = scaledCost * (signal.edgePct / 100);
       const increasesSize = aiSizeMult > 1;
-      if (scaledEstimated < MIN_ESTIMATED_PNL_DOLLARS) {
+      if (minEstimatedPnlDollars > 0 && scaledEstimated < minEstimatedPnlDollars) {
         if (!increasesSize) {
           alerts.push({
             id: uuidv4(),
             severity: "info",
-            message: `Skipped ${formatTickerShort(signal.ticker)} (${side.toUpperCase()}) — AI ${aiSizeMultKind} size multiplier ${aiSizeMult.toFixed(2)}× yields estimated P&L below $${MIN_ESTIMATED_PNL_DOLLARS}`,
+            message: `Skipped ${formatTickerShort(signal.ticker)} (${side.toUpperCase()}) — AI ${aiSizeMultKind} size multiplier ${aiSizeMult.toFixed(2)}× yields estimated P&L below $${minEstimatedPnlDollars.toFixed(2)}`,
             timestamp: nowIso,
           });
           return { trade: null, position: null, alerts, shouldPause: false };

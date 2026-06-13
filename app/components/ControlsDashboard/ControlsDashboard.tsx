@@ -912,7 +912,10 @@ const ControlsDashboard: FC<ControlsDashboardProps> = ({
                       const lossMultDef = RISK_CONTROL_MAP.get(
                         "aiLossDecisionMultiplier",
                       );
-                      if (!thresholdDef || !multDef || !lossMultDef) {
+                      const minPnlDef = RISK_CONTROL_MAP.get(
+                        "minEstimatedPnlDollars",
+                      );
+                      if (!thresholdDef || !multDef || !lossMultDef || !minPnlDef) {
                         return null;
                       }
                       return (
@@ -936,6 +939,13 @@ const ControlsDashboard: FC<ControlsDashboardProps> = ({
                             value={local.aiLossDecisionMultiplier}
                             savedValue={savedValues.aiLossDecisionMultiplier}
                             onChange={update(lossMultDef.key)}
+                            disabled={locked}
+                          />
+                          <ControlRow
+                            def={minPnlDef}
+                            value={local.minEstimatedPnlDollars}
+                            savedValue={savedValues.minEstimatedPnlDollars}
+                            onChange={update(minPnlDef.key)}
                             disabled={locked}
                           />
                         </>

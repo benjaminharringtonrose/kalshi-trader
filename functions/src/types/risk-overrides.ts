@@ -61,6 +61,8 @@ export interface GlobalRiskOverrides {
   /** Global-only: scales contracts on predicted wins (1 = no scaling). */
   aiDecisionMultiplier?: number;
   aiLossDecisionMultiplier?: number;
+  /** Global-only: min edge × cost ($) to allow entry; 0 = off. */
+  minEstimatedPnlDollars?: number;
   /** Global-only: Coinbase spot-move Expo push alerts. */
   spotMovePushEnabled?: boolean;
   /** Global-only: per-asset min move % thresholds for spot-move pushes. */
